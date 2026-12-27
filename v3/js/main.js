@@ -381,7 +381,7 @@ function readEvents() {
       ui.close(true); if (assigning) endAssign();
       speech = null; talk.length = 0;
       audio.fanfare(); doneT = 0; save();
-      story(w.level.after, () => { ui.open('win', won); audio.fanfare(); });
+      story(w.level.after, () => { $('toast').classList.remove('show'); ui.open('win', won); audio.fanfare(); });
     }
   }
 }
