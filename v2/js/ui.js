@@ -93,8 +93,8 @@ export function createUI(app) {
       return {
         title: `Good morning, day ${w.day}`, icon: 'coin', topic: w.has('news') ? 'news' : 'goal',
         html: `${now ? newsLine(now, 'Today:', w.day) : ''}${w.coming.map((c) => newsLine(c.news, c.day === w.day + 1 ? 'Tomorrow:' : 'In 2 days:', c.day)).join('')}
-          ${said.map((n) => `<div class="line glad">${ico(n.icon)}<p>${esc(n.text)}</p></div>`).join('')}
-          ${simple ? `<div class="line">${ico('heart')}<p>Today: <b>${esc(simple.goal.toLowerCase())}</b>.</p></div>` : list.length ? `<h3>Good ideas for today</h3>${list.map(line).join('')}` : `<div class="line glad">${ico('smile')}<p>Everything runs well. Have a lovely day!</p></div>`}
+          ${said.map((n) => `<div class="line ${n.icon === 'frown' ? 'bad' : 'glad'}">${ico(n.icon)}<p>${esc(n.text)}</p></div>`).join('')}
+          ${simple ? `<div class="line">${ico('heart')}<p>Today: <b>${esc(simple.goal.toLowerCase())}</b>.</p></div>` : list.length ? `<h3>Good ideas for today</h3>${list.map(line).join('')}` : w.has('bank') && w.track === 'short' ? `<div class="line">${ico('heart')}<p>Money is short. Keep the shelves full and spend little today.</p></div>` : `<div class="line glad">${ico('smile')}<p>Everything runs well. Have a lovely day!</p></div>`}
           ${w.has('bank') && w.due ? payLine(w) : ''}
           <div class="row">${simple?.at(w, w.farms[0]).ui?.[0] !== '#btnStart' && simple?.at(w, w.farms[0]).ui ? `${btn('startDay', 'Start the day')}${btn('close', 'Show me how', {}, 'go')}` : `${btn('close', 'Look around')}${btn('startDay', 'Start the day', {}, 'go')}`}</div>`,
       };

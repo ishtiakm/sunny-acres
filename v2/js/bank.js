@@ -55,10 +55,10 @@ export class Bank {
     if (l.owed < 1) this.paidOff(l);
     return a;
   }
-  caughtUp() {
+  caughtUp(quiet) {
     this.misses = 0; this.choosing = false;
     for (const f of this.farms) f.unlockAll();
-    this.events.push({ type: 'caughtUp' });
+    if (!quiet) this.events.push({ type: 'caughtUp' });
   }
   paidOff(l) {
     this.loans.splice(this.loans.indexOf(l), 1);
@@ -100,7 +100,7 @@ export class Bank {
     if (!l) this.loans.push(l = { farm: 0, owed: 0, weeks: 0, from: 2 });
     l.owed += this.arrears; l.weeks += BANK.longer;
     this.arrears = 0;
-    this.caughtUp();
+    this.caughtUp(true);
   }
 
   /** Buildings the bank may lock: anything except a farm's first field. */
@@ -122,7 +122,7 @@ export class Bank {
     this.farms.pop();
     this.loans = this.loans.filter((l) => l.farm !== f.index);
     this.arrears = 0;
-    this.caughtUp();
+    this.caughtUp(true);
     this.landChanged();
     return f.index;
   }

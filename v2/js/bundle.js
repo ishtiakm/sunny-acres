@@ -1338,7 +1338,7 @@ class Shelf {
     this.solid = { x: x - 58, y: y - 22, w: 116, h: 46 };
   }
   get space() { return this.cap - this.count - this.incoming; }
-  near(a) { const s = this.solid; return dist(a.x, a.y, clamp(a.x, s.x, s.x + s.w), clamp(a.y, s.y, s.y + s.h)) < 44; }
+  near(a) { const s = this.solid; return dist(a.x, a.y, clamp(a.x, s.x, s.x + s.w), clamp(a.y, s.y, s.y + s.h)) < 62; }
   /** Two rows of five; bigger shelves stack further layers on top. */
   itemPos(i) { const z = Math.floor(i / 10), k = i % 10; return { x: this.x - 42 + (k % 5) * 21 + (z % 2) * 3, y: this.y - 20 + Math.floor(k / 5) * 18 - z * 9 }; }
   accept(w, a, far) {
@@ -2361,10 +2361,10 @@ class Bank {
     if (l.owed < 1) this.paidOff(l);
     return a;
   }
-  caughtUp() {
+  caughtUp(quiet) {
     this.misses = 0; this.choosing = false;
     for (const f of this.farms) f.unlockAll();
-    this.events.push({ type: 'caughtUp' });
+    if (!quiet) this.events.push({ type: 'caughtUp' });
   }
   paidOff(l) {
     this.loans.splice(this.loans.indexOf(l), 1);
@@ -2406,7 +2406,7 @@ class Bank {
     if (!l) this.loans.push(l = { farm: 0, owed: 0, weeks: 0, from: 2 });
     l.owed += this.arrears; l.weeks += BANK.longer;
     this.arrears = 0;
-    this.caughtUp();
+    this.caughtUp(true);
   }
 
   /** Buildings the bank may lock: anything except a farm's first field. */
@@ -2428,7 +2428,7 @@ class Bank {
     this.farms.pop();
     this.loans = this.loans.filter((l) => l.farm !== f.index);
     this.arrears = 0;
-    this.caughtUp();
+    this.caughtUp(true);
     this.landChanged();
     return f.index;
   }
@@ -4059,8 +4059,8 @@ function createUI(app) {
       return {
         title: `Good morning, day ${w.day}`, icon: 'coin', topic: w.has('news') ? 'news' : 'goal',
         html: `${now ? newsLine(now, 'Today:', w.day) : ''}${w.coming.map((c) => newsLine(c.news, c.day === w.day + 1 ? 'Tomorrow:' : 'In 2 days:', c.day)).join('')}
-          ${said.map((n) => `<div class="line glad">${ico(n.icon)}<p>${esc(n.text)}</p></div>`).join('')}
-          ${simple ? `<div class="line">${ico('heart')}<p>Today: <b>${esc(simple.goal.toLowerCase())}</b>.</p></div>` : list.length ? `<h3>Good ideas for today</h3>${list.map(line).join('')}` : `<div class="line glad">${ico('smile')}<p>Everything runs well. Have a lovely day!</p></div>`}
+          ${said.map((n) => `<div class="line ${n.icon === 'frown' ? 'bad' : 'glad'}">${ico(n.icon)}<p>${esc(n.text)}</p></div>`).join('')}
+          ${simple ? `<div class="line">${ico('heart')}<p>Today: <b>${esc(simple.goal.toLowerCase())}</b>.</p></div>` : list.length ? `<h3>Good ideas for today</h3>${list.map(line).join('')}` : w.has('bank') && w.track === 'short' ? `<div class="line">${ico('heart')}<p>Money is short. Keep the shelves full and spend little today.</p></div>` : `<div class="line glad">${ico('smile')}<p>Everything runs well. Have a lovely day!</p></div>`}
           ${w.has('bank') && w.due ? payLine(w) : ''}
           <div class="row">${simple?.at(w, w.farms[0]).ui?.[0] !== '#btnStart' && simple?.at(w, w.farms[0]).ui ? `${btn('startDay', 'Start the day')}${btn('close', 'Show me how', {}, 'go')}` : `${btn('close', 'Look around')}${btn('startDay', 'Start the day', {}, 'go')}`}</div>`,
       };

@@ -43,6 +43,7 @@ git add -A && git commit -m "Make version 2 the main game" && git push
 **Go back to version 1.** This restores only version 1's files and leaves `v2/` alone:
 
 ```
+git rm -rq js
 git checkout v1.0 -- index.html style.css build.mjs js
 git commit -m "Back to version 1" && git push
 ```

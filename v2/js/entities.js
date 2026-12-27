@@ -963,7 +963,7 @@ export class Shelf {
     this.solid = { x: x - 58, y: y - 22, w: 116, h: 46 };
   }
   get space() { return this.cap - this.count - this.incoming; }
-  near(a) { const s = this.solid; return dist(a.x, a.y, clamp(a.x, s.x, s.x + s.w), clamp(a.y, s.y, s.y + s.h)) < 44; }
+  near(a) { const s = this.solid; return dist(a.x, a.y, clamp(a.x, s.x, s.x + s.w), clamp(a.y, s.y, s.y + s.h)) < 62; }
   /** Two rows of five; bigger shelves stack further layers on top. */
   itemPos(i) { const z = Math.floor(i / 10), k = i % 10; return { x: this.x - 42 + (k % 5) * 21 + (z % 2) * 3, y: this.y - 20 + Math.floor(k / 5) * 18 - z * 9 }; }
   accept(w, a, far) {
