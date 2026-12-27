@@ -4004,7 +4004,8 @@ const { LEVELS, STATES } = M.levels;
 const { drawTruck } = M.places;
 
 /** Size of the map in its own units. */
-const MAP_W = 1240, MAP_H = 800;
+const MAP_W = 1240;
+const MAP_H = 800;
 
 /* Albers projection, so the country has its familiar curved shape. */
 const rad = (d) => d * Math.PI / 180;
@@ -4106,7 +4107,7 @@ function paintCard(c, state, got) {
   c.restore();
 }
 
-return { MAP_W, DOTS, SOON, NAMES, road, paintMap, paintTruck, paintCard };
+return { MAP_W, MAP_H, DOTS, SOON, NAMES, road, paintMap, paintTruck, paintCard };
 })();
 
 /* ui.js */
@@ -4540,8 +4541,16 @@ const cam = { x: 800, y: 560, scale: 1 };
 const view = { x: 0, y: 0, w: 1, h: 1 };
 let vw = 0, vh = 0, dpr = 1;
 const overview = { x: 0, y: 0, scale: 1 };       // the view while choosing a job
-/** Extra view above the farm, in world units, so a phone's HUD never hides the machines there. */
+/** Extra view above the farm, in world units, so the HUD never hides the kitchens there. */
 let headroom = 0;
+/** The same on the left, for a phone held sideways, where the goal covers the pen. */
+let sideroom = 0;
+
+/** On a phone the HUD is a stack of rows, and how many there are depends on the level. */
+function measureHud() {
+  sideroom = (vh <= 500 && vw > 620 ? 180 : 0) / cam.scale;
+  headroom = (vw <= 620 ? Math.max(175, $('quest').getBoundingClientRect().bottom - 60 * cam.scale) : vh <= 500 ? 110 : 95) / cam.scale;
+}
 
 function resize(force) {
   const w = window.innerWidth, h = window.innerHeight, d = window.devicePixelRatio || 1;
@@ -4560,7 +4569,7 @@ function resize(force) {
     overview.scale = Math.min((vw - 84) / Math.max(300, r - l), (vh - (vh > 500 ? 330 : 235)) / Math.max(200, b - t), 1);
   }
   cam.scale = assigning ? overview.scale : Math.max(Math.min(vw / 1180, vh / 730), vw / 1900, vh / FARM_H, 0.55);
-  headroom = (vw <= 620 ? 175 : vh <= 500 ? 55 : 0) / cam.scale;
+  measureHud();
   setPixelScale(cam.scale * dpr);
 }
 
@@ -5110,7 +5119,7 @@ function render(dt) {
     const party = world.phase === 'done' ? { x: 1240, y: 600 } : null, on = focus || party;
     if (on) { cam.x = lerp(cam.x, on.x, k * 0.6); cam.y = lerp(cam.y, on.y, k * 0.6); }
     else if (!free) { cam.x = lerp(cam.x, p.x + p.vx * 0.16, k); cam.y = lerp(cam.y, p.y - 30 + p.vy * 0.12, k); }
-    cam.x = clamp(cam.x, w / 2, Math.max(w / 2, FARM_W - w / 2)); cam.y = clamp(cam.y, h / 2 - headroom, Math.max(h / 2 - headroom, FARM_H - h / 2));
+    cam.x = clamp(cam.x, w / 2 - sideroom, Math.max(w / 2, FARM_W - w / 2)); cam.y = clamp(cam.y, h / 2 - headroom, Math.max(h / 2 - headroom, FARM_H - h / 2));
     x = cam.x - w / 2; y = cam.y - h / 2;
     if (world.shake > 0) { x += Math.sin(world.time * 71) * 5 * world.shake; y += Math.cos(world.time * 83) * 5 * world.shake; }
   }
@@ -5201,7 +5210,7 @@ function frame(now) {
   render(dt);
   updateHud(dt);
   saveT += dt;
-  if (saveT > 3) { saveT = 0; save(); }
+  if (saveT > 3) { saveT = 0; save(); measureHud(); }
 }
 
 addEventListener('pagehide', save);

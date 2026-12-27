@@ -5,7 +5,8 @@ import { LEVELS, STATES } from './levels.js';
 import { drawTruck } from './places.js';
 
 /** Size of the map in its own units. */
-export const MAP_W = 1240, MAP_H = 800;
+export const MAP_W = 1240;
+export const MAP_H = 800;
 
 /* Albers projection, so the country has its familiar curved shape. */
 const rad = (d) => d * Math.PI / 180;
