@@ -64,7 +64,12 @@ export function createUI(app) {
   const moodText = (m) => (m > 66 ? 'Happy' : m > 33 ? 'Fine' : m > 20 ? 'Unhappy' : 'Very unhappy');
   const farmTabs = () => (W().farms.length < 2 ? '' : `<div class="farmpick">${W().farms.map((f) => `<button type="button" data-act="farm" data-i="${f.index}" class="${f === F() ? 'on' : ''}">${ico(f.def.order[0], 22)}<span>${f.def.name}</span></button>`).join('')}</div>`);
   const tabs = (list, on) => `<div class="tabs">${list.map(([id, name, act]) => `<button type="button" data-act="${act}" data-tab="${id}" class="${id === on ? 'on' : ''}">${name}</button>`).join('')}</div>`;
-  const newsLine = (n, when) => `<div class="line news">${ico('news')}<p><b>${when}</b> ${n.text}</p>${n.types.filter((t) => W().farms.some((f) => f.shelves[t])).slice(0, 3).map((t) => ico(t, 24)).join('')}</div>`;
+  const newsLine = (n, when, day) => `<div class="line news">${ico('news')}<p><b>${when}</b> ${n.text}</p>${n.types.filter((t) => W().farms.some((f) => f.shelves[t])).slice(0, 3).map((t) => ico(t, 24)).join('')}</div>${stockLine(day)}`;
+  const stockLine = (day) => {
+    const w = W(), cost = w.stockCost(day), on = w.farms.some((f) => f.promo.stock >= day && f.stockPlan(day));
+    if (on) return `<div class="line sub">${ico('basket')}<p>Extra crates are ordered.</p><b class="plus">Ready</b></div>`;
+    return cost && w.day >= day - 1 ? `<div class="line sub">${ico('basket')}<p>Order extra crates of it. What is left in the evening spoils.</p>${btn('stockUp', usd(cost), { day, disabled: w.money < cost || undefined }, 'small go')}</div>` : '';
+  };
   const fixButton = (a) => (a.fix ? btn('fix', a.fix.label, { fix: a.fix.act, key: a.fix.key, id: a.fix.id, farm: a.farm }, 'small go') : a.spot ? btn('showSpot', 'Show me', { id: a.id }, 'small') : '');
   const line = (a) => `<div class="line">${ico(a.icon)}<p>${esc(a.text)}</p>${fixButton(a)}</div>`;
 
@@ -87,7 +92,7 @@ export function createUI(app) {
       const simple = currentStep(w);
       return {
         title: `Good morning, day ${w.day}`, icon: 'coin', topic: w.has('news') ? 'news' : 'goal',
-        html: `${now ? newsLine(now, 'Today:') : ''}${w.coming.map((c) => newsLine(c.news, c.day === w.day + 1 ? 'Tomorrow:' : 'In 2 days:')).join('')}
+        html: `${now ? newsLine(now, 'Today:', w.day) : ''}${w.coming.map((c) => newsLine(c.news, c.day === w.day + 1 ? 'Tomorrow:' : 'In 2 days:', c.day)).join('')}
           ${said.map((n) => `<div class="line glad">${ico(n.icon)}<p>${esc(n.text)}</p></div>`).join('')}
           ${simple ? `<div class="line">${ico('heart')}<p>Today: <b>${esc(simple.goal.toLowerCase())}</b>.</p></div>` : list.length ? `<h3>Good ideas for today</h3>${list.map(line).join('')}` : `<div class="line glad">${ico('smile')}<p>Everything runs well. Have a lovely day!</p></div>`}
           ${w.has('bank') && w.due ? payLine(w) : ''}
@@ -328,6 +333,7 @@ export function createUI(app) {
     upgrade: (d) => { if (F().upgrade(d.key, +d.level, d.id)) { audio.upgrade(); done(); } },
     buyPad: (d) => { const f = F(), p = f.pads.find((x) => x.id === d.key); if (f.buyPad(d.key)) { app.save(); close(true); app.look({ x: p.x, y: p.y, h: 90, farm: f.index }, 1.6); } },
     price: (d) => { F().level[d.type] = +d.i; W().mark('priced'); done(); },
+    stockUp: (d) => { if (W().stockUp(+(d.day ?? d.id))) { audio.upgrade(); done(); } },
     promo: (d) => { if (F().startPromo(d.id)) { audio.upgrade(); done(); } },
     extra: (d) => { if (W().payExtra(+d.amount, d.farm === undefined ? undefined : +d.farm)) { audio.upgrade(); app.save(); if (!app.nextCard(true)) render(); } },
     buyFarm: (d) => { if (W().openFarm(d.kind)) { audio.fanfare(); app.save(); app.nextCard(); } },

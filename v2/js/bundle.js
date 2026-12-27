@@ -202,7 +202,7 @@ const NAMES = ['Ana', 'Ben', 'Cleo', 'Dev', 'Elif', 'Finn', 'Gia', 'Hugo', 'Ines
 const STAFF = {
   hireFee: 60,
   /** What a worker with these stars is worth per day: base + best * a + others * b. */
-  wage: { base: 6, best: 31, other: 8 },
+  wage: { base: 6, best: 34, other: 9 },
   managerPay: 1.4,
   pace: [0.35, 0.17],     // speed at no stars, and what each star adds
   load: [1, 1.5],        // items per trip, in the same way
@@ -218,17 +218,17 @@ const STAFF = {
 const o = (id, name, info, cost) => ({ id, name, info, cost });
 const PLANTS = o('more', 'More plants', '3 more plants, so more to pick', 1.35);
 const GROWTH = o('fast', 'Better soil', 'Everything grows 30% faster', 1);
-const TASTY = o('quality', 'Finer seeds', 'Sells for 14% more, also in recipes (7%)', 1.1);
+const TASTY = o('quality', 'Finer seeds', 'Sells for 11% more, also in recipes (5%)', 1.1);
 const OVEN = o('more', 'Second oven', '45% faster, and uses more ingredients', 1.2);
-const THRIFT = o('thrift', 'Careful recipe', 'Every third one needs no ingredients', 1);
-const FINE = o('quality', 'Secret recipe', 'Sells for 14% more', 1.1);
+const THRIFT = o('thrift', 'Careful recipe', '4 in 10 need no ingredients', 1);
+const FINE = o('quality', 'Secret recipe', 'Sells for 11% more', 1.1);
 const UPGRADES = {
   field: { cost: 170, levels: [[PLANTS, GROWTH], [GROWTH, TASTY], [PLANTS, TASTY]] },
   house: { cost: 190, levels: [[OVEN, THRIFT], [OVEN, FINE], [THRIFT, FINE]] },
   cow: { cost: 190, levels: [
     [o('more', 'Another cow', 'More milk, eats more wheat', 1.2), o('thrift', 'Better barn', 'The same milk from less wheat', 1)],
-    [o('more', 'Another cow', 'More milk, eats more wheat', 1.2), o('quality', 'Fresh clover', 'Milk sells for 14% more', 1.1)],
-    [o('thrift', 'Better barn', 'The same milk from less wheat', 1), o('quality', 'Fresh clover', 'Milk sells for 14% more', 1.1)]] },
+    [o('more', 'Another cow', 'More milk, eats more wheat', 1.2), o('quality', 'Fresh clover', 'Milk sells for 11% more', 1.1)],
+    [o('thrift', 'Better barn', 'The same milk from less wheat', 1), o('quality', 'Fresh clover', 'Milk sells for 11% more', 1.1)]] },
   coop: { cost: 190, levels: [
     [o('more', 'More hens', 'More eggs, eat more corn', 1.2), o('thrift', 'Cozy nests', 'The same eggs from less corn', 1)],
     [o('more', 'More hens', 'More eggs, eat more corn', 1.2), o('quality', 'Free range', 'Eggs and cakes sell for more', 1.1)],
@@ -237,15 +237,17 @@ const UPGRADES = {
     [o('more', 'Another hive', '45% more honey', 1.2), o('store', 'Bigger jars', 'Holds twice as much honey', 0.8)],
     [o('more', 'Another hive', '45% more honey', 1.2), o('quality', 'Wildflowers', 'Honey and pies sell for more', 1.1)],
     [o('store', 'Bigger jars', 'Holds twice as much honey', 0.8), o('quality', 'Wildflowers', 'Honey and pies sell for more', 1.1)]] },
-  shelf: { cost: 90, levels: [
-    [o('space', 'Bigger shelf', 'Holds 8 more', 1), o('display', 'Pretty display', 'Shoppers wait here 40% longer', 0.9)],
-    [o('space', 'Bigger shelf', 'Holds 8 more', 1), o('sign', 'Big sign', '30% more shoppers want this', 1.2)],
-    [o('display', 'Pretty display', 'Shoppers wait here 40% longer', 0.9), o('sign', 'Big sign', '30% more shoppers want this', 1.2)]] },
+  shelf: { cost: 70, levels: [
+    [o('space', 'Bigger shelf', 'Holds 8 more, so it runs out later', 0.8), o('display', 'Pretty display', 'Shoppers wait 40% longer here, and pay 4% more', 1.1)],
+    [o('space', 'Bigger shelf', 'Holds 8 more, so it runs out later', 0.8), o('sign', 'Big sign', '50% more shoppers want this', 1)],
+    [o('display', 'Pretty display', 'Shoppers wait 40% longer here, and pay 4% more', 1.1), o('sign', 'Big sign', '50% more shoppers want this', 1)]] },
   till: { cost: 170, levels: [
     [o('scan', 'Quick scanner', 'Each shopper takes 25% less time', 1.1), o('sweets', 'Free sweets', 'Shoppers wait in line 40% longer', 0.8)],
     [o('scan', 'Quick scanner', 'Each shopper takes 25% less time', 1.1), o('tips', 'Tip jar', 'Every sale earns 4% more', 1.3)],
     [o('sweets', 'Free sweets', 'Shoppers wait in line 40% longer', 0.8), o('tips', 'Tip jar', 'Every sale earns 4% more', 1.3)]] },
 };
+/** What the options do, in numbers. */
+const EFFECT = { quality: 0.11, recipe: 0.05, display: 0.04, sign: 0.5, thrift: 0.4, shelf: 7, space: 8 };
 const LEVEL_COST = [1, 1.9, 3.2];
 const SWAP_COST = 0.5;       // changing an earlier choice costs half that level again
 
@@ -268,15 +270,17 @@ const PRICES = [
 const REFUSE = [
   [0, 0, 0, 0, 0],
   [0.05, 0.02, 0, 0, 0],
-  [0.55, 0.4, 0.15, 0.05, 0.02],
-  [0.85, 0.72, 0.52, 0.32, 0.12],
+  [0.8, 0.62, 0.24, 0.07, 0.02],
+  [0.95, 0.9, 0.78, 0.52, 0.14],
 ];
 const MARKET = {
   shoppers: 90,          // on a day at 3 stars
   patience: 25,          // seconds
   startRep: 2.6,
   gain: 0.009, gainQuick: 0.015, partial: -0.016,
-  lose: { empty: -0.05, queue: -0.06, price: -0.017 },
+  bargain: 2.5,          // stars grow this much faster from things sold at a low price
+  forgive: 0.4,          // and an empty shelf there hurts less
+  lose: { empty: -0.05, queue: -0.06, price: -0.02 },
 };
 const PROMOS = {
   discount: { name: 'Discount day', icon: 'tag',    cost: 0,   info: 'Tomorrow everything is 20% off. Many more shoppers, and they remember it.' },
@@ -286,28 +290,32 @@ const PROMOS = {
 
 /** `types` get busier; `crowd` changes how many shoppers come; `set` 2 appears in a new valley. */
 const NEWS = [
-  { id: 'heat',    text: 'Heatwave: cold drinks and fresh fruit sell fast', types: ['milk', 'juice', 'strawberry', 'orange', 'latte'], boost: 2.6, crowd: 1.05 },
-  { id: 'school',  text: 'School fair: bakers want bread, cakes and pies', types: ['bread', 'cake', 'pie'], boost: 2.6, crowd: 1.08 },
-  { id: 'cinema',  text: 'Film night in the park: popcorn and apples go quickly', types: ['popcorn', 'apple', 'corn'], boost: 2.6, crowd: 1.05 },
-  { id: 'soup',    text: 'Soup festival: everyone needs vegetables', types: ['tomato', 'carrot', 'pumpkin', 'corn'], boost: 2.6, crowd: 1.08 },
-  { id: 'brunch',  text: 'Brunch weekend: eggs, jam and honey are wanted', types: ['egg', 'jam', 'honey', 'bread', 'coffee'], boost: 2.3, crowd: 1.08 },
-  { id: 'cold',    text: 'Cold snap: people want coffee, pie and warm milk', types: ['coffee', 'latte', 'pie', 'milk'], boost: 2.6, crowd: 1 },
-  { id: 'picnic',  text: 'Sunny picnic day: fruit and bread sell well', types: ['apple', 'grape', 'strawberry', 'bread', 'orange'], boost: 2.3, crowd: 1.1 },
+  { id: 'heat',    text: 'Heatwave: cold drinks and fresh fruit sell fast', types: ['milk', 'juice', 'strawberry', 'orange', 'latte'], boost: 1.8, crowd: 1.05 },
+  { id: 'school',  text: 'School fair: bakers want bread, cakes and pies', types: ['bread', 'cake', 'pie'], boost: 1.8, crowd: 1.08 },
+  { id: 'cinema',  text: 'Film night in the park: popcorn and apples go quickly', types: ['popcorn', 'apple', 'corn'], boost: 1.8, crowd: 1.05 },
+  { id: 'soup',    text: 'Soup festival: everyone needs vegetables', types: ['tomato', 'carrot', 'pumpkin', 'corn'], boost: 1.8, crowd: 1.08 },
+  { id: 'brunch',  text: 'Brunch weekend: eggs, jam and honey are wanted', types: ['egg', 'jam', 'honey', 'bread', 'coffee'], boost: 1.8, crowd: 1.08 },
+  { id: 'cold',    text: 'Cold snap: people want coffee, pie and warm milk', types: ['coffee', 'latte', 'pie', 'milk'], boost: 1.8, crowd: 1 },
+  { id: 'picnic',  text: 'Sunny picnic day: fruit and bread sell well', types: ['apple', 'grape', 'strawberry', 'bread', 'orange'], boost: 1.8, crowd: 1.1 },
   { id: 'rain',    text: 'Heavy rain: fewer shoppers. A good day to rest someone', types: [], boost: 1, crowd: 0.68 },
   { id: 'market',  text: 'Market holiday: the whole valley comes shopping', types: [], boost: 1, crowd: 1.3 },
-  { id: 'writer',  text: 'A food writer praised wheat, corn and pumpkins', types: ['wheat', 'corn', 'pumpkin'], boost: 2.8, crowd: 1.12, set: 2 },
+  { id: 'writer',  text: 'A food writer praised wheat, corn and pumpkins', types: ['wheat', 'corn', 'pumpkin'], boost: 1.8, crowd: 1.12, set: 2 },
   { id: 'bridge',  text: 'The bridge is closed: far fewer shoppers', types: [], boost: 1, crowd: 0.55, set: 2 },
-  { id: 'wedding', text: 'Big wedding: cakes, honey and grapes please', types: ['cake', 'honey', 'grape', 'jam', 'milk'], boost: 2.8, crowd: 1.1, set: 2 },
+  { id: 'wedding', text: 'Big wedding: cakes, honey and grapes please', types: ['cake', 'honey', 'grape', 'jam', 'milk'], boost: 1.8, crowd: 1.1, set: 2 },
 ];
+/** Goods in the news sell for a little more by themselves, and shoppers accept a higher price: `star` extra stars. */
+const NEWS_WANT = { price: 1.12, star: 2, crowd: 1 };
+/** Extra crates ordered for a news day: how many items per farm, at most per product, and what share of the price they cost. */
+const STOCK = { items: 40, each: 24, cost: 0.36 };
 const NEWS_CHANCE = 0.55;
 
 /* ------------------------------------------------------------------- bank */
 
 const BANK = {
   /** What is owed on the first farm, and over how many weeks. */
-  start: { owed: 24000, weeks: 12 },
+  start: { owed: 20400, weeks: 12 },
   /** Price of the second, third and fourth farm. */
-  farms: [0, 56000, 88000, 126000],
+  farms: [0, 57000, 92000, 132000],
   small: { name: 'Small loan', down: 0.5, fee: 0.08, weeks: 6 },
   large: { name: 'Large loan', down: 0.2, fee: 0.2, weeks: 8 },
   lateFee: 0.06,
@@ -322,7 +330,7 @@ const VALLEY_PAY = 0.2;
 /** Which farms lie where. Later valleys start on different land. */
 const LANDS = [[0, 1, 2, 3], [1, 2, 0, 3], [2, 0, 3, 1], [3, 1, 0, 2]];
 
-return { VERSION, DAY, WEEK, CLOSING, FIRST_DUE, DIFFICULTY, MAX_STAFF, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, UPGRADES, LEVEL_COST, SWAP_COST, PERSONAL, PRICES, REFUSE, MARKET, PROMOS, NEWS, NEWS_CHANCE, BANK, FARM_K, VALLEY_PAY, LANDS };
+return { VERSION, DAY, WEEK, CLOSING, FIRST_DUE, DIFFICULTY, MAX_STAFF, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, UPGRADES, EFFECT, LEVEL_COST, SWAP_COST, PERSONAL, PRICES, REFUSE, MARKET, PROMOS, NEWS, NEWS_WANT, STOCK, NEWS_CHANCE, BANK, FARM_K, VALLEY_PAY, LANDS };
 })();
 
 /* texts.js */
@@ -355,7 +363,7 @@ const HELP = [
   { id: 'stars', icon: 'heart', name: 'Stars and patience', feature: 'stars', show: '#btnStars', text: 'The bar above a shopper is patience. Served quickly, they give your farm stars. If they leave with nothing, you lose some. More stars bring more shoppers.' },
   { id: 'prices', icon: 'tag', name: 'Prices', feature: 'stars', show: '#btnStars', text: 'High prices need about 3 stars, Premium about 4.5. Low prices bring more people who buy more, so fill the shelves first.' },
   { id: 'upgrades', icon: 'board', name: 'Upgrades', feature: 'board', show: '#btnBoard', text: 'The board shows what was missing. Tap a building to see what holds it back. Each level lets you pick one of two improvements, and you can change your mind for a price.' },
-  { id: 'news', icon: 'news', name: 'News', feature: 'news', text: 'News arrives a day or two early and changes what people want. Fill those shelves and raise that price a little for the day.' },
+  { id: 'news', icon: 'news', name: 'News', feature: 'news', text: 'News arrives a day or two early and changes what people want. Order extra crates and raise that price for the day.' },
   { id: 'bank', icon: 'bank', name: 'The mortgage', feature: 'bank', show: '#btnBank', text: 'One payment is due every week. One miss costs a small fee, two in a row lock a building, three in a row cost you the newest farm. Your first farm is always safe.' },
   { id: 'farms', icon: 'deed', name: 'New farms', feature: 'loans', show: '#btnBank', text: 'A new farm needs a down payment and a loan. It costs money at first. A small loan is cheaper in the end, a large loan lets you start sooner.' },
 ];
@@ -368,6 +376,8 @@ M.entities = (() => {
 // Everything that lives in the world, and the vector art that draws it.
 // Entities receive the Farm they belong to as `w`, so this file has no dependency on world.js.
 // Sounds go through w.sfx(), which stays silent for farms the player is not on.
+
+const { EFFECT } = M.rules;
 
 /* ================================================================= helpers */
 
@@ -1324,7 +1334,7 @@ const SHELF_TINT = {
 
 class Shelf {
   constructor(type, x, y, instant) {
-    Object.assign(this, { type, x, y, cap: 10, waits: 1, count: 0, incoming: 0, age: instant ? 9 : 0, bump: 0 });
+    Object.assign(this, { type, x, y, cap: EFFECT.shelf, waits: 1, count: 0, incoming: 0, back: 0, backT: 0, age: instant ? 9 : 0, bump: 0 });
     this.solid = { x: x - 58, y: y - 22, w: 116, h: 46 };
   }
   get space() { return this.cap - this.count - this.incoming; }
@@ -1338,9 +1348,14 @@ class Shelf {
     this.incoming++;
     w.send(this.type, p.x, p.y, to, () => { this.incoming--; this.count = Math.min(this.cap, this.count + 1); this.bump = 1; w.sfx('pop', n, far ? 0.18 : 1); });
   }
-  update(dt) { this.age += dt; this.bump = Math.max(0, this.bump - dt * 6); }
+  update(dt) {
+    this.age += dt; this.bump = Math.max(0, this.bump - dt * 6);
+    // Extra crates for a news day top the shelf up by themselves.
+    if (this.back && this.space > 0 && (this.backT += dt) > 0.4) { this.backT = 0; this.back--; this.count++; this.bump = 0.6; }
+  }
   draw(ctx, w) {
     const { x, y } = this, s = elastic(this.age / 0.8), b = this.bump * 0.05;
+    if (this.back) { box(ctx, '#a86f3b', x + 60, y - 8, 34, 30, 5); box(ctx, '#d9a05f', x + 63, y - 5, 28, 24, 4); drawIcon(ctx, this.type, x + 77, y - 4, 0.8); label(ctx, `+${this.back}`, x + 77, y + 32, 14, '#fff', '#5a3d28', 4); }
     scaled(ctx, x, y + 24, s * (1 + b), s * (1 - b), () => {
       sprite(ctx, `shelf|${this.type}`, x, y, -68, -92, 136, 130, (c) => { c.translate(-x, -y); this.paint(c); });
       for (let row = 0; row < 2; row++) for (let i = 0; i < this.count; i++) { if (Math.floor(i % 10 / 5) !== row) continue; const p = this.itemPos(i); drawIcon(ctx, this.type, p.x, p.y, 0.92); }
@@ -1783,7 +1798,7 @@ M.market = (() => {
 // Prices, reputation, patience, news and what shoppers want. Farm inherits from Market.
 
 const { clamp, rand } = M.entities;
-const { MARKET, NEWS, NEWS_CHANCE, PRICES, PROMOS, REFUSE, CLOSING, DAY } = M.rules;
+const { CLOSING, DAY, EFFECT, MARKET, NEWS, NEWS_CHANCE, NEWS_WANT, PRICES, PROMOS, REFUSE, STOCK } = M.rules;
 
 const newDay = () => ({ earned: 0, wages: 0, spent: 0, served: 0, dropped: 0, lost: { empty: 0, queue: 0, price: 0 }, want: {}, sold: {}, missed: {}, pricey: {}, made: {}, diag: {} });
 const add = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
@@ -1792,7 +1807,7 @@ class Market {
   setupMarket() {
     this.rep = MARKET.startRep;
     this.level = {};                 // price level per product, 1 = Normal
-    this.promo = { discount: 0, samples: 0, posters: 0 };   // last day each one runs
+    this.promo = { discount: 0, samples: 0, posters: 0, stock: 0 };   // last day each one runs
     this.today = newDay();
     this.yesterday = null;
   }
@@ -1803,16 +1818,18 @@ class Market {
   priceLevel(type) { return this.level[type] ?? 1; }
   /** Finer crops sell for more, and lift recipes made from them a little. */
   quality(type) {
-    const src = this.source(type), own = 1 + 0.14 * this.count(this.keyOf(type), 'quality');
-    const from = src?.ports ? src.ports.reduce((a, p) => a + this.count(this.keyOf(p.needs), 'quality') * 0.07, 0) : 0;
-    return own + from;
+    const src = this.source(type), own = 1 + EFFECT.quality * this.count(this.keyOf(type), 'quality');
+    const from = src?.ports ? src.ports.reduce((a, p) => a + this.count(this.keyOf(p.needs), 'quality') * EFFECT.recipe, 0) : 0;
+    return own + from + EFFECT.display * this.count(`shelf:${type}`, 'display');
   }
   price(type, lv = this.priceLevel(type)) {
-    return Math.max(1, Math.round(this.def.prices[type] * this.k * PRICES[lv].mult * this.quality(type) * (this.promoOn('discount') ? 0.8 : 1)));
+    return Math.max(1, Math.round(this.def.prices[type] * this.k * PRICES[lv].mult * this.quality(type) * (this.news?.types.includes(type) ? NEWS_WANT.price : 1) * (this.promoOn('discount') ? 0.8 : 1)));
   }
+  /** Extra stars' worth of goodwill towards a price, thanks to the news. */
+  craving(type) { const n = this.news; return !n ? 0 : n.types.includes(type) ? NEWS_WANT.star : !n.types.length && n.crowd > 1 ? NEWS_WANT.crowd : 0; }
   /** Chance that a shopper finds `type` too expensive. */
   refusal(type, lv = this.priceLevel(type)) {
-    const star = clamp(this.rep + (this.news?.types.includes(type) ? 1 : 0) + (this.promoOn('discount') ? 1 : 0), 1, 5) - 1, i = Math.min(3, Math.floor(star)), r = REFUSE[lv];
+    const star = clamp(this.rep + this.craving(type) + (this.promoOn('discount') ? 1 : 0), 1, 5) - 1, i = Math.min(3, Math.floor(star)), r = REFUSE[lv];
     return r[i] + (r[i + 1] - r[i]) * (star - i);
   }
   refuses(type) { return this.world.has('stars') && Math.random() < this.refusal(type); }
@@ -1826,7 +1843,7 @@ class Market {
     return MARKET.patience * this.world.rules.patience * (rush ? 0.75 : 1) * (chatty ? 1.3 : 1);
   }
   weight(type) {
-    return PRICES[this.priceLevel(type)].want * (1 + 0.3 * this.count(`shelf:${type}`, 'sign')) * (this.news?.types.includes(type) ? this.news.boost : 1);
+    return PRICES[this.priceLevel(type)].want * (1 + EFFECT.sign * this.count(`shelf:${type}`, 'sign')) * (this.news?.types.includes(type) ? this.news.boost : 1);
   }
   makeOrder() {
     const all = Object.keys(this.shelves), open = all.filter((t) => this.shelves[t].count || this.canMake(t)), types = open.length ? open : all;
@@ -1854,14 +1871,15 @@ class Market {
   lost(c, why) {
     c.mood = 'sad'; c.look.sad = true;
     this.today.lost[why]++;
-    this.rate(MARKET.lose[why]);
+    this.rate(MARKET.lose[why] * (why === 'empty' && c.wants.some((o) => this.priceLevel(o.type) === 0) ? MARKET.forgive : 1));
     if (c.rush) this.bus?.result(this, false);
   }
   checkout(c) {
     const pay = Math.round(c.total * (c.rush ? 1.3 : 1) * (1 + this.register.tips));
     this.stats.served++; this.today.served++;
     this.today.earned += pay;
-    this.rate(c.why ? MARKET.partial : c.waited < 5 ? MARKET.gainQuick : MARKET.gain);
+    const cheap = c.wants.some((o) => o.got && this.priceLevel(o.type) === 0) ? MARKET.bargain : 1;
+    this.rate(c.why ? MARKET.partial : (c.waited < 5 ? MARKET.gainQuick : MARKET.gain) * cheap);
     if (c.rush) this.bus?.result(this, true);
     this.cash.pay(this, pay, c.x, c.y - 24);
   }
@@ -1869,7 +1887,8 @@ class Market {
   rate(v) {
     if (!this.world.has('stars')) return;
     if (v > 0) v *= clamp((5.15 - this.rep) / 2.4, 0.06, 1.4) * (this.promoOn('samples') ? 2 : 1); else v *= clamp((this.rep - 0.7) / 2.3, 0.15, 1.5);
-    this.rep = clamp(this.rep + v, 1, 5);
+    // While the lessons last, nothing can go badly wrong.
+    this.rep = clamp(this.rep + v, this.world.day < 6 && !this.world.tut.skipped ? 2 : 1, 5);
   }
   startPromo(id) {
     const cost = this.promoCost(id), day = this.world.phase === 'morning' ? this.world.day : this.world.day + 1;
@@ -1879,6 +1898,18 @@ class Market {
     return true;
   }
   promoCost(id) { return Math.round(PROMOS[id].cost * this.k / 5) * 5; }
+
+  /** Extra goods worth ordering for a day with news: { type: number }, or null. */
+  stockPlan(day) {
+    const n = this.world.newsFor(day);
+    if (!n || (!n.types.length && n.crowd <= 1)) return null;
+    const types = Object.keys(this.shelves).filter((t) => !n.types.length || n.types.includes(t)), out = {};
+    for (const t of types) out[t] = Math.min(STOCK.each, Math.round(STOCK.items / types.length));
+    return types.length ? out : null;
+  }
+  stockCost(day) { const p = this.stockPlan(day); return p ? Math.round(Object.keys(p).reduce((a, t) => a + p[t] * this.def.prices[t], 0) * this.k * STOCK.cost / 5) * 5 : 0; }
+  /** The crates arrive when the shop opens. */
+  openStock(day) { const p = this.promo.stock >= day && this.stockPlan(day); for (const t in p || {}) this.shelves[t].back = p[t]; }
 
   /** Notes, a few times a second, what every building is waiting for. */
   diagnose(dt) {
@@ -2208,7 +2239,7 @@ M.upgrades = (() => {
 // and at each level the player picks one of two options. Farm inherits from Builds.
 
 const { Market } = M.market;
-const { DAY, LEVEL_COST, SWAP_COST, UPGRADES } = M.rules;
+const { DAY, EFFECT, LEVEL_COST, SWAP_COST, UPGRADES } = M.rules;
 
 class Builds extends Market {
   setupBuilds() { this.ups = {}; }
@@ -2251,9 +2282,9 @@ class Builds extends Market {
     const b = this.building(key), kind = this.kindOf(key), n = (id) => this.count(key, id);
     if (!b) return;
     if (kind === 'field') { b.crops.length = Math.min(b.crops.length, 6 + n('more') * 3); b.resize(n('more')); }
-    else if (kind === 'shelf') { b.cap = 10 + n('space') * 8; b.count = Math.min(b.count, b.cap); b.waits = 1 + n('display') * 0.4; }
+    else if (kind === 'shelf') { b.cap = EFFECT.shelf + n('space') * EFFECT.space; b.count = Math.min(b.count, b.cap); b.waits = 1 + n('display') * 0.4; }
     else if (kind === 'till') { b.speed = 1 / 0.75 ** n('scan'); b.waits = 1 + n('sweets') * 0.4; b.tips = n('tips') * 0.04; }
-    else { b.speed = 1 + n('more') * 0.45; b.thrift = n('thrift') / 3; b.outCap = n('store') ? 20 : 10; if (kind !== 'house') b.grow(n('more')); }
+    else { b.speed = 1 + n('more') * 0.45; b.thrift = n('thrift') * EFFECT.thrift; b.outCap = n('store') ? 20 : 10; if (kind !== 'house') b.grow(n('more')); }
   }
   growth(type) { return 1.3 ** this.count(type, 'fast'); }
 
@@ -2568,7 +2599,15 @@ class Days extends Bank {
     this.events.push({ type: 'morning' });
     return true;
   }
-  startDay() { if (this.phase !== 'morning') return; this.phase = 'day'; this.paused = false; this.mark('started'); }
+  /** Orders extra crates for a day with news, on every farm that sells the wanted goods. */
+  stockCost(day) { return this.farms.reduce((a, f) => a + (f.promo.stock >= day ? 0 : f.stockCost(day)), 0); }
+  stockUp(day) {
+    const cost = this.stockCost(day);
+    if (!cost || this.money < cost) return false;
+    for (const f of this.farms) if (f.promo.stock < day && f.stockPlan(day)) { this.spend(f.stockCost(day), f); f.promo.stock = day; }
+    return true;
+  }
+  startDay() { if (this.phase !== 'morning') return; this.phase = 'day'; for (const f of this.farms) f.openStock(this.day); this.paused = false; this.mark('started'); }
 }
 
 return { Days };
@@ -3186,6 +3225,7 @@ class Farm extends Builds {
     for (const c of this.queue.splice(0)) this.checkout(c);
     this.customers = [];
     this.bus?.reset();
+    for (const t in this.shelves) this.shelves[t].back = 0;       // extra crates do not keep
     this.register.prog = 0;
     for (const w of this.workers) { w.drop(this); w.x = w.homeX(this); w.y = w.homeY(this); w.idleT = 0; w.atTill = false; }
   }
@@ -3249,7 +3289,7 @@ class Farm extends Builds {
     for (const k in this.plots) { const p = this.plots[k]; crops[k] = [Math.round(p.water * 100) / 100, ...p.crops.map((c) => Math.round(c.g * 100) / 100)]; if (p.locked) locked.push(k); }
     for (const m of this.machines) { machines[m.id] = [m.output, ...m.ports.map((p) => p.count)]; if (m.locked) locked.push(m.id); }
     return {
-      unlocked: [...this.unlocked], stats: { ...this.stats }, paid, shelves, crops, machines, locked,
+      unlocked: [...this.unlocked], stats: { ...this.stats }, paid, shelves, back: Object.fromEntries(Object.entries(this.shelves).filter(([, s]) => s.back).map(([k, s]) => [k, s.back])), crops, machines, locked,
       floor: this.cash.value,            // cash on the floor or in the air is kept as well
       ups: JSON.parse(JSON.stringify(this.ups)), rep: this.rep, level: { ...this.level }, promo: { ...this.promo },
       workers: this.workers.map((w) => w.pack()), today: this.today, yesterday: this.yesterday,
@@ -3267,7 +3307,7 @@ class Farm extends Builds {
     }
     this.savedPaid = {};
     for (const d of def.pads) this.savedPaid[d.id] = num(s.paid?.[d.id], this.padCost(d) - 1);
-    for (const k in this.shelves) { this.shelves[k].count = num(s.shelves?.[k], this.shelves[k].cap); if (s.level?.[k] !== undefined) this.level[k] = num(s.level[k], PRICES.length - 1); }
+    for (const k in this.shelves) { this.shelves[k].count = num(s.shelves?.[k], this.shelves[k].cap); this.shelves[k].back = num(s.back?.[k], 60); if (s.level?.[k] !== undefined) this.level[k] = num(s.level[k], PRICES.length - 1); }
     for (const k in this.plots) { const [w, ...g] = arr(s.crops?.[k]); if (Number.isFinite(w)) this.plots[k].water = clamp(w, 0, 1); this.plots[k].crops.forEach((c, i) => { if (Number.isFinite(g[i])) c.g = clamp(g[i], 0, 1); }); }
     for (const m of this.machines) { const [o, ...p] = arr(s.machines?.[m.id]); m.output = num(o, m.outCap); m.ports.forEach((q, i) => { q.count = num(p[i], m.inCap); }); }
     for (const k of arr(s.locked)) { const b = typeof k === 'string' && k !== def.order[0] && (this.plots[k] || this.machines.find((m) => m.id === k)); if (b) b.locked = true; }
@@ -3880,9 +3920,14 @@ function advice(w) {
     }
     if (w.has('staff') && f.workers.length < Math.min(MAX_STAFF, 2 + Object.keys(f.shelves).length) && f.workers.every((x) => x.idleT < 5) && spare > 200 && w.day > 3) add(45, `hire${f.index}`, 'farmer', `Everyone is busy${where}. One more worker helps`, { ...me, fix: { label: 'Hire someone', act: 'hire' } });
   }
+  const now = w.newsFor(w.day);
+  if (now?.types.length && w.phase !== 'evening') {
+    const f = w.farms.find((x) => now.types.some((t) => x.shelves[t] && x.priceLevel(t) < 3 && x.refusal(t, x.priceLevel(t) + 1) < 0.12)), t = f && now.types.find((x) => f.shelves[x] && f.priceLevel(x) < 3 && f.refusal(x, f.priceLevel(x) + 1) < 0.12);
+    if (t) add(47, `raise${w.day}`, 'tag', `People pay more for ${GOODS[t]} today`, { farm: f.index, fix: { label: 'Set the price', act: 'prices' } });
+  }
   for (const n of w.coming) if (n.day === w.day + 1 && n.news.types.length) {
     const f = w.farms.find((x) => n.news.types.some((t) => x.shelves[t])), t = f && n.news.types.find((x) => f.shelves[x]);
-    if (t) add(40, `news${n.day}`, 'news', `Tomorrow people want ${GOODS[t]}. Fill that shelf`, { farm: f.index, spot: { x: f.shelves[t].x, y: f.shelves[t].y + 40, h: 120 } });
+    if (t) add(40, `news${n.day}`, 'news', `Tomorrow people want ${GOODS[t]}`, { farm: f.index, fix: w.stockCost(n.day) && canSpend(w, w.stockCost(n.day)) ? { label: 'Extra crates', act: 'stockUp', id: n.day } : null, spot: { x: f.shelves[t].x, y: f.shelves[t].y + 40, h: 120 } });
   }
   if (w.has('loans') && w.nextFarm !== null && !w.arrears) {
     const o = w.offer('large'), ready = w.farms.every((f) => !f.pads.length || f.pads.every((p) => p.id === 'sprinkler')), can = spare - o.down > 350 + w.due * 0.3;
@@ -3982,7 +4027,12 @@ function createUI(app) {
   const moodText = (m) => (m > 66 ? 'Happy' : m > 33 ? 'Fine' : m > 20 ? 'Unhappy' : 'Very unhappy');
   const farmTabs = () => (W().farms.length < 2 ? '' : `<div class="farmpick">${W().farms.map((f) => `<button type="button" data-act="farm" data-i="${f.index}" class="${f === F() ? 'on' : ''}">${ico(f.def.order[0], 22)}<span>${f.def.name}</span></button>`).join('')}</div>`);
   const tabs = (list, on) => `<div class="tabs">${list.map(([id, name, act]) => `<button type="button" data-act="${act}" data-tab="${id}" class="${id === on ? 'on' : ''}">${name}</button>`).join('')}</div>`;
-  const newsLine = (n, when) => `<div class="line news">${ico('news')}<p><b>${when}</b> ${n.text}</p>${n.types.filter((t) => W().farms.some((f) => f.shelves[t])).slice(0, 3).map((t) => ico(t, 24)).join('')}</div>`;
+  const newsLine = (n, when, day) => `<div class="line news">${ico('news')}<p><b>${when}</b> ${n.text}</p>${n.types.filter((t) => W().farms.some((f) => f.shelves[t])).slice(0, 3).map((t) => ico(t, 24)).join('')}</div>${stockLine(day)}`;
+  const stockLine = (day) => {
+    const w = W(), cost = w.stockCost(day), on = w.farms.some((f) => f.promo.stock >= day && f.stockPlan(day));
+    if (on) return `<div class="line sub">${ico('basket')}<p>Extra crates are ordered.</p><b class="plus">Ready</b></div>`;
+    return cost && w.day >= day - 1 ? `<div class="line sub">${ico('basket')}<p>Order extra crates of it. What is left in the evening spoils.</p>${btn('stockUp', usd(cost), { day, disabled: w.money < cost || undefined }, 'small go')}</div>` : '';
+  };
   const fixButton = (a) => (a.fix ? btn('fix', a.fix.label, { fix: a.fix.act, key: a.fix.key, id: a.fix.id, farm: a.farm }, 'small go') : a.spot ? btn('showSpot', 'Show me', { id: a.id }, 'small') : '');
   const line = (a) => `<div class="line">${ico(a.icon)}<p>${esc(a.text)}</p>${fixButton(a)}</div>`;
 
@@ -4005,7 +4055,7 @@ function createUI(app) {
       const simple = currentStep(w);
       return {
         title: `Good morning, day ${w.day}`, icon: 'coin', topic: w.has('news') ? 'news' : 'goal',
-        html: `${now ? newsLine(now, 'Today:') : ''}${w.coming.map((c) => newsLine(c.news, c.day === w.day + 1 ? 'Tomorrow:' : 'In 2 days:')).join('')}
+        html: `${now ? newsLine(now, 'Today:', w.day) : ''}${w.coming.map((c) => newsLine(c.news, c.day === w.day + 1 ? 'Tomorrow:' : 'In 2 days:', c.day)).join('')}
           ${said.map((n) => `<div class="line glad">${ico(n.icon)}<p>${esc(n.text)}</p></div>`).join('')}
           ${simple ? `<div class="line">${ico('heart')}<p>Today: <b>${esc(simple.goal.toLowerCase())}</b>.</p></div>` : list.length ? `<h3>Good ideas for today</h3>${list.map(line).join('')}` : `<div class="line glad">${ico('smile')}<p>Everything runs well. Have a lovely day!</p></div>`}
           ${w.has('bank') && w.due ? payLine(w) : ''}
@@ -4246,6 +4296,7 @@ function createUI(app) {
     upgrade: (d) => { if (F().upgrade(d.key, +d.level, d.id)) { audio.upgrade(); done(); } },
     buyPad: (d) => { const f = F(), p = f.pads.find((x) => x.id === d.key); if (f.buyPad(d.key)) { app.save(); close(true); app.look({ x: p.x, y: p.y, h: 90, farm: f.index }, 1.6); } },
     price: (d) => { F().level[d.type] = +d.i; W().mark('priced'); done(); },
+    stockUp: (d) => { if (W().stockUp(+(d.day ?? d.id))) { audio.upgrade(); done(); } },
     promo: (d) => { if (F().startPromo(d.id)) { audio.upgrade(); done(); } },
     extra: (d) => { if (W().payExtra(+d.amount, d.farm === undefined ? undefined : +d.farm)) { audio.upgrade(); app.save(); if (!app.nextCard(true)) render(); } },
     buyFarm: (d) => { if (W().openFarm(d.kind)) { audio.fanfare(); app.save(); app.nextCard(); } },

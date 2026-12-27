@@ -1,7 +1,7 @@
 // Prices, reputation, patience, news and what shoppers want. Farm inherits from Market.
 
 import { clamp, rand } from './entities.js';
-import { MARKET, NEWS, NEWS_CHANCE, PRICES, PROMOS, REFUSE, CLOSING, DAY } from './rules.js';
+import { CLOSING, DAY, EFFECT, MARKET, NEWS, NEWS_CHANCE, NEWS_WANT, PRICES, PROMOS, REFUSE, STOCK } from './rules.js';
 
 export const newDay = () => ({ earned: 0, wages: 0, spent: 0, served: 0, dropped: 0, lost: { empty: 0, queue: 0, price: 0 }, want: {}, sold: {}, missed: {}, pricey: {}, made: {}, diag: {} });
 const add = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
@@ -10,7 +10,7 @@ export class Market {
   setupMarket() {
     this.rep = MARKET.startRep;
     this.level = {};                 // price level per product, 1 = Normal
-    this.promo = { discount: 0, samples: 0, posters: 0 };   // last day each one runs
+    this.promo = { discount: 0, samples: 0, posters: 0, stock: 0 };   // last day each one runs
     this.today = newDay();
     this.yesterday = null;
   }
@@ -21,16 +21,18 @@ export class Market {
   priceLevel(type) { return this.level[type] ?? 1; }
   /** Finer crops sell for more, and lift recipes made from them a little. */
   quality(type) {
-    const src = this.source(type), own = 1 + 0.14 * this.count(this.keyOf(type), 'quality');
-    const from = src?.ports ? src.ports.reduce((a, p) => a + this.count(this.keyOf(p.needs), 'quality') * 0.07, 0) : 0;
-    return own + from;
+    const src = this.source(type), own = 1 + EFFECT.quality * this.count(this.keyOf(type), 'quality');
+    const from = src?.ports ? src.ports.reduce((a, p) => a + this.count(this.keyOf(p.needs), 'quality') * EFFECT.recipe, 0) : 0;
+    return own + from + EFFECT.display * this.count(`shelf:${type}`, 'display');
   }
   price(type, lv = this.priceLevel(type)) {
-    return Math.max(1, Math.round(this.def.prices[type] * this.k * PRICES[lv].mult * this.quality(type) * (this.promoOn('discount') ? 0.8 : 1)));
+    return Math.max(1, Math.round(this.def.prices[type] * this.k * PRICES[lv].mult * this.quality(type) * (this.news?.types.includes(type) ? NEWS_WANT.price : 1) * (this.promoOn('discount') ? 0.8 : 1)));
   }
+  /** Extra stars' worth of goodwill towards a price, thanks to the news. */
+  craving(type) { const n = this.news; return !n ? 0 : n.types.includes(type) ? NEWS_WANT.star : !n.types.length && n.crowd > 1 ? NEWS_WANT.crowd : 0; }
   /** Chance that a shopper finds `type` too expensive. */
   refusal(type, lv = this.priceLevel(type)) {
-    const star = clamp(this.rep + (this.news?.types.includes(type) ? 1 : 0) + (this.promoOn('discount') ? 1 : 0), 1, 5) - 1, i = Math.min(3, Math.floor(star)), r = REFUSE[lv];
+    const star = clamp(this.rep + this.craving(type) + (this.promoOn('discount') ? 1 : 0), 1, 5) - 1, i = Math.min(3, Math.floor(star)), r = REFUSE[lv];
     return r[i] + (r[i + 1] - r[i]) * (star - i);
   }
   refuses(type) { return this.world.has('stars') && Math.random() < this.refusal(type); }
@@ -44,7 +46,7 @@ export class Market {
     return MARKET.patience * this.world.rules.patience * (rush ? 0.75 : 1) * (chatty ? 1.3 : 1);
   }
   weight(type) {
-    return PRICES[this.priceLevel(type)].want * (1 + 0.3 * this.count(`shelf:${type}`, 'sign')) * (this.news?.types.includes(type) ? this.news.boost : 1);
+    return PRICES[this.priceLevel(type)].want * (1 + EFFECT.sign * this.count(`shelf:${type}`, 'sign')) * (this.news?.types.includes(type) ? this.news.boost : 1);
   }
   makeOrder() {
     const all = Object.keys(this.shelves), open = all.filter((t) => this.shelves[t].count || this.canMake(t)), types = open.length ? open : all;
@@ -72,14 +74,15 @@ export class Market {
   lost(c, why) {
     c.mood = 'sad'; c.look.sad = true;
     this.today.lost[why]++;
-    this.rate(MARKET.lose[why]);
+    this.rate(MARKET.lose[why] * (why === 'empty' && c.wants.some((o) => this.priceLevel(o.type) === 0) ? MARKET.forgive : 1));
     if (c.rush) this.bus?.result(this, false);
   }
   checkout(c) {
     const pay = Math.round(c.total * (c.rush ? 1.3 : 1) * (1 + this.register.tips));
     this.stats.served++; this.today.served++;
     this.today.earned += pay;
-    this.rate(c.why ? MARKET.partial : c.waited < 5 ? MARKET.gainQuick : MARKET.gain);
+    const cheap = c.wants.some((o) => o.got && this.priceLevel(o.type) === 0) ? MARKET.bargain : 1;
+    this.rate(c.why ? MARKET.partial : (c.waited < 5 ? MARKET.gainQuick : MARKET.gain) * cheap);
     if (c.rush) this.bus?.result(this, true);
     this.cash.pay(this, pay, c.x, c.y - 24);
   }
@@ -87,7 +90,8 @@ export class Market {
   rate(v) {
     if (!this.world.has('stars')) return;
     if (v > 0) v *= clamp((5.15 - this.rep) / 2.4, 0.06, 1.4) * (this.promoOn('samples') ? 2 : 1); else v *= clamp((this.rep - 0.7) / 2.3, 0.15, 1.5);
-    this.rep = clamp(this.rep + v, 1, 5);
+    // While the lessons last, nothing can go badly wrong.
+    this.rep = clamp(this.rep + v, this.world.day < 6 && !this.world.tut.skipped ? 2 : 1, 5);
   }
   startPromo(id) {
     const cost = this.promoCost(id), day = this.world.phase === 'morning' ? this.world.day : this.world.day + 1;
@@ -97,6 +101,18 @@ export class Market {
     return true;
   }
   promoCost(id) { return Math.round(PROMOS[id].cost * this.k / 5) * 5; }
+
+  /** Extra goods worth ordering for a day with news: { type: number }, or null. */
+  stockPlan(day) {
+    const n = this.world.newsFor(day);
+    if (!n || (!n.types.length && n.crowd <= 1)) return null;
+    const types = Object.keys(this.shelves).filter((t) => !n.types.length || n.types.includes(t)), out = {};
+    for (const t of types) out[t] = Math.min(STOCK.each, Math.round(STOCK.items / types.length));
+    return types.length ? out : null;
+  }
+  stockCost(day) { const p = this.stockPlan(day); return p ? Math.round(Object.keys(p).reduce((a, t) => a + p[t] * this.def.prices[t], 0) * this.k * STOCK.cost / 5) * 5 : 0; }
+  /** The crates arrive when the shop opens. */
+  openStock(day) { const p = this.promo.stock >= day && this.stockPlan(day); for (const t in p || {}) this.shelves[t].back = p[t]; }
 
   /** Notes, a few times a second, what every building is waiting for. */
   diagnose(dt) {

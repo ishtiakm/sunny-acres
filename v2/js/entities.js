@@ -2,6 +2,8 @@
 // Entities receive the Farm they belong to as `w`, so this file has no dependency on world.js.
 // Sounds go through w.sfx(), which stays silent for farms the player is not on.
 
+import { EFFECT } from './rules.js';
+
 /* ================================================================= helpers */
 
 export const FONT = 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, sans-serif';
@@ -957,7 +959,7 @@ const SHELF_TINT = {
 
 export class Shelf {
   constructor(type, x, y, instant) {
-    Object.assign(this, { type, x, y, cap: 10, waits: 1, count: 0, incoming: 0, age: instant ? 9 : 0, bump: 0 });
+    Object.assign(this, { type, x, y, cap: EFFECT.shelf, waits: 1, count: 0, incoming: 0, back: 0, backT: 0, age: instant ? 9 : 0, bump: 0 });
     this.solid = { x: x - 58, y: y - 22, w: 116, h: 46 };
   }
   get space() { return this.cap - this.count - this.incoming; }
@@ -971,9 +973,14 @@ export class Shelf {
     this.incoming++;
     w.send(this.type, p.x, p.y, to, () => { this.incoming--; this.count = Math.min(this.cap, this.count + 1); this.bump = 1; w.sfx('pop', n, far ? 0.18 : 1); });
   }
-  update(dt) { this.age += dt; this.bump = Math.max(0, this.bump - dt * 6); }
+  update(dt) {
+    this.age += dt; this.bump = Math.max(0, this.bump - dt * 6);
+    // Extra crates for a news day top the shelf up by themselves.
+    if (this.back && this.space > 0 && (this.backT += dt) > 0.4) { this.backT = 0; this.back--; this.count++; this.bump = 0.6; }
+  }
   draw(ctx, w) {
     const { x, y } = this, s = elastic(this.age / 0.8), b = this.bump * 0.05;
+    if (this.back) { box(ctx, '#a86f3b', x + 60, y - 8, 34, 30, 5); box(ctx, '#d9a05f', x + 63, y - 5, 28, 24, 4); drawIcon(ctx, this.type, x + 77, y - 4, 0.8); label(ctx, `+${this.back}`, x + 77, y + 32, 14, '#fff', '#5a3d28', 4); }
     scaled(ctx, x, y + 24, s * (1 + b), s * (1 - b), () => {
       sprite(ctx, `shelf|${this.type}`, x, y, -68, -92, 136, 130, (c) => { c.translate(-x, -y); this.paint(c); });
       for (let row = 0; row < 2; row++) for (let i = 0; i < this.count; i++) { if (Math.floor(i % 10 / 5) !== row) continue; const p = this.itemPos(i); drawIcon(ctx, this.type, p.x, p.y, 0.92); }

@@ -2,7 +2,7 @@
 // and at each level the player picks one of two options. Farm inherits from Builds.
 
 import { Market } from './market.js';
-import { DAY, LEVEL_COST, SWAP_COST, UPGRADES } from './rules.js';
+import { DAY, EFFECT, LEVEL_COST, SWAP_COST, UPGRADES } from './rules.js';
 
 export class Builds extends Market {
   setupBuilds() { this.ups = {}; }
@@ -45,9 +45,9 @@ export class Builds extends Market {
     const b = this.building(key), kind = this.kindOf(key), n = (id) => this.count(key, id);
     if (!b) return;
     if (kind === 'field') { b.crops.length = Math.min(b.crops.length, 6 + n('more') * 3); b.resize(n('more')); }
-    else if (kind === 'shelf') { b.cap = 10 + n('space') * 8; b.count = Math.min(b.count, b.cap); b.waits = 1 + n('display') * 0.4; }
+    else if (kind === 'shelf') { b.cap = EFFECT.shelf + n('space') * EFFECT.space; b.count = Math.min(b.count, b.cap); b.waits = 1 + n('display') * 0.4; }
     else if (kind === 'till') { b.speed = 1 / 0.75 ** n('scan'); b.waits = 1 + n('sweets') * 0.4; b.tips = n('tips') * 0.04; }
-    else { b.speed = 1 + n('more') * 0.45; b.thrift = n('thrift') / 3; b.outCap = n('store') ? 20 : 10; if (kind !== 'house') b.grow(n('more')); }
+    else { b.speed = 1 + n('more') * 0.45; b.thrift = n('thrift') * EFFECT.thrift; b.outCap = n('store') ? 20 : 10; if (kind !== 'house') b.grow(n('more')); }
   }
   growth(type) { return 1.3 ** this.count(type, 'fast'); }
 

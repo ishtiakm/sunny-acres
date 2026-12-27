@@ -136,5 +136,13 @@ export class Days extends Bank {
     this.events.push({ type: 'morning' });
     return true;
   }
-  startDay() { if (this.phase !== 'morning') return; this.phase = 'day'; this.paused = false; this.mark('started'); }
+  /** Orders extra crates for a day with news, on every farm that sells the wanted goods. */
+  stockCost(day) { return this.farms.reduce((a, f) => a + (f.promo.stock >= day ? 0 : f.stockCost(day)), 0); }
+  stockUp(day) {
+    const cost = this.stockCost(day);
+    if (!cost || this.money < cost) return false;
+    for (const f of this.farms) if (f.promo.stock < day && f.stockPlan(day)) { this.spend(f.stockCost(day), f); f.promo.stock = day; }
+    return true;
+  }
+  startDay() { if (this.phase !== 'morning') return; this.phase = 'day'; for (const f of this.farms) f.openStock(this.day); this.paused = false; this.mark('started'); }
 }

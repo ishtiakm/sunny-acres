@@ -26,7 +26,7 @@ export const HELP = [
   { id: 'stars', icon: 'heart', name: 'Stars and patience', feature: 'stars', show: '#btnStars', text: 'The bar above a shopper is patience. Served quickly, they give your farm stars. If they leave with nothing, you lose some. More stars bring more shoppers.' },
   { id: 'prices', icon: 'tag', name: 'Prices', feature: 'stars', show: '#btnStars', text: 'High prices need about 3 stars, Premium about 4.5. Low prices bring more people who buy more, so fill the shelves first.' },
   { id: 'upgrades', icon: 'board', name: 'Upgrades', feature: 'board', show: '#btnBoard', text: 'The board shows what was missing. Tap a building to see what holds it back. Each level lets you pick one of two improvements, and you can change your mind for a price.' },
-  { id: 'news', icon: 'news', name: 'News', feature: 'news', text: 'News arrives a day or two early and changes what people want. Fill those shelves and raise that price a little for the day.' },
+  { id: 'news', icon: 'news', name: 'News', feature: 'news', text: 'News arrives a day or two early and changes what people want. Order extra crates and raise that price for the day.' },
   { id: 'bank', icon: 'bank', name: 'The mortgage', feature: 'bank', show: '#btnBank', text: 'One payment is due every week. One miss costs a small fee, two in a row lock a building, three in a row cost you the newest farm. Your first farm is always safe.' },
   { id: 'farms', icon: 'deed', name: 'New farms', feature: 'loans', show: '#btnBank', text: 'A new farm needs a down payment and a loan. It costs money at first. A small loan is cheaper in the end, a large loan lets you start sooner.' },
 ];

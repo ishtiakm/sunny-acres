@@ -289,6 +289,7 @@ export class Farm extends Builds {
     for (const c of this.queue.splice(0)) this.checkout(c);
     this.customers = [];
     this.bus?.reset();
+    for (const t in this.shelves) this.shelves[t].back = 0;       // extra crates do not keep
     this.register.prog = 0;
     for (const w of this.workers) { w.drop(this); w.x = w.homeX(this); w.y = w.homeY(this); w.idleT = 0; w.atTill = false; }
   }
@@ -352,7 +353,7 @@ export class Farm extends Builds {
     for (const k in this.plots) { const p = this.plots[k]; crops[k] = [Math.round(p.water * 100) / 100, ...p.crops.map((c) => Math.round(c.g * 100) / 100)]; if (p.locked) locked.push(k); }
     for (const m of this.machines) { machines[m.id] = [m.output, ...m.ports.map((p) => p.count)]; if (m.locked) locked.push(m.id); }
     return {
-      unlocked: [...this.unlocked], stats: { ...this.stats }, paid, shelves, crops, machines, locked,
+      unlocked: [...this.unlocked], stats: { ...this.stats }, paid, shelves, back: Object.fromEntries(Object.entries(this.shelves).filter(([, s]) => s.back).map(([k, s]) => [k, s.back])), crops, machines, locked,
       floor: this.cash.value,            // cash on the floor or in the air is kept as well
       ups: JSON.parse(JSON.stringify(this.ups)), rep: this.rep, level: { ...this.level }, promo: { ...this.promo },
       workers: this.workers.map((w) => w.pack()), today: this.today, yesterday: this.yesterday,
@@ -370,7 +371,7 @@ export class Farm extends Builds {
     }
     this.savedPaid = {};
     for (const d of def.pads) this.savedPaid[d.id] = num(s.paid?.[d.id], this.padCost(d) - 1);
-    for (const k in this.shelves) { this.shelves[k].count = num(s.shelves?.[k], this.shelves[k].cap); if (s.level?.[k] !== undefined) this.level[k] = num(s.level[k], PRICES.length - 1); }
+    for (const k in this.shelves) { this.shelves[k].count = num(s.shelves?.[k], this.shelves[k].cap); this.shelves[k].back = num(s.back?.[k], 60); if (s.level?.[k] !== undefined) this.level[k] = num(s.level[k], PRICES.length - 1); }
     for (const k in this.plots) { const [w, ...g] = arr(s.crops?.[k]); if (Number.isFinite(w)) this.plots[k].water = clamp(w, 0, 1); this.plots[k].crops.forEach((c, i) => { if (Number.isFinite(g[i])) c.g = clamp(g[i], 0, 1); }); }
     for (const m of this.machines) { const [o, ...p] = arr(s.machines?.[m.id]); m.output = num(o, m.outCap); m.ports.forEach((q, i) => { q.count = num(p[i], m.inCap); }); }
     for (const k of arr(s.locked)) { const b = typeof k === 'string' && k !== def.order[0] && (this.plots[k] || this.machines.find((m) => m.id === k)); if (b) b.locked = true; }

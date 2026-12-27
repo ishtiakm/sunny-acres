@@ -164,7 +164,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .big { font-size: 18px; } .plus { color: var(--green-dark); } .minus { color: #c03d2d; }
 .line { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; padding: 9px 12px; border-radius: 16px; background: #f8edd5; }
 .line p { flex: 1; min-width: 0; margin: 0; line-height: 1.35; }
-.line.glad { background: #def4e0; } .line.bad { background: #ffe1d6; } .line.tip { background: #e2f1fa; } .line.news { background: #e2f1fa; }
+.line.sub { margin-left: 26px; } .line.glad { background: #def4e0; } .line.bad { background: #ffe1d6; } .line.tip { background: #e2f1fa; } .line.news { background: #e2f1fa; }
 .mini { padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
 .choices { display: grid; gap: 11px; margin: 4px 0 16px; }
 .btn.choice { display: grid; justify-items: start; justify-content: start; gap: 5px; height: auto; padding: 13px 18px; border-radius: 20px; text-align: left; font-size: 18px; border: 0; background: #f8edd5; }

@@ -99,9 +99,14 @@ export function advice(w) {
     }
     if (w.has('staff') && f.workers.length < Math.min(MAX_STAFF, 2 + Object.keys(f.shelves).length) && f.workers.every((x) => x.idleT < 5) && spare > 200 && w.day > 3) add(45, `hire${f.index}`, 'farmer', `Everyone is busy${where}. One more worker helps`, { ...me, fix: { label: 'Hire someone', act: 'hire' } });
   }
+  const now = w.newsFor(w.day);
+  if (now?.types.length && w.phase !== 'evening') {
+    const f = w.farms.find((x) => now.types.some((t) => x.shelves[t] && x.priceLevel(t) < 3 && x.refusal(t, x.priceLevel(t) + 1) < 0.12)), t = f && now.types.find((x) => f.shelves[x] && f.priceLevel(x) < 3 && f.refusal(x, f.priceLevel(x) + 1) < 0.12);
+    if (t) add(47, `raise${w.day}`, 'tag', `People pay more for ${GOODS[t]} today`, { farm: f.index, fix: { label: 'Set the price', act: 'prices' } });
+  }
   for (const n of w.coming) if (n.day === w.day + 1 && n.news.types.length) {
     const f = w.farms.find((x) => n.news.types.some((t) => x.shelves[t])), t = f && n.news.types.find((x) => f.shelves[x]);
-    if (t) add(40, `news${n.day}`, 'news', `Tomorrow people want ${GOODS[t]}. Fill that shelf`, { farm: f.index, spot: { x: f.shelves[t].x, y: f.shelves[t].y + 40, h: 120 } });
+    if (t) add(40, `news${n.day}`, 'news', `Tomorrow people want ${GOODS[t]}`, { farm: f.index, fix: w.stockCost(n.day) && canSpend(w, w.stockCost(n.day)) ? { label: 'Extra crates', act: 'stockUp', id: n.day } : null, spot: { x: f.shelves[t].x, y: f.shelves[t].y + 40, h: 120 } });
   }
   if (w.has('loans') && w.nextFarm !== null && !w.arrears) {
     const o = w.offer('large'), ready = w.farms.every((f) => !f.pads.length || f.pads.every((p) => p.id === 'sprinkler')), can = spare - o.down > 350 + w.due * 0.3;
