@@ -26,7 +26,7 @@ export class Builds extends Market {
     const u = UPGRADES[this.kindOf(key)], opt = u.levels[level].find((x) => x.id === id), have = this.ups[key]?.[level];
     const full = u.cost * LEVEL_COST[level] * opt.cost * this.k, cost = Math.round(full * (have ? SWAP_COST : 1) / 5) * 5;
     // Grandma Rose makes sure the very first upgrade is affordable.
-    return this.world.gift === 'upgrade' ? Math.min(cost, this.world.money) : cost;
+    return this.world.gift === 'upgrade' ? Math.min(cost, Math.floor(this.world.money * 0.5)) : cost;
   }
   /** Buys an option for the next level, or swaps an earlier choice. */
   upgrade(key, level, id) {

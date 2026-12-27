@@ -11,7 +11,7 @@ const wheat = (f) => ({ x: f.plots[f.def.order[0]].x, y: f.plots[f.def.order[0]]
 const shelf = (f) => { const s = f.shelves[f.def.order[0]]; return { x: s.x, y: s.y + 52, h: 120 }; };
 const sell = (f) => ({ x: f.register.x, y: f.register.y - 52, h: 60 });
 const cash = (f) => ({ x: f.cash.x, y: f.cash.y + 20, h: 70 });
-const hiring = ui('#sheet [data-best]', '#sheet [data-tab="hire"]', '#btnStaff');
+const hiring = ui('#sheet [data-best] .btn', '#sheet [data-tab="hire"]', '#btnStaff');
 
 /** The next useful thing to do by hand: used while earning the first money. */
 function byHand(w, f) {

@@ -6,7 +6,7 @@ import { clamp, dist, lerp, setPixelScale } from './entities.js';
 import { DAY, VERSION } from './rules.js';
 import { PEOPLE } from './texts.js';
 import { advice } from './advice.js';
-import { currentStep, currentTip } from './tutorial.js';
+import { advanceTutorial, currentStep, currentTip } from './tutorial.js';
 import { createUI, faceCanvas, iconCanvas, usd } from './ui.js';
 
 /* Version 1 lives at the same web address, so every key here has its own name. */
@@ -35,6 +35,7 @@ const ctx = canvas.getContext('2d', { alpha: false });
 const cam = { x: world.player.x, y: world.player.y, scale: 1 };
 const view = { x: 0, y: 0, w: 1, h: 1 };
 let vw = 0, vh = 0, dpr = 1;
+const overview = { x: 0, y: 0, scale: 1 };       // the view while choosing a job
 /** Extra view above the farm, in world units, so a phone's HUD never hides the machines there. */
 let headroom = 0;
 
@@ -48,7 +49,12 @@ function resize(force) {
     canvas.height = Math.round(vh * dpr);
   }
   // Show roughly 1180 x 730 world units, or one whole farm while choosing a job.
-  cam.scale = assigning ? Math.min(vw / 1720, (vh - 150) / 960) : Math.max(Math.min(vw / 1180, vh / 730), vw / 1900, vh / FARM_H, 0.55);
+  if (assigning) {
+    const js = assigning.farm.jobs(), xs = js.map((j) => j.x), ys = js.map((j) => j.y), [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    overview.x = (l + r) / 2; overview.y = (t + b) / 2;
+    overview.scale = Math.min((vw - 84) / Math.max(300, r - l), (vh - (vh > 500 ? 330 : 190)) / Math.max(200, b - t), 1);
+  }
+  cam.scale = assigning ? overview.scale : Math.max(Math.min(vw / 1180, vh / 730), vw / 1900, vh / FARM_H, 0.55);
   headroom = (vw <= 620 ? 175 : vh <= 500 ? 55 : 0) / cam.scale;
   setPixelScale(cam.scale * dpr);
 }
@@ -328,8 +334,8 @@ function updateGoal(dt) {
     goalT = 0.5;
     const old = goal;
     tips = step ? [] : advice(world);
-    goal = step ? { id: step.id, icon: step.who === 'penny' ? 'bank' : 'heart', text: step.goal, step, rank: 99 } : tips.find((a) => a.farm === world.farm.index || a.rank > 80) || tips[0];
-    if (old?.id !== goal.id) stuckT = 0;
+    goal = step ? { id: step.id, icon: step.who === 'penny' ? 'bank' : 'heart', text: step.goal, step, rank: 99, ...(step.id === 'bakery' && world.farm.pads[0] ? { n: world.money, of: world.farm.pads[0].remaining } : {}) } : tips.find((a) => a.farm === world.farm.index || a.rank > 80) || tips[0];
+    if (old?.id !== goal.id) { stuckT = 0; if (step && focus?.soft) focus = null; }
   }
   if (world.running && !ui.isOpen && !assigning) stuckT += dt;
   if (stuckT > 30) {
@@ -451,7 +457,7 @@ function render(dt) {
   if (focus && performance.now() > focus.until) focus = null;
   const target = pointAt(), on = focus && !focus.ui && !focus.soft;
   let x, y;
-  if (assigning) { x = assigning.farm.ox + 930 - w / 2; y = 610 - h / 2 - 20 / cam.scale; }
+  if (assigning) { x = overview.x - w / 2; y = overview.y - h / 2; }
   else {
     if (world.running) free = false;
     if (on) { cam.x = lerp(cam.x, focus.x, k * 0.8); cam.y = lerp(cam.y, focus.y, k * 0.8); }
@@ -484,7 +490,7 @@ function pointAt() {
   if (!t.ui && step && !focus && world.phase === 'morning') t = { ui: ['#sheet [data-act="startDay"]', '#btnStart'] };
   if (!t.ui) return t;
   // Lessons that happen in cards: from a morning card the way leads through its own button.
-  const list = ui.isOpen && !focus ? [...t.ui, ...(['morning', 'worker', 'staff', 'stars', 'board'].includes(ui.top) ? ['#sheet [data-act="close"]'] : [])] : t.ui;
+  const list = ui.isOpen && !focus ? [...t.ui, ...(['morning', 'worker', 'staff', 'stars', 'board'].includes(ui.top) ? ['#sheet .row [data-act="close"]', '#sheet header [data-act="close"]'] : [])] : t.ui;
   for (const sel of list) for (const el of document.querySelectorAll(sel)) {
     if (el.disabled || !el.offsetParent && getComputedStyle(el).position !== 'fixed') continue;
     if ((ui.isOpen && !el.closest('#sheet')) || (assigning && !el.closest('#spots'))) continue;
@@ -548,6 +554,7 @@ function frame(now) {
     const sim = dt * (world.running ? world.speed : 1), n = Math.max(1, Math.ceil(sim / STEP - 0.01));
     for (let i = 0; i < n; i++) world.update(sim / n);
   }
+  if (!fresh) advanceTutorial(world);     // lessons also happen in cards, while time stands still
   render(dt);
   updateHud(dt);
   saveT += dt;

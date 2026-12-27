@@ -202,9 +202,11 @@ const NAMES = ['Ana', 'Ben', 'Cleo', 'Dev', 'Elif', 'Finn', 'Gia', 'Hugo', 'Ines
 const STAFF = {
   hireFee: 60,
   /** What a worker with these stars is worth per day: base + best * a + others * b. */
-  wage: { base: 22, best: 15, other: 6 },
+  wage: { base: 6, best: 31, other: 8 },
   managerPay: 1.4,
-  focus: 1.18,           // a worker with a fixed job knows the way
+  pace: [0.35, 0.17],     // speed at no stars, and what each star adds
+  load: [1, 1.5],        // items per trip, in the same way
+  focus: 1.25,           // a worker with a fixed job knows the way
   away: 0.84,            // speed on a farm with neither you nor a manager
   growth: 0.24,          // stars per fully busy day at two stars
   raiseAt: 1.13,         // asks once worth this much more than the wage
@@ -266,14 +268,14 @@ const PRICES = [
 const REFUSE = [
   [0, 0, 0, 0, 0],
   [0.05, 0.02, 0, 0, 0],
-  [0.5, 0.32, 0.13, 0.05, 0.02],
+  [0.55, 0.4, 0.15, 0.05, 0.02],
   [0.85, 0.72, 0.52, 0.32, 0.12],
 ];
 const MARKET = {
-  shoppers: 52,          // on a day at 3 stars
+  shoppers: 90,          // on a day at 3 stars
   patience: 25,          // seconds
   startRep: 2.6,
-  gain: 0.017, gainQuick: 0.026, partial: -0.016,
+  gain: 0.009, gainQuick: 0.015, partial: -0.016,
   lose: { empty: -0.05, queue: -0.06, price: -0.017 },
 };
 const PROMOS = {
@@ -303,11 +305,11 @@ const NEWS_CHANCE = 0.55;
 
 const BANK = {
   /** What is owed on the first farm, and over how many weeks. */
-  start: { owed: 7200, weeks: 8 },
+  start: { owed: 24000, weeks: 12 },
   /** Price of the second, third and fourth farm. */
-  farms: [0, 5200, 8200, 12000],
-  small: { name: 'Small loan', down: 0.5, fee: 0.08, weeks: 7 },
-  large: { name: 'Large loan', down: 0.2, fee: 0.2, weeks: 9 },
+  farms: [0, 56000, 88000, 126000],
+  small: { name: 'Small loan', down: 0.5, fee: 0.08, weeks: 6 },
+  large: { name: 'Large loan', down: 0.2, fee: 0.2, weeks: 8 },
   lateFee: 0.06,
   buyBack: 0.65,
   early: 1.06,           // each dollar paid early clears this much
@@ -1700,7 +1702,7 @@ const FARMS = [
     id: 'home', name: 'Rosewood Farm', theme: 'spring',
     prices: { wheat: 6, bread: 15, tomato: 11, milk: 17, apple: 16 },
     order: ['wheat', 'bread', 'tomato', 'milk', 'apple'],
-    plots: { wheat: { slot: 'A', grow: 14 }, tomato: { slot: 'B', grow: 34 }, apple: { slot: 'C', grow: 38 } },
+    plots: { wheat: { slot: 'A', grow: 10 }, tomato: { slot: 'B', grow: 24 }, apple: { slot: 'C', grow: 27 } },
     machines: {
       bakery: { name: 'Bakery', kind: 'house', slot: 'M1', needs: ['wheat'], makes: 'bread', rate: 6.6, look: ['#ffe6bb', '#b5533d', '#ea6a55'] },
       cow: { name: 'Cow pen', kind: 'cow', slot: 'PEN', needs: ['wheat'], makes: 'milk', rate: 7 },
@@ -1716,7 +1718,7 @@ const FARMS = [
     id: 'ranch', name: 'Sunrise Ranch', theme: 'summer', challenge: 'trucks',
     prices: { corn: 7, egg: 13, popcorn: 15, carrot: 12, cake: 22 },
     order: ['corn', 'popcorn', 'egg', 'carrot', 'cake'],
-    plots: { corn: { slot: 'A', grow: 14 }, carrot: { slot: 'B', grow: 32 } },
+    plots: { corn: { slot: 'A', grow: 10 }, carrot: { slot: 'B', grow: 23 } },
     machines: {
       coop: { name: 'Hen house', kind: 'coop', slot: 'PEN', needs: ['corn'], makes: 'egg', rate: 5 },
       popper: { name: 'Popcorn kitchen', kind: 'house', slot: 'M1', needs: ['corn'], makes: 'popcorn', rate: 6.6, look: ['#fff1d6', '#c9452f', '#e8503f'] },
@@ -1734,7 +1736,7 @@ const FARMS = [
     id: 'berry', name: 'Berry Hills', theme: 'lush', challenge: 'drought',
     prices: { strawberry: 9, jam: 17, orange: 12, juice: 19, grape: 13 },
     order: ['strawberry', 'jam', 'orange', 'juice', 'grape'],
-    plots: { strawberry: { slot: 'A', grow: 18 }, orange: { slot: 'C', grow: 20 }, grape: { slot: 'B', grow: 34 } },
+    plots: { strawberry: { slot: 'A', grow: 13 }, orange: { slot: 'C', grow: 14 }, grape: { slot: 'B', grow: 24 } },
     machines: {
       jammery: { name: 'Jam kitchen', kind: 'house', slot: 'M1', needs: ['strawberry'], makes: 'jam', rate: 6.8, look: ['#fde7e4', '#8e3b52', '#d9486a'] },
       juicery: { name: 'Juice bar', kind: 'house', slot: 'M2', needs: ['orange'], makes: 'juice', rate: 7, look: ['#fff0d2', '#c96f1e', '#f59a35'] },
@@ -1752,7 +1754,7 @@ const FARMS = [
     id: 'valley', name: 'Golden Valley', theme: 'autumn', challenge: 'buses',
     prices: { pumpkin: 9, honey: 13, pie: 22, coffee: 11, latte: 17 },
     order: ['pumpkin', 'honey', 'pie', 'coffee', 'latte'],
-    plots: { pumpkin: { slot: 'A', grow: 18 }, coffee: { slot: 'B', grow: 20 } },
+    plots: { pumpkin: { slot: 'A', grow: 13 }, coffee: { slot: 'B', grow: 14 } },
     machines: {
       hives: { name: 'Beehives', kind: 'hives', slot: 'PEN', needs: [], makes: 'honey', rate: 4 },
       pies: { name: 'Pie bakery', kind: 'house', slot: 'M1', needs: ['pumpkin', 'honey'], makes: 'pie', rate: 7.4, look: ['#ffe9c4', '#8a4a26', '#e0842e'] },
@@ -1976,7 +1978,7 @@ class Worker extends Actor {
   get moodIcon() { return this.mood > 66 ? 'smile' : this.mood > 33 ? 'meh' : 'frown'; }
 
   pace(w, kind) {
-    let k = (0.6 + 0.135 * this.skill[kind]) * this.moodFactor * w.order;
+    let k = (STAFF.pace[0] + STAFF.pace[1] * this.skill[kind]) * this.moodFactor * w.order;
     if (this.trait === 'owl') k *= w.world.t < 50 ? 0.75 : 1.14;
     if (this.trait === 'animals') { const m = this.task?.m; k *= m && m.kind !== 'house' ? 1.28 : 0.96; }
     return k;
@@ -2018,12 +2020,13 @@ class Worker extends Actor {
       const n = type === 'water' ? 9 : w.supply(type);
       if (!n) return;
       for (const h of w.workers) if (h !== this && h.task) { if (h.task.to === to) score -= 0.9; else if (h.task.type === type) score -= 0.45; }
+      if (!job) score += (this.skill[kind] - 2.5) * 0.35;      // people drift to what they are good at
       score += Math.min(n, cap) * 0.09 - dist(this.x, this.y, to.x ?? to.inX, to.y ?? to.inY) * 0.0002;
       if (score > top) { top = score; best = { type, to, kind, m, focused: !!job }; }
     });
     return best;
   }
-  capacity(kind) { return 3 + Math.round(this.skill[kind]) + (this.trait === 'strong' ? 3 : 0); }
+  capacity(kind) { return Math.round(STAFF.load[0] + STAFF.load[1] * this.skill[kind]) + (this.trait === 'strong' ? 3 : 0); }
 
   /* ---------------------------------------------------------------- moving */
 
@@ -2041,7 +2044,7 @@ class Worker extends Actor {
     this.happyT = Math.max(0, this.happyT - dt);
     const kind = this.task?.kind || JOB_SKILL[this.job?.k] || 'field', focus = this.task?.focused ? STAFF.focus : 1;
     this.rate = this.pace(w, kind) * focus;
-    this.walkSpeed = 158 * (0.45 + 0.55 * this.rate) * (this.trait === 'strong' ? 0.9 : 1);
+    this.walkSpeed = 158 * (0.28 + 0.72 * this.rate) * (this.trait === 'strong' ? 0.9 : 1);
     this.cap = this.capacity(kind);
     const wasTill = this.atTill;
     this.atTill = false;
@@ -2229,7 +2232,7 @@ class Builds extends Market {
     const u = UPGRADES[this.kindOf(key)], opt = u.levels[level].find((x) => x.id === id), have = this.ups[key]?.[level];
     const full = u.cost * LEVEL_COST[level] * opt.cost * this.k, cost = Math.round(full * (have ? SWAP_COST : 1) / 5) * 5;
     // Grandma Rose makes sure the very first upgrade is affordable.
-    return this.world.gift === 'upgrade' ? Math.min(cost, this.world.money) : cost;
+    return this.world.gift === 'upgrade' ? Math.min(cost, Math.floor(this.world.money * 0.5)) : cost;
   }
   /** Buys an option for the next level, or swaps an earlier choice. */
   upgrade(key, level, id) {
@@ -2270,7 +2273,7 @@ M.bank = (() => {
 // Loans, weekly payments and what happens when one is missed. World inherits from Bank.
 // A loan is simply what is still owed and over how many weeks: the weekly payment follows.
 
-const { BANK, FIRST_DUE, VALLEY_PAY, WEEK } = M.rules;
+const { BANK, DAY, FIRST_DUE, VALLEY_PAY, WEEK } = M.rules;
 
 class Bank {
   setupBank() {
@@ -2296,10 +2299,12 @@ class Bank {
   get debt() { return this.arrears + this.loans.reduce((a, l) => a + l.owed, 0); }
   /** Profit per day lately, before building anything. */
   get dailyProfit() { const h = this.history.slice(-3); return h.length ? h.reduce((a, d) => a + d.earned - d.wages, 0) / h.length : 0; }
+  /** Tonight's wages for the part of the day that is already worked, so nobody counts that money twice. */
+  get wagesOwed() { return this.phase === 'day' ? Math.round(this.farms.reduce((a, f) => a + f.workers.reduce((b, w) => b + w.wage, 0), 0) * Math.min(1, this.t / DAY)) : 0; }
   /** 'ok', 'tight' or 'short', assuming the next days go like the last ones. */
   get track() {
-    const left = Math.max(0, this.daysLeft + (this.phase === 'evening' ? 0 : 1 - this.t / 150)), v = this.money + left * this.dailyProfit * 0.95;
-    return this.money >= this.due || v >= this.due * 1.15 ? 'ok' : v >= this.due * 0.9 ? 'tight' : 'short';
+    const left = Math.max(0, this.daysLeft + (this.phase === 'evening' ? 0 : 1 - this.t / DAY)), have = this.money - this.wagesOwed, v = have + left * this.dailyProfit * 0.95;
+    return have >= this.due || v >= this.due * 1.15 ? 'ok' : v >= this.due * 0.9 ? 'tight' : 'short';
   }
 
   /* --------------------------------------------------------------- payments */
@@ -2584,7 +2589,7 @@ const wheat = (f) => ({ x: f.plots[f.def.order[0]].x, y: f.plots[f.def.order[0]]
 const shelf = (f) => { const s = f.shelves[f.def.order[0]]; return { x: s.x, y: s.y + 52, h: 120 }; };
 const sell = (f) => ({ x: f.register.x, y: f.register.y - 52, h: 60 });
 const cash = (f) => ({ x: f.cash.x, y: f.cash.y + 20, h: 70 });
-const hiring = ui('#sheet [data-best]', '#sheet [data-tab="hire"]', '#btnStaff');
+const hiring = ui('#sheet [data-best] .btn', '#sheet [data-tab="hire"]', '#btnStaff');
 
 /** The next useful thing to do by hand: used while earning the first money. */
 function byHand(w, f) {
@@ -2982,7 +2987,6 @@ class Farm extends Builds {
     this.ox = index * FARM_W;
     this.unlocked = new Set();
     this.stats = { served: 0, trucks: 0, watered: 0, buses: 0 };
-    this.visited = index === 0;
     this.setupMarket();
     this.setupBuilds();
 
@@ -3153,7 +3157,8 @@ class Farm extends Builds {
     for (const m of this.machines) m.update(dt, this);
     for (const k in this.shelves) this.shelves[k].update(dt, this);
     for (const h of this.workers) h.update(dt, this);
-    if (this.visited) { this.truck?.update(dt, this); this.bus?.update(dt, this); }
+    this.truck?.update(dt, this);
+    this.bus?.update(dt, this);
     this.well?.update(dt, this);
     this.updateCustomers(dt);
     this.register.update(dt, this);
@@ -3171,7 +3176,7 @@ class Farm extends Builds {
     this.spawnT -= dt;
     if (this.spawnT <= 0) {
       this.spawnT = rand(0.75, 1.25) / this.arrival();
-      if (this.world.t < CLOSING && this.customers.length < 34 && this.visited) this.customers.push(new Customer(this, this.doorIn + rand(-24, 24), this.world.day === 1 && this.stats.served < 2 ? 1140 : 1372));
+      if (this.world.t < CLOSING && this.customers.length < 34) this.customers.push(new Customer(this, this.doorIn + rand(-24, 24), this.world.day === 1 && this.stats.served < 2 ? 1140 : 1372));
     }
     for (const c of [...this.customers]) c.update(dt, this);
     this.customers = this.customers.filter((c) => !c.gone);
@@ -3244,7 +3249,7 @@ class Farm extends Builds {
     for (const k in this.plots) { const p = this.plots[k]; crops[k] = [Math.round(p.water * 100) / 100, ...p.crops.map((c) => Math.round(c.g * 100) / 100)]; if (p.locked) locked.push(k); }
     for (const m of this.machines) { machines[m.id] = [m.output, ...m.ports.map((p) => p.count)]; if (m.locked) locked.push(m.id); }
     return {
-      unlocked: [...this.unlocked], stats: { ...this.stats }, paid, shelves, crops, machines, locked, visited: this.visited,
+      unlocked: [...this.unlocked], stats: { ...this.stats }, paid, shelves, crops, machines, locked,
       floor: this.cash.value,            // cash on the floor or in the air is kept as well
       ups: JSON.parse(JSON.stringify(this.ups)), rep: this.rep, level: { ...this.level }, promo: { ...this.promo },
       workers: this.workers.map((w) => w.pack()), today: this.today, yesterday: this.yesterday,
@@ -3277,7 +3282,6 @@ class Farm extends Builds {
     this.yesterday = readDay(s.yesterday);
     const floor = num(s.floor);
     if (floor) this.cash.restore(floor, this.k);
-    this.visited = this.visited || !!s.visited;
   }
 
   /* ---------------------------------------------------------------- drawing */
@@ -3536,7 +3540,6 @@ class World extends Days {
     if (!f) return;
     Object.assign(this.player, { x: f.ox + 800, y: 560, vx: 0, vy: 0 });
     this.player.release();
-    f.visited = true;
   }
   spend(cost, farm = this.farm) { this.money -= cost; farm.today.spent += cost; }
   buyPersonal(id) {
@@ -3557,7 +3560,6 @@ class World extends Days {
       const p = this.player, farm = this.farm;
       p.update(dt, farm);
       this.collide(p, dt, farm);
-      this.farm.visited = true;
       for (const f of [...this.farms]) f.update(dt);
     }
     for (const list of [this.fly, this.floats, this.particles]) {
@@ -3683,6 +3685,7 @@ class World extends Days {
       if (!c) {
         c = document.createElement('canvas'); c.width = c.height = 768;
         const g = c.getContext('2d', { alpha: false }), x = i * size, y = j * size;
+        g.fillStyle = '#8fd16a'; g.fillRect(0, 0, 768, 768);
         for (const f of this.farms) {
           if (f.ox >= x + size || f.ox + FARM_W <= x) continue;
           g.save();
@@ -3790,9 +3793,13 @@ const wait = (t) => `${cap(GOODS[t])} ${plural(t) ? 'are' : 'is'}`;
 const best = (list, fn) => list.reduce((a, b) => (a === null || fn(b) > fn(a) ? b : a), null);
 
 /** The money that should stay in the wallet for the next payment. */
+/** Is this a sensible moment to spend `cost` on making more? Small fixes pay for themselves within days. */
+function canSpend(w, cost) { return cost <= w.money && (cost <= w.money - reserve(w) || (w.has('bank') && w.daysLeft >= 2 && cost <= w.money * 0.45)); }
 function reserve(w) {
-  if (!w.has('bank') || !w.due) return 0;
-  return Math.max(0, w.due - Math.max(0, w.daysLeft) * Math.max(0, w.dailyProfit) * 0.85);
+  if (!w.has('bank') || !w.due) return w.wagesOwed;
+  // With days to go, investing earns more than saving, so count on a modest day's profit at least.
+  const left = Math.max(0, w.daysLeft), day = Math.max(w.dailyProfit * 0.7, left > 2 ? 420 * w.farms.length : 0);
+  return Math.max(0, w.due - left * day) + w.wagesOwed;
 }
 
 /** The option of a building that helps most when more of it is needed. */
@@ -3841,10 +3848,10 @@ function advice(w) {
         else if (x.mood < 33 && !x.dayOff) add(66, `sad${x.id}`, 'frown', `${x.name} is unhappy. Try a day off or a better job`, { ...me, fix: { label: 'Help', act: 'worker', id: x.id } });
       }
       const hands = f.workers.filter((x) => !x.manager);
-      if (hands.length > 1 && !hands.some((x) => x.job?.k === 'till')) add(82, `till${f.index}`, 'cash', `Nobody runs the register${where}`, { ...me, fix: { label: 'Add worker', act: 'addWorker', key: 'till' }, spot: { x: f.register.x, y: f.register.y - 40, h: 70 } });
+      if (hands.length > 1 && w.day > 3 && !hands.some((x) => x.job?.k === 'till')) add(82, `till${f.index}`, 'cash', `Nobody runs the register${where}`, { ...me, fix: { label: 'Add worker', act: 'addWorker', key: 'till' }, spot: { x: f.register.x, y: f.register.y - 40, h: 70 } });
       if (!hands.length && f.index) add(86, `empty${f.index}`, 'farmer', `${f.def.name} has no workers`, { ...me, fix: { label: 'Hire someone', act: 'hire' } });
       for (const x of hands) if (w.phase === 'day' && x.idleT > 14 && !x.dayOff && x.job?.k !== 'till' && w.t > 25) add(62, `idle${x.id}`, 'zzz', `${x.name} has nothing to do`, { ...me, fix: { label: 'Change job', act: 'worker', id: x.id } });
-      if (hands.length && !hands.some((x) => !x.job || x.job2)) for (const m of f.machines) {
+      if (hands.length > 2 && !hands.some((x) => !x.job || x.job2)) for (const m of f.machines) {
         if (m.locked || hands.some((x) => x.job?.k === 'machine' && x.job.id === m.id)) continue;
         if (hands.some((x) => x.job?.k === 'field' && m.ports.some((p) => p.needs === x.job.id)) && hands.some((x) => x.job?.k === 'stock')) continue;
         add(78, `none${m.id}`, m.makes, `The ${m.name.toLowerCase()} has no worker`, { ...me, fix: { label: 'Add worker', act: 'addWorker', key: m.id }, spot: { x: m.x, y: m.y, h: 130 } });
@@ -3858,7 +3865,7 @@ function advice(w) {
     }
     if (w.has('board') && day) {
       const m = mostMissed(f, day), s = m && shortage(f, m.type);
-      if (s?.fix && (!s.fix.cost || s.fix.cost <= spare)) add(58 + Math.min(9, m.n / 4), `short${f.index}`, m.type, `${m.n} ${GOODS[m.type]} missing yesterday: ${s.why}`, { ...me, fix: s.fix, spot: s.spot });
+      if (s?.fix && (!s.fix.cost || canSpend(w, s.fix.cost))) add(58 + Math.min(9, m.n / 4), `short${f.index}`, m.type, `${m.n} ${GOODS[m.type]} missing yesterday: ${s.why}`, { ...me, fix: s.fix, spot: s.spot });
       if (day.lost.queue > 3) {
         const up = moreOption(f, 'till');
         if (up && up.cost <= spare) add(60, `queue${f.index}`, 'clock', `${day.lost.queue} shoppers left a long line`, { ...me, fix: { label: 'Upgrade', act: 'building', key: 'till' }, spot: { x: f.register.x, y: f.register.y, h: 80 } });
@@ -3878,7 +3885,7 @@ function advice(w) {
     if (t) add(40, `news${n.day}`, 'news', `Tomorrow people want ${GOODS[t]}. Fill that shelf`, { farm: f.index, spot: { x: f.shelves[t].x, y: f.shelves[t].y + 40, h: 120 } });
   }
   if (w.has('loans') && w.nextFarm !== null && !w.arrears) {
-    const o = w.offer('large'), ready = w.farms.every((f) => !f.pads.length || f.pads.every((p) => p.id === 'sprinkler')), can = w.money - o.down > 350;
+    const o = w.offer('large'), ready = w.farms.every((f) => !f.pads.length || f.pads.every((p) => p.id === 'sprinkler')), can = spare - o.down > 350 + w.due * 0.3;
     if (ready && can && w.track === 'ok') add(64, 'farm', 'deed', 'You can afford a new farm', { fix: { label: 'See loans', act: 'loans' } });
     else add(10, 'farm', 'deed', 'Save money for a new farm', { n: Math.min(w.money, o.down + 350), of: o.down + 350, fix: { label: 'See loans', act: 'loans' } });
   } else if (w.has('bank') && w.loans.length) add(9, 'debt', 'bank', `Pay off all farms: ${usd(w.debt)} to go`, { fix: { label: 'Go to the bank', act: 'bank' } });
@@ -3904,7 +3911,7 @@ function forecast(w, o) {
   return { need, days: o.back ? 3 : Math.round(clamp(4 + o.weekly / 320, 4, 12)), start: Math.round((350 + 4 * STAFF.hireFee) / 50) * 50 };
 }
 
-return { reserve, moreOption, shortage, mostMissed, advice, eveningTip, forecast };
+return { canSpend, reserve, moreOption, shortage, mostMissed, advice, eveningTip, forecast };
 })();
 
 /* ui.js */
@@ -3997,12 +4004,12 @@ function createUI(app) {
       const said = notes.map((n) => (n.kind === 'quit' ? { icon: 'frown', text: `${n.name} was unhappy and has left.` } : person(n.id) ? { icon: 'star', text: `${person(n.id).name} got better: ${Math.floor(person(n.id).skill[n.skill])} stars in ${SKILLS[n.skill]?.name}!` } : null)).filter(Boolean).slice(0, 3);
       const simple = currentStep(w);
       return {
-        title: `Good morning! Day ${w.day}`, icon: 'coin', topic: w.has('news') ? 'news' : 'goal',
+        title: `Good morning, day ${w.day}`, icon: 'coin', topic: w.has('news') ? 'news' : 'goal',
         html: `${now ? newsLine(now, 'Today:') : ''}${w.coming.map((c) => newsLine(c.news, c.day === w.day + 1 ? 'Tomorrow:' : 'In 2 days:')).join('')}
           ${said.map((n) => `<div class="line glad">${ico(n.icon)}<p>${esc(n.text)}</p></div>`).join('')}
           ${simple ? `<div class="line">${ico('heart')}<p>Today: <b>${esc(simple.goal.toLowerCase())}</b>.</p></div>` : list.length ? `<h3>Good ideas for today</h3>${list.map(line).join('')}` : `<div class="line glad">${ico('smile')}<p>Everything runs well. Have a lovely day!</p></div>`}
           ${w.has('bank') && w.due ? payLine(w) : ''}
-          <div class="row">${btn('close', 'Look around')}${btn('startDay', 'Start the day', {}, 'go')}</div>`,
+          <div class="row">${simple?.at(w, w.farms[0]).ui?.[0] !== '#btnStart' && simple?.at(w, w.farms[0]).ui ? `${btn('startDay', 'Start the day')}${btn('close', 'Show me how', {}, 'go')}` : `${btn('close', 'Look around')}${btn('startDay', 'Start the day', {}, 'go')}`}</div>`,
       };
     },
 
@@ -4271,7 +4278,7 @@ function createUI(app) {
   function render(fresh) {
     const { name, args } = stack[stack.length - 1], v = VIEWS[name](args), y = card.querySelector('.body')?.scrollTop || 0, f = document.activeElement, was = card.contains(f) && { ...f.dataset };
     card.className = `card ${v.wide ? 'wide' : ''} ${v.cls || ''}`;
-    card.innerHTML = `<header>${stack.length > 1 ? '<button class="close back" type="button" data-act="back" aria-label="Back">&#8249;</button>' : ''}${v.pic || (v.icon ? ico(v.icon, 34) : '')}<h2 id="sheetTitle" tabindex="-1">${v.title}</h2>${v.badge ? `<span class="badge">${v.badge}</span>` : ''}${['start', 'newgame', 'letter', 'evening', 'help', 'feedback'].includes(name) ? '' : `<span class="wallet">${usd(W().money)}</span>`}${v.topic && name !== 'help' ? `<button class="close q" type="button" data-act="help" data-id="${v.topic}" aria-label="Help">?</button>` : ''}${v.fixed ? '' : '<button class="close" type="button" data-act="close" aria-label="Close">&times;</button>'}</header><div class="body">${v.html}</div>`;
+    card.innerHTML = `<header>${stack.length > 1 ? '<button class="close back" type="button" data-act="back" aria-label="Back">&#8249;</button>' : ''}${v.pic || (v.icon ? ico(v.icon, 34) : '')}<h2 id="sheetTitle" tabindex="-1">${v.title}</h2>${v.badge ? `<span class="badge">${v.badge}</span>` : ''}${['newgame', 'letter', 'evening', 'morning', 'help', 'feedback', 'menu'].includes(name) ? '' : `<span class="wallet">${usd(W().money)}</span>`}${v.topic && name !== 'help' ? `<button class="close q" type="button" data-act="help" data-id="${v.topic}" aria-label="Help">?</button>` : ''}${v.fixed ? '' : '<button class="close" type="button" data-act="close" aria-label="Close">&times;</button>'}</header><div class="body">${v.html}</div>`;
     hydrate(card);
     card.querySelector('.body').scrollTop = fresh ? 0 : y;
     const again = was && was.act && [...card.querySelectorAll('[data-act]')].find((b) => !b.disabled && Object.keys(was).every((k) => b.dataset[k] === was[k]));
@@ -4343,7 +4350,7 @@ const { clamp, dist, lerp, setPixelScale } = M.entities;
 const { DAY, VERSION } = M.rules;
 const { PEOPLE } = M.texts;
 const { advice } = M.advice;
-const { currentStep, currentTip } = M.tutorial;
+const { advanceTutorial, currentStep, currentTip } = M.tutorial;
 const { createUI, faceCanvas, iconCanvas, usd } = M.ui;
 
 /* Version 1 lives at the same web address, so every key here has its own name. */
@@ -4372,6 +4379,7 @@ const ctx = canvas.getContext('2d', { alpha: false });
 const cam = { x: world.player.x, y: world.player.y, scale: 1 };
 const view = { x: 0, y: 0, w: 1, h: 1 };
 let vw = 0, vh = 0, dpr = 1;
+const overview = { x: 0, y: 0, scale: 1 };       // the view while choosing a job
 /** Extra view above the farm, in world units, so a phone's HUD never hides the machines there. */
 let headroom = 0;
 
@@ -4385,7 +4393,12 @@ function resize(force) {
     canvas.height = Math.round(vh * dpr);
   }
   // Show roughly 1180 x 730 world units, or one whole farm while choosing a job.
-  cam.scale = assigning ? Math.min(vw / 1720, (vh - 150) / 960) : Math.max(Math.min(vw / 1180, vh / 730), vw / 1900, vh / FARM_H, 0.55);
+  if (assigning) {
+    const js = assigning.farm.jobs(), xs = js.map((j) => j.x), ys = js.map((j) => j.y), [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    overview.x = (l + r) / 2; overview.y = (t + b) / 2;
+    overview.scale = Math.min((vw - 84) / Math.max(300, r - l), (vh - (vh > 500 ? 330 : 190)) / Math.max(200, b - t), 1);
+  }
+  cam.scale = assigning ? overview.scale : Math.max(Math.min(vw / 1180, vh / 730), vw / 1900, vh / FARM_H, 0.55);
   headroom = (vw <= 620 ? 175 : vh <= 500 ? 55 : 0) / cam.scale;
   setPixelScale(cam.scale * dpr);
 }
@@ -4665,8 +4678,8 @@ function updateGoal(dt) {
     goalT = 0.5;
     const old = goal;
     tips = step ? [] : advice(world);
-    goal = step ? { id: step.id, icon: step.who === 'penny' ? 'bank' : 'heart', text: step.goal, step, rank: 99 } : tips.find((a) => a.farm === world.farm.index || a.rank > 80) || tips[0];
-    if (old?.id !== goal.id) stuckT = 0;
+    goal = step ? { id: step.id, icon: step.who === 'penny' ? 'bank' : 'heart', text: step.goal, step, rank: 99, ...(step.id === 'bakery' && world.farm.pads[0] ? { n: world.money, of: world.farm.pads[0].remaining } : {}) } : tips.find((a) => a.farm === world.farm.index || a.rank > 80) || tips[0];
+    if (old?.id !== goal.id) { stuckT = 0; if (step && focus?.soft) focus = null; }
   }
   if (world.running && !ui.isOpen && !assigning) stuckT += dt;
   if (stuckT > 30) {
@@ -4788,7 +4801,7 @@ function render(dt) {
   if (focus && performance.now() > focus.until) focus = null;
   const target = pointAt(), on = focus && !focus.ui && !focus.soft;
   let x, y;
-  if (assigning) { x = assigning.farm.ox + 930 - w / 2; y = 610 - h / 2 - 20 / cam.scale; }
+  if (assigning) { x = overview.x - w / 2; y = overview.y - h / 2; }
   else {
     if (world.running) free = false;
     if (on) { cam.x = lerp(cam.x, focus.x, k * 0.8); cam.y = lerp(cam.y, focus.y, k * 0.8); }
@@ -4821,7 +4834,7 @@ function pointAt() {
   if (!t.ui && step && !focus && world.phase === 'morning') t = { ui: ['#sheet [data-act="startDay"]', '#btnStart'] };
   if (!t.ui) return t;
   // Lessons that happen in cards: from a morning card the way leads through its own button.
-  const list = ui.isOpen && !focus ? [...t.ui, ...(['morning', 'worker', 'staff', 'stars', 'board'].includes(ui.top) ? ['#sheet [data-act="close"]'] : [])] : t.ui;
+  const list = ui.isOpen && !focus ? [...t.ui, ...(['morning', 'worker', 'staff', 'stars', 'board'].includes(ui.top) ? ['#sheet .row [data-act="close"]', '#sheet header [data-act="close"]'] : [])] : t.ui;
   for (const sel of list) for (const el of document.querySelectorAll(sel)) {
     if (el.disabled || !el.offsetParent && getComputedStyle(el).position !== 'fixed') continue;
     if ((ui.isOpen && !el.closest('#sheet')) || (assigning && !el.closest('#spots'))) continue;
@@ -4885,6 +4898,7 @@ function frame(now) {
     const sim = dt * (world.running ? world.speed : 1), n = Math.max(1, Math.ceil(sim / STEP - 0.01));
     for (let i = 0; i < n; i++) world.update(sim / n);
   }
+  if (!fresh) advanceTutorial(world);     // lessons also happen in cards, while time stands still
   render(dt);
   updateHud(dt);
   saveT += dt;

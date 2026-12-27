@@ -1,7 +1,7 @@
 // Loans, weekly payments and what happens when one is missed. World inherits from Bank.
 // A loan is simply what is still owed and over how many weeks: the weekly payment follows.
 
-import { BANK, FIRST_DUE, VALLEY_PAY, WEEK } from './rules.js';
+import { BANK, DAY, FIRST_DUE, VALLEY_PAY, WEEK } from './rules.js';
 
 export class Bank {
   setupBank() {
@@ -27,10 +27,12 @@ export class Bank {
   get debt() { return this.arrears + this.loans.reduce((a, l) => a + l.owed, 0); }
   /** Profit per day lately, before building anything. */
   get dailyProfit() { const h = this.history.slice(-3); return h.length ? h.reduce((a, d) => a + d.earned - d.wages, 0) / h.length : 0; }
+  /** Tonight's wages for the part of the day that is already worked, so nobody counts that money twice. */
+  get wagesOwed() { return this.phase === 'day' ? Math.round(this.farms.reduce((a, f) => a + f.workers.reduce((b, w) => b + w.wage, 0), 0) * Math.min(1, this.t / DAY)) : 0; }
   /** 'ok', 'tight' or 'short', assuming the next days go like the last ones. */
   get track() {
-    const left = Math.max(0, this.daysLeft + (this.phase === 'evening' ? 0 : 1 - this.t / 150)), v = this.money + left * this.dailyProfit * 0.95;
-    return this.money >= this.due || v >= this.due * 1.15 ? 'ok' : v >= this.due * 0.9 ? 'tight' : 'short';
+    const left = Math.max(0, this.daysLeft + (this.phase === 'evening' ? 0 : 1 - this.t / DAY)), have = this.money - this.wagesOwed, v = have + left * this.dailyProfit * 0.95;
+    return have >= this.due || v >= this.due * 1.15 ? 'ok' : v >= this.due * 0.9 ? 'tight' : 'short';
   }
 
   /* --------------------------------------------------------------- payments */

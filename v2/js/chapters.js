@@ -10,7 +10,7 @@ export const FARMS = [
     id: 'home', name: 'Rosewood Farm', theme: 'spring',
     prices: { wheat: 6, bread: 15, tomato: 11, milk: 17, apple: 16 },
     order: ['wheat', 'bread', 'tomato', 'milk', 'apple'],
-    plots: { wheat: { slot: 'A', grow: 14 }, tomato: { slot: 'B', grow: 34 }, apple: { slot: 'C', grow: 38 } },
+    plots: { wheat: { slot: 'A', grow: 10 }, tomato: { slot: 'B', grow: 24 }, apple: { slot: 'C', grow: 27 } },
     machines: {
       bakery: { name: 'Bakery', kind: 'house', slot: 'M1', needs: ['wheat'], makes: 'bread', rate: 6.6, look: ['#ffe6bb', '#b5533d', '#ea6a55'] },
       cow: { name: 'Cow pen', kind: 'cow', slot: 'PEN', needs: ['wheat'], makes: 'milk', rate: 7 },
@@ -26,7 +26,7 @@ export const FARMS = [
     id: 'ranch', name: 'Sunrise Ranch', theme: 'summer', challenge: 'trucks',
     prices: { corn: 7, egg: 13, popcorn: 15, carrot: 12, cake: 22 },
     order: ['corn', 'popcorn', 'egg', 'carrot', 'cake'],
-    plots: { corn: { slot: 'A', grow: 14 }, carrot: { slot: 'B', grow: 32 } },
+    plots: { corn: { slot: 'A', grow: 10 }, carrot: { slot: 'B', grow: 23 } },
     machines: {
       coop: { name: 'Hen house', kind: 'coop', slot: 'PEN', needs: ['corn'], makes: 'egg', rate: 5 },
       popper: { name: 'Popcorn kitchen', kind: 'house', slot: 'M1', needs: ['corn'], makes: 'popcorn', rate: 6.6, look: ['#fff1d6', '#c9452f', '#e8503f'] },
@@ -44,7 +44,7 @@ export const FARMS = [
     id: 'berry', name: 'Berry Hills', theme: 'lush', challenge: 'drought',
     prices: { strawberry: 9, jam: 17, orange: 12, juice: 19, grape: 13 },
     order: ['strawberry', 'jam', 'orange', 'juice', 'grape'],
-    plots: { strawberry: { slot: 'A', grow: 18 }, orange: { slot: 'C', grow: 20 }, grape: { slot: 'B', grow: 34 } },
+    plots: { strawberry: { slot: 'A', grow: 13 }, orange: { slot: 'C', grow: 14 }, grape: { slot: 'B', grow: 24 } },
     machines: {
       jammery: { name: 'Jam kitchen', kind: 'house', slot: 'M1', needs: ['strawberry'], makes: 'jam', rate: 6.8, look: ['#fde7e4', '#8e3b52', '#d9486a'] },
       juicery: { name: 'Juice bar', kind: 'house', slot: 'M2', needs: ['orange'], makes: 'juice', rate: 7, look: ['#fff0d2', '#c96f1e', '#f59a35'] },
@@ -62,7 +62,7 @@ export const FARMS = [
     id: 'valley', name: 'Golden Valley', theme: 'autumn', challenge: 'buses',
     prices: { pumpkin: 9, honey: 13, pie: 22, coffee: 11, latte: 17 },
     order: ['pumpkin', 'honey', 'pie', 'coffee', 'latte'],
-    plots: { pumpkin: { slot: 'A', grow: 18 }, coffee: { slot: 'B', grow: 20 } },
+    plots: { pumpkin: { slot: 'A', grow: 13 }, coffee: { slot: 'B', grow: 14 } },
     machines: {
       hives: { name: 'Beehives', kind: 'hives', slot: 'PEN', needs: [], makes: 'honey', rate: 4 },
       pies: { name: 'Pie bakery', kind: 'house', slot: 'M1', needs: ['pumpkin', 'honey'], makes: 'pie', rate: 7.4, look: ['#ffe9c4', '#8a4a26', '#e0842e'] },

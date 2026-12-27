@@ -12,9 +12,13 @@ const wait = (t) => `${cap(GOODS[t])} ${plural(t) ? 'are' : 'is'}`;
 const best = (list, fn) => list.reduce((a, b) => (a === null || fn(b) > fn(a) ? b : a), null);
 
 /** The money that should stay in the wallet for the next payment. */
+/** Is this a sensible moment to spend `cost` on making more? Small fixes pay for themselves within days. */
+export function canSpend(w, cost) { return cost <= w.money && (cost <= w.money - reserve(w) || (w.has('bank') && w.daysLeft >= 2 && cost <= w.money * 0.45)); }
 export function reserve(w) {
-  if (!w.has('bank') || !w.due) return 0;
-  return Math.max(0, w.due - Math.max(0, w.daysLeft) * Math.max(0, w.dailyProfit) * 0.85);
+  if (!w.has('bank') || !w.due) return w.wagesOwed;
+  // With days to go, investing earns more than saving, so count on a modest day's profit at least.
+  const left = Math.max(0, w.daysLeft), day = Math.max(w.dailyProfit * 0.7, left > 2 ? 420 * w.farms.length : 0);
+  return Math.max(0, w.due - left * day) + w.wagesOwed;
 }
 
 /** The option of a building that helps most when more of it is needed. */
@@ -63,10 +67,10 @@ export function advice(w) {
         else if (x.mood < 33 && !x.dayOff) add(66, `sad${x.id}`, 'frown', `${x.name} is unhappy. Try a day off or a better job`, { ...me, fix: { label: 'Help', act: 'worker', id: x.id } });
       }
       const hands = f.workers.filter((x) => !x.manager);
-      if (hands.length > 1 && !hands.some((x) => x.job?.k === 'till')) add(82, `till${f.index}`, 'cash', `Nobody runs the register${where}`, { ...me, fix: { label: 'Add worker', act: 'addWorker', key: 'till' }, spot: { x: f.register.x, y: f.register.y - 40, h: 70 } });
+      if (hands.length > 1 && w.day > 3 && !hands.some((x) => x.job?.k === 'till')) add(82, `till${f.index}`, 'cash', `Nobody runs the register${where}`, { ...me, fix: { label: 'Add worker', act: 'addWorker', key: 'till' }, spot: { x: f.register.x, y: f.register.y - 40, h: 70 } });
       if (!hands.length && f.index) add(86, `empty${f.index}`, 'farmer', `${f.def.name} has no workers`, { ...me, fix: { label: 'Hire someone', act: 'hire' } });
       for (const x of hands) if (w.phase === 'day' && x.idleT > 14 && !x.dayOff && x.job?.k !== 'till' && w.t > 25) add(62, `idle${x.id}`, 'zzz', `${x.name} has nothing to do`, { ...me, fix: { label: 'Change job', act: 'worker', id: x.id } });
-      if (hands.length && !hands.some((x) => !x.job || x.job2)) for (const m of f.machines) {
+      if (hands.length > 2 && !hands.some((x) => !x.job || x.job2)) for (const m of f.machines) {
         if (m.locked || hands.some((x) => x.job?.k === 'machine' && x.job.id === m.id)) continue;
         if (hands.some((x) => x.job?.k === 'field' && m.ports.some((p) => p.needs === x.job.id)) && hands.some((x) => x.job?.k === 'stock')) continue;
         add(78, `none${m.id}`, m.makes, `The ${m.name.toLowerCase()} has no worker`, { ...me, fix: { label: 'Add worker', act: 'addWorker', key: m.id }, spot: { x: m.x, y: m.y, h: 130 } });
@@ -80,7 +84,7 @@ export function advice(w) {
     }
     if (w.has('board') && day) {
       const m = mostMissed(f, day), s = m && shortage(f, m.type);
-      if (s?.fix && (!s.fix.cost || s.fix.cost <= spare)) add(58 + Math.min(9, m.n / 4), `short${f.index}`, m.type, `${m.n} ${GOODS[m.type]} missing yesterday: ${s.why}`, { ...me, fix: s.fix, spot: s.spot });
+      if (s?.fix && (!s.fix.cost || canSpend(w, s.fix.cost))) add(58 + Math.min(9, m.n / 4), `short${f.index}`, m.type, `${m.n} ${GOODS[m.type]} missing yesterday: ${s.why}`, { ...me, fix: s.fix, spot: s.spot });
       if (day.lost.queue > 3) {
         const up = moreOption(f, 'till');
         if (up && up.cost <= spare) add(60, `queue${f.index}`, 'clock', `${day.lost.queue} shoppers left a long line`, { ...me, fix: { label: 'Upgrade', act: 'building', key: 'till' }, spot: { x: f.register.x, y: f.register.y, h: 80 } });
@@ -100,7 +104,7 @@ export function advice(w) {
     if (t) add(40, `news${n.day}`, 'news', `Tomorrow people want ${GOODS[t]}. Fill that shelf`, { farm: f.index, spot: { x: f.shelves[t].x, y: f.shelves[t].y + 40, h: 120 } });
   }
   if (w.has('loans') && w.nextFarm !== null && !w.arrears) {
-    const o = w.offer('large'), ready = w.farms.every((f) => !f.pads.length || f.pads.every((p) => p.id === 'sprinkler')), can = w.money - o.down > 350;
+    const o = w.offer('large'), ready = w.farms.every((f) => !f.pads.length || f.pads.every((p) => p.id === 'sprinkler')), can = spare - o.down > 350 + w.due * 0.3;
     if (ready && can && w.track === 'ok') add(64, 'farm', 'deed', 'You can afford a new farm', { fix: { label: 'See loans', act: 'loans' } });
     else add(10, 'farm', 'deed', 'Save money for a new farm', { n: Math.min(w.money, o.down + 350), of: o.down + 350, fix: { label: 'See loans', act: 'loans' } });
   } else if (w.has('bank') && w.loans.length) add(9, 'debt', 'bank', `Pay off all farms: ${usd(w.debt)} to go`, { fix: { label: 'Go to the bank', act: 'bank' } });

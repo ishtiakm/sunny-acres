@@ -43,9 +43,11 @@ export const NAMES = ['Ana', 'Ben', 'Cleo', 'Dev', 'Elif', 'Finn', 'Gia', 'Hugo'
 export const STAFF = {
   hireFee: 60,
   /** What a worker with these stars is worth per day: base + best * a + others * b. */
-  wage: { base: 22, best: 15, other: 6 },
+  wage: { base: 6, best: 31, other: 8 },
   managerPay: 1.4,
-  focus: 1.18,           // a worker with a fixed job knows the way
+  pace: [0.35, 0.17],     // speed at no stars, and what each star adds
+  load: [1, 1.5],        // items per trip, in the same way
+  focus: 1.25,           // a worker with a fixed job knows the way
   away: 0.84,            // speed on a farm with neither you nor a manager
   growth: 0.24,          // stars per fully busy day at two stars
   raiseAt: 1.13,         // asks once worth this much more than the wage
@@ -107,14 +109,14 @@ export const PRICES = [
 export const REFUSE = [
   [0, 0, 0, 0, 0],
   [0.05, 0.02, 0, 0, 0],
-  [0.5, 0.32, 0.13, 0.05, 0.02],
+  [0.55, 0.4, 0.15, 0.05, 0.02],
   [0.85, 0.72, 0.52, 0.32, 0.12],
 ];
 export const MARKET = {
-  shoppers: 52,          // on a day at 3 stars
+  shoppers: 90,          // on a day at 3 stars
   patience: 25,          // seconds
   startRep: 2.6,
-  gain: 0.017, gainQuick: 0.026, partial: -0.016,
+  gain: 0.009, gainQuick: 0.015, partial: -0.016,
   lose: { empty: -0.05, queue: -0.06, price: -0.017 },
 };
 export const PROMOS = {
@@ -144,11 +146,11 @@ export const NEWS_CHANCE = 0.55;
 
 export const BANK = {
   /** What is owed on the first farm, and over how many weeks. */
-  start: { owed: 7200, weeks: 8 },
+  start: { owed: 24000, weeks: 12 },
   /** Price of the second, third and fourth farm. */
-  farms: [0, 5200, 8200, 12000],
-  small: { name: 'Small loan', down: 0.5, fee: 0.08, weeks: 7 },
-  large: { name: 'Large loan', down: 0.2, fee: 0.2, weeks: 9 },
+  farms: [0, 56000, 88000, 126000],
+  small: { name: 'Small loan', down: 0.5, fee: 0.08, weeks: 6 },
+  large: { name: 'Large loan', down: 0.2, fee: 0.2, weeks: 8 },
   lateFee: 0.06,
   buyBack: 0.65,
   early: 1.06,           // each dollar paid early clears this much

@@ -90,7 +90,6 @@ export class Farm extends Builds {
     this.ox = index * FARM_W;
     this.unlocked = new Set();
     this.stats = { served: 0, trucks: 0, watered: 0, buses: 0 };
-    this.visited = index === 0;
     this.setupMarket();
     this.setupBuilds();
 
@@ -261,7 +260,8 @@ export class Farm extends Builds {
     for (const m of this.machines) m.update(dt, this);
     for (const k in this.shelves) this.shelves[k].update(dt, this);
     for (const h of this.workers) h.update(dt, this);
-    if (this.visited) { this.truck?.update(dt, this); this.bus?.update(dt, this); }
+    this.truck?.update(dt, this);
+    this.bus?.update(dt, this);
     this.well?.update(dt, this);
     this.updateCustomers(dt);
     this.register.update(dt, this);
@@ -279,7 +279,7 @@ export class Farm extends Builds {
     this.spawnT -= dt;
     if (this.spawnT <= 0) {
       this.spawnT = rand(0.75, 1.25) / this.arrival();
-      if (this.world.t < CLOSING && this.customers.length < 34 && this.visited) this.customers.push(new Customer(this, this.doorIn + rand(-24, 24), this.world.day === 1 && this.stats.served < 2 ? 1140 : 1372));
+      if (this.world.t < CLOSING && this.customers.length < 34) this.customers.push(new Customer(this, this.doorIn + rand(-24, 24), this.world.day === 1 && this.stats.served < 2 ? 1140 : 1372));
     }
     for (const c of [...this.customers]) c.update(dt, this);
     this.customers = this.customers.filter((c) => !c.gone);
@@ -352,7 +352,7 @@ export class Farm extends Builds {
     for (const k in this.plots) { const p = this.plots[k]; crops[k] = [Math.round(p.water * 100) / 100, ...p.crops.map((c) => Math.round(c.g * 100) / 100)]; if (p.locked) locked.push(k); }
     for (const m of this.machines) { machines[m.id] = [m.output, ...m.ports.map((p) => p.count)]; if (m.locked) locked.push(m.id); }
     return {
-      unlocked: [...this.unlocked], stats: { ...this.stats }, paid, shelves, crops, machines, locked, visited: this.visited,
+      unlocked: [...this.unlocked], stats: { ...this.stats }, paid, shelves, crops, machines, locked,
       floor: this.cash.value,            // cash on the floor or in the air is kept as well
       ups: JSON.parse(JSON.stringify(this.ups)), rep: this.rep, level: { ...this.level }, promo: { ...this.promo },
       workers: this.workers.map((w) => w.pack()), today: this.today, yesterday: this.yesterday,
@@ -385,7 +385,6 @@ export class Farm extends Builds {
     this.yesterday = readDay(s.yesterday);
     const floor = num(s.floor);
     if (floor) this.cash.restore(floor, this.k);
-    this.visited = this.visited || !!s.visited;
   }
 
   /* ---------------------------------------------------------------- drawing */
@@ -644,7 +643,6 @@ export class World extends Days {
     if (!f) return;
     Object.assign(this.player, { x: f.ox + 800, y: 560, vx: 0, vy: 0 });
     this.player.release();
-    f.visited = true;
   }
   spend(cost, farm = this.farm) { this.money -= cost; farm.today.spent += cost; }
   buyPersonal(id) {
@@ -665,7 +663,6 @@ export class World extends Days {
       const p = this.player, farm = this.farm;
       p.update(dt, farm);
       this.collide(p, dt, farm);
-      this.farm.visited = true;
       for (const f of [...this.farms]) f.update(dt);
     }
     for (const list of [this.fly, this.floats, this.particles]) {
@@ -791,6 +788,7 @@ export class World extends Days {
       if (!c) {
         c = document.createElement('canvas'); c.width = c.height = 768;
         const g = c.getContext('2d', { alpha: false }), x = i * size, y = j * size;
+        g.fillStyle = '#8fd16a'; g.fillRect(0, 0, 768, 768);
         for (const f of this.farms) {
           if (f.ox >= x + size || f.ox + FARM_W <= x) continue;
           g.save();

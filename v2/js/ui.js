@@ -86,12 +86,12 @@ export function createUI(app) {
       const said = notes.map((n) => (n.kind === 'quit' ? { icon: 'frown', text: `${n.name} was unhappy and has left.` } : person(n.id) ? { icon: 'star', text: `${person(n.id).name} got better: ${Math.floor(person(n.id).skill[n.skill])} stars in ${SKILLS[n.skill]?.name}!` } : null)).filter(Boolean).slice(0, 3);
       const simple = currentStep(w);
       return {
-        title: `Good morning! Day ${w.day}`, icon: 'coin', topic: w.has('news') ? 'news' : 'goal',
+        title: `Good morning, day ${w.day}`, icon: 'coin', topic: w.has('news') ? 'news' : 'goal',
         html: `${now ? newsLine(now, 'Today:') : ''}${w.coming.map((c) => newsLine(c.news, c.day === w.day + 1 ? 'Tomorrow:' : 'In 2 days:')).join('')}
           ${said.map((n) => `<div class="line glad">${ico(n.icon)}<p>${esc(n.text)}</p></div>`).join('')}
           ${simple ? `<div class="line">${ico('heart')}<p>Today: <b>${esc(simple.goal.toLowerCase())}</b>.</p></div>` : list.length ? `<h3>Good ideas for today</h3>${list.map(line).join('')}` : `<div class="line glad">${ico('smile')}<p>Everything runs well. Have a lovely day!</p></div>`}
           ${w.has('bank') && w.due ? payLine(w) : ''}
-          <div class="row">${btn('close', 'Look around')}${btn('startDay', 'Start the day', {}, 'go')}</div>`,
+          <div class="row">${simple?.at(w, w.farms[0]).ui?.[0] !== '#btnStart' && simple?.at(w, w.farms[0]).ui ? `${btn('startDay', 'Start the day')}${btn('close', 'Show me how', {}, 'go')}` : `${btn('close', 'Look around')}${btn('startDay', 'Start the day', {}, 'go')}`}</div>`,
       };
     },
 
@@ -360,7 +360,7 @@ export function createUI(app) {
   function render(fresh) {
     const { name, args } = stack[stack.length - 1], v = VIEWS[name](args), y = card.querySelector('.body')?.scrollTop || 0, f = document.activeElement, was = card.contains(f) && { ...f.dataset };
     card.className = `card ${v.wide ? 'wide' : ''} ${v.cls || ''}`;
-    card.innerHTML = `<header>${stack.length > 1 ? '<button class="close back" type="button" data-act="back" aria-label="Back">&#8249;</button>' : ''}${v.pic || (v.icon ? ico(v.icon, 34) : '')}<h2 id="sheetTitle" tabindex="-1">${v.title}</h2>${v.badge ? `<span class="badge">${v.badge}</span>` : ''}${['start', 'newgame', 'letter', 'evening', 'help', 'feedback'].includes(name) ? '' : `<span class="wallet">${usd(W().money)}</span>`}${v.topic && name !== 'help' ? `<button class="close q" type="button" data-act="help" data-id="${v.topic}" aria-label="Help">?</button>` : ''}${v.fixed ? '' : '<button class="close" type="button" data-act="close" aria-label="Close">&times;</button>'}</header><div class="body">${v.html}</div>`;
+    card.innerHTML = `<header>${stack.length > 1 ? '<button class="close back" type="button" data-act="back" aria-label="Back">&#8249;</button>' : ''}${v.pic || (v.icon ? ico(v.icon, 34) : '')}<h2 id="sheetTitle" tabindex="-1">${v.title}</h2>${v.badge ? `<span class="badge">${v.badge}</span>` : ''}${['newgame', 'letter', 'evening', 'morning', 'help', 'feedback', 'menu'].includes(name) ? '' : `<span class="wallet">${usd(W().money)}</span>`}${v.topic && name !== 'help' ? `<button class="close q" type="button" data-act="help" data-id="${v.topic}" aria-label="Help">?</button>` : ''}${v.fixed ? '' : '<button class="close" type="button" data-act="close" aria-label="Close">&times;</button>'}</header><div class="body">${v.html}</div>`;
     hydrate(card);
     card.querySelector('.body').scrollTop = fresh ? 0 : y;
     const again = was && was.act && [...card.querySelectorAll('[data-act]')].find((b) => !b.disabled && Object.keys(was).every((k) => b.dataset[k] === was[k]));

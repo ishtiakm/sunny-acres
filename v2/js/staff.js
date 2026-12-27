@@ -53,7 +53,7 @@ export class Worker extends Actor {
   get moodIcon() { return this.mood > 66 ? 'smile' : this.mood > 33 ? 'meh' : 'frown'; }
 
   pace(w, kind) {
-    let k = (0.6 + 0.135 * this.skill[kind]) * this.moodFactor * w.order;
+    let k = (STAFF.pace[0] + STAFF.pace[1] * this.skill[kind]) * this.moodFactor * w.order;
     if (this.trait === 'owl') k *= w.world.t < 50 ? 0.75 : 1.14;
     if (this.trait === 'animals') { const m = this.task?.m; k *= m && m.kind !== 'house' ? 1.28 : 0.96; }
     return k;
@@ -95,12 +95,13 @@ export class Worker extends Actor {
       const n = type === 'water' ? 9 : w.supply(type);
       if (!n) return;
       for (const h of w.workers) if (h !== this && h.task) { if (h.task.to === to) score -= 0.9; else if (h.task.type === type) score -= 0.45; }
+      if (!job) score += (this.skill[kind] - 2.5) * 0.35;      // people drift to what they are good at
       score += Math.min(n, cap) * 0.09 - dist(this.x, this.y, to.x ?? to.inX, to.y ?? to.inY) * 0.0002;
       if (score > top) { top = score; best = { type, to, kind, m, focused: !!job }; }
     });
     return best;
   }
-  capacity(kind) { return 3 + Math.round(this.skill[kind]) + (this.trait === 'strong' ? 3 : 0); }
+  capacity(kind) { return Math.round(STAFF.load[0] + STAFF.load[1] * this.skill[kind]) + (this.trait === 'strong' ? 3 : 0); }
 
   /* ---------------------------------------------------------------- moving */
 
@@ -118,7 +119,7 @@ export class Worker extends Actor {
     this.happyT = Math.max(0, this.happyT - dt);
     const kind = this.task?.kind || JOB_SKILL[this.job?.k] || 'field', focus = this.task?.focused ? STAFF.focus : 1;
     this.rate = this.pace(w, kind) * focus;
-    this.walkSpeed = 158 * (0.45 + 0.55 * this.rate) * (this.trait === 'strong' ? 0.9 : 1);
+    this.walkSpeed = 158 * (0.28 + 0.72 * this.rate) * (this.trait === 'strong' ? 0.9 : 1);
     this.cap = this.capacity(kind);
     const wasTill = this.atTill;
     this.atTill = false;
