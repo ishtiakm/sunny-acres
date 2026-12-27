@@ -197,12 +197,12 @@ export function paintFenceV(ctx, x, y0, y1) {
 
 /* ================================================================== people */
 
-const SKINS = ['#ffd9b8', '#f3c398', '#d9a071', '#a86f48', '#7d4f33'];
-const HAIR = ['#3a2a20', '#6b4226', '#a4632c', '#e0b04a', '#8d8d96', '#c4553a'];
-const SHIRTS = ['#5aa7e8', '#f08a5d', '#9d7be0', '#f2b33d', '#55c1a7', '#e86f9a', '#7d92b5'];
+export const SKINS = ['#ffd9b8', '#f3c398', '#d9a071', '#a86f48', '#7d4f33'];
+export const HAIR = ['#3a2a20', '#6b4226', '#a4632c', '#e0b04a', '#8d8d96', '#c4553a'];
+export const SHIRTS = ['#5aa7e8', '#f08a5d', '#9d7be0', '#f2b33d', '#55c1a7', '#e86f9a', '#7d92b5'];
 
 /** A chibi person with feet at (x, y). `pose.up` raises the arms to hold a stack. */
-function drawPerson(ctx, p, k, up) {
+export function drawPerson(ctx, p, k, up) {
   const m = p.moveAmt, s = Math.sin(p.walk), bob = Math.abs(s) * 4.5 * m;
   const breathe = Math.sin(p.age * 2.6 + p.phase) * 0.012 * (1 - m);
   const sy = 1 + Math.cos(p.walk * 2) * -0.05 * m + breathe - p.squash * 0.22, sx = 1 + (1 - sy) * 0.8;
@@ -261,7 +261,7 @@ function drawPerson(ctx, p, k, up) {
 }
 
 /** Shared movement, animation and carrying for every character. */
-class Actor {
+export class Actor {
   constructor(x, y) {
     Object.assign(this, { x, y, vx: 0, vy: 0, fx: 0, fy: 1, r: 15, walk: 0, moveAmt: 0, squash: 0, age: 0, phase: rand(0, 6), swx: 0, swv: 0, swy: 0, swvy: 0 });
     this.stack = [];
@@ -339,7 +339,7 @@ class Actor {
     if (!this.crop) {
       let best = reach;
       for (const k in w.plots) {
-        if (only && only !== k) continue;
+        if ((only && only !== k) || w.plots[k].locked) continue;
         for (const c of w.plots[k].crops) {
           const d = dist(this.x, this.y, c.x, c.y);
           if (c.ripe && !c.by && d < best) { best = d; this.crop = c; }
@@ -377,14 +377,6 @@ class Actor {
   }
 }
 
-const MANAGER_LOOK = { skin: '#f3c398', hair: '#5a3a24', shirt: '#4c6190', sleeve: '#4c6190', shoes: '#2f3542', hat: 'cap', band: '#3a4a68' };
-/** Banks the takings, so a managed farm pays into the wallet wherever the player is. */
-export class Manager extends Actor {
-  constructor(x, y, tx, ty) { super(x, y); this.look = MANAGER_LOOK; this.to = [tx, ty]; }
-  update(dt) { this.vx = this.vy = 0; this.ready = this.walkTo(dt, this.to[0], this.to[1], 160); this.animate(dt); }
-  draw(ctx) { drawPerson(ctx, this, this.look, false); }
-}
-
 export class Player extends Actor {
   constructor(x, y) {
     super(x, y);
@@ -392,7 +384,7 @@ export class Player extends Actor {
     this.maxT = 0;
   }
   update(dt, w) {
-    this.cap = 6 + w.up.carry * 2;
+    this.cap = 6 + w.up.carry;
     const sp = w.playerSpeed, k = 1 - Math.exp(-15 * dt);
     this.vx = lerp(this.vx, w.input.x * sp, k); this.vy = lerp(this.vy, w.input.y * sp, k);
     this.x += this.vx * dt; this.y += this.vy * dt;
@@ -404,7 +396,7 @@ export class Player extends Actor {
     this.maxT = full ? this.maxT + dt : 0;
   }
   transfer(w) {
-    const step = 0.085 / (1 + w.up.harvest * 0.12);
+    const step = 0.085;
     for (const k in w.shelves) {
       const s = w.shelves[k];
       if (s.space > 0 && s.near(this) && this.stack.includes(k)) { s.accept(w, this); this.xfer = step; return; }
@@ -413,7 +405,7 @@ export class Player extends Actor {
       if (dist(this.x, this.y, t.inX, t.inY) < (t.reach || 50) && t.space > 0 && this.stack.includes(t.needs)) { t.accept(w, this); this.xfer = step; return; }
     }
     for (const m of w.machines) {
-      if (!this.full && m.output > 0 && dist(this.x, this.y, m.outX, m.outY) < 54) { m.give(w, this); this.xfer = step; return; }
+      if (!this.full && !m.locked && m.output > 0 && dist(this.x, this.y, m.outX, m.outY) < 54) { m.give(w, this); this.xfer = step; return; }
     }
   }
   draw(ctx) { drawPerson(ctx, this, this.look, this.stack.length > 0); this.drawStack(ctx); }
@@ -429,149 +421,6 @@ export class Player extends Actor {
   }
 }
 
-/* ================================================================== helpers */
-
-/** Picks the most useful job, gathers a load, delivers it, repeats. */
-export class FarmerHelper extends Actor {
-  constructor(w, x, y, n) {
-    super(x, y);
-    const shirts = ['#4fae6a', '#e59a3c', '#9d7be0'], skins = ['#d9a071', '#ffd9b8', '#a86f48'];
-    this.look = { skin: skins[n % 3], hair: HAIR[n % 3], shirt: shirts[n % 3], apron: '#7a5638', shoes: '#4e3527', hat: 'straw', band: shirts[n % 3] };
-    this.home = { x: w.ox + 548 + (n % 6) * 52, y: 812 + Math.floor(n / 6) * 34 };
-    this.job = null;
-    this.wait = 0;
-    this.think = 0;
-    this.route = null;
-  }
-
-  /** Walks there along waypoints that keep clear of the shelves. */
-  goto(w, dt, x, y) {
-    const r = this.route;
-    if (!r || Math.abs(r.x - x) > 3 || Math.abs(r.y - y) > 3) this.route = { x, y, via: w.waypoints(this.x, this.y, x, y) };
-    const speed = 165 * w.helperRate, via = this.route.via[0];
-    if (via) { if (this.walkTo(dt, via.x, via.y + (this.phase - 3) * 5, speed)) this.route.via.shift(); return false; }
-    return this.walkTo(dt, x, y, speed);
-  }
-
-  choose(w) {
-    const others = w.helpers.filter((h) => h !== this && h.job);
-    let best = null, top = 0;
-    const consider = (type, to, score) => {
-      const n = w.supply(type);
-      if (!n) return;
-      for (const h of others) { if (h.job.type === type) score -= 0.9; if (h.job.to === to) score -= 0.5; }
-      score += Math.min(n, this.cap) * 0.06 - dist(this.x, this.y, to.x ?? to.inX, to.y ?? to.inY) * 0.0002;
-      if (score > top) { top = score; best = { type, to }; }
-    };
-    for (const k in w.shelves) {
-      const s = w.shelves[k];
-      const heading = others.reduce((a, h) => a + (h.job.to === s ? h.load : 0), 0), space = s.space - heading;
-      if (space < 2) continue;
-      consider(k, s, 1 + (space / s.cap) * 1.6 + (w.demand(k) > s.count ? 1.4 : 0));
-    }
-    for (const m of w.machines) {
-      for (const p of m.ports) {
-        if (p.space < 3) continue;
-        const sh = w.shelves[m.makes], want = 1 - Math.min(1, (m.output + p.count) / 8);
-        consider(p.needs, p, (m.slow ? 0.5 : 1.3) + want * 1.4 + (w.demand(m.makes) > sh.count + m.output + p.count ? 1.9 : 0));
-      }
-    }
-    if (w.unlocked.has('loader') && w.truck) for (const l of w.truck.lines) if (l.space > 0) consider(l.needs, l, 6);
-    return best;
-  }
-
-  update(dt, w) {
-    this.cap = 4 + w.up.helper;
-    this.vx = this.vy = 0;
-    if (!this.job && !this.load) {
-      this.think -= dt;
-      if (this.think <= 0) { this.think = 0.35; this.job = this.choose(w); this.phaseNow = 'gather'; this.wait = 0; }
-      if (!this.job) this.goto(w, dt, this.home.x, this.home.y);
-    } else if (!this.job) {
-      this.job = this.redirect(w); this.phaseNow = 'deliver';
-    } else if (this.phaseNow === 'gather') this.gather(w, dt);
-    else this.deliver(w, dt);
-    this.animate(dt);
-  }
-
-  gather(w, dt) {
-    const { type, to } = this.job, plot = w.plots[type];
-    const done = this.full || (this.load && this.load >= to.space);
-    if (done) { this.release(); if (!this.incoming) { this.phaseNow = 'deliver'; this.wait = 0; } return; }
-    if (plot) {
-      let c = this.crop;
-      if (!c) {
-        let best = 1e9;
-        for (const k of plot.crops) { const d = dist(this.x, this.y, k.x, k.y + 12); if (k.ripe && !k.by && d < best) { best = d; c = k; } }
-      }
-      if (c) {
-        this.wait = 0;
-        if (this.goto(w, dt, c.x, c.y + 12)) this.harvest(w, dt, 0.55 * w.helperRate, 30, type);
-        return;
-      }
-    } else {
-      const m = w.machines.find((k) => k.makes === type);
-      if (this.goto(w, dt, m.outX, m.outY + 10) && m.output > 0) {
-        this.wait = 0;
-        if (!this.xfer) { m.give(w, this); this.xfer = 0.16; }
-        return;
-      }
-      if (m.output > 0) return;
-    }
-    // Nothing left to pick: leave with what we have, or look for another job.
-    this.wait += dt;
-    if (this.wait > 0.7 && !this.incoming) {
-      this.wait = 0;
-      if (this.stack.length) this.phaseNow = 'deliver'; else this.job = null;
-    }
-  }
-
-  deliver(w, dt) {
-    const { to } = this.job, isShelf = to instanceof Shelf;
-    if (!this.stack.length) { if (!this.incoming) { this.job = null; this.think = 0; } return; }
-    if (!this.goto(w, dt, isShelf ? to.x : to.inX, isShelf ? to.y - 48 : to.inY + 10)) return;
-    if (to.space > 0) {
-      this.wait = 0;
-      if (!this.xfer) { to.accept(w, this, true); this.xfer = 0.15; }
-      return;
-    }
-    // Target filled up meanwhile. Try elsewhere, then give the load up rather than block forever.
-    this.wait += dt;
-    if (this.wait > 1.5) {
-      const alt = this.redirect(w);
-      if (alt && alt.to !== to) { this.job = alt; this.wait = 0; }
-      else if (this.wait > 9) { const p = this.take(); w.puff(p.x, p.y, 5); this.wait = 8.6; }
-    }
-  }
-
-  redirect(w) {
-    const type = this.stack[this.stack.length - 1];
-    if (!type) return null;
-    const s = w.shelves[type];
-    if (!s) return { type, to: this.job?.to || Object.values(w.shelves)[0] };
-    if (s.space > 0) return { type, to: s };
-    return { type, to: w.targets().find((t) => t.needs === type && t.space > 0 && (!t.truck || w.unlocked.has('loader'))) || s };
-  }
-
-  draw(ctx) { drawPerson(ctx, this, this.look, this.stack.length > 0); this.drawStack(ctx); }
-  drawOverlay(ctx) { this.drawRing(ctx); }
-}
-
-export class CashierHelper extends Actor {
-  constructor(x, y) {
-    super(x, y);
-    this.look = { skin: '#d9a071', hair: '#3a2a20', shirt: '#fff4e0', apron: '#d8503f', shoes: '#3c3f4a', hat: 'cap', band: '#d8503f' };
-    this.ready = false;
-  }
-  update(dt, w) {
-    this.vx = this.vy = 0;
-    this.ready = this.walkTo(dt, w.register.x + 26, w.register.y - 34, 170);
-    this.animate(dt);
-    if (this.ready) { this.fx = lerp(this.fx, 0.75, dt * 8); this.fy = lerp(this.fy, 0.5, dt * 8); }
-  }
-  draw(ctx) { drawPerson(ctx, this, this.look, false); }
-}
-
 /* ================================================================ customers */
 
 export class Customer extends Actor {
@@ -583,24 +432,19 @@ export class Customer extends Actor {
     this.path = rush ? [{ x: this.lane, y: 1142 }, { x: this.lane, y: 560 }] : [{ x: y > 1000 ? this.lane : x, y: 560 }];
     this.rush = rush;               // came by bus: pays more, waits less
     this.state = 'enter';
-    this.wants = this.makeOrder(w);
+    this.wants = w.makeOrder(rush);
     this.at = 0;
-    this.wait = 0;
+    this.pat = 1;                   // patience, from 1 down to 0
+    this.waited = 0;
     this.total = 0;
+    this.why = '';                  // what went wrong: 'empty', 'queue' or 'price'
     this.mood = '';
     this.gone = false;
     this.atSpot = false;
+    this.arrived = false;
     this.age = 0.7;
   }
   get shopping() { return this.state === 'enter' || this.state === 'browse'; }
-
-  makeOrder(w) {
-    const types = Object.keys(w.shelves);
-    if (types.length === 1) return [{ type: types[0], n: w.stats.served < 4 ? 2 : 1 + (Math.random() < 0.65), got: 0 }];
-    const a = pick(types), out = [{ type: a, n: 1 + (Math.random() < 0.5) + (Math.random() < w.lv.ads * 0.2), got: 0 }];
-    if (Math.random() < 0.4) { const b = pick(types.filter((t) => t !== a)); out.push({ type: b, n: 1 + (Math.random() < 0.25), got: 0 }); }
-    return out;
-  }
 
   update(dt, w) {
     this.vx = this.vy = 0;
@@ -617,7 +461,7 @@ export class Customer extends Actor {
     if (!o) { this.finishShopping(w); return; }
     this.state = 'browse';
     this.shelf = w.shelves[o.type];
-    this.wait = 0;
+    this.arrived = false;
     const used = new Set(w.customers.filter((c) => c !== this && c.state === 'browse' && c.shelf === this.shelf).map((c) => c.place));
     this.place = 0;
     while (used.has(this.place)) this.place++;
@@ -628,26 +472,35 @@ export class Customer extends Actor {
     const col = [0, -1, 1][this.place % 3], row = Math.floor(this.place / 3), o = this.wants[this.at];
     if (!this.walkTo(dt, this.shelf.x + col * 54, this.shelf.y + 64 + row * 44, this.speed)) return;
     this.fx = lerp(this.fx, 0, dt * 9); this.fy = lerp(this.fy, -0.5, dt * 9);
-    if (o.got >= o.n) { if (!this.incoming) { this.at++; this.startShelf(w); } return; }
+    if (!this.arrived) {
+      this.arrived = true;
+      w.wanted(o);
+      if (w.refuses(o.type)) { w.missed(o, 'price'); this.why = 'price'; this.priceT = 1.4; this.next(w); return; }
+    }
+    if (o.got >= o.n) { if (!this.incoming) this.next(w); return; }
     if (this.shelf.count > 0) {
-      this.wait = 0;
       if (this.xfer) return;
       this.xfer = 0.22;
       const p = this.shelf.itemPos(this.shelf.count - 1);
       this.shelf.count--;
       o.got++;
-      this.total += w.prices[o.type];
+      this.total += w.price(o.type);
+      this.pat = Math.min(1, this.pat + 0.12);
+      w.sold(o.type);
       this.receive(w, o.type, p.x, p.y, true);
       return;
     }
-    this.wait += dt;
-    if (this.wait > (w.inTutorial ? 90 : this.rush ? 24 : 32)) { this.at++; this.startShelf(w); }
+    this.lose(dt / this.shelf.waits, w);
+    if (this.pat <= 0) { w.missed(o, 'empty'); this.why = 'empty'; this.pat = 0.4; this.next(w); }
   }
+  /** Patience runs down while waiting. */
+  lose(dt, w) { this.waited += dt; this.pat -= dt / w.patience(this.rush); }
+  next(w) { this.at++; this.startShelf(w); }
 
   finishShopping(w) {
     this.shelf = null;
-    if (this.wants.some((o) => o.got)) { this.state = 'queue'; w.queue.push(this); }
-    else { this.mood = 'sad'; this.look.sad = true; if (this.rush) w.bus?.result(w, false); this.exit(w); }
+    if (this.wants.some((o) => o.got)) { this.state = 'queue'; this.pat = Math.max(this.pat, 0.75); w.queue.push(this); }
+    else { w.lost(this, this.why); this.exit(w); }
   }
 
   exit(w) { this.state = 'leave'; this.path = w.pathOut(this.x); this.moodT = 0; }
@@ -655,7 +508,16 @@ export class Customer extends Actor {
   queue(dt, w) {
     const i = w.queue.indexOf(this), s = w.queueSpot(i);
     this.atSpot = this.walkTo(dt, s.x, s.y, this.speed) && !this.incoming;
-    if (this.atSpot) { this.fx = lerp(this.fx, -1, dt * 9); this.fy = lerp(this.fy, 0.25, dt * 9); }
+    if (!this.atSpot) return;
+    this.fx = lerp(this.fx, -1, dt * 9); this.fy = lerp(this.fy, 0.25, dt * 9);
+    if (i === 0 && w.register.prog > 0) return;                      // being served right now
+    this.lose(dt / (1.35 * w.register.waits), w);
+    if (this.pat > 0) return;
+    w.queue.splice(i, 1);
+    for (const t of this.stack.splice(0)) w.putBack(t);
+    this.why = 'queue';
+    w.lost(this, 'queue');
+    this.exit(w);
   }
 
   leave(dt) {
@@ -674,16 +536,22 @@ export class Customer extends Actor {
     box(ctx, '#c58446', bx - 14, by - 4, 28, 13, 4); box(ctx, '#dea263', bx - 14, by - 4, 28, 4, 2);
   }
   slot() { return { x: this.x + this.fx * 12, y: this.y - 20 }; }
+  drawPatience(ctx, x, y) {
+    const k = clamp(this.pat, 0, 1);
+    box(ctx, '#6b5a48', x - 19, y - 3, 38, 8, 4);
+    box(ctx, k > 0.6 ? '#5fc873' : k > 0.35 ? '#ffc93d' : '#f0604c', x - 17, y - 1, Math.max(4, 34 * k), 4, 2);
+  }
 
   drawBubble(ctx, w) {
     let rows = null;
+    if (this.state === 'queue' && w.queue[0] !== this && this.atSpot && this.pat < 0.9 && w.world.has('stars')) this.drawPatience(ctx, this.x, this.y - 68);
     if (this.shopping) rows = this.wants.filter((o, i) => o.got < o.n && (this.state === 'enter' || i === this.at)).map((o) => [o.type, `${o.n - o.got}`]);
     else if (this.state === 'queue' && w.queue[0] === this && this.atSpot) rows = [['cash', '']];
-    else if (this.state === 'leave' && this.moodT < 2) rows = [[this.mood === 'sad' ? 'sad' : 'heart', '']];
+    else if (this.state === 'leave' && this.moodT < 3) rows = [[this.mood === 'sad' ? { empty: 'noshelf', queue: 'clock', price: 'tag' }[this.why] || 'sad' : this.why ? 'meh' : 'heart', '']];
     if (!rows?.length) return;
     const cw = rows.map((r) => (r[1] ? 42 : 28)), W = cw.reduce((a, b) => a + b, 0) + 12, H = 34;
     const x = this.x, y = this.y - 82 + Math.sin(this.age * 2.4 + this.phase) * 1.6;
-    const late = this.state === 'browse' && this.wait > 18;
+    const late = this.pat < 0.35 || (this.mood === 'sad' && this.state === 'leave');
     ctx.fillStyle = 'rgba(58,48,16,.16)'; rr(ctx, x - W / 2, y - H / 2 + 3, W, H, 16); ctx.fill();
     ctx.fillStyle = late ? '#ffe1d6' : this.rush ? '#fff3c4' : '#fff';
     rr(ctx, x - W / 2, y - H / 2, W, H, 16); ctx.fill();
@@ -694,6 +562,8 @@ export class Customer extends Actor {
       if (n) label(ctx, n, cx + 33, y + 1, 17, '#4a3526');
       cx += cw[i];
     });
+    // The patience bar appears once the shopper has really started waiting.
+    if (w.world.has('stars') && this.pat < 0.9 && (this.state === 'browse' || this.state === 'queue')) this.drawPatience(ctx, x, y + H / 2 - 1);
   }
 }
 
@@ -706,7 +576,7 @@ const fruit = (c, type, x, y, s) => { c.save(); c.translate(x, y); c.scale(s, s)
 class Crop {
   constructor(type, x, y, grow, g) { Object.assign(this, { type, x, y, grow, g, by: null, pop: 1, sway: rand(0, 6) }); }
   get ripe() { return this.g >= 1; }
-  pick(w) { this.g = 0; this.pop = 0; w.puff(this.x, this.y - 18, 4, this.type === 'wheat' ? '#ffd35c' : '#a5dd7c'); }
+  pick(w) { this.g = 0; this.pop = 0; w.made(this.type); w.puff(this.x, this.y - 18, 4, this.type === 'wheat' ? '#ffd35c' : '#a5dd7c'); }
   update(dt, dry) {
     const was = this.stage;
     if (this.g < 1 && !dry) this.g = Math.min(1, this.g + dt / this.grow);
@@ -801,7 +671,7 @@ class Crop {
   }
 }
 
-const GRID = [[3, 2], [4, 2], [4, 3], [5, 3]];
+const GRID = [[3, 2], [3, 3], [4, 3]];
 export class CropPlot {
   constructor(type, x, y, w, h, grow, g0, level, instant = true) {
     Object.assign(this, { type, x, y, w, h, grow, g0, age: instant ? 9 : 0, crops: [], water: 1, incoming: 0, needs: 'water', inX: x, inY: y + 20, reach: 130 });
@@ -809,7 +679,8 @@ export class CropPlot {
   }
   /** Adds crops for a field level. Existing ones keep growing and just shuffle along. */
   resize(level) {
-    const [cols, rows] = GRID[level], step = Math.min(0.31, 0.93 / cols);
+    this.level = level;
+    const [cols, rows] = GRID[Math.min(level, 2)], step = Math.min(0.31, 0.93 / cols);
     for (let i = 0; i < cols * rows; i++) {
       const x = this.x + (i % cols - (cols - 1) / 2) * this.w * step, r = Math.floor(i / cols);
       const y = this.y + this.h * (rows === 2 ? (r ? 0.35 : -0.07) : -0.17 + r * 0.275);
@@ -819,7 +690,7 @@ export class CropPlot {
   }
   get ripeCount() { let n = 0; for (const c of this.crops) if (c.ripe) n++; return n; }
   /** Only farms in a drought ever need water. */
-  get space() { return this.water + this.incoming < 0.6 ? 1 : 0; }
+  get space() { return !this.locked && this.water + this.incoming < 0.6 ? 1 : 0; }
   accept(w, a) {
     const p = a.take('water');
     if (!p) return;
@@ -832,8 +703,10 @@ export class CropPlot {
   }
   update(dt, w) {
     this.age += dt;
-    if (w.dry) this.water = Math.max(0, this.water - dt / 48); else this.water = 1;
-    for (const c of this.crops) c.update(dt, this.water <= 0);
+    if (w.dry) this.water = Math.max(0, this.water - dt / 95); else this.water = 1;
+    if (this.locked) return;
+    const speed = dt * w.growth(this.type);
+    for (const c of this.crops) c.update(speed, this.water <= 0);
   }
   drawThirst(ctx, w) {
     if (this.water >= 0.35) return;
@@ -859,6 +732,8 @@ export class CropPlot {
     box(ctx, '#94613a', L, T, w, h, 15);
     for (let i = 0; i < 5; i++) box(ctx, '#a77246', L + 12, T + 12 + i * (h - 24) / 5, w - 24, (h - 24) / 5 - 9, 8);
   }
+  /** Placed above the crops when the bank has closed the field. */
+  drawLocked(ctx) { if (this.locked) drawLock(ctx, this.x, this.y); }
   collect(add, ctx, w) { if (this.age > 0.25) for (const c of this.crops) add(c.y, () => c.draw(ctx, w)); }
 }
 
@@ -867,7 +742,7 @@ export class CropPlot {
 /** One ingredient's drop-off point. */
 class Port {
   constructor(m, needs, inX, inY) { Object.assign(this, { m, needs, inX, inY, count: 0, incoming: 0, bump: 0 }); }
-  get space() { return this.m.inCap - this.count - this.incoming; }
+  get space() { return this.m.locked ? 0 : this.m.inCap - this.count - this.incoming; }
   accept(w, a, far) {
     const p = a.take(this.needs);
     if (!p) return;
@@ -877,12 +752,16 @@ class Port {
   }
 }
 
-/** Turns one of each ingredient into an output item. With `slow` set it also works, slower, on its own. */
+/** The bank's padlock on a building. */
+export function drawLock(ctx, x, y) { disc(ctx, 'rgba(74,53,38,.35)', x, y + 3, 40); disc(ctx, '#fff6e0', x, y, 38); drawIcon(ctx, 'lock', x, y, 2); }
+
+/** Turns one of each ingredient into an output item. */
 class Machine {
   constructor(o, instant) {
-    Object.assign(this, { output: 0, inCap: 10, outCap: 10, t: 0, age: instant ? 9 : 0, steamT: 0, hop: 0, slow: 0, rate: 2, ports: [] }, o);
+    Object.assign(this, { output: 0, inCap: 10, outCap: 10, t: 0, age: instant ? 9 : 0, steamT: 0, hop: 0, rate: 2, speed: 1, thrift: 0, spare: 0, locked: false, ports: [] }, o);
   }
-  get busy() { return this.ports.length > 0 && this.ports.every((p) => p.count > 0) && this.output < this.outCap; }
+  /** Has everything it needs and room for the result. */
+  get busy() { return !this.locked && this.output < this.outCap && this.ports.every((p) => p.count > 0); }
   give(w, a) { this.output--; a.receive(w, this.makes, this.outX, this.outY - 22, a !== w.player); }
   finish(w) {
     this.output++;
@@ -892,13 +771,17 @@ class Machine {
   }
   update(dt, w) {
     this.age += dt;
-    this.inCap = this.outCap = 10 + w.lv.machines * 5;
     this.hop = Math.max(0, this.hop - dt * 3);
     for (const p of this.ports) p.bump = Math.max(0, p.bump - dt * 5);
-    const time = this.busy ? this.rate : this.slow && this.output < 6 + w.lv.machines * 2 ? this.slow : 0;
-    if (!time) { this.t = 0; return; }
-    this.t += dt / time * (1 + w.lv.machines * 0.35);
-    if (this.t >= 1) { this.t = 0; if (this.busy) for (const p of this.ports) p.count--; this.finish(w); }
+    if (!this.busy) { this.t = Math.min(this.t, 0.5); return; }
+    this.t += dt / this.rate * this.speed;
+    if (this.t < 1) return;
+    this.t = 0;
+    // A thrifty recipe now and then needs nothing at all.
+    this.spare += this.thrift;
+    if (this.spare >= 1) this.spare -= 1; else for (const p of this.ports) p.count--;
+    this.finish(w);
+    w.made(this.makes);
   }
   drawZones(ctx) {
     for (const p of this.ports) this.zone(ctx, p.inX, p.inY, `${p.needs.toUpperCase()} IN`);
@@ -943,7 +826,7 @@ export class House extends Machine {
   update(dt, w) {
     super.update(dt, w);
     this.steamT -= dt;
-    if (this.busy && this.steamT <= 0) { this.steamT = 0.2; w.steam(this.x + 46, this.y - 146); }
+    if (this.busy && this.steamT <= 0 && this.t) { this.steamT = 0.2; w.steam(this.x + 46, this.y - 146); }
   }
   drawFloor(ctx) { this.drawZones(ctx); }
   collect(add, ctx, w) {
@@ -959,6 +842,7 @@ export class House extends Machine {
       if (this.busy) { const g = 0.75 + Math.sin(w.time * 11) * 0.25; box(ctx, `rgba(255,140,40,${g})`, x - 18, y - 32, 36, 23, 9); box(ctx, `rgba(255,222,110,${g})`, x - 11, y - 23, 22, 13, 6); }
     });
     this.bar(ctx, x, y + 11);
+    if (this.locked) drawLock(ctx, x, y - 60);
   }
   paintHouse(ctx) {
     const { x, y } = this, [wall, roof, stripe] = this.look;
@@ -979,13 +863,21 @@ export class House extends Machine {
 /** Cow pen, chicken coop or beehives. */
 export class Pen extends Machine {
   constructor(id, def, x, y, instant) {
-    super({ id, kind: def.kind, x, y, makes: def.makes, rate: def.rate, slow: def.slow, outX: x + 170, outY: y + 62 }, instant);
+    super({ id, kind: def.kind, x, y, makes: def.makes, rate: def.rate, outX: x + 170, outY: y + 62 }, instant);
     this.ports = def.needs.map((n) => new Port(this, n, x + 170, y - 38));
     this.solid = { x: x - 122, y: y - 86, w: 244, h: 172 };
-    this.animals = Array.from({ length: { cow: 2, coop: 6, hives: 4 }[def.kind] }, (_, i) => {
-      const ax = def.kind === 'hives' ? x - 72 + (i % 2) * 144 * 0.5 + 36 * (i > 1) : x + rand(-80, 80), ay = def.kind === 'hives' ? y - 10 + Math.floor(i / 2) * 62 : y + rand(-20, 60);
-      return { x: ax, y: ay, tx: ax, ty: ay, d: i % 2 ? 1 : -1, p: i * 1.7, s: 0 };
-    });
+    this.animals = [];
+    this.grow(0);
+  }
+  /** Each "more" upgrade adds an animal or a hive. */
+  grow(more) {
+    const { kind, x, y } = this, n = kind === 'coop' ? 5 + more * 3 : 2 + more;
+    while (this.animals.length < n) {
+      const i = this.animals.length, hive = kind === 'hives';
+      const ax = hive ? x - 72 + (i % 2) * 72 + 36 * (i > 1) : x + rand(-80, 80), ay = hive ? y - 10 + Math.floor(i / 2) * 62 : y + rand(-20, 60);
+      this.animals.push({ x: ax, y: ay, tx: ax, ty: ay, d: i % 2 ? 1 : -1, p: i * 1.7, s: 0 });
+    }
+    this.animals.length = n;
   }
   update(dt, w) {
     super.update(dt, w);
@@ -1008,7 +900,7 @@ export class Pen extends Machine {
     const s = elastic(this.age / 0.8), { x, y } = this, wrap = (fn) => () => scaled(ctx, x, y, s, s, fn);
     add(y - 80, wrap(() => { drawFenceH(ctx, x - 120, x + 120, y - 80); }));
     for (const c of this.animals) add(c.y, wrap(() => this[this.kind](ctx, c, w)));
-    add(y + 85, wrap(() => { drawFenceV(ctx, x - 120, y - 80, y + 85); drawFenceV(ctx, x + 120, y - 80, y + 85); drawFenceH(ctx, x - 120, x + 120, y + 85); this.bar(ctx, x, y + 99); }));
+    add(y + 85, wrap(() => { drawFenceV(ctx, x - 120, y - 80, y + 85); drawFenceV(ctx, x + 120, y - 80, y + 85); drawFenceH(ctx, x - 120, x + 120, y + 85); this.bar(ctx, x, y + 99); if (this.locked) drawLock(ctx, x, y); }));
     this.collectCrates(add, ctx, wrap);
   }
   coop(ctx, c, w) {
@@ -1065,7 +957,7 @@ const SHELF_TINT = {
 
 export class Shelf {
   constructor(type, x, y, instant) {
-    Object.assign(this, { type, x, y, cap: 10, count: 0, incoming: 0, age: instant ? 9 : 0, bump: 0 });
+    Object.assign(this, { type, x, y, cap: 10, waits: 1, count: 0, incoming: 0, age: instant ? 9 : 0, bump: 0 });
     this.solid = { x: x - 58, y: y - 22, w: 116, h: 46 };
   }
   get space() { return this.cap - this.count - this.incoming; }
@@ -1102,22 +994,21 @@ export class Shelf {
 
 export class Register {
   constructor(x, y) {
-    Object.assign(this, { x, y, prog: 0, bump: 0 });
+    Object.assign(this, { x, y, prog: 0, bump: 0, speed: 1, waits: 1, tips: 0 });
     this.solid = { x: x - 62, y: y - 24, w: 124, h: 50 };
   }
-  manned(w) { return w.cashier?.ready || dist(w.player.x, w.player.y, this.x, this.y - 50) < 92; }
+  helping(w) { return dist(w.player.x, w.player.y, this.x, this.y - 50) < 92; }
+  manned(w) { return !!w.cashier || this.helping(w); }
   update(dt, w) {
     this.bump = Math.max(0, this.bump - dt * 4);
     const c = w.queue[0];
     if (!c?.atSpot || !this.manned(w)) { this.prog = Math.max(0, this.prog - dt * 2); return; }
-    const byPlayer = dist(w.player.x, w.player.y, this.x, this.y - 50) < 92;
-    this.prog += dt / (byPlayer ? 0.5 : 0.95 / w.helperRate) * (w.unlocked.has('express') ? 2 : 1);
+    const you = this.helping(w) ? 1 / 0.8 : 0, clerk = w.cashier ? w.cashier.tillSpeed(w) / 1.75 : 0;
+    this.prog += dt * Math.max(you, clerk) * this.speed;
     if (this.prog < 1) return;
     this.prog = 0; this.bump = 1;
     w.queue.shift();
-    w.stats.served++;
-    if (c.rush) w.bus?.result(w, true);
-    w.cash.pay(w, Math.round(c.total * (c.rush ? 1.5 : 1)), c.x, c.y - 24);
+    w.checkout(c);
     c.exit(w);
     w.sfx('chime');
   }
@@ -1160,7 +1051,7 @@ export class CashPile {
   spot(i) { return { x: this.x + (i % 3 - 1) * 28, y: this.y - 24 + (Math.floor(i / 3) % 3) * 21, z: Math.floor(i / 9) * 8 }; }
   pay(w, total, x, y) {
     this.value += total;
-    const n = clamp(Math.round(total / w.k / 2.5), 2, 12);
+    const n = clamp(Math.round(total / w.k / 3), 2, 12);
     for (let i = 0; i < n; i++) {
       const v = Math.floor(total / n) + (i < total % n ? 1 : 0), p = this.spot(Math.min(PILE_MAX - 1, this.list.length + this.incoming));
       this.incoming++;
@@ -1169,17 +1060,19 @@ export class CashPile {
   }
   /** Tall piles stop growing; further notes add their value to the top bundle. */
   drop(v) { if (this.list.length >= PILE_MAX) this.list[this.list.length - 1] += v; else this.list.push(v); }
+  /** Everything on the tray goes into the wallet. */
+  bank(w) { const v = this.list.reduce((a, b) => a + b, 0); this.list.length = 0; this.value -= v; w.money += v; return v; }
   restore(v, k) { this.value = v; const n = clamp(Math.round(v / k / 2.5), 1, Math.min(v, PILE_MAX)); for (let i = 0; i < n; i++) this.list.push(Math.floor(v / n) + (i < v % n ? 1 : 0)); }
   update(dt, w) {
     this.quiet += dt;
     if (this.sum && this.quiet > 0.22) { w.float(`+$${this.sum.toLocaleString('en-US')}`, w.player.x, w.player.y - 84, '#2f9e55', 25); this.sum = 0; this.n = 0; }
-    if (w.manager?.ready && this.list.length) {
+    const keeper = w.manager || w.cashier;          // staff put the money away by themselves
+    if (keeper && this.list.length) {
       this.bankT = (this.bankT || 0) + dt;
       if (this.bankT > 1.5) {
         this.bankT = 0;
-        const v = this.list.reduce((a, b) => a + b, 0);
-        this.list.length = 0; this.value -= v; w.money += v;
-        w.float(`+$${v.toLocaleString('en-US')}`, w.manager.x, w.manager.y - 80, '#2f9e55', 21);
+        const v = this.bank(w);
+        w.float(`+$${v.toLocaleString('en-US')}`, keeper.x, keeper.y - 80, '#2f9e55', 21);
         w.sfx('cash', 2);
       }
     }
@@ -1275,7 +1168,7 @@ export class Pad {
       if (f > 0) { ctx.save(); rr(ctx, L, T, W, H, 21); ctx.clip(); ctx.fillStyle = '#ffd04a'; ctx.fillRect(L, T + H * (1 - f), W, H * f); ctx.restore(); }
       ctx.setLineDash([14, 10]); ctx.lineDashOffset = -w.time * 16; ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; rr(ctx, L + 5, T + 5, W - 10, H - 10, 17); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
       disc(ctx, 'rgba(255,255,255,.92)', x, y - 4, 27); drawIcon(ctx, this.def.icon, x, y - 4, 1.4);
-      const text = `${this.def.label} - $${this.remaining.toLocaleString('en-US')}`;
+      const text = `${this.def.label}: $${this.remaining.toLocaleString('en-US')}`;
       ctx.font = `800 16px ${FONT}`;
       const tw = ctx.measureText(text).width + 26;
       box(ctx, 'rgba(50,36,24,.2)', x - tw / 2, y + 31, tw, 30, 15); box(ctx, '#fffaf0', x - tw / 2, y + 28, tw, 30, 15);

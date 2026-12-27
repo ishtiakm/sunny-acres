@@ -57,4 +57,31 @@ Object.assign(ICONS, {
   truck(c) { R(c, '#a93a2b', -13, -3, 15, 9, 2); R(c, '#e8503f', 1, -8, 11, 14, 3); R(c, '#bfe6f5', 4.5, -5.5, 5.5, 5, 1.2); E(c, '#3b3f4a', -7, 7, 3.6); E(c, '#3b3f4a', 6.5, 7, 3.6); E(c, '#dfe3e8', -7, 7, 1.5); E(c, '#dfe3e8', 6.5, 7, 1.5); },
   bus(c) { R(c, '#e6a416', -13, -8, 26, 14, 3.5); R(c, '#ffc93d', -13, -9, 26, 12, 3.5); for (const x of [-10, -3.5, 3]) R(c, '#bfe6f5', x, -6.5, 5, 5, 1); E(c, '#3b3f4a', -7, 7, 3.4); E(c, '#3b3f4a', 7, 7, 3.4); },
   trophy(c) { c.strokeStyle = '#d6930f'; c.lineWidth = 2.6; c.beginPath(); c.arc(-7, -5, 4, 1.2, 5); c.stroke(); c.beginPath(); c.arc(7, -5, 4, -1.9, 1.9); c.stroke(); P(c, '#d6930f', [[-8, -11], [8, -11], [5, 1], [1.8, 4], [1.8, 8], [-1.8, 8], [-1.8, 4], [-5, 1]]); P(c, '#ffd042', [[-7, -10.5], [4, -10.5], [2, 0], [0, 2], [-4, 0]]); R(c, '#8f5a27', -6, 7.5, 12, 4, 1.5); },
+
+  /* Signs used by the business cards. */
+  pan(c) { R(c, '#6d7583', 6, -2, 9, 3.6, 1.8); E(c, '#4d5563', -2, 1, 10, 8.5); E(c, '#788291', -2, 0, 8, 6.5); E(c, '#fff', -3, 0, 5, 4); E(c, '#ffc93d', -3, -0.4, 2.2); },
+  basket(c) { c.strokeStyle = '#a5672c'; c.lineWidth = 2.4; c.beginPath(); c.arc(0, -2, 8, Math.PI, 0); c.stroke(); P(c, '#c58446', [[-12, -2], [12, -2], [9, 11], [-9, 11]]); R(c, '#e0a565', -12.5, -4, 25, 5, 2.5); L(c, '#a5672c', 1.6, [[-4, 3], [-3, 9]]); L(c, '#a5672c', 1.6, [[4, 3], [3, 9]]); },
+  star(c) { c.fillStyle = '#e39a14'; star(c, 0, 0.8, 11.5); c.fillStyle = '#ffc93d'; star(c, 0, -0.2, 10); },
+  starOff(c) { c.fillStyle = '#ddcfb3'; star(c, 0, 0, 10.5); },
+  tag(c) { P(c, '#c94a38', [[-11, 0], [-3, -9], [10, -9], [10, 9], [-3, 9]]); P(c, '#ee6a55', [[-10, 0], [-2.6, -8], [9, -8], [9, 7], [-2.6, 7]]); E(c, '#fff', -4.6, 0, 2.2); L(c, '#fff', 2, [[2, -3.5], [6, -3.5]]); L(c, '#fff', 2, [[2, 2.5], [6, 2.5]]); },
+  clock(c) { E(c, '#d0752a', 0, 0, 11); E(c, '#fff', 0, 0, 8.6); L(c, '#4a3526', 2.2, [[0, 0], [0, -5.4]]); L(c, '#4a3526', 2.2, [[0, 0], [4, 2]]); },
+  noshelf(c) { R(c, '#a86f3b', -11, -6, 22, 15, 3); R(c, '#e9cfa4', -9, -4, 18, 7, 2); L(c, '#e8412f', 3.6, [[-9, -9], [9, 9]]); },
+  zzz(c) { c.strokeStyle = '#5b7fc4'; c.lineWidth = 2.6; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(-9, -1); c.lineTo(0, -1); c.lineTo(-9, 9); c.lineTo(0, 9); c.moveTo(3, -10); c.lineTo(9, -10); c.lineTo(3, -3); c.lineTo(9, -3); c.stroke(); },
+  smile(c) { face(c, '#5fc873', 1); },
+  meh(c) { face(c, '#ffc93d', 0); },
+  frown(c) { face(c, '#f08a5d', -1); },
+  auto(c) { for (const x of [-7, 0, 7]) E(c, '#7d6450', x, 0, 2.6); },
+  news(c) { R(c, '#b9ab90', -10, -9, 21, 19, 3); R(c, '#fffaf0', -11, -10, 21, 19, 3); R(c, '#4a3526', -8, -7, 15, 3.4, 1); R(c, '#8fb7d6', -8, -1.5, 6.5, 7, 1); for (const y of [-0.5, 2.5, 5.5]) L(c, '#8a7a66', 1.5, [[1, y], [6.5, y]]); },
+  bank(c) { P(c, '#6f7bb0', [[-12, -4], [0, -12], [12, -4]]); R(c, '#6f7bb0', -12, 8, 24, 3.6, 1); for (const x of [-9, -2, 5]) R(c, '#a9b3dd', x, -2.6, 4, 10, 1); E(c, '#ffd042', 0, -6.8, 1.9); },
+  lock(c) { c.strokeStyle = '#7d8590'; c.lineWidth = 3; c.beginPath(); c.arc(0, -3, 5.4, Math.PI, 0); c.lineTo(5.4, 1); c.moveTo(-5.4, -3); c.lineTo(-5.4, 1); c.stroke(); R(c, '#d6930f', -9, 0, 18, 12, 3); R(c, '#ffd042', -9, 0, 18, 9.5, 3); E(c, '#7a4a12', 0, 4.6, 2); },
+  board(c) { R(c, '#8c5a2d', -11, -10, 22, 19, 3); R(c, '#fff6e0', -9, -8, 18, 15, 2); R(c, '#35b35c', -6.5, -1, 3.4, 6, 1); R(c, '#ffc93d', -1.6, -5, 3.4, 10, 1); R(c, '#e8503f', 3.3, 1, 3.4, 4, 1); },
+  boots(c) { R(c, '#8f5a27', -8, -10, 9, 15, 3); R(c, '#8f5a27', -8, 1, 17, 8, 4); R(c, '#5e3a18', -8, 7, 17, 3, 1.5); },
+  hand(c) { E(c, '#f3c398', 0, 3, 7.5, 7); for (const [x, y] of [[-6, -4], [-2, -8], [2.4, -8], [6.4, -5]]) R(c, '#f3c398', x - 1.8, y, 3.6, 10, 1.8); },
 });
+
+function star(c, x, y, r) { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.5 : r; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.closePath(); c.lineJoin = 'round'; c.fill(); }
+function face(c, col, k) {
+  E(c, 'rgba(74,53,38,.25)', 0, 1, 11); E(c, col, 0, 0, 10.6); E(c, '#4a3526', -3.8, -2.4, 1.6, 2.1); E(c, '#4a3526', 3.8, -2.4, 1.6, 2.1);
+  c.strokeStyle = '#4a3526'; c.lineWidth = 2; c.lineCap = 'round'; c.beginPath();
+  if (k > 0) c.arc(0, 1, 5, 0.25, Math.PI - 0.25); else if (k < 0) c.arc(0, 8, 4.6, Math.PI * 1.2, Math.PI * 1.8); else { c.moveTo(-4, 4.4); c.lineTo(4, 4.4); } c.stroke();
+}

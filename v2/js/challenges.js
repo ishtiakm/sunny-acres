@@ -32,7 +32,7 @@ export class Truck {
     this.t -= dt;
     if (this.t > 0) return;
     const types = Object.keys(w.shelves), a = pick(types), b = pick(types.filter((k) => k !== a));
-    const size = 3 + Math.min(5, Math.floor(w.stats.trucks / 2)) + w.lv.shelves;
+    const size = 4 + Math.min(5, Math.floor(w.stats.trucks / 2));
     this.lines = [[a, size]].concat(b && w.stats.trucks ? [[b, Math.ceil(size * 0.7)]] : []).map(([k, n]) => new OrderLine(this, k, n, this.stop));
     this.time = this.left = 62 + this.lines.reduce((s, l) => s + l.n, 0) * 3.5;
     this.x = this.stop - 1100;
@@ -46,14 +46,14 @@ export class Truck {
     if (this.lines.some((l) => l.incoming)) return;
     const full = this.lines.every((l) => l.got >= l.n);
     if (!full && this.left > 0) return;
-    const worth = this.lines.reduce((s, l) => s + l.got * w.prices[l.needs], 0);
-    if (full) { w.stats.trucks++; w.toast(`Truck filled! +$${(worth * 2).toLocaleString('en-US')}`); w.confetti(this.x, LANE_Y - 60, 26); w.sfx('upgrade'); }
+    const worth = this.lines.reduce((s, l) => s + l.got * w.price(l.needs), 0);
+    if (full) { w.stats.trucks++; w.toast(`Truck filled! +$${Math.round(worth * 1.6).toLocaleString('en-US')}`); w.confetti(this.x, LANE_Y - 60, 26); w.sfx('upgrade'); }
     else w.toast('The truck could not wait any longer');
-    if (worth) w.cash.pay(w, full ? worth * 2 : worth, this.x, LANE_Y - 60);
+    if (worth) { const pay = Math.round(full ? worth * 1.6 : worth); w.today.earned += pay; w.cash.pay(w, pay, this.x, LANE_Y - 60); }
     this.lines = [];
     this.state = 'go';
   }
-  go(dt) { this.x += clamp((this.x - this.stop) * 1.6 + 40, 40, 480) * dt; if (this.x > this.stop + 1100) { this.state = 'gone'; this.t = rand(14, 24); } }
+  go(dt) { this.x += clamp((this.x - this.stop) * 1.6 + 40, 40, 480) * dt; if (this.x > this.stop + 1100) { this.state = 'gone'; this.t = rand(30, 50); } }
 
   status() {
     if (this.state === 'wait') return `Truck waiting: ${Math.max(0, Math.ceil(this.left))}s`;
@@ -89,7 +89,7 @@ export class Truck {
 }
 
 export class Bus {
-  constructor(w) { Object.assign(this, { stop: w.ox + STOP_X, x: -9999, state: 'gone', t: 32, n: 0, out: 0, ok: 0, bad: 0, busy: false, gap: 0, wheel: 0 }); }
+  constructor(w) { Object.assign(this, { stop: w.ox + STOP_X, x: -9999, state: 'gone', t: 45, n: 0, out: 0, ok: 0, bad: 0, busy: false, gap: 0, wheel: 0 }); }
   update(dt, w) {
     const x0 = this.x;
     this[this.state](dt, w);
@@ -101,7 +101,7 @@ export class Bus {
     this.t -= dt;
     if (before > 12 && this.t <= 12) w.toast('A bus is coming: fill the shelves!');
     if (this.t > 0) return;
-    Object.assign(this, { state: 'come', x: this.stop - 1100, n: 7 + Math.min(5, w.stats.buses) + w.lv.ads * 2, out: 0, ok: 0, bad: 0, busy: true });
+    Object.assign(this, { state: 'come', x: this.stop - 1100, n: 6 + Math.min(4, w.stats.buses), out: 0, ok: 0, bad: 0, busy: true });
     w.sfx('horn');
   }
   come(dt) { this.x = roll(this.x, this.stop, dt); if (this.x >= this.stop - 2) this.state = 'unload'; }
@@ -113,16 +113,19 @@ export class Bus {
     else this.state = 'go';
   }
   go(dt) { this.x += clamp((this.x - this.stop) * 1.6 + 40, 40, 480) * dt; if (this.x > this.stop + 1100) this.state = 'gone'; }
+  /** The market closed: nobody from the bus is left. */
+  reset() { if (this.busy) Object.assign(this, { busy: false, state: 'gone', t: 45 }); }
   /** Called once for every bus shopper, served or not. */
   result(w, ok) {
     if (ok) this.ok++; else this.bad++;
     if (this.ok + this.bad < this.n) return;
     this.busy = false;
-    this.t = 42;
+    this.t = 55;
     if (this.ok >= Math.ceil(this.n * 0.7)) {
       w.stats.buses++;
       const tip = Math.round(w.k * 25);
       w.toast(`Happy bus! ${this.ok} of ${this.n} served, +$${tip.toLocaleString('en-US')} tip`);
+      w.today.earned += tip;
       w.cash.pay(w, tip, w.register.x + 90, w.register.y);
       w.sfx('upgrade');
     } else w.toast(`Only ${this.ok} of ${this.n} bus shoppers were served`);
