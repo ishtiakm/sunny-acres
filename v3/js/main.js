@@ -1,0 +1,724 @@
+// Boot, game loop, input, camera, the HUD, the map, story bubbles, guidance and saving.
+
+import { audio } from './audio.js';
+import { FARM_H, FARM_W } from './world.js';
+import { clamp, dist, lerp, setPixelScale } from './entities.js';
+import { LAST_CALL, TRIPS, VERSION } from './rules.js';
+import { PEOPLE, PENNY } from './texts.js';
+import { LEVELS, STATES, levelAt } from './levels.js';
+import { Journey } from './journey.js';
+import { currentLesson } from './lessons.js';
+import { DOTS, MAP_H, MAP_W, NAMES, SOON, paintMap, paintTruck, road } from './map.js';
+import { createUI, esc, faceCanvas, goalText, iconCanvas, usd } from './ui.js';
+
+/* All versions live at the same web address, so every key here has its own name. */
+const SAVE_KEY = 'sunny-acres-3-save';
+const MUTE_KEY = 'sunny-acres-3-muted';
+const $ = (id) => document.getElementById(id);
+
+/* Storage can throw (private windows, blocked cookies); the game still runs without it. */
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* not saved */ } },
+  del(k) { try { localStorage.removeItem(k); } catch { /* nothing to remove */ } },
+};
+/** The saved journey, or a new one. A damaged save must never stop the game. */
+function loadJourney() { try { return new Journey(JSON.parse(store.get(SAVE_KEY))); } catch { return new Journey(null); } }
+let journey = loadJourney();
+/** The level being played, or null while the map is open. */
+let world = null;
+const save = () => { if (journey.started) store.set(SAVE_KEY, JSON.stringify(journey.serialize(world?.phase === 'done' ? null : world))); };
+/** People who ask their device for less motion get no shaking, gliding or flying confetti. */
+const calmer = matchMedia('(prefers-reduced-motion: reduce)');
+
+/* ------------------------------------------------------------------ canvas */
+
+const canvas = $('game');
+const ctx = canvas.getContext('2d', { alpha: false });
+const cam = { x: 800, y: 560, scale: 1 };
+const view = { x: 0, y: 0, w: 1, h: 1 };
+let vw = 0, vh = 0, dpr = 1;
+const overview = { x: 0, y: 0, scale: 1 };       // the view while choosing a job
+/** Extra view above the farm, in world units, so the HUD never hides the kitchens there. */
+let headroom = 0;
+/** The same on the left, for a phone held sideways, where the goal covers the pen. */
+let sideroom = 0;
+
+/** On a phone the HUD is a stack of rows, and how many there are depends on the level. */
+function measureHud() {
+  sideroom = (vh <= 500 && vw > 620 ? 180 : 0) / cam.scale;
+  headroom = (vw <= 620 ? Math.max(175, $('quest').getBoundingClientRect().bottom - 60 * cam.scale) : vh <= 500 ? 110 : 95) / cam.scale;
+}
+
+function resize(force) {
+  const w = window.innerWidth, h = window.innerHeight, d = window.devicePixelRatio || 1;
+  if (w === vw && h === vh && d === dpr && !force) return;
+  if (w !== vw || h !== vh || d !== dpr) {
+    vw = w; vh = h; dpr = d;
+    // Backing store in physical pixels keeps everything sharp on Retina displays.
+    canvas.width = Math.round(vw * dpr);
+    canvas.height = Math.round(vh * dpr);
+    if (!world) layoutMap();
+  }
+  // Show roughly 1180 x 730 world units, or one whole farm while choosing a job.
+  if (assigning) {
+    const js = world.farm.jobs(), xs = js.map((j) => j.x), ys = js.map((j) => j.y), [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    overview.x = (l + r) / 2; overview.y = (t + b) / 2;
+    overview.scale = Math.min((vw - 84) / Math.max(300, r - l), (vh - (vh > 500 ? 330 : 235)) / Math.max(200, b - t), 1);
+  }
+  cam.scale = assigning ? overview.scale : Math.max(Math.min(vw / 1180, vh / 730), vw / 1900, vh / FARM_H, 0.55);
+  measureHud();
+  setPixelScale(cam.scale * dpr);
+}
+
+/* ------------------------------------------------------------------- input */
+
+const keys = new Set();
+const stick = { id: null, x0: 0, y0: 0, x: 0, y: 0, moved: false, at: 0 };
+const STICK_R = 62, TAP = 11;
+const DIRS = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
+
+addEventListener('keydown', (e) => {
+  audio.unlock();
+  if (e.target.id === 'fbText' && e.code !== 'Escape') return;     // typing, not playing
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.code === 'Escape') { if (assigning) endAssign(); else if (ui.isOpen && !ui.fixed()) ui.close(); return; }
+  if (!world && !ui.isOpen && (e.code === 'Enter' || e.code === 'Space') && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('mapGo').click(); return; }
+  if (e.repeat) { if (DIRS[e.code] && !ui.isOpen) e.preventDefault(); return; }
+  if (e.code === 'KeyM') { toggleMute(); return; }
+  if (ui.isOpen || assigning || !world) return;
+  if (e.code === 'Space') { e.preventDefault(); if (world.farm.rod?.pull(world.farm)) return; if (world.phase === 'night') world.morning(); else togglePause(); return; }
+  if (DIRS[e.code]) { keys.add(e.code); e.preventDefault(); }
+});
+addEventListener('keyup', (e) => {
+  keys.delete(e.code);
+  if (e.code === 'Space' && !ui.isOpen && e.target.tagName === 'BUTTON') e.preventDefault();
+  // macOS never sends keyup for letters released while Cmd is held.
+  if (e.key === 'Meta') keys.clear();
+});
+const dropInput = () => { keys.clear(); stick.id = null; canvas.classList.remove('dragging'); };
+addEventListener('blur', dropInput);
+
+canvas.addEventListener('pointerdown', (e) => {
+  audio.unlock();
+  if (e.button !== 0 || stick.id !== null || !world) return;
+  // The float dips only for a moment, so fishing answers at once.
+  if (world.running && world.farm.rod?.pull(world.farm)) return;
+  Object.assign(stick, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, at: performance.now() });
+  try { canvas.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== stick.id) {
+    if (e.pointerType === 'mouse' && stick.id === null) canvas.style.cursor = hit(e.clientX, e.clientY) ? 'pointer' : '';
+    return;
+  }
+  const px = stick.x, py = stick.y;
+  stick.x = e.clientX; stick.y = e.clientY;
+  if (!stick.moved && Math.hypot(stick.x - stick.x0, stick.y - stick.y0) > TAP) { stick.moved = true; canvas.classList.add('dragging'); }
+  // While time stands still, dragging looks around instead of walking.
+  if (stick.moved && world.paused) { cam.x -= (stick.x - px) / cam.scale; cam.y -= (stick.y - py) / cam.scale; focus = null; free = true; return; }
+  // The base trails a long drag, so reversing direction is always immediate.
+  const dx = stick.x - stick.x0, dy = stick.y - stick.y0, d = Math.hypot(dx, dy);
+  if (d > STICK_R) { stick.x0 = stick.x - dx / d * STICK_R; stick.y0 = stick.y - dy / d * STICK_R; }
+});
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  canvas.addEventListener(t, (e) => {
+    if (e.pointerId !== stick.id) return;
+    // A short press that never moved is a tap on something, not a walk.
+    if (t === 'pointerup' && !stick.moved && performance.now() - stick.at < 600) tap(e.clientX, e.clientY, e.pointerType !== 'mouse');
+    stick.id = null; canvas.classList.remove('dragging');
+  });
+}
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('pointerup', () => audio.unlock());
+
+function readInput() {
+  let x = 0, y = 0;
+  for (const k of keys) { x += DIRS[k][0]; y += DIRS[k][1]; }
+  x = clamp(x, -1, 1); y = clamp(y, -1, 1);
+  if (stick.id !== null && stick.moved && !x && !y) {
+    x = (stick.x - stick.x0) / STICK_R; y = (stick.y - stick.y0) / STICK_R;
+    const d = Math.hypot(x, y);
+    if (d < 0.16) x = y = 0;
+    else { const k = Math.min(1, d * 1.35) / d; x *= k; y *= k; }
+  }
+  const d = Math.hypot(x, y);
+  if (d > 1) { x /= d; y /= d; }
+  if (d > 0.1) focus = null;
+  world.input.x = x; world.input.y = y;
+}
+
+/** What is under a point on the screen: a sign, a worker, a building or a building site. */
+function hit(sx, sy, touch) {
+  if (!world || assigning || world.phase !== 'day') return null;
+  const x = view.x + sx / cam.scale, y = view.y + sy / cam.scale, f = world.farm;
+  for (const k in f.signs) if (dist(x, y, f.signs[k].x, f.signs[k].y) < (touch ? 46 : 34)) return ['fix', { type: k }];
+  const inside = (b, l, t, r, bb) => x > b.x + l && x < b.x + r && y > b.y + t && y < b.y + bb;
+  const pad = f.pads.find((p) => inside(p, -78, -52, 78, 62)), lot = f.lots.find((p) => inside(p, -82, -58, 82, 60));
+  if (pad) return ['pad', { key: pad.id }];
+  if (lot) return ['lot', { id: lot.id }];
+  if (!world.has('upgrade')) return null;
+  const r = touch ? 46 : 32, near = f.workers.filter((w) => !w.away && dist(x, y, w.x, w.y - 32) < r).sort((a, b) => dist(x, y, a.x, a.y - 32) - dist(x, y, b.x, b.y - 32))[0];
+  if (near) return ['worker', { id: near.id }];
+  for (const t in f.shelves) if (inside(f.shelves[t], -62, -90, 62, 32)) return ['building', { key: `shelf:${t}` }];
+  if (inside(f.register, -68, -60, 68, 32)) return ['building', { key: 'till' }];
+  for (const m of f.machines) if (m.kind === 'house' ? inside(m, -92, -150, 92, 14) : m.kind === 'dock' ? inside(m, -240, -95, 20, 60) : inside(m, -122, -90, 122, 95)) return ['building', { key: m.id }];
+  for (const p of f.perks) if (inside(p, -100, -140, 100, 40)) return ['building', { key: p.id }];
+  for (const t in f.plots) { const p = f.plots[t]; if (inside(p, -p.w / 2, -p.h / 2 - 15, p.w / 2, p.h / 2)) return ['building', { key: t }]; }
+  return null;
+}
+function tap(x, y, touch) { if (world?.phase === 'night') { world.morning(); return; } const h = hit(x, y, touch); if (h) ui.open(...h); }
+
+/* ---------------------------------------------------------- giving somebody a job */
+
+let assigning = null;                 // the worker who gets a job
+function startAssign(worker) {
+  const farm = world.farm;
+  ui.close(true);
+  assigning = worker;
+  dropInput();
+  $('assignWho').replaceChildren(faceCanvas(worker.look, 38));
+  $('assignText').textContent = `Where should ${worker.name} work?`;
+  $('assignBar').hidden = false;
+  document.body.classList.add('assigning');
+  $('spots').replaceChildren(...farm.jobs().map((j) => {
+    const b = document.createElement('button'), fit = worker.fit(farm, j), key = farm.jobKey(j), row = document.createElement('span');
+    const now = farm.jobKey(worker.job) === key, others = farm.workers.filter((w) => w !== worker && farm.jobKey(w.job) === key).length;
+    Object.assign(b, { type: 'button', className: `spot ${fit >= 3 ? 'great' : ''} ${now ? 'now' : ''}` });
+    b.dataset.key = key; b.dataset.x = j.x; b.dataset.y = j.y;
+    b.setAttribute('aria-label', `${ui.jobName(farm, j)}: ${ui.fitWord(fit)}${others ? `, ${others} already here` : ''}`);
+    row.append(iconCanvas(j.icon, 22), iconCanvas(ui.fitIcon(fit), 28));
+    b.append(row, Object.assign(document.createElement('small'), { textContent: others ? `${ui.jobName(farm, j)} (${others})` : ui.jobName(farm, j) }));
+    b.addEventListener('click', () => pickSpot(key));
+    return b;
+  }));
+  resize(true);
+}
+function pickSpot(key) {
+  const worker = assigning, farm = world.farm;
+  farm.assign(worker, key);
+  worker.happyT = 1.6;
+  endAssign();
+  audio.upgrade();
+  toast(key === 'auto' ? `${worker.name} helps anywhere` : `${worker.name}: ${ui.jobName(farm, farm.findJob(key))}`);
+  save();
+}
+function endAssign() {
+  assigning = null;
+  $('assignBar').hidden = true;
+  $('spots').replaceChildren();
+  document.body.classList.remove('assigning');
+  resize(true);
+}
+$('assignAuto').addEventListener('click', () => pickSpot('auto'));
+$('assignCancel').addEventListener('click', endAssign);
+
+/* ----------------------------------------------------- what the cards may ask for */
+
+const app = {
+  get world() { return world; },
+  get journey() { return journey; },
+  save, toggleMute, feedbackInfo, copyFeedback, shareFeedback, toast,
+  assign: startAssign,
+  onOpen() { dropInput(); document.body.classList.add('modal-open'); $('tip').hidden = true; },
+  onClose() { document.body.classList.remove('modal-open'); save(); },
+  /** Everybody who could come along to the next state. */
+  choosable() { const l = levelAt(picked); return world ? [] : journey.teams[STATES[l.state - 1]?.id] || []; },
+  setup({ key, crew, gift }) {
+    const s = STATES[levelAt(key).state];
+    journey.gifts[s.id] = gift;
+    journey.crew[s.id] = app.choosable().filter((x) => crew.includes(x.id));
+    ui.close(true);
+    startLevel(key);
+  },
+  onward() { const next = result?.next; showMap(next && journey.open(next.key) ? next.key : world.level.key); },
+  restart() { startLevel(world.level.key, true); },
+  toMap() { showMap(world.level.key); },
+  reset() { store.del(SAVE_KEY); journey = new Journey(null); world = null; showMap('iowa1'); },
+};
+const ui = createUI(app);
+
+/* ------------------------------------------------------------ playing a level */
+
+let result = null, cardDay = 0, cardT = 0, doneT = 0;
+function startLevel(key, again) {
+  const l = levelAt(key), going = !again && journey.run?.key === key;
+  world = journey.begin(key, again);
+  world.calm = calmer.matches;
+  result = null; focus = null; talk.length = 0; speech = null; cardT = 0; lesson = null;
+  cardDay = going ? world.day : 0;
+  Object.assign(cam, { x: world.player.x, y: world.player.y });
+  shownMoney = world.money; lastBill = null;
+  for (const k in hud) delete hud[k];
+  $('map').hidden = true; document.body.classList.remove('on-map');
+  $('toast').classList.remove('show');
+  banner(`${world.state.name} ${l.n}`, l.name);
+  if (!going) story(l.before);
+  resize(true);
+  save();
+}
+/** A big title that comes and goes by itself. */
+function banner(small, big) {
+  const b = $('banner');
+  $('bannerSmall').textContent = small; $('bannerBig').textContent = big;
+  b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+}
+
+/* ----------------------------------------------------------- people talking */
+
+const talk = [];                      // bubbles that are still to come
+let speech = null, lesson = null, lessonT = 0;
+const readTime = (t) => Math.max(3.4, 1.6 + t.length * 0.055);
+function story(lines, then) { lines.forEach(([who, text], i) => talk.push({ who, text, story: true, then: i === lines.length - 1 ? then : null })); if (!lines.length) then?.(); }
+function penny(id, v = {}) { talk.push({ who: 'penny', text: PENNY[id].replace(/\{(\w+)\}/g, (_, k) => v[k]) }); }
+function nextSpeech() { const s = speech; speech = null; s?.then?.(); }
+/** Skips the rest of the story at once. */
+function skipStory() { const then = [speech, ...talk].find((s) => s?.then)?.then; for (let i = talk.length - 1; i >= 0; i--) if (talk[i].story) talk.splice(i, 1); speech = null; then?.(); }
+function updateTalk(dt) {
+  if (speech && (speech.t -= dt) <= 0) nextSpeech();
+  if (!speech && talk.length && !ui.isOpen && !assigning) { speech = talk.shift(); speech.t = speech.len = readTime(speech.text); speech.id = `s${Math.random()}`; }
+  world.hold = !!speech?.story && world.phase === 'day' && world.day === 1;
+  world.talking = !!speech;
+  // Lessons wait until nobody is talking, and leave by themselves.
+  const l = speech || ui.isOpen || assigning || world.paused ? null : currentLesson(world, journey.seen);
+  if (l !== lesson) { lesson = l; lessonT = 0; }
+  if (lesson && !lesson.stay && (lessonT += dt) > (lesson.at ? 11 : 8)) { journey.seen.add(lesson.id); lesson = null; }
+  const say = speech || lesson, key = say ? `${say.id}|${!!speech}` : '';
+  set('say', key, () => {
+    $('bubble').hidden = !say;
+    if (!say) return;
+    $('say').textContent = say.text || say.say;
+    $('skipLink').hidden = !say.story;
+    $('who').replaceChildren(faceCanvas(PEOPLE[say.who || 'rose'].look, 58));
+    $('bubble').classList.toggle('story', !!say.story);
+    $('bubble').classList.remove('in'); void $('bubble').offsetWidth; $('bubble').classList.add('in');
+  });
+}
+$('bubble').addEventListener('click', (e) => { audio.click(); if (e.target.id === 'skipLink') skipStory(); else if (speech) nextSpeech(); else if (lesson && !lesson.stay) journey.seen.add(lesson.id); });
+
+/* --------------------------------------------------------------------- HUD */
+
+function togglePause() {
+  if (world?.phase !== 'day') return;
+  world.paused = !world.paused; free = false; dropInput();
+  audio.click();
+}
+const press = (id, fn) => $(id).addEventListener('click', (e) => { audio.unlock(); fn(); e.currentTarget?.blur?.(); });
+press('btnPause', togglePause);
+press('btnSpeed', () => { world.speed = world.speed === 1 ? 2 : 1; audio.click(); });
+press('btnStaff', () => ui.open(world.farm.workers.length ? 'staff' : 'hire'));
+press('btnBoard', () => ui.open('board'));
+press('btnPrices', () => ui.open('prices'));
+press('btnMe', () => ui.open('me'));
+press('btnBank', () => ui.open('bank'));
+press('btnSky', () => ui.open('plan'));
+press('btnOrder', () => ui.open('order'));
+press('btnHelp', () => ui.open('help'));
+press('btnMenu', () => ui.open('menu'));
+press('goalPay', () => { if (world.payNow()) { audio.upgrade(); save(); } });
+press('night', () => { if (world?.phase === 'night') { world.morning(); audio.click(); } });
+for (const s of document.querySelectorAll('[data-dock]')) s.append(iconCanvas(s.dataset.dock, 32));
+$('version').textContent = `Version ${VERSION}`;
+$('trips').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.id) { world.chooseTrip(b.dataset.id); audio.upgrade(); } else ui.open('addWorker', { key: 'dock' });
+  b.blur();
+});
+
+function toggleMute() {
+  const m = !audio.muted;
+  audio.setMuted(m);
+  store.set(MUTE_KEY, m ? '1' : '');
+  syncMute();
+  if (!m) audio.click();
+}
+function syncMute() {
+  $('btnMute').setAttribute('aria-pressed', audio.muted);
+  $('btnMute').setAttribute('aria-label', audio.muted ? 'Turn sound and music on' : 'Turn sound and music off');
+}
+audio.setMuted(store.get(MUTE_KEY) === '1');
+syncMute();
+press('btnMute', toggleMute);
+
+let toastTimer = 0;
+function toast(text) {
+  const t = $('toast');
+  t.textContent = text;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2300);
+}
+
+let shownMoney = 0, lastBill = null;
+const hud = {};
+/** Touches the DOM only when a value actually changed. */
+function set(key, value, apply) { if (hud[key] !== value) { hud[key] = value; apply(value); } }
+const again = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+
+/** Turns what happened in the world into words, toasts and small animations. */
+function readEvents() {
+  const p = world.player;
+  for (const e of world.events.splice(0)) {
+    if (e.type === 'unlock') {
+      toast(`${e.label} built!`); save();
+      if (!world.calm && dist(e.at.x, e.at.y, p.x, p.y) > 230) focus = { ...e.at, y: e.at.y - 40, glide: true, until: performance.now() + 1500 };
+      if (e.id === 'bakery' && world.level.guided) penny('seed', { n: world.due });
+    } else if (e.type === 'toast') toast(e.text);
+    else if (e.type === 'money') again($('moneyPill'), 'bump');
+    else if (e.type === 'lot') { if (!ui.isOpen && !assigning) ui.open('lot', { id: e.id }); }
+    else if (e.type === 'reached') { again($('quest'), 'done'); audio.fanfare(); world.confetti(p.x, p.y - 60, 40); toast(world.bill ? 'Goal reached! Now the payment.' : 'Goal reached!'); }
+    else if (e.type === 'paid') { audio.chime(); world.coins(p.x, p.y - 40, 18); world.confetti(p.x, p.y - 60, 30); toast(`Paid ${usd(e.amount)}!`); if (world.level.guided || e.late) penny(e.late ? 'paidLate' : 'paid'); }
+    else if (e.type === 'late') penny('late', { n: usd(e.fee) });
+    else if (e.type === 'part' || e.type === 'forgive') penny(e.type);
+    else if (e.type === 'night') { dropInput(); showNight(); save(); }
+    else if (e.type === 'morning') { cardT = 0; free = false; save(); if (world.eventOn && world.day === world.level.event.from) { banner('Today', world.level.event.name); audio.fanfare(); } }
+    else if (e.type === 'catch') { toast(e.storm ? `A storm! Only ${e.n} fish` : `${e.name} is back with ${e.n} fish`); if (!e.storm) audio.upgrade(); else audio.full(); }
+    else if (e.type === 'contract') { toast(e.ok ? `${e.who}: thank you! +${usd(e.pay)}` : `${e.who} is sad. -${usd(e.pay)}`); if (e.ok) { audio.fanfare(); world.coins(p.x, p.y - 40, 18); } }
+    else if (e.type === 'won') {
+      result = journey.finish(world);
+      const w = world, x = goalText(w.level.extra, w.level)[0], won = { stars: result.stars, best: result.best, last: !result.next, state: result.card, level: w.level, paid: !w.missed, extra: w.extraOk, extraText: x };
+      ui.close(true); if (assigning) endAssign();
+      speech = null; talk.length = 0;
+      audio.fanfare(); doneT = 0; save();
+      story(w.level.after, () => { $('toast').classList.remove('show'); ui.open('win', won); audio.fanfare(); });
+    }
+  }
+}
+
+/** The short summary between two days. It closes by itself. */
+function showNight() {
+  const r = world.report, p = r.pay, line = (icon, text, cls = '') => `<p class="${cls}"><i data-ic="${icon}" data-sz="24"></i>${text}</p>`;
+  const pay = !p ? '' : p.kind === 'paid' ? line('bank', `Paid <b>${usd(p.amount)}</b>, thank you!`, 'glad') : p.kind === 'late' ? line('bank', `Not enough. One more day, now <b>${usd(p.amount)}</b>`, 'bad') : line('bank', `Ms. Penny took <b>${usd(p.amount)}</b>`, 'bad');
+  const notes = r.notes.slice(0, 2).map((n) => (n.kind === 'star' ? line('star', `${esc(n.name)} got better: ${n.n} stars in ${{ field: 'Field', kitchen: 'Kitchen', shop: 'Shop' }[n.skill]}`, 'glad') : line('frown', `${esc(n.name)} was unhappy and left`, 'bad'))).join('');
+  $('night').innerHTML = `<h2>Day ${r.day} is over</h2><div class="sums"><div><small>Earned</small><b class="plus">${usd(r.earned)}</b></div>${r.wages ? `<div><small>Wages</small><b class="minus">-${usd(r.wages)}</b></div>` : ''}<div><small>Shoppers</small><b>${r.served}</b></div></div>${pay}${r.spoiled ? line('fish', `${r.spoiled} fish did not keep`, 'bad') : ''}${notes}<i class="timer"></i>`;
+  ui.hydrate($('night'));
+}
+
+/** Opens at most one card per day, and only for a decision that waits. */
+function dailyCard(dt) {
+  if (cardDay === world.day || world.phase !== 'day' || speech || talk.length || ui.isOpen || assigning || world.paused || (lesson?.stay)) return;
+  if ((cardT += dt) < 1.4) return;
+  const asks = world.farm.workers.find((x) => x.asks);
+  if (world.offers.length && !world.goalMet) { cardDay = world.day; ui.open('order'); } else if (asks) { cardDay = world.day; ui.open('worker', { id: asks.id }); }
+}
+
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function updateHud(dt) {
+  readEvents();
+  updateTalk(dt);
+  dailyCard(dt);
+  shownMoney = Math.abs(world.money - shownMoney) < 1 ? world.money : lerp(shownMoney, world.money, 1 - Math.exp(-18 * dt));
+  set('money', Math.round(shownMoney), (v) => { $('money').textContent = usd(v); });
+  const w = world, p = w.player, f = w.farm, l = w.level;
+  set('carry', `${p.stack.length}/${p.cap}`, (v) => { $('carry').textContent = v; });
+  set('full', p.stack.length >= p.cap, (v) => document.querySelector('.carry').classList.toggle('full', v));
+  set('day', w.eventOn ? l.event.name : `Day ${w.day}`, (v) => { $('dayLabel').textContent = v; });
+  set('sun', Math.round(clamp(w.t / w.dayLen, 0, 1) * 200) / 2, (v) => { $('sun').style.left = `${v}%`; });
+  set('paused', w.paused, (v) => { $('btnPause').classList.toggle('paused', v); $('btnPause').setAttribute('aria-label', v ? 'Go on' : 'Pause'); $('pausedNote').hidden = !v; });
+  set('speed', w.speed, (v) => { $('btnSpeed').textContent = `${v}x`; $('btnSpeed').classList.toggle('fast', v > 1); });
+  set('night', w.phase === 'night', (v) => { $('night').hidden = !v; document.body.classList.toggle('night', v); });
+
+  // The payment, with a countdown that is always on the screen.
+  const bill = w.guided ? null : w.bill;
+  set('bank', bill ? `${usd(bill.amount)}|${w.track}|${bill.late}` : '', (v) => {
+    $('btnBank').hidden = !v;
+    if (!v) return;
+    const [a, t] = v.split('|');
+    $('payAmount').textContent = a;
+    $('btnBank').className = `paychip ${t}`;
+    $('btnBank').dataset.tip = { ok: 'You are on track', tight: 'It will be close', short: 'Not enough yet' }[t];
+    if (lastBill !== a) { lastBill = a; again($('btnBank'), 'pop'); }
+  });
+  if (bill) set('due', `${w.daysLeft ? `day ${bill.day}, ` : 'sunset, '}${clock(w.dueIn)}`, (v) => { $('payWhen').textContent = v; });
+  if (bill) set('payFill', Math.round(clamp((w.money + f.cash.value) / bill.amount, 0, 1) * 50) * 2, (v) => { $('payFill').style.width = `${v}%`; });
+
+  // The goal and the three stars.
+  const [n, of] = w.progress(l.goal), [text, icon] = goalText(l.goal, l), pay = w.reached && bill;
+  set('goal', pay ? 'Goal reached! Only the payment is left.' : text, (v) => { $('goalText').textContent = v; });
+  set('goalIcon', icon, (v) => { $('goalIcon').replaceChildren(iconCanvas(v, 30)); });
+  set('goalN', pay ? '' : l.goal.k === 'event' && !w.eventOn ? `starts on day ${l.event.from}` : `${l.goal.k === 'earn' ? `${usd(Math.min(n, of))} / ${usd(of)}` : `${Math.min(n, of)} / ${of}`}`, (v) => { $('goalN').textContent = v; });
+  set('goalBar', Math.round(clamp(n / of, 0, 1) * 100), (v) => { $('goalFill').style.width = `${v}%`; });
+  const x = l.extra, [xn, xof] = ['days', 'lost'].includes(x.k) ? [x.k === 'days' ? w.day : w.lv.lost, x.n] : w.progress(x);
+  set('star2', !w.missed, (v) => { $('star2').className = v ? 'on' : 'off'; });
+  set('star3', `${goalText(x, l)[0]}${x.k === 'days' ? '' : `: ${Math.min(x.k === 'lost' ? 999 : xof, Math.floor(xn))}`}|${x.k === 'days' || x.k === 'lost' ? (w.extraOk ? 'on' : 'off') : w.extraOk ? 'on' : 'todo'}`, (v) => { const [t, c] = v.split('|'); $('star3').className = c; $('star3Text').textContent = t; });
+  set('goalPay', pay ? `${w.money >= bill.amount ? 1 : 0}|${bill.amount}` : '', (v) => { $('goalPay').hidden = !v; $('goalPay').disabled = v[0] !== '1'; $('goalPay').textContent = `Pay ${usd(+v.split('|')[1] || 0)} and finish`; });
+
+  // Buttons appear when their part of the game does.
+  for (const [id, k] of [['btnStaff', 'staff'], ['btnBoard', 'board'], ['btnMe', 'upgrade'], ['btnPrices', 'prices']]) set(id, w.has(k), (v) => { $(id).hidden = !v; });
+  set('dot', f.workers.some((h) => h.asks || h.warned), (v) => { $('btnStaff').querySelector('.dot').hidden = !v; });
+  const next = w.notice(w.day + 1);
+  set('sky', next ? `${w.notice(w.day).sky.icon}|${next.icon}|${next.types[0] || ''}|${next.text}` : '', (v) => {
+    $('btnSky').hidden = !v;
+    if (!v) return;
+    const [a, b, t, words] = v.split('|');
+    $('btnSky').replaceChildren(iconCanvas(a, 24), Object.assign(document.createElement('small'), { textContent: 'Tomorrow' }), iconCanvas(b, 24), ...(t ? [iconCanvas(t, 22)] : []));
+    $('btnSky').dataset.tip = `Tomorrow: ${words}`;
+  });
+  const c = w.contract;
+  set('order', c ? `${c.type}|${c.got}/${c.n}|${c.until === w.day ? 'tonight' : `day ${c.until}`}` : w.offers.length ? `deed|${w.offers.length} offers|` : '', (v) => {
+    $('btnOrder').hidden = !v;
+    const [i, a, b] = v.split('|');
+    if (v) $('btnOrder').replaceChildren(iconCanvas(i, 24), Object.assign(document.createElement('b'), { textContent: a }), Object.assign(document.createElement('small'), { textContent: b }));
+  });
+  updateTrips();
+  if (w.phase === 'done' && !w.calm && (doneT += dt) < 9 && Math.random() < dt * 3) { w.confetti(view.x + Math.random() * view.w, view.y + view.h * (0.15 + Math.random() * 0.4), 26); if (Math.random() < 0.5) audio.pop(Math.floor(Math.random() * 12)); }
+  if (w.eventOn && w.phase === 'day' && !w.calm && Math.random() < dt * 0.35) w.confetti(900 + Math.random() * 800, 420, 14);
+  audio.play(w.state.tune, w.eventOn || w.phase === 'done');
+}
+/** Florida: three buttons above the dock every morning, until the boat has left. */
+function updateTrips() {
+  const w = world, dock = w.farm.machines.find((m) => m.kind === 'dock'), cap = dock?.captain(w.farm), on = dock && w.phase === 'day' && w.sailed !== w.day && !ui.isOpen && !assigning && !speech && w.t < w.dayLen - LAST_CALL - 25;
+  const key = !on ? '' : !cap ? 'none' : `${w.day}|${w.trip}|${w.tripDay === w.day}|${Object.keys(TRIPS).map((t) => { const g = dock.guess(w.farm, t, cap), sky = w.sky; return [t, g[sky.sea === 'calm' ? 'calm' : 'wind'], g.storm, Math.round(sky.chance * 100)].join(','); }).join('|')}`;
+  set('trips', key, (v) => {
+    $('trips').hidden = !v;
+    if (!v) return;
+    if (v === 'none') { $('trips').innerHTML = '<b>The boat needs a captain.</b><button type="button" class="btn small go">Choose</button>'; return; }
+    const [, , chosen, ...list] = v.split('|');
+    $('trips').innerHTML = `<b>Where should the boat go?</b><div>${list.map((q) => { const [t, n, bad, risk] = q.split(','), k = +risk; return `<button type="button" data-id="${t}" class="${chosen === 'true' && w.trip === t ? 'on' : ''}"><b>${TRIPS[t].name}</b><span><i data-ic="fish" data-sz="22"></i>${n}</span><small class="${t !== 'near' && k > 30 ? 'risk' : ''}">${t === 'near' ? 'Always safe' : `${k}% storm: ${bad} fish`}${TRIPS[t].fuel ? `, $${TRIPS[t].fuel} fuel` : ''}</small></button>`; }).join('')}</div>`;
+    ui.hydrate($('trips'));
+  });
+}
+
+/* ----------------------------------------------------------------- the map */
+
+let picked = journey.at, mapAt = 0, mapTo = 0, mapT = 0, mapPainted = '';
+const mapPos = { x: 0, y: 0, s: 1, drag: null };
+const dotIndex = (key) => DOTS.findIndex((d) => d.key === key);
+/** Leaves the farm. The truck drives to the level `key`. */
+function showMap(key) {
+  if (world && world.phase !== 'done') journey.run = world.serialize();
+  if (world) { mapAt = dotIndex(world.level.key); journey.at = world.level.key; }
+  ui.close(true); if (assigning) endAssign();
+  world = null; speech = null; talk.length = 0; dropInput();
+  $('map').hidden = false; document.body.classList.add('on-map'); document.body.classList.remove('night');
+  for (const id of ['bubble', 'night', 'trips', 'ring', 'finger']) $(id).hidden = true;
+  layoutMap();
+  pickLevel(key);
+  if (calmer.matches) mapAt = mapTo;
+  save();
+}
+function pickLevel(key) {
+  picked = key; mapTo = dotIndex(key); mapT = 0;
+  const l = levelAt(key), s = STATES[l.state], got = journey.stars[key] || 0, going = journey.run?.key === key;
+  $('mapTitle').textContent = `${s.name} ${l.n}: ${l.name}`;
+  $('mapStars').replaceChildren(...[goalText(l.goal, l)[0], 'Every payment on time', goalText(l.extra, l)[0]].map((t, i) => { const li = document.createElement('li'); li.append(iconCanvas(i < got ? 'star' : 'starOff', 24), t); return li; }));
+  $('mapGo').textContent = going ? 'Go on' : got ? 'Play again' : 'Play';
+  for (const b of $('dots').children) b.classList.toggle('here', b.dataset.key === key);
+  glideMap();
+}
+function drawDots() {
+  $('starSum').textContent = `${journey.total} / ${LEVELS.length * 3}`;
+  const el = (cls, x, y, html, tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.style.left = `${x}px`; e.style.top = `${y}px`; e.innerHTML = html; return e; };
+  $('dots').replaceChildren(
+    ...NAMES.map((n) => el(`state ${journey.finished(STATES.find((s) => s.id === n.id)) ? 'ok' : ''}`, n.x, n.y, n.name)),
+    ...SOON.map((n) => el('state soon', n.x, n.y, `${n.name}<small>Coming soon</small>`)),
+    ...DOTS.map((d) => {
+      const l = levelAt(d.key), n = journey.stars[d.key] || 0, open = journey.open(d.key), b = el(`dot-btn ${n ? 'won' : open ? 'open' : 'shut'}`, d.x, d.y, `<b>${l.n}</b>${n ? `<span>${[1, 2, 3].map((i) => `<i class="${i <= n ? 'on' : ''}">★</i>`).join('')}</span>` : ''}`, 'button');
+      b.type = 'button'; b.dataset.key = d.key; b.disabled = !open;
+      b.setAttribute('aria-label', `${STATES[l.state].name} ${l.n}, ${l.name}${open ? n ? `, ${n} stars` : '' : ', not open yet'}`);
+      return b;
+    }));
+}
+$('dots').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !mapPos.moved) { audio.unlock(); audio.click(); pickLevel(b.dataset.key); } });
+/** The whole country on a desktop; on a phone the map is larger than the screen and can be dragged. */
+function layoutMap() {
+  const s = Math.max(Math.min(vw / MAP_W, vh / MAP_H), vh / MAP_H * 0.8, 0.72);
+  mapPos.s = s;
+  const c = $('mapCanvas'), key = `${s}|${dpr}|${vw}|${vh}`;
+  Object.assign($('mapWorld').style, { width: `${MAP_W}px`, height: `${MAP_H}px` });
+  if (mapPainted !== key) {
+    mapPainted = key;
+    // The sea goes on around the map, so no edge is ever visible.
+    const m = 420, k = s * dpr;
+    c.width = Math.round((MAP_W + m * 2) * k); c.height = Math.round((MAP_H + m * 2) * k);
+    Object.assign(c.style, { left: `${-m}px`, top: `${-m}px`, width: `${MAP_W + m * 2}px`, height: `${MAP_H + m * 2}px` });
+    setPixelScale(k);
+    const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, m * k, m * k); paintMap(g);
+    const t = $('mapTruck'); t.width = Math.round(110 * k); t.height = Math.round(76 * k);
+  }
+  drawDots();
+  glideMap(true);
+}
+const mapLimit = () => { const s = mapPos.s, low = vw <= 620 ? 230 : vh <= 500 ? 0 : 150; mapPos.x = MAP_W * s <= vw ? (vw - MAP_W * s) / 2 : clamp(mapPos.x, vw - MAP_W * s, 0); mapPos.y = MAP_H * s <= vh - low ? (vh - low - MAP_H * s) / 2 + 20 : clamp(mapPos.y, vh - low - MAP_H * s, 50); };
+let mapGoal = null;
+function glideMap(now) { const d = DOTS[mapTo], s = mapPos.s; mapGoal = { x: vw / 2 - d.x * s, y: (vh - (vw <= 620 ? 220 : 120)) / 2 - d.y * s }; if (now) { Object.assign(mapPos, mapGoal); mapLimit(); } }
+$('map').addEventListener('pointerdown', (e) => { audio.unlock(); mapPos.moved = false; if (!e.target.closest('#mapPanel, .maptop')) mapPos.drag = { x: e.clientX, y: e.clientY }; });
+addEventListener('pointermove', (e) => { const d = mapPos.drag; if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!mapPos.moved && Math.hypot(dx, dy) < 8) return; mapPos.moved = true; mapGoal = null; mapPos.x += dx; mapPos.y += dy; d.x = e.clientX; d.y = e.clientY; mapLimit(); });
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { mapPos.drag = null; });
+press('mapGo', () => { if (journey.needsSetup(picked)) ui.open('setup', { key: picked, crew: app.choosable().slice(0, STATES[levelAt(picked).state].bring).map((x) => x.id), gift: null }); else { audio.horn(); startLevel(picked); } });
+press('mapAlbum', () => ui.open('album'));
+press('mapMenu', () => ui.open('menu'));
+function updateMap(dt, now) {
+  audio.play(3);
+  if (mapGoal) { const k = 1 - Math.exp(-5 * dt), x = mapPos.x, y = mapPos.y; mapPos.x = lerp(x, mapGoal.x, k); mapPos.y = lerp(y, mapGoal.y, k); mapLimit(); if (Math.hypot(mapPos.x - x, mapPos.y - y) < 0.05) mapGoal = null; }
+  const gap = mapTo - mapAt, driving = Math.abs(gap) > 0.001;
+  if (driving) { mapAt = Math.abs(gap) < 0.02 ? mapTo : mapAt + Math.sign(gap) * Math.min(Math.abs(gap), dt * Math.max(0.7, Math.abs(gap) * 1.6)); }
+  const p = road(mapAt), q = road(clamp(mapAt + 0.05 * (Math.sign(gap) || 1), 0, DOTS.length - 1)), t = $('mapTruck'), dir = driving && q.x < p.x ? -1 : 1, g = t.getContext('2d');
+  $('mapWorld').style.transform = `translate(${mapPos.x}px,${mapPos.y}px) scale(${mapPos.s})`;
+  t.style.left = `${p.x - 55}px`; t.style.top = `${p.y - 86}px`;
+  g.setTransform(t.width / 110, 0, 0, t.width / 110, 0, 0);
+  paintTruck(g, 110, 76, driving && !calmer.matches ? now / 1000 : 0, dir);
+}
+
+/* ---------------------------------------------------------------- feedback */
+
+/* Feedback never leaves the page by itself: the tester copies or shares the text. */
+function browserName() {
+  const u = navigator.userAgent, m = /(Edg|OPR|Firefox|FxiOS|CriOS|Chrome)\w*\/(\d+)/.exec(u) || /(Version)\/([\d.]+).*Safari/.exec(u);
+  const name = !m ? 'Unknown browser' : `${{ Edg: 'Edge', OPR: 'Opera', FxiOS: 'Firefox', CriOS: 'Chrome', Version: 'Safari' }[/Edg\/\d/.test(u) ? 'Edg' : /OPR\/\d/.test(u) ? 'OPR' : m[1]] || m[1]} ${m[2]}`;
+  const touch = navigator.maxTouchPoints > 1;
+  const os = /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) || (/Mac/.test(u) && touch) ? 'iPad' : /Android/.test(u) ? 'Android' : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : /CrOS/.test(u) ? 'ChromeOS' : 'other device';
+  return `${name} on ${os}`;
+}
+function feedbackInfo() {
+  const w = world, min = Math.round((w?.played || 0) / 60);
+  return [`Version ${VERSION}`, w ? `${w.state.name} ${w.level.n}, day ${w.day}` : 'on the map', `${journey.total} stars`, w ? `money ${usd(w.money)}, played ${min} min` : '', browserName(), `screen ${vw}x${vh}`].filter(Boolean).join(', ');
+}
+const feedbackText = () => `Sunny Acres feedback (version ${VERSION})\n\n${$('fbText').value.trim()}\n\n${feedbackInfo()}`;
+function feedbackNote(text) { const el = $('fbDone'); if (el) { el.textContent = text; el.hidden = !text; } }
+function feedbackReady() {
+  if ($('fbText').value.trim()) return true;
+  feedbackNote('Write a few words first.');
+  $('fbText').focus();
+  return false;
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* older browser, or opened from disk */ }
+  const t = Object.assign(document.createElement('textarea'), { value: text, readOnly: true });
+  t.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+  document.body.append(t);
+  t.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { /* reported below */ }
+  t.remove();
+  return ok;
+}
+async function copyFeedback() {
+  if (feedbackReady()) feedbackNote(await copyText(feedbackText()) ? 'Copied! Now paste it in a message to whoever sent you this game.' : 'Your browser blocked copying. Please send a screenshot of this instead.');
+}
+function shareFeedback() {
+  if (feedbackReady()) navigator.share({ text: feedbackText() }).catch((e) => { if (e.name !== 'AbortError') feedbackNote('Sharing did not work. Try Copy feedback.'); });
+}
+
+/* --------------------------------------------------------------- rendering */
+
+let focus = null;                     // what the camera looks at for a moment
+let free = false;                     // the player dragged the view while time stood still
+
+function render(dt) {
+  const p = world.player, w = vw / cam.scale, h = vh / cam.scale, k = world.calm ? 1 : 1 - Math.exp(-6 * dt);
+  if (focus && performance.now() > focus.until) focus = null;
+  const target = pointAt();
+  let x, y;
+  if (assigning) { x = overview.x - w / 2; y = overview.y - h / 2; }
+  else {
+    if (!world.paused) free = false;
+    const party = world.phase === 'done' ? { x: 1240, y: 600 } : null, on = focus || party;
+    if (on) { cam.x = lerp(cam.x, on.x, k * 0.6); cam.y = lerp(cam.y, on.y, k * 0.6); }
+    else if (!free) { cam.x = lerp(cam.x, p.x + p.vx * 0.16, k); cam.y = lerp(cam.y, p.y - 30 + p.vy * 0.12, k); }
+    cam.x = clamp(cam.x, w / 2 - sideroom, Math.max(w / 2, FARM_W - w / 2)); cam.y = clamp(cam.y, h / 2 - headroom, Math.max(h / 2 - headroom, FARM_H - h / 2));
+    x = cam.x - w / 2; y = cam.y - h / 2;
+    if (world.shake > 0) { x += Math.sin(world.time * 71) * 5 * world.shake; y += Math.cos(world.time * 83) * 5 * world.shake; }
+  }
+  // Snapping to whole device pixels keeps straight edges from shimmering.
+  const s = cam.scale * dpr;
+  x = Math.round(x * s) / s; y = Math.round(y * s) / s;
+  Object.assign(view, { x, y, w, h });
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (assigning || x < 0 || x + w > FARM_W) { ctx.fillStyle = '#8fd16a'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+  ctx.setTransform(s, 0, 0, s, -x * s, -y * s);
+  world.draw(ctx, { x: x - 2, y: y - 2, w: w + 4, h: h + 4, px: s });
+  if (target && !target.el && !ui.isOpen && !assigning) drawGuide({ h: 85, ...target }, x, y, w, h);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // Evening light, and a short night between two days.
+  const late = world.phase === 'night' ? 0.5 : world.phase === 'done' ? 0 : clamp((world.t / world.dayLen - 0.86) / 0.14, 0, 1) * 0.2;
+  if (late) { ctx.fillStyle = world.phase === 'night' ? 'rgba(24,30,80,.5)' : `rgba(240,120,50,${late})`; ctx.fillRect(0, 0, vw, vh); }
+  drawStick();
+  if (assigning) for (const b of $('spots').children) { b.style.left = `${(b.dataset.x - x) * cam.scale}px`; b.style.top = `${(b.dataset.y - y) * cam.scale}px`; }
+  drawFinger(target?.el);
+}
+
+/** What the current lesson points at: a place on the farm or a button. */
+function pointAt() {
+  const t = lesson && !speech && lesson.at?.(world);
+  if (!t || ui.isOpen || assigning) return null;
+  if (!t.ui) return t;
+  for (const sel of t.ui) { const el = document.querySelector(sel); if (el && !el.hidden && el.getBoundingClientRect().width) return { el }; }
+  return null;
+}
+let fingerOn = null;
+function drawFinger(el) {
+  const ring = $('ring'), finger = $('finger');
+  ring.hidden = finger.hidden = !el;
+  if (!el) { fingerOn = null; return; }
+  if (fingerOn !== el) { fingerOn = el; if (el.closest('.body')) el.scrollIntoView({ block: 'center' }); }
+  const r = el.getBoundingClientRect(), beat = Math.abs(Math.sin(performance.now() / 260)) * 10, below = r.top < 74;
+  Object.assign(ring.style, { left: `${r.left - 6}px`, top: `${r.top - 6}px`, width: `${r.width + 12}px`, height: `${r.height + 12}px` });
+  Object.assign(finger.style, { left: `${clamp(r.left + r.width / 2 - 22, 2, vw - 46)}px`, top: `${below ? r.bottom + 8 + beat : r.top - 56 - beat}px`, transform: below ? 'rotate(180deg)' : '' });
+}
+
+function arrow(x, y, rot, s) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s);
+  ctx.beginPath(); ctx.moveTo(0, 18); ctx.lineTo(-19, -3); ctx.lineTo(-8, -3); ctx.lineTo(-8, -22); ctx.lineTo(8, -22); ctx.lineTo(8, -3); ctx.lineTo(19, -3); ctx.closePath();
+  ctx.lineJoin = 'round'; ctx.lineWidth = 9; ctx.strokeStyle = '#fff'; ctx.stroke();
+  ctx.lineWidth = 3; ctx.strokeStyle = '#ffb01f'; ctx.fillStyle = '#ffb01f'; ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+function drawGuide(g, vx, vy, w, h) {
+  const p = world.player, t = performance.now() / 1000, beat = (t * 1.1) % 1;
+  ctx.lineWidth = 5 * (1 - beat) + 1;
+  ctx.strokeStyle = `rgba(255,190,40,${1 - beat})`;
+  ctx.beginPath(); ctx.ellipse(g.x, g.y, 34 + beat * 52, 22 + beat * 34, 0, 0, Math.PI * 2); ctx.stroke();
+  const ax = g.x, ay = g.y - g.h - Math.abs(Math.sin(t * 4.5)) * 15;
+  if (ax > vx + 30 && ax < vx + w - 30 && ay > vy + 30 && ay < vy + h - 30) arrow(ax, ay, 0, 1);
+  const dx = g.x - p.x, dy = g.y - p.y;
+  if (Math.hypot(dx, dy) > 190) {
+    const a = Math.atan2(dy, dx), r = 58 + Math.sin(t * 7) * 5;
+    arrow(p.x + Math.cos(a) * r, p.y - 16 + Math.sin(a) * r * 0.85, a - Math.PI / 2, 0.55);
+  }
+}
+function drawStick() {
+  if (stick.id === null || !stick.moved || world.paused) return;
+  ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(stick.x0, stick.y0, STICK_R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.92)';
+  ctx.beginPath(); ctx.arc(stick.x, stick.y, 26, 0, Math.PI * 2); ctx.fill();
+}
+
+/* -------------------------------------------------------------------- loop */
+
+const STEP = 1 / 60;
+let last = performance.now(), saveT = 0;
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  // Clamp long gaps (tab switches, sleep), then split the rest into steps of at most
+  // 1/60 s. Physics stays stable, and 120 Hz displays still get fresh motion every frame.
+  const dt = clamp((now - last) / 1000, 0, 0.1);
+  last = now;
+  resize();
+  audio.music(ui.isOpen);
+  if (!world) { updateMap(dt, now); return; }
+  if (!ui.isOpen && !assigning) {
+    readInput();
+    const sim = dt * (world.running ? world.speed : 1), n = Math.max(1, Math.ceil(sim / STEP - 0.01));
+    for (let i = 0; i < n; i++) world.update(sim / n);
+  }
+  render(dt);
+  updateHud(dt);
+  saveT += dt;
+  if (saveT > 3) { saveT = 0; save(); measureHud(); }
+}
+
+addEventListener('pagehide', save);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); dropInput(); audio.play(null); } });
+
+// Handy for poking at the game from the console.
+Object.defineProperty(window, 'farm', { get: () => world });
+Object.defineProperty(window, 'journey', { get: () => journey });
+
+resize();
+showMap(journey.run?.key || (journey.started ? journey.next.key : 'iowa1'));
+mapAt = mapTo;
+requestAnimationFrame(frame);

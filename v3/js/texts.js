@@ -1,0 +1,43 @@
+// People, lessons in words, help and short lines. Everything here is short on purpose.
+
+export const PEOPLE = {
+  rose:  { name: 'Grandma Rose', look: { skin: '#f8cda4', hair: '#d9d9e0', shirt: '#c06a9a', apron: '#fff6e0', shoes: '#5a4636', bun: true } },
+  penny: { name: 'Ms. Penny', look: { skin: '#a86f48', hair: '#3a2a20', shirt: '#4c5f95', shoes: '#3f4757', long: true } },
+  grubb: { name: 'Mr. Grubb', look: { skin: '#f0b99a', hair: '#5a4636', shirt: '#2f5fa8', shoes: '#22262e', hat: 'cap', band: '#1f4684' } },
+};
+
+/** Lines that Ms. Penny says when something happens. */
+export const PENNY = {
+  seed: 'I paid for your oven: ${n}, due at sunset. Sell some bread and you will have it.',
+  bill: 'Your next payment is ${n}. Please have it ready on day {d}.',
+  paid: 'Thank you! Paid in full and on time.',
+  paidLate: 'Thank you. Now we are even again.',
+  late: 'Not enough today? I give you one more day, for a small fee of ${n}.',
+  part: 'I took what you could spare. The rest can wait until tomorrow.',
+  forgive: 'Let us forget the rest. A fresh start will do you good.',
+};
+
+/** What people order food for. */
+export const CLIENTS = ['Hotel Rosa', 'The sailing club', 'Sunset Cruises', 'The beach school', 'Cafe Flamingo', 'The lighthouse'];
+
+/** News: people suddenly want some goods. Only news about goods on your shelves is ever used. */
+export const NEWS = [
+  { id: 'beach', text: 'Beach party: people want oranges and juice', types: ['orange', 'juice'] },
+  { id: 'chef',  text: 'A TV chef cooks fish: everybody wants some', types: ['fish', 'grill'] },
+  { id: 'vita',  text: 'Health week: fruit and juice sell fast', types: ['lime', 'orange', 'juice'] },
+  { id: 'boats', text: 'Boat parade: hungry sailors want grilled fish', types: ['grill', 'fish'] },
+];
+
+/** One picture and two or three sentences per topic. */
+export const HELP = [
+  { id: 'controls', icon: 'hand', name: 'Controls', text: 'Drag anywhere to walk, or use the arrow keys or WASD. Tap a building or a worker to open its card. Space pauses.' },
+  { id: 'goal', icon: 'trophy', name: 'Goals and stars', text: 'Every level has one goal. The first star is for the goal, the second for paying on time, the third for a small challenge. One star is enough to go on.' },
+  { id: 'bank', icon: 'bank', name: 'Payments', text: 'The payment is taken at sunset of the day shown. If you are short, Ms. Penny gives you one more day for a small fee.' },
+  { id: 'upgrades', icon: 'board', name: 'Making things bigger', feature: 'upgrade', text: 'Tap a building to improve it. A red sign on a building means that people leave because something is missing. Tap the sign to fix it.' },
+  { id: 'jobs', icon: 'farmer', name: 'Workers and jobs', feature: 'staff', text: 'Tap a worker, then "Give a job", then a place. The happier the face, the better they fit. When their job is done, they help elsewhere.' },
+  { id: 'pay', icon: 'coin', name: 'Skills and pay', feature: 'wages', text: 'Stars show what people are good at, and they grow with practice. Wages are paid every evening. You can raise the pay on every worker card.' },
+  { id: 'lots', icon: 'plot', name: 'Empty plots', feature: 'lots', text: 'There are more buildings than plots, so choose what fits your ranch. You can sell a building and get half the money back.' },
+  { id: 'boat', icon: 'fish', name: 'The boat', feature: 'boat', text: 'Pick a trip every morning and look at the weather first. A better captain brings more fish. Fish must be sold the same day, unless you have an ice house.' },
+  { id: 'prices', icon: 'tag', name: 'Prices and news', feature: 'prices', text: 'High prices scare some people away. When the news says that something is wanted, people pay more for it.' },
+  { id: 'contracts', icon: 'deed', name: 'Orders', feature: 'contracts', text: 'Hotels pay well for a big order, but you pay a fine if you are late. The goods come from the same shelves as for your shoppers.' },
+];
