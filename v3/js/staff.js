@@ -19,7 +19,7 @@ const newLook = () => { const c = pick(SHIRTS); return { skin: pick(SKINS), hair
     the caller adds each new face to `world.pool` before asking for the next one. */
 export function candidate(world, level, want) {
   const skill = {}, best = want || pick(KINDS), used = new Set([...world.farm.workers, ...world.pool].map((w) => w.name));
-  for (const k of KINDS) skill[k] = k === best ? clamp(Math.round(level + rand(-0.6, 1.1)), 1, 5) : clamp(Math.round(rand(0.6, level * 0.75)), 1, 4);
+  for (const k of KINDS) skill[k] = k === best ? clamp(Math.round(level + rand(-0.6, 1.1)), world.has('skills') ? 1 : 3, 5) : clamp(Math.round(rand(0.6, level * 0.75)), 1, 4);
   const trait = pick(world.has('skills') ? Object.keys(TRAITS) : ['learner', 'steady', 'strong']), free = NAMES.filter((n) => !used.has(n));
   const wage = Math.max(5, Math.round(fairWage(skill, trait) * rand(0.94, 1.06)));
   return { id: world.nextId++, name: pick(free.length ? free : NAMES), look: newLook(), skill, trait, wage, mood: 70 };

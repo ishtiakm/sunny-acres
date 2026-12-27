@@ -205,8 +205,8 @@ export function createUI(app) {
           <div class="row">${btn('packShelf', `Take ${Math.min(f.shelves[c.type].count, c.n - c.got)} from the shelf now`, { disabled: !f.shelves[c.type].count || undefined }, 'go')}</div>`,
       };
       return {
-        title: 'Who gets your word?', icon: 'deed', topic: 'contracts', wide: true,
-        html: w.offers.length ? `<div class="cands">${w.offers.map((o, i) => `<div class="cand">${ico(o.type, 44)}<b>${esc(o.who)}</b><p>Wants <b>${o.n} ${GOODS[o.type]}</b> by ${o.days === 1 ? 'tonight' : o.days === 2 ? 'tomorrow night' : `day ${w.day + o.days - 1}`} and pays <b class="plus">${usd(o.pay)}</b>.</p><small class="down">Late? You pay ${usd(o.fine)}.</small><small>You make about ${f.source(o.type)?.kind === 'dock' ? f.source(o.type).guess(f, w.trip).calm : f.capacity(o.type)} a day.</small>${btn('sign', 'Promise it', { i }, 'go')}</div>`).join('')}</div><div class="row">${btn('close', 'Not today')}</div>` : '<p>No offers right now. New ones come in the morning.</p>',
+        title: 'Who gets your word?', icon: 'deed', topic: 'contracts', wide: true, cls: 'orders',
+        html: w.offers.length ? `<div class="cands">${w.offers.map((o, i) => `<div class="cand offer">${ico(o.type, 40)}<b>${esc(o.who)}</b><p>Wants <b>${o.n} ${GOODS[o.type]}</b> by ${o.days === 1 ? 'tonight' : o.days === 2 ? 'tomorrow night' : `day ${w.day + o.days - 1}`} and pays <b class="plus">${usd(o.pay)}</b>${o.times ? `, ${o.times} times the price` : ''}.</p><small class="down">Late? You pay ${usd(o.fine)}.</small><small>You make about ${f.source(o.type)?.kind === 'dock' ? f.source(o.type).guess(f, w.trip).calm : f.capacity(o.type)} a day.</small>${btn('sign', 'Promise it', { i }, 'go')}</div>`).join('')}</div><div class="row">${btn('close', 'Not today')}</div>` : '<p>No offers right now. New ones come in the morning.</p>',
       };
     },
 
