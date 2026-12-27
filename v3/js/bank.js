@@ -4,7 +4,17 @@
 import { BANK } from './rules.js';
 
 export class Bank {
-  setupBills(level) { this.bills = level.pay.map(([day, amount]) => ({ day, amount, late: false, paid: false, tries: 0 })); }
+  /** The level says what is due at least. From Texas on, a farm that does well pays its loan back
+      faster: every payment is a fixed share (smaller in the first two levels of a state) of the money the farm can have by then. `pace` is what it
+      earned per day in the level before. */
+  setupBills(level, money = 0, pace = 0) {
+    let gone = 0;
+    this.bills = level.pay.map(([day, least]) => {
+      const have = money + pace * day - gone, amount = level.abs > 5 && pace ? Math.max(least, Math.round(have * BANK.share[level.n > 2 ? 1 : 0] / 10) * 10) : least;
+      gone += amount;
+      return { day, amount, late: false, paid: false, tries: 0 };
+    });
+  }
 
   /** The payment that comes next, or null when everything is paid. */
   get bill() { return this.bills.find((b) => !b.paid) || null; }

@@ -21,7 +21,7 @@ export class Days extends Bank {
     this.returning = [];
     this.posters = 0;                 // the day on which posters hang in town
     this.ordered = {};                // crates that arrive on a certain day
-    this.lv = { earned: 0, served: 0, lost: 0, event: 0, contracts: 0, up: 0, sold: {} };
+    this.lv = { earned: 0, served: 0, lost: 0, event: 0, contracts: 0, failed: 0, up: 0, sold: {} };
   }
   has(feature) { return this.level.abs >= (FEATURES[feature] || 1); }
   get running() { return this.phase === 'day' && !this.paused; }
@@ -39,7 +39,7 @@ export class Days extends Bank {
   progress(g) {
     if (g.k === 'sell') return [this.lv.sold[g.type] || 0, g.n];
     if (g.k === 'cash') return [this.money, g.n];
-    return [g.k === 'serve' ? this.lv.served : this.lv[g.k] || 0, g.n];
+    return [this.lv[{ serve: 'served', earn: 'earned' }[g.k] || g.k] || 0, g.n];
   }
   get goalMet() { const [a, b] = this.progress(this.level.goal); return a >= b; }
   /** Whether the third star is (still) within reach. */

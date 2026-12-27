@@ -169,7 +169,8 @@ export class Plans extends Days {
     for (let i = 0; i < CONTRACT.offers && used.size < types.length; i++) {
       const list = types.filter((t) => !used.has(t)), type = list[Math.floor(rand(0, list.length))], days = Math.round(rand(CONTRACT.days[0], CONTRACT.days[1]));
       used.add(type);
-      const daily = Math.max(14, last.sold[type] || 0), n = Math.max(8, Math.round(daily * CONTRACT.size * (0.55 + days * 0.45))), k = rand(...CONTRACT.pay) + (days === 1 ? 0.15 : 0);
+      const ease = Math.max(0.35, 1 - (this.lv.failed || 0) * 0.2 - Math.max(0, this.day - 4) * 0.1);      // nobody gets stuck
+      const daily = Math.max(12, last.sold[type] || 0), n = Math.max(6, Math.round(daily * ease * CONTRACT.size * (0.55 + days * 0.45))), k = rand(...CONTRACT.pay) + (days === 1 ? 0.15 : 0);
       const pay = Math.round(n * f.price(type, 1) * k / 5) * 5;
       this.offers.push({ who: CLIENTS[(this.day * 3 + i + this.level.n) % CLIENTS.length], type, n, days, pay, fine: Math.round(pay * CONTRACT.fine / 5) * 5, times: Math.round(k * 10) / 10 });
     }
@@ -205,7 +206,7 @@ export class Plans extends Days {
   contractNight() {
     const c = this.contract;
     if (!c || this.day < c.until) return;
-    this.contract = null;
+    this.contract = null; this.lv.failed++;
     const fine = Math.min(this.money, c.fine);
     this.money -= fine;
     this.events.push({ type: 'contract', ok: false, pay: fine, who: c.who });

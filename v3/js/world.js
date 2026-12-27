@@ -629,9 +629,9 @@ export class World extends Plans {
     this.player = new Player(800, 560);
     this.setupDays();
     this.setupPlans();
-    this.setupBills(this.level);
     const s = save || from;
     this.money = s ? num(s.money) : this.state.money;
+    this.setupBills(this.level, this.money, save ? 0 : num(s?.pace));
     for (const k in this.up) this.up[k] = num(s?.up?.[k], PERSONAL[k].cost.length);
     this.farm = null;
     this.nextId = 1 + Math.max(0, ...arr(s?.farm?.workers).map((w) => num(w?.id)), ...workers.map((w) => num(w.id)));
@@ -737,7 +737,8 @@ export class World extends Plans {
   /** The farm as it is now, to start the next level with. */
   snapshot() {
     this.landAll(); this.farm.close(); this.landAll(); this.farm.cash.bank(this.farm);
-    return { money: this.money, up: { ...this.up }, farm: this.farm.serialize() };
+    const usual = this.history.filter((d) => !this.isEvent(d.day)), days = (usual.length ? usual : this.history).slice(-2), pace = days.reduce((a, d) => a + d.earned - d.wages, 0) / (days.length || 1);
+    return { money: this.money, pace: Math.max(0, Math.round(pace)), up: { ...this.up }, farm: this.farm.serialize() };
   }
   /** Roughly what a farm is worth, to compare two of them. */
   get worth() { const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0); return this.money + sum(this.farm.base) + sum(this.farm.spentOn) + this.farm.workers.length * 60; }

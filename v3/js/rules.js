@@ -124,7 +124,7 @@ export const SELL_BACK = 0.5;
 
 /* ------------------------------------------------------------------- bank */
 
-export const BANK = { fee: 0.1, keep: 30, tries: 3 };
+export const BANK = { share: [0.42, 0.6], fee: 0.1, keep: 30, tries: 3 };
 
 /* ---------------------------------------------------------- Texas: the land */
 
@@ -158,4 +158,4 @@ export const HAND_FISH = { wait: [1.1, 2.6], dip: 1.1, n: 2 };
 
 /* --------------------------------------------------------------- contracts */
 
-export const CONTRACT = { offers: 3, fine: 0.25, pay: [1.4, 2], days: [1, 3], size: 0.62 };
+export const CONTRACT = { offers: 3, fine: 0.25, pay: [1.4, 2], days: [1, 3], size: 0.55 };

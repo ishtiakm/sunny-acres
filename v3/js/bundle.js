@@ -331,7 +331,7 @@ const SELL_BACK = 0.5;
 
 /* ------------------------------------------------------------------- bank */
 
-const BANK = { fee: 0.1, keep: 30, tries: 3 };
+const BANK = { share: [0.42, 0.6], fee: 0.1, keep: 30, tries: 3 };
 
 /* ---------------------------------------------------------- Texas: the land */
 
@@ -365,7 +365,7 @@ const HAND_FISH = { wait: [1.1, 2.6], dip: 1.1, n: 2 };
 
 /* --------------------------------------------------------------- contracts */
 
-const CONTRACT = { offers: 3, fine: 0.25, pay: [1.4, 2], days: [1, 3], size: 0.62 };
+const CONTRACT = { offers: 3, fine: 0.25, pay: [1.4, 2], days: [1, 3], size: 0.55 };
 
 return { VERSION, DAY, LAST_CALL, NIGHT, FEATURES, MAX_STAFF, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, MOOD, UPGRADES, EFFECT, LEVEL_COST, PERSONAL, GIFTS, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, BANK, PERKS, TRIPS, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, CONTRACT };
 })();
@@ -397,25 +397,25 @@ const STATES = [
     },
     pads: [
       { id: 'bakery', label: 'Bakery',        cost: 18,  at: M1,  icon: 'bread',  needs: [], level: 1 },
-      { id: 'sign',   label: 'Roadside sign', cost: 45,  at: [1650, 590], icon: 'news', needs: ['bakery'], level: 1 },
+      { id: 'sign',   label: 'Roadside sign', cost: 30,  at: [1650, 590], icon: 'news', needs: ['bakery'], level: 1 },
       { id: 'tomato', label: 'Tomato field',  cost: 60,  at: B,   icon: 'tomato', needs: ['bakery'], level: 3 },
       { id: 'cow',    label: 'Cow pen',       cost: 110, at: PEN, icon: 'milk',   needs: ['tomato'], level: 4 },
       { id: 'apple',  label: 'Apple orchard', cost: 130, at: C,   icon: 'apple',  needs: ['cow'], level: 5 },
     ],
     levels: [
-      { name: 'The old stand', goal: { k: 'sell', type: 'bread', n: 30 }, pay: [[1, 40]], extra: { k: 'days', n: 3 }, crowd: 0.8, guided: true, want: { bread: 1.7 },
+      { name: 'The old stand', goal: { k: 'sell', type: 'bread', n: 45 }, pay: [[1, 40]], extra: { k: 'days', n: 3 }, crowd: 0.8, guided: true, want: { bread: 1.7 },
         before: [['rose', 'Welcome to Iowa, dear! My very first stand stood right here.']],
         after: [['rose', 'Fresh bread in Iowa again! I can smell it from my kitchen.'], ['grubb', 'What a cute little stand. MegaMart will buy it for ten dollars.']] },
-      { name: 'The bread rush', goal: { k: 'sell', type: 'bread', n: 155 }, pay: [[2, 80]], extra: { k: 'up', n: 4 }, crowd: 1.1, want: { bread: 2.2 },
+      { name: 'The bread rush', goal: { k: 'sell', type: 'bread', n: 150 }, pay: [[2, 80]], extra: { k: 'days', n: 4 }, crowd: 1.1, want: { bread: 2.2 },
         before: [['rose', 'The whole town is talking about your bread. One oven will not be enough!']],
         after: [['rose', 'You did not sell to Mr. Grubb. Good! I never did either.']] },
       { name: 'Tomato season', goal: { k: 'sell', type: 'tomato', n: 115 }, pay: [[2, 120]], extra: { k: 'days', n: 4 }, crowd: 1, want: { tomato: 1.5 },
         before: [['grubb', 'My tomatoes last three months. They taste of nothing, but who cares?'], ['rose', 'Your shoppers care, dear. Plant some real ones.']],
         after: [['rose', 'Did you see his face? Nobody buys tomatoes at MegaMart now.']] },
-      { name: 'Milk for the town', goal: { k: 'sell', type: 'milk', n: 110 }, pay: [[3, 200]], extra: { k: 'up', n: 3 }, crowd: 1, want: { milk: 1.6 },
+      { name: 'Milk for the town', goal: { k: 'sell', type: 'milk', n: 120 }, pay: [[3, 200]], extra: { k: 'days', n: 4 }, crowd: 1, want: { milk: 1.6 },
         before: [['rose', 'The school needs fresh milk. We need cows, and somebody at the register.']],
         after: [['grubb', 'Hmpf. The county fair will show who feeds Iowa.'], ['rose', 'The winner gets the blue ribbon. I won it once, long ago.']] },
-      { name: 'The county fair', goal: { k: 'event', n: 105 }, pay: [[2, 260]], extra: { k: 'sell', type: 'apple', n: 45 }, crowd: 1, event: { from: 3, days: 1, length: 2, crowd: 1.9, name: 'County fair' },
+      { name: 'The county fair', goal: { k: 'event', n: 105 }, pay: [[2, 260]], extra: { k: 'sell', type: 'apple', n: 50 }, crowd: 1, event: { from: 3, days: 1, length: 2, crowd: 1.9, name: 'County fair' },
         before: [['rose', 'The fair comes in two days, and all of Iowa with it. Fill the shelves and make things bigger!']],
         after: [['rose', 'The blue ribbon! Iowa has its stand back, and I have my first postcard.'], ['grubb', 'Beginner\'s luck. In Texas nobody will help you.']] },
     ],
@@ -436,19 +436,19 @@ const STATES = [
     ],
     first: { L1: 'tortillas' }, perks: ['billboard', 'windmill', 'bunkhouse', 'ponies'],
     levels: [
-      { name: 'A ranch without cows', goal: { k: 'sell', type: 'tortilla', n: 120 }, pay: [[2, 130]], extra: { k: 'lost', n: 12 }, crowd: 1.05, want: { tortilla: 1.6 },
+      { name: 'A ranch without cows', goal: { k: 'sell', type: 'tortilla', n: 120 }, pay: [[2, 130]], extra: { k: 'days', n: 4 }, crowd: 1.05, want: { tortilla: 1.6 },
         before: [['rose', 'Texas! Here your workers get a wage every evening, so choose them well.'], ['penny', 'The first payment is a small one. They will grow.']],
         after: [['rose', 'The ranch is awake again. Now it needs more than one kitchen.']] },
-      { name: 'Empty plots', goal: { k: 'earn', n: 2500 }, pay: [[2, 260], [4, 380]], extra: { k: 'days', n: 4 }, crowd: 1.15,
+      { name: 'Empty plots', goal: { k: 'earn', n: 2200 }, pay: [[2, 200], [4, 300]], extra: { k: 'days', n: 4 }, crowd: 1.15,
         before: [['rose', 'There is room for a few buildings, but not for all of them. What kind of ranch will it be?']],
         after: [['grubb', 'I bought the land next door. You will never grow bigger than this.']] },
-      { name: 'The big blue sign', goal: { k: 'serve', n: 200 }, pay: [[2, 480], [4, 620]], extra: { k: 'lost', n: 25 }, crowd: 1.25,
+      { name: 'The big blue sign', goal: { k: 'serve', n: 200 }, pay: [[2, 480], [4, 620]], extra: { k: 'earn', n: 3700 }, crowd: 1.25,
         before: [['grubb', 'My new sign is as tall as a church. All your shoppers will come to me.'], ['rose', 'A sign cannot smile at anybody. Look after people and they will stay.']],
         after: [['rose', 'They drove past his sign and came to you.']] },
       { name: 'The last plot', goal: { k: 'earn', n: 4700 }, pay: [[2, 700], [4, 860]], extra: { k: 'days', n: 4 }, crowd: 1.35,
         before: [['penny', 'Mr. Grubb could not pay for his land. One plot is yours now.'], ['rose', 'The rodeo is coming. Make this ranch strong.']],
         after: [['rose', 'You run this ranch better than I ever did.']] },
-      { name: 'The rodeo weekend', goal: { k: 'event', n: 185 }, pay: [[2, 900]], extra: { k: 'lost', n: 40 }, crowd: 1.35, event: { from: 3, days: 2, length: 1.2, crowd: 1.7, name: 'Rodeo weekend' },
+      { name: 'The rodeo weekend', goal: { k: 'event', n: 185 }, pay: [[2, 900]], extra: { k: 'lost', n: 20 }, crowd: 1.35, event: { from: 3, days: 2, length: 1.2, crowd: 1.7, name: 'Rodeo weekend' },
         before: [['rose', 'Two days of rodeo, and the whole of Texas is hungry. Are you ready?']],
         after: [['rose', 'They are still dancing! The Texas page of my album is full again.'], ['grubb', 'You cannot win at sea. Nobody beats my frozen fish.']] },
     ],
@@ -472,10 +472,10 @@ const STATES = [
     ],
     start: ['dock'],
     levels: [
-      { name: 'The old pier', goal: { k: 'sell', type: 'fish', n: 80 }, pay: [[2, 180]], extra: { k: 'days', n: 4 }, crowd: 1, want: { fish: 1.5 }, weather: ['calm', 'storm', 'wind', 'calm', 'storm', 'wind'],
+      { name: 'The old pier', goal: { k: 'sell', type: 'fish', n: 65 }, pay: [[2, 140]], extra: { k: 'days', n: 4 }, crowd: 1, want: { fish: 1.5 }, weather: ['calm', 'storm', 'wind', 'calm', 'storm', 'wind'],
         before: [['rose', 'Florida! My boat is old, but she still floats. Every day you decide how far she goes.']],
         after: [['grubb', 'Fresh fish? My fish has been frozen since spring.'], ['rose', 'And it tastes like it.']] },
-      { name: 'Storm watch', goal: { k: 'earn', n: 3300 }, pay: [[2, 420], [4, 560]], extra: { k: 'days', n: 4 }, crowd: 1.15,
+      { name: 'Storm watch', goal: { k: 'earn', n: 2900 }, pay: [[2, 260], [4, 380]], extra: { k: 'days', n: 4 }, crowd: 1.15,
         before: [['rose', 'The weather changes everything here. We always know it one day before.']],
         after: [['rose', 'You read the sky like a real sailor.']] },
       { name: 'Hotel Rosa', goal: { k: 'contracts', n: 3 }, pay: [[2, 600], [4, 720]], extra: { k: 'earn', n: 4200 }, crowd: 1.2,
@@ -2306,7 +2306,17 @@ M.bank = (() => {
 const { BANK } = M.rules;
 
 class Bank {
-  setupBills(level) { this.bills = level.pay.map(([day, amount]) => ({ day, amount, late: false, paid: false, tries: 0 })); }
+  /** The level says what is due at least. From Texas on, a farm that does well pays its loan back
+      faster: every payment is a fixed share (smaller in the first two levels of a state) of the money the farm can have by then. `pace` is what it
+      earned per day in the level before. */
+  setupBills(level, money = 0, pace = 0) {
+    let gone = 0;
+    this.bills = level.pay.map(([day, least]) => {
+      const have = money + pace * day - gone, amount = level.abs > 5 && pace ? Math.max(least, Math.round(have * BANK.share[level.n > 2 ? 1 : 0] / 10) * 10) : least;
+      gone += amount;
+      return { day, amount, late: false, paid: false, tries: 0 };
+    });
+  }
 
   /** The payment that comes next, or null when everything is paid. */
   get bill() { return this.bills.find((b) => !b.paid) || null; }
@@ -2382,7 +2392,7 @@ class Days extends Bank {
     this.returning = [];
     this.posters = 0;                 // the day on which posters hang in town
     this.ordered = {};                // crates that arrive on a certain day
-    this.lv = { earned: 0, served: 0, lost: 0, event: 0, contracts: 0, up: 0, sold: {} };
+    this.lv = { earned: 0, served: 0, lost: 0, event: 0, contracts: 0, failed: 0, up: 0, sold: {} };
   }
   has(feature) { return this.level.abs >= (FEATURES[feature] || 1); }
   get running() { return this.phase === 'day' && !this.paused; }
@@ -2400,7 +2410,7 @@ class Days extends Bank {
   progress(g) {
     if (g.k === 'sell') return [this.lv.sold[g.type] || 0, g.n];
     if (g.k === 'cash') return [this.money, g.n];
-    return [g.k === 'serve' ? this.lv.served : this.lv[g.k] || 0, g.n];
+    return [this.lv[{ serve: 'served', earn: 'earned' }[g.k] || g.k] || 0, g.n];
   }
   get goalMet() { const [a, b] = this.progress(this.level.goal); return a >= b; }
   /** Whether the third star is (still) within reach. */
@@ -2703,7 +2713,8 @@ class Plans extends Days {
     for (let i = 0; i < CONTRACT.offers && used.size < types.length; i++) {
       const list = types.filter((t) => !used.has(t)), type = list[Math.floor(rand(0, list.length))], days = Math.round(rand(CONTRACT.days[0], CONTRACT.days[1]));
       used.add(type);
-      const daily = Math.max(14, last.sold[type] || 0), n = Math.max(8, Math.round(daily * CONTRACT.size * (0.55 + days * 0.45))), k = rand(...CONTRACT.pay) + (days === 1 ? 0.15 : 0);
+      const ease = Math.max(0.35, 1 - (this.lv.failed || 0) * 0.2 - Math.max(0, this.day - 4) * 0.1);      // nobody gets stuck
+      const daily = Math.max(12, last.sold[type] || 0), n = Math.max(6, Math.round(daily * ease * CONTRACT.size * (0.55 + days * 0.45))), k = rand(...CONTRACT.pay) + (days === 1 ? 0.15 : 0);
       const pay = Math.round(n * f.price(type, 1) * k / 5) * 5;
       this.offers.push({ who: CLIENTS[(this.day * 3 + i + this.level.n) % CLIENTS.length], type, n, days, pay, fine: Math.round(pay * CONTRACT.fine / 5) * 5, times: Math.round(k * 10) / 10 });
     }
@@ -2739,7 +2750,7 @@ class Plans extends Days {
   contractNight() {
     const c = this.contract;
     if (!c || this.day < c.until) return;
-    this.contract = null;
+    this.contract = null; this.lv.failed++;
     const fine = Math.min(this.money, c.fine);
     this.money -= fine;
     this.events.push({ type: 'contract', ok: false, pay: fine, who: c.who });
@@ -3605,9 +3616,9 @@ class World extends Plans {
     this.player = new Player(800, 560);
     this.setupDays();
     this.setupPlans();
-    this.setupBills(this.level);
     const s = save || from;
     this.money = s ? num(s.money) : this.state.money;
+    this.setupBills(this.level, this.money, save ? 0 : num(s?.pace));
     for (const k in this.up) this.up[k] = num(s?.up?.[k], PERSONAL[k].cost.length);
     this.farm = null;
     this.nextId = 1 + Math.max(0, ...arr(s?.farm?.workers).map((w) => num(w?.id)), ...workers.map((w) => num(w.id)));
@@ -3713,7 +3724,8 @@ class World extends Plans {
   /** The farm as it is now, to start the next level with. */
   snapshot() {
     this.landAll(); this.farm.close(); this.landAll(); this.farm.cash.bank(this.farm);
-    return { money: this.money, up: { ...this.up }, farm: this.farm.serialize() };
+    const usual = this.history.filter((d) => !this.isEvent(d.day)), days = (usual.length ? usual : this.history).slice(-2), pace = days.reduce((a, d) => a + d.earned - d.wages, 0) / (days.length || 1);
+    return { money: this.money, pace: Math.max(0, Math.round(pace)), up: { ...this.up }, farm: this.farm.serialize() };
   }
   /** Roughly what a farm is worth, to compare two of them. */
   get worth() { const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0); return this.money + sum(this.farm.base) + sum(this.farm.spentOn) + this.farm.workers.length * 60; }
