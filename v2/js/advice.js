@@ -2,7 +2,7 @@
 // the fix attached. Used by the goal box, the morning card, the evening tip and building cards.
 
 import { clamp } from './entities.js';
-import { GOODS } from './chapters.js';
+import { GOODS, single } from './chapters.js';
 import { MAX_STAFF, STAFF } from './rules.js';
 
 const usd = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
@@ -33,7 +33,7 @@ export function moreOption(f, key) {
 export function shortage(f, type) {
   const h = f.holdBack(type), src = f.source(type), key = f.keyOf(type), w = f.world;
   if (!src) return null;
-  const name = src.name || `${cap(GOODS[type])} field`, spot = { x: src.x, y: src.y, h: 130 };
+  const name = src.name || `${single(type)} field`, spot = { x: src.x, y: src.y, h: 130 };
   if (h.why === 'locked') return { why: `the bank has locked it`, fix: { label: 'Go to the bank', act: 'bank' }, spot };
   if (h.why === 'carry' || h.why === 'feed') {
     const helpers = f.workers.filter((x) => f.jobKey(x.job) === f.jobKey(f.jobFor(key)));

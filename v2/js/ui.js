@@ -4,7 +4,7 @@
 
 import { audio } from './audio.js';
 import { ICONS, clamp, drawPerson } from './entities.js';
-import { GOODS, FARMS } from './chapters.js';
+import { GOODS, FARMS, single } from './chapters.js';
 import { BANK, DIFFICULTY, LANDS, MAX_STAFF, PERSONAL, PRICES, PROMOS, SKILLS, TRAITS, VERSION } from './rules.js';
 import { HELP, LETTERS, PEOPLE } from './texts.js';
 import { advice, eveningTip, forecast, mostMissed, reserve, shortage } from './advice.js';
@@ -54,11 +54,11 @@ export function createUI(app) {
 
   const jobName = (f, j) => {
     if (!j) return 'Decides alone';
-    if (j.k === 'field') return `${cap(GOODS[j.id])} field`;
+    if (j.k === 'field') return `${single(j.id)} field`;
     if (j.k === 'machine') return f.machines.find((m) => m.id === j.id)?.name || 'Kitchen';
     return { stock: 'Shelves', till: 'Register', dock: 'Trucks', water: 'Watering' }[j.k];
   };
-  const keyName = (f, key) => (key === 'till' ? 'Register' : key.startsWith('shelf:') ? `${cap(GOODS[key.slice(6)])} shelf` : f.plots[key] ? `${cap(GOODS[key])} field` : f.machines.find((m) => m.id === key).name);
+  const keyName = (f, key) => (key === 'till' ? 'Register' : key.startsWith('shelf:') ? `${single(key.slice(6))} shelf` : f.plots[key] ? `${single(key)} field` : f.machines.find((m) => m.id === key).name);
   const keyIcon = (f, key) => (key === 'till' ? 'cash' : key.startsWith('shelf:') ? key.slice(6) : f.plots[key] ? key : f.machines.find((m) => m.id === key).makes);
   const skills = (w, bars) => `<div class="skills">${Object.keys(SKILLS).map((k) => { const s = SKILLS[k], n = Math.floor(w.skill[k]); return `<div data-tip="${s.name}: ${s.info}">${ico(s.icon, 22)}<b>${s.name}</b>${starRow(n, `${s.name}: ${n} of 5 stars`)}${bars && n < 5 ? `<span class="grow" data-tip="Practice until the next star"><i style="width:${Math.round((w.skill[k] - n) * 100)}%"></i></span>` : ''}</div>`; }).join('')}</div>`;
   const moodText = (m) => (m > 66 ? 'Happy' : m > 33 ? 'Fine' : m > 20 ? 'Unhappy' : 'Very unhappy');
@@ -204,9 +204,11 @@ export function createUI(app) {
 
     board() {
       const f = F(), day = f.yesterday || f.today, types = Object.keys(f.shelves), worst = mostMissed(f, day)?.type || types[0], top = Math.max(8, ...types.map((t) => day.want[t] || 0));
+      // Where an upgrade really helps: the cause of the shortage, or else the first field.
+      const cause = shortage(f, worst)?.key, best = types.find((t) => f.keyOf(t) === cause) || types[0];
       const row = (t) => {
         const want = day.want[t] || 0, sold = day.sold[t] || 0, miss = day.missed[t] || 0, dear = day.pricey[t] || 0, s = miss > 3 ? shortage(f, t) : null, w = (n) => `width:${n / top * 100}%`;
-        return `<div class="brow"><button type="button" class="bmain" data-act="building" data-key="${f.keyOf(t)}"${t === worst ? ' data-short' : ''}>${ico(t, 32)}<span class="who"><b>${cap(GOODS[t])}</b><span class="stackbar" data-tip="Wanted ${want}, sold ${sold}, missing ${miss}, too expensive ${dear}"><i class="g" style="${w(sold)}"></i><i class="r" style="${w(miss)}"></i><i class="y" style="${w(dear)}"></i></span></span><span class="nums"><b>${sold}</b> of ${want}</span></button>
+        return `<div class="brow"><button type="button" class="bmain" data-act="building" data-key="${f.keyOf(t)}"${t === best ? ' data-short' : ''}>${ico(t, 32)}<span class="who"><b>${cap(GOODS[t])}</b><span class="stackbar" data-tip="Wanted ${want}, sold ${sold}, missing ${miss}, too expensive ${dear}"><i class="g" style="${w(sold)}"></i><i class="r" style="${w(miss)}"></i><i class="y" style="${w(dear)}"></i></span></span><span class="nums"><b>${sold}</b> of ${want}</span></button>
           ${s ? `<div class="bwhy"><span>${ico('noshelf', 18)} <b>${miss} missing:</b> ${s.why}</span>${s.fix ? btn('fix', s.fix.label, { fix: s.fix.act, key: s.fix.key, farm: f.index }, 'small go') : ''}</div>` : dear > 5 ? `<div class="bwhy"><span>${ico('tag', 18)} <b>${dear}</b> found it too expensive</span>${btn('prices', 'Prices', {}, 'small')}</div>` : ''}</div>`;
       };
       const h = W().history.slice(-7), peak = Math.max(1, ...h.map((d) => d.earned));

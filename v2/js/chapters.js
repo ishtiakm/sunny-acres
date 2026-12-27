@@ -82,3 +82,6 @@ export const GOODS = {
   wheat: 'wheat', bread: 'bread', tomato: 'tomatoes', milk: 'milk', apple: 'apples', corn: 'corn', egg: 'eggs', popcorn: 'popcorn', carrot: 'carrots', cake: 'cake',
   strawberry: 'strawberries', jam: 'jam', orange: 'oranges', juice: 'juice', grape: 'grapes', pumpkin: 'pumpkins', honey: 'honey', pie: 'pie', coffee: 'coffee', latte: 'latte', water: 'water',
 };
+
+/** 'Tomato' for 'tomatoes': used in names such as 'Tomato field'. */
+export const single = (t) => { const n = GOODS[t]; return (n[0].toUpperCase() + n.slice(1)).replace(/oes$/, 'o').replace(/ies$/, 'y').replace(/s$/, ''); };

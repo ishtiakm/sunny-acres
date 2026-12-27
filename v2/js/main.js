@@ -52,7 +52,7 @@ function resize(force) {
   if (assigning) {
     const js = assigning.farm.jobs(), xs = js.map((j) => j.x), ys = js.map((j) => j.y), [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     overview.x = (l + r) / 2; overview.y = (t + b) / 2;
-    overview.scale = Math.min((vw - 84) / Math.max(300, r - l), (vh - (vh > 500 ? 330 : 190)) / Math.max(200, b - t), 1);
+    overview.scale = Math.min((vw - 84) / Math.max(300, r - l), (vh - (vh > 500 ? 330 : 235)) / Math.max(200, b - t), 1);
   }
   cam.scale = assigning ? overview.scale : Math.max(Math.min(vw / 1180, vh / 730), vw / 1900, vh / FARM_H, 0.55);
   headroom = (vw <= 620 ? 175 : vh <= 500 ? 55 : 0) / cam.scale;
@@ -371,7 +371,7 @@ function updateHud(dt) {
     const [a, d, t] = v.split('|');
     $('btnBank').hidden = !v;
     if (!v) return;
-    $('payAmount').textContent = a; $('payWhen').textContent = d === '0' ? 'due tonight' : d === '1' ? 'due tomorrow' : `in ${d} days`;
+    $('payAmount').textContent = a; $('payWhen').innerHTML = d === '0' ? 'tonight' : d === '1' ? 'tomorrow' : `<span class="in">in </span>${+d} days`;
     $('btnBank').className = `paychip ${t}`;
     $('btnBank').dataset.tip = `Weekly payment: ${{ ok: 'you are on track', tight: 'it will be close', short: 'not enough yet' }[t]}`;
   });
@@ -490,6 +490,7 @@ function pointAt() {
   if (!t.ui && step && !focus && world.phase === 'morning') t = { ui: ['#sheet [data-act="startDay"]', '#btnStart'] };
   if (!t.ui) return t;
   // Lessons that happen in cards: from a morning card the way leads through its own button.
+  if (ui.top === 'morning' && t.ui[0] === '#btnStart') t = { ui: ['#sheet [data-act="startDay"]'] };
   const list = ui.isOpen && !focus ? [...t.ui, ...(['morning', 'worker', 'staff', 'stars', 'board'].includes(ui.top) ? ['#sheet .row [data-act="close"]', '#sheet header [data-act="close"]'] : [])] : t.ui;
   for (const sel of list) for (const el of document.querySelectorAll(sel)) {
     if (el.disabled || !el.offsetParent && getComputedStyle(el).position !== 'fixed') continue;

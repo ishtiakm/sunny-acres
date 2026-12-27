@@ -53,7 +53,7 @@ export const STEPS = [
 
   /* Day 5: make more of one thing. */
   { id: 'board', day: 5, goal: 'Open the sales board', say: 'What was missing yesterday? The board knows.', at: () => ui('#btnBoard'), done: (w) => w.marks.has('openBoard') },
-  { id: 'upgrade', day: 5, goal: 'Choose your first upgrade', gift: 'upgrade', say: 'Tap what ran short and choose one of two ways to make more.', at: () => ui('#sheet [data-act="upgrade"]:not(:disabled)', '#sheet [data-act="building"][data-short]', '#sheet [data-act="building"]', '#btnBoard'), done: (w) => w.marks.has('upgraded') },
+  { id: 'upgrade', day: 5, goal: 'Choose your first upgrade', gift: 'upgrade', say: 'Make more of what people want. Tap it, then choose one of two ways.', at: () => ui('#sheet [data-act="upgrade"]:not(:disabled)', '#sheet [data-act="building"][data-short]', '#sheet [data-act="building"]', '#btnBoard'), done: (w) => w.marks.has('upgraded') },
 
   /* Week 2: the bank. */
   { id: 'bank', day: 6, who: 'penny', goal: 'Look at your weekly payment', say: 'I am Ms. Penny from the bank. Tap here to see your weekly payment.', at: () => ui('#btnBank'), done: (w) => w.marks.has('openBank') },

@@ -1790,7 +1790,10 @@ const GOODS = {
   strawberry: 'strawberries', jam: 'jam', orange: 'oranges', juice: 'juice', grape: 'grapes', pumpkin: 'pumpkins', honey: 'honey', pie: 'pie', coffee: 'coffee', latte: 'latte', water: 'water',
 };
 
-return { FARMS, GOODS };
+/** 'Tomato' for 'tomatoes': used in names such as 'Tomato field'. */
+const single = (t) => { const n = GOODS[t]; return (n[0].toUpperCase() + n.slice(1)).replace(/oes$/, 'o').replace(/ies$/, 'y').replace(/s$/, ''); };
+
+return { FARMS, GOODS, single };
 })();
 
 /* market.js */
@@ -2670,7 +2673,7 @@ const STEPS = [
 
   /* Day 5: make more of one thing. */
   { id: 'board', day: 5, goal: 'Open the sales board', say: 'What was missing yesterday? The board knows.', at: () => ui('#btnBoard'), done: (w) => w.marks.has('openBoard') },
-  { id: 'upgrade', day: 5, goal: 'Choose your first upgrade', gift: 'upgrade', say: 'Tap what ran short and choose one of two ways to make more.', at: () => ui('#sheet [data-act="upgrade"]:not(:disabled)', '#sheet [data-act="building"][data-short]', '#sheet [data-act="building"]', '#btnBoard'), done: (w) => w.marks.has('upgraded') },
+  { id: 'upgrade', day: 5, goal: 'Choose your first upgrade', gift: 'upgrade', say: 'Make more of what people want. Tap it, then choose one of two ways.', at: () => ui('#sheet [data-act="upgrade"]:not(:disabled)', '#sheet [data-act="building"][data-short]', '#sheet [data-act="building"]', '#btnBoard'), done: (w) => w.marks.has('upgraded') },
 
   /* Week 2: the bank. */
   { id: 'bank', day: 6, who: 'penny', goal: 'Look at your weekly payment', say: 'I am Ms. Penny from the bank. Tap here to see your weekly payment.', at: () => ui('#btnBank'), done: (w) => w.marks.has('openBank') },
@@ -3823,7 +3826,7 @@ M.advice = (() => {
 // the fix attached. Used by the goal box, the morning card, the evening tip and building cards.
 
 const { clamp } = M.entities;
-const { GOODS } = M.chapters;
+const { GOODS, single } = M.chapters;
 const { MAX_STAFF, STAFF } = M.rules;
 
 const usd = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
@@ -3854,7 +3857,7 @@ function moreOption(f, key) {
 function shortage(f, type) {
   const h = f.holdBack(type), src = f.source(type), key = f.keyOf(type), w = f.world;
   if (!src) return null;
-  const name = src.name || `${cap(GOODS[type])} field`, spot = { x: src.x, y: src.y, h: 130 };
+  const name = src.name || `${single(type)} field`, spot = { x: src.x, y: src.y, h: 130 };
   if (h.why === 'locked') return { why: `the bank has locked it`, fix: { label: 'Go to the bank', act: 'bank' }, spot };
   if (h.why === 'carry' || h.why === 'feed') {
     const helpers = f.workers.filter((x) => f.jobKey(x.job) === f.jobKey(f.jobFor(key)));
@@ -3967,7 +3970,7 @@ M.ui = (() => {
 
 const { audio } = M.audio;
 const { ICONS, clamp, drawPerson } = M.entities;
-const { GOODS, FARMS } = M.chapters;
+const { GOODS, FARMS, single } = M.chapters;
 const { BANK, DIFFICULTY, LANDS, MAX_STAFF, PERSONAL, PRICES, PROMOS, SKILLS, TRAITS, VERSION } = M.rules;
 const { HELP, LETTERS, PEOPLE } = M.texts;
 const { advice, eveningTip, forecast, mostMissed, reserve, shortage } = M.advice;
@@ -4017,11 +4020,11 @@ function createUI(app) {
 
   const jobName = (f, j) => {
     if (!j) return 'Decides alone';
-    if (j.k === 'field') return `${cap(GOODS[j.id])} field`;
+    if (j.k === 'field') return `${single(j.id)} field`;
     if (j.k === 'machine') return f.machines.find((m) => m.id === j.id)?.name || 'Kitchen';
     return { stock: 'Shelves', till: 'Register', dock: 'Trucks', water: 'Watering' }[j.k];
   };
-  const keyName = (f, key) => (key === 'till' ? 'Register' : key.startsWith('shelf:') ? `${cap(GOODS[key.slice(6)])} shelf` : f.plots[key] ? `${cap(GOODS[key])} field` : f.machines.find((m) => m.id === key).name);
+  const keyName = (f, key) => (key === 'till' ? 'Register' : key.startsWith('shelf:') ? `${single(key.slice(6))} shelf` : f.plots[key] ? `${single(key)} field` : f.machines.find((m) => m.id === key).name);
   const keyIcon = (f, key) => (key === 'till' ? 'cash' : key.startsWith('shelf:') ? key.slice(6) : f.plots[key] ? key : f.machines.find((m) => m.id === key).makes);
   const skills = (w, bars) => `<div class="skills">${Object.keys(SKILLS).map((k) => { const s = SKILLS[k], n = Math.floor(w.skill[k]); return `<div data-tip="${s.name}: ${s.info}">${ico(s.icon, 22)}<b>${s.name}</b>${starRow(n, `${s.name}: ${n} of 5 stars`)}${bars && n < 5 ? `<span class="grow" data-tip="Practice until the next star"><i style="width:${Math.round((w.skill[k] - n) * 100)}%"></i></span>` : ''}</div>`; }).join('')}</div>`;
   const moodText = (m) => (m > 66 ? 'Happy' : m > 33 ? 'Fine' : m > 20 ? 'Unhappy' : 'Very unhappy');
@@ -4167,9 +4170,11 @@ function createUI(app) {
 
     board() {
       const f = F(), day = f.yesterday || f.today, types = Object.keys(f.shelves), worst = mostMissed(f, day)?.type || types[0], top = Math.max(8, ...types.map((t) => day.want[t] || 0));
+      // Where an upgrade really helps: the cause of the shortage, or else the first field.
+      const cause = shortage(f, worst)?.key, best = types.find((t) => f.keyOf(t) === cause) || types[0];
       const row = (t) => {
         const want = day.want[t] || 0, sold = day.sold[t] || 0, miss = day.missed[t] || 0, dear = day.pricey[t] || 0, s = miss > 3 ? shortage(f, t) : null, w = (n) => `width:${n / top * 100}%`;
-        return `<div class="brow"><button type="button" class="bmain" data-act="building" data-key="${f.keyOf(t)}"${t === worst ? ' data-short' : ''}>${ico(t, 32)}<span class="who"><b>${cap(GOODS[t])}</b><span class="stackbar" data-tip="Wanted ${want}, sold ${sold}, missing ${miss}, too expensive ${dear}"><i class="g" style="${w(sold)}"></i><i class="r" style="${w(miss)}"></i><i class="y" style="${w(dear)}"></i></span></span><span class="nums"><b>${sold}</b> of ${want}</span></button>
+        return `<div class="brow"><button type="button" class="bmain" data-act="building" data-key="${f.keyOf(t)}"${t === best ? ' data-short' : ''}>${ico(t, 32)}<span class="who"><b>${cap(GOODS[t])}</b><span class="stackbar" data-tip="Wanted ${want}, sold ${sold}, missing ${miss}, too expensive ${dear}"><i class="g" style="${w(sold)}"></i><i class="r" style="${w(miss)}"></i><i class="y" style="${w(dear)}"></i></span></span><span class="nums"><b>${sold}</b> of ${want}</span></button>
           ${s ? `<div class="bwhy"><span>${ico('noshelf', 18)} <b>${miss} missing:</b> ${s.why}</span>${s.fix ? btn('fix', s.fix.label, { fix: s.fix.act, key: s.fix.key, farm: f.index }, 'small go') : ''}</div>` : dear > 5 ? `<div class="bwhy"><span>${ico('tag', 18)} <b>${dear}</b> found it too expensive</span>${btn('prices', 'Prices', {}, 'small')}</div>` : ''}</div>`;
       };
       const h = W().history.slice(-7), peak = Math.max(1, ...h.map((d) => d.earned));
@@ -4447,7 +4452,7 @@ function resize(force) {
   if (assigning) {
     const js = assigning.farm.jobs(), xs = js.map((j) => j.x), ys = js.map((j) => j.y), [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     overview.x = (l + r) / 2; overview.y = (t + b) / 2;
-    overview.scale = Math.min((vw - 84) / Math.max(300, r - l), (vh - (vh > 500 ? 330 : 190)) / Math.max(200, b - t), 1);
+    overview.scale = Math.min((vw - 84) / Math.max(300, r - l), (vh - (vh > 500 ? 330 : 235)) / Math.max(200, b - t), 1);
   }
   cam.scale = assigning ? overview.scale : Math.max(Math.min(vw / 1180, vh / 730), vw / 1900, vh / FARM_H, 0.55);
   headroom = (vw <= 620 ? 175 : vh <= 500 ? 55 : 0) / cam.scale;
@@ -4766,7 +4771,7 @@ function updateHud(dt) {
     const [a, d, t] = v.split('|');
     $('btnBank').hidden = !v;
     if (!v) return;
-    $('payAmount').textContent = a; $('payWhen').textContent = d === '0' ? 'due tonight' : d === '1' ? 'due tomorrow' : `in ${d} days`;
+    $('payAmount').textContent = a; $('payWhen').innerHTML = d === '0' ? 'tonight' : d === '1' ? 'tomorrow' : `<span class="in">in </span>${+d} days`;
     $('btnBank').className = `paychip ${t}`;
     $('btnBank').dataset.tip = `Weekly payment: ${{ ok: 'you are on track', tight: 'it will be close', short: 'not enough yet' }[t]}`;
   });
@@ -4885,6 +4890,7 @@ function pointAt() {
   if (!t.ui && step && !focus && world.phase === 'morning') t = { ui: ['#sheet [data-act="startDay"]', '#btnStart'] };
   if (!t.ui) return t;
   // Lessons that happen in cards: from a morning card the way leads through its own button.
+  if (ui.top === 'morning' && t.ui[0] === '#btnStart') t = { ui: ['#sheet [data-act="startDay"]'] };
   const list = ui.isOpen && !focus ? [...t.ui, ...(['morning', 'worker', 'staff', 'stars', 'board'].includes(ui.top) ? ['#sheet .row [data-act="close"]', '#sheet header [data-act="close"]'] : [])] : t.ui;
   for (const sel of list) for (const el of document.querySelectorAll(sel)) {
     if (el.disabled || !el.offsetParent && getComputedStyle(el).position !== 'fixed') continue;
