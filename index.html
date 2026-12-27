@@ -26,6 +26,7 @@
         <div class="quest-row"><b id="goalText"></b><span id="goalNum"></span></div>
         <div class="bar" id="goalBar" hidden><i id="goalFill"></i></div>
       </div>
+      <div id="status" hidden></div>
     </div>
 
     <div class="hud-right">
@@ -42,8 +43,11 @@
     </div>
   </div>
 
-  <div id="status" hidden></div>
   <nav id="farmTabs" aria-label="Farms" hidden></nav>
+  <button id="btnFeedback" class="btn" type="button" title="Send feedback" aria-label="Feedback">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h14A2.5 2.5 0 0 1 21.5 6v8a2.5 2.5 0 0 1-2.5 2.5h-7L7 21v-4.5H5A2.5 2.5 0 0 1 2.5 14V6A2.5 2.5 0 0 1 5 3.5z" fill="currentColor"/><path d="M7 8.3h10M7 11.7h6" stroke="#fffaf0" stroke-width="1.8" stroke-linecap="round"/></svg>
+    <span>Feedback</span>
+  </button>
   <div id="hint" role="status" aria-live="polite"></div>
   <div id="toast" role="status" aria-live="polite"></div>
 
@@ -72,6 +76,19 @@
       <h2 id="letterTitle"></h2>
       <div id="letterBody"></div>
       <div class="row"><button class="btn go" type="button" id="letterOk" data-close></button></div>
+    </div>
+  </div>
+
+  <div class="modal" id="feedbackModal" role="dialog" aria-modal="true" aria-labelledby="fbTitle" hidden>
+    <div class="card">
+      <header><h2 id="fbTitle">Your feedback</h2>
+        <button class="close" type="button" data-close aria-label="Close">&times;</button></header>
+      <label for="fbText">Where did you get stuck? What was fun, boring or broken?</label>
+      <textarea id="fbText" rows="5" maxlength="4000"></textarea>
+      <p class="details"><b>Added to your message:</b> <span id="fbInfo"></span></p>
+      <p id="fbDone" role="status" aria-live="polite" hidden></p>
+      <div class="row"><button class="btn" type="button" id="fbShare" hidden>Share</button>
+        <button class="btn go" type="button" id="fbCopy">Copy feedback</button></div>
     </div>
   </div>
 

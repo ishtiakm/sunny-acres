@@ -2487,12 +2487,14 @@ class World {
     this.guideT = 0;
     this.events = [];           // { type, ... } drained by main.js for the DOM HUD
     this.letters = [];          // chapter letters already read
+    this.played = 0;            // seconds, across every visit
     this.player = new Player(800, 560);
 
     const s = migrate(save);
     if (s) {
       this.money = num(s.money);
       for (const k in this.up) this.up[k] = num(s.up?.[k], UPGRADES[k].max);
+      this.played = num(s.played);
       this.letters = Array.isArray(s.letters) ? s.letters.filter((l) => typeof l === 'string') : [];
     }
     const n = clamp(Array.isArray(s?.farms) ? s.farms.length : 1, 1, FARMS.length);
@@ -2534,6 +2536,7 @@ class World {
 
   update(dt) {
     this.time += dt;
+    this.played += dt;
     this.guideT += dt;
     this.shake = Math.max(0, this.shake - dt * 3);
     const p = this.player, farm = this.farm;
@@ -2635,7 +2638,7 @@ class World {
   /* ------------------------------------------------------------ persistence */
 
   serialize() {
-    return { v: SAVE_VERSION, money: this.money, up: { ...this.up }, at: this.farm.index, letters: [...this.letters], farms: this.farms.map((f) => f.serialize()) };
+    return { v: SAVE_VERSION, played: Math.floor(this.played), money: this.money, up: { ...this.up }, at: this.farm.index, letters: [...this.letters], farms: this.farms.map((f) => f.serialize()) };
   }
 
   /* ---------------------------------------------------------------- drawing */
@@ -2666,7 +2669,7 @@ class World {
           if (f.ox >= x + size || f.ox + FARM_W <= x) continue;
           g.save();
           g.setTransform(v.px, 0, 0, v.px, f.ox * v.px - i * 768, -j * 768);
-          g.beginPath(); g.rect(0, -10, FARM_W, FARM_H + 200); g.clip();
+          g.beginPath(); g.rect(0, -600, FARM_W, FARM_H + 800); g.clip();
           f.paintGround(g, { x: x - f.ox, y, w: size, h: size });
           g.restore();
         }
@@ -2794,6 +2797,8 @@ const canvas = $('game');
 const ctx = canvas.getContext('2d', { alpha: false });
 const cam = { x: world.player.x, y: world.player.y, scale: 1 };
 let vw = 0, vh = 0, dpr = 1;
+/** Extra view above the farm, in world units, so a phone's HUD never hides the machines there. */
+let headroom = 0;
 
 function resize() {
   const w = window.innerWidth, h = window.innerHeight, d = window.devicePixelRatio || 1;
@@ -2804,6 +2809,7 @@ function resize() {
   canvas.height = Math.round(vh * dpr);
   // Show roughly 1180 x 730 world units, and never look past the edge of the world.
   cam.scale = Math.max(Math.min(vw / 1180, vh / 730), vw / 1900, vh / FARM_H, 0.55);
+  headroom = (vw <= 620 ? 125 : vh <= 500 ? 55 : 0) / cam.scale;
   setPixelScale(cam.scale * dpr);
 }
 
@@ -2816,6 +2822,7 @@ const DIRS = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1],
 
 addEventListener('keydown', (e) => {
   audio.unlock();
+  if (e.target.id === 'fbText' && e.code !== 'Escape') return;     // typing, not playing
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.code === 'Escape') { closeModals(); return; }
   if (e.repeat) { if (DIRS[e.code] && !openModal) e.preventDefault(); return; }
@@ -2869,7 +2876,7 @@ function readInput() {
 
 /* --------------------------------------------------------------------- HUD */
 
-const upgradeModal = $('upgradeModal'), resetModal = $('resetModal'), letterModal = $('letterModal');
+const upgradeModal = $('upgradeModal'), resetModal = $('resetModal'), letterModal = $('letterModal'), feedbackModal = $('feedbackModal');
 let openModal = null, lastFocus = null;
 
 function show(modal, focus) {
@@ -2889,12 +2896,12 @@ function closeModals() {
   if (lastFocus && lastFocus !== document.body) lastFocus.blur?.();
   audio.click();
 }
-for (const m of [upgradeModal, resetModal, letterModal]) {
+for (const m of [upgradeModal, resetModal, letterModal, feedbackModal]) {
   m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-close]')) closeModals(); });
   // Keep Tab inside the open dialog.
   m.addEventListener('keydown', (e) => {
     if (e.key !== 'Tab') return;
-    const f = [...m.querySelectorAll('button:not(:disabled)')], first = f[0], last = f[f.length - 1];
+    const f = [...m.querySelectorAll('button:not(:disabled):not([hidden]), textarea')], first = f[0], last = f[f.length - 1];
     if (e.shiftKey && document.activeElement === first) { last.focus(); e.preventDefault(); }
     else if (!e.shiftKey && document.activeElement === last) { first.focus(); e.preventDefault(); }
   });
@@ -2986,6 +2993,52 @@ function renderTabs() {
   }));
 }
 
+/* Feedback never leaves the page by itself: the tester copies or shares the text. */
+function browserName() {
+  const u = navigator.userAgent, m = /(Edg|OPR|Firefox|FxiOS|CriOS|Chrome)\w*\/(\d+)/.exec(u) || /(Version)\/([\d.]+).*Safari/.exec(u);
+  const name = !m ? 'Unknown browser' : `${{ Edg: 'Edge', OPR: 'Opera', FxiOS: 'Firefox', CriOS: 'Chrome', Version: 'Safari' }[/Edg\/\d/.test(u) ? 'Edg' : /OPR\/\d/.test(u) ? 'OPR' : m[1]] || m[1]} ${m[2]}`;
+  const touch = navigator.maxTouchPoints > 1;
+  const os = /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) || (/Mac/.test(u) && touch) ? 'iPad' : /Android/.test(u) ? 'Android' : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : /CrOS/.test(u) ? 'ChromeOS' : 'other device';
+  return `${name} on ${os}`;
+}
+function feedbackInfo() {
+  const f = world.farm, g = f.goalState(), min = Math.round(world.played / 60);
+  return [`Chapter ${f.index + 1} (${f.def.name})`, `goal: ${g ? g.text : 'all done'}`, `played ${min < 1 ? 'under a minute' : `${min} min`}`, usd(world.money), browserName(), `screen ${vw}x${vh}`].join(', ');
+}
+const feedbackText = () => `Sunny Acres feedback\n\n${$('fbText').value.trim()}\n\n${feedbackInfo()}`;
+function feedbackNote(text) { $('fbDone').textContent = text; $('fbDone').hidden = !text; }
+function showFeedback() {
+  $('fbInfo').textContent = feedbackInfo();
+  $('fbShare').hidden = !(navigator.share && matchMedia('(pointer: coarse)').matches);
+  feedbackNote('');
+  show(feedbackModal, $('fbText'));
+}
+function feedbackReady() {
+  if ($('fbText').value.trim()) return true;
+  feedbackNote('Write a few words first.');
+  $('fbText').focus();
+  return false;
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* older browser, or opened from disk */ }
+  const t = Object.assign(document.createElement('textarea'), { value: text, readOnly: true });
+  t.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+  document.body.append(t);
+  t.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { /* reported below */ }
+  t.remove();
+  return ok;
+}
+$('btnFeedback').addEventListener('click', showFeedback);
+$('fbCopy').addEventListener('click', async () => {
+  if (!feedbackReady()) return;
+  feedbackNote(await copyText(feedbackText()) ? 'Copied! Now paste it in a message to whoever sent you this game.' : 'Your browser blocked copying. Please send a screenshot of this instead.');
+});
+$('fbShare').addEventListener('click', () => {
+  if (feedbackReady()) navigator.share({ text: feedbackText() }).catch((e) => { if (e.name !== 'AbortError') feedbackNote('Sharing did not work. Try Copy feedback.'); });
+});
+
 function toggleMute() {
   const m = !audio.muted;
   audio.setMuted(m);
@@ -3069,7 +3122,7 @@ function render(dt) {
   const w = vw / cam.scale, h = vh / cam.scale;
   const k = 1 - Math.exp(-6 * dt);
   cam.x = lerp(cam.x, p.x + p.vx * 0.16, k); cam.y = lerp(cam.y, p.y - 30 + p.vy * 0.12, k);
-  let x = clamp(cam.x - w / 2, 0, Math.max(0, world.width - w)), y = clamp(cam.y - h / 2, 0, Math.max(0, FARM_H - h));
+  let x = clamp(cam.x - w / 2, 0, Math.max(0, world.width - w)), y = clamp(cam.y - h / 2, -headroom, Math.max(-headroom, FARM_H - h));
   if (world.shake > 0) { x += Math.sin(world.time * 71) * 5 * world.shake; y += Math.cos(world.time * 83) * 5 * world.shake; }
   // Snapping to whole device pixels keeps straight edges from shimmering.
   const s = cam.scale * dpr;

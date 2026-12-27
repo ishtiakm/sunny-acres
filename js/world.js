@@ -503,12 +503,14 @@ export class World {
     this.guideT = 0;
     this.events = [];           // { type, ... } drained by main.js for the DOM HUD
     this.letters = [];          // chapter letters already read
+    this.played = 0;            // seconds, across every visit
     this.player = new Player(800, 560);
 
     const s = migrate(save);
     if (s) {
       this.money = num(s.money);
       for (const k in this.up) this.up[k] = num(s.up?.[k], UPGRADES[k].max);
+      this.played = num(s.played);
       this.letters = Array.isArray(s.letters) ? s.letters.filter((l) => typeof l === 'string') : [];
     }
     const n = clamp(Array.isArray(s?.farms) ? s.farms.length : 1, 1, FARMS.length);
@@ -550,6 +552,7 @@ export class World {
 
   update(dt) {
     this.time += dt;
+    this.played += dt;
     this.guideT += dt;
     this.shake = Math.max(0, this.shake - dt * 3);
     const p = this.player, farm = this.farm;
@@ -651,7 +654,7 @@ export class World {
   /* ------------------------------------------------------------ persistence */
 
   serialize() {
-    return { v: SAVE_VERSION, money: this.money, up: { ...this.up }, at: this.farm.index, letters: [...this.letters], farms: this.farms.map((f) => f.serialize()) };
+    return { v: SAVE_VERSION, played: Math.floor(this.played), money: this.money, up: { ...this.up }, at: this.farm.index, letters: [...this.letters], farms: this.farms.map((f) => f.serialize()) };
   }
 
   /* ---------------------------------------------------------------- drawing */
@@ -682,7 +685,7 @@ export class World {
           if (f.ox >= x + size || f.ox + FARM_W <= x) continue;
           g.save();
           g.setTransform(v.px, 0, 0, v.px, f.ox * v.px - i * 768, -j * 768);
-          g.beginPath(); g.rect(0, -10, FARM_W, FARM_H + 200); g.clip();
+          g.beginPath(); g.rect(0, -600, FARM_W, FARM_H + 800); g.clip();
           f.paintGround(g, { x: x - f.ox, y, w: size, h: size });
           g.restore();
         }
