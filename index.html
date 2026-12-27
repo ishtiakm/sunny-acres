@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#8fd16a">
+  <title>Sunny Acres: Farm &amp; Market</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%238fd16a'/%3E%3Ccircle cx='16' cy='18' r='9' fill='%23f0503c'/%3E%3Cpath d='M16 11l-5-3 4 0 1-4 1 4 4 0z' fill='%23377d3a'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game" aria-label="Farm and market game. Move with WASD or the arrow keys, or drag with the mouse."></canvas>
+
+  <div id="hud">
+    <div class="hud-left">
+      <div class="pill money" id="moneyPill" title="Your money">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="8" width="28" height="17" rx="4" fill="#2f9e55"/><rect x="4.5" y="10.5" width="23" height="12" rx="2.5" fill="#6fdc8c"/><circle cx="16" cy="16.5" r="4.5" fill="#2f9e55"/></svg>
+        <span id="money">$0</span>
+      </div>
+      <div class="pill carry" title="Items carried">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 11h24l-3 15a2 2 0 0 1-2 1.5H9A2 2 0 0 1 7 26z" fill="#d79a55"/><path d="M4 11h24l-.8 4H4.8z" fill="#b67837"/><path d="M9 11a7 7 0 0 1 14 0" fill="none" stroke="#b67837" stroke-width="2.5"/></svg>
+        <span id="carry">0/6</span>
+      </div>
+      <div class="quest" id="quest">
+        <small id="chapter"></small>
+        <div class="quest-row"><b id="goalText"></b><span id="goalNum"></span></div>
+        <div class="bar" id="goalBar" hidden><i id="goalFill"></i></div>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <button id="btnUpgrades" class="btn primary" type="button" title="Upgrades (U)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 9h-5v8H9v-8H4z" fill="currentColor"/></svg>
+        <span>Upgrades</span><kbd>U</kbd><i id="upDot" hidden></i>
+      </button>
+      <button id="btnMute" class="btn round" type="button" title="Mute (M)" aria-label="Mute sound" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a8 8 0 0 1 0 11"/></g><path class="off" d="M16 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </button>
+      <button id="btnReset" class="btn round" type="button" title="Reset Save" aria-label="Reset Save">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.3-5.2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M4 3.5v5.5h5.5z" fill="currentColor"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div id="status" hidden></div>
+  <nav id="farmTabs" aria-label="Farms" hidden></nav>
+  <div id="hint" role="status" aria-live="polite"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <div class="modal" id="upgradeModal" role="dialog" aria-modal="true" aria-labelledby="upTitle" hidden>
+    <div class="card wide">
+      <header><h2 id="upTitle">Upgrades</h2><span class="wallet" id="wallet">$0</span>
+        <button class="close" type="button" data-close aria-label="Close">&times;</button></header>
+      <div class="cols">
+        <section><h3>You and your helpers</h3><div id="upgradeList"></div></section>
+        <section><h3 id="farmName"></h3><div id="farmList"></div></section>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="resetModal" role="dialog" aria-modal="true" aria-labelledby="rsTitle" hidden>
+    <div class="card small">
+      <header><h2 id="rsTitle">Start over?</h2></header>
+      <p>This erases your money, unlocked stations and upgrades. It can't be undone.</p>
+      <div class="row"><button class="btn" type="button" data-close>Keep playing</button>
+        <button class="btn danger" type="button" id="confirmReset">Reset save</button></div>
+    </div>
+  </div>
+
+  <div class="modal" id="letterModal" role="dialog" aria-modal="true" aria-labelledby="letterTitle" hidden>
+    <div class="card letter">
+      <h2 id="letterTitle"></h2>
+      <div id="letterBody"></div>
+      <div class="row"><button class="btn go" type="button" id="letterOk" data-close></button></div>
+    </div>
+  </div>
+
+  <script>
+    // Browsers refuse ES modules on pages opened straight from disk (file://), so a
+    // double-clicked index.html uses the pre-built single-file copy instead.
+    (function () {
+      var s = document.createElement('script');
+      if (location.protocol === 'file:') s.src = 'js/bundle.js';
+      else { s.type = 'module'; s.src = 'js/main.js'; }
+      document.body.appendChild(s);
+    })();
+  </script>
+  <noscript>This game needs JavaScript.</noscript>
+</body>
+</html>
