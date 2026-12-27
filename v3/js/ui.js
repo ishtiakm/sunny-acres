@@ -5,7 +5,7 @@
 import { audio } from './audio.js';
 import { ICONS, clamp, drawPerson } from './entities.js';
 import { GOODS, STATES, levelAt, single } from './levels.js';
-import { CRATES, GIFTS, PERKS, PERSONAL, POSTERS, PRICES, SKILLS, TRAITS, TRIPS, VERSION } from './rules.js';
+import { CRATES, CRAVE, GIFTS, PERKS, PERSONAL, POSTERS, PRICES, SKILLS, TRAITS, TRIPS, VERSION } from './rules.js';
 import { HELP, PEOPLE } from './texts.js';
 import { answers, reason } from './advice.js';
 import { paintCard } from './map.js';
@@ -193,7 +193,7 @@ export function createUI(app) {
       return {
         title: 'Weather and news', icon: b?.sky.icon || 'sun', topic: w.has('news') ? 'prices' : 'boat',
         html: `${line(a, 'Today')}${line(b, 'Tomorrow')}${w.sea ? `<p class="soft">${b.sky.sea === 'storm' ? 'Stay near the shore tomorrow.' : b.sky.sea === 'calm' ? 'Tomorrow is a good day for a long trip.' : 'The deep sea is risky tomorrow.'}${b.sky.crowd < 0.9 ? ' Fewer people will come.' : b.sky.crowd > 1.05 ? ' More people will come.' : ''}</p>` : ''}
-          ${crave.length ? `<h3>Get ready for tomorrow</h3>${crave.map((t) => { const cost = f.crateCost(t, true), on = w.ordered[t] === w.day + 1; return `<div class="line">${ico(t, 28)}<p>${CRATES.news} extra ${GOODS[t]} at sunrise</p>${on ? '<b class="plus">Ordered</b>' : btn('ahead', usd(cost), { type: t, disabled: w.money < cost || undefined }, 'small go')}</div>`; }).join('')}` : ''}${postersRow(w)}`,
+          ${crave.length ? `<h3>Get ready for tomorrow</h3><p class="soft">People come for these and pay ${Math.round((CRAVE.pay - 1) * 100)}% more.</p>${crave.map((t) => { const cost = f.crateCost(t, true), on = w.ordered[t] === w.day + 1; return `<div class="line">${ico(t, 28)}<p>${CRATES.news} extra ${GOODS[t]} at sunrise</p>${on ? '<b class="plus">Ordered</b>' : btn('ahead', usd(cost), { type: t, disabled: w.money < cost || undefined }, 'small go')}</div>`; }).join('')}` : ''}${postersRow(w)}`,
       };
     },
     order() {

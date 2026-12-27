@@ -45,7 +45,7 @@ export function currentLesson(w, seen) {
   if (!w.running) return null;
   for (const l of LESSONS) {
     if (seen.has(l.id) || l.level > w.level.abs || w.level.abs - l.level > 4 || Math.floor((l.level - 1) / 5) !== w.level.state) continue;
-    if (l.done(w)) { seen.add(l.id); continue; }
+    if (l.done(w) || (l.stay && w.level.abs > l.level)) { seen.add(l.id); continue; }
     if (!l.when || l.when(w)) return l;
     if (l.stay) return null;
   }

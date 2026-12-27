@@ -896,10 +896,10 @@ export class Shelf {
     this.incoming++;
     w.send(this.type, p.x, p.y, to, () => { this.incoming--; if (w.world.packs(this.type, this)) { w.puff(to.x, to.y, 5, '#ffe58a'); return; } this.count = Math.min(this.cap, this.count + 1); this.bump = 1; w.sfx('pop', n, far ? 0.18 : 1); });
   }
-  update(dt) {
+  update(dt, w) {
     this.age += dt; this.bump = Math.max(0, this.bump - dt * 6);
     // Extra crates for a news day top the shelf up by themselves.
-    if (this.back && this.space > 0 && (this.backT += dt) > 0.4) { this.backT = 0; this.back--; this.count++; this.bump = 0.6; }
+    if (this.back && this.space > 0 && (this.backT += dt) > 0.4) { this.backT = 0; this.back--; if (!w?.world?.packs(this.type, this)) this.count++; this.bump = 0.6; }
   }
   draw(ctx, w) {
     const { x, y } = this, s = elastic(this.age / 0.8), b = this.bump * 0.05;

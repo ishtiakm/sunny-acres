@@ -2,7 +2,7 @@
 // Sea is the boat of one farm. Plans adds weather, news and orders to the World.
 
 import { Machine, TAU, box, clamp, disc, dist, drawIcon, label, rand, sprite } from './entities.js';
-import { CATCH_SKILL, CONTRACT, EFFECT, HAND_FISH, TRIPS, WEATHER, WEATHER_BAG } from './rules.js';
+import { CATCH_SKILL, CONTRACT, EFFECT, HAND_FISH, LANDING, TRIPS, WEATHER, WEATHER_BAG } from './rules.js';
 import { CLIENTS, NEWS } from './texts.js';
 import { Days } from './days.js';
 
@@ -27,7 +27,9 @@ export class Dock extends Machine {
       this.out -= dt;
       if (this.out > 0) return;
       this.out = 0;
-      this.output += this.load; W.lv.fish = (W.lv.fish || 0) + this.load;
+      const crew = w.shelves.fish ? Math.round(this.load * (w.shelves.grill ? LANDING.grill : LANDING.crew)) : 0;
+      if (crew) w.shelves.fish.back += crew;
+      this.output += this.load - crew; W.lv.fish = (W.lv.fish || 0) + this.load;
       for (let i = 0; i < this.load; i++) w.made('fish');
       w.today.landed = (w.today.landed || 0) + this.load;
       const c = w.workers.find((x) => x.away);

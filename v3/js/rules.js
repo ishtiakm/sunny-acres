@@ -116,9 +116,9 @@ export const PRICES = [
   { name: 'Premium', mult: 1.5,  want: 0.9,  refuse: 0.58, extra: -0.1 },
 ];
 /** How much more people accept when the news or the weather makes them want something. */
-export const CRAVE = { refuse: 0.4, boost: 1.8 };
+export const CRAVE = { refuse: 0.4, boost: 2.4, crowd: 1.1, pay: 1.3 };
 /** Crates bought in when something is missing: how many, and their share of the price. Ordered a day ahead they cost less. */
-export const CRATES = { n: 10, cost: 0.8, ahead: 0.45, news: 14 };
+export const CRATES = { n: 10, cost: 0.8, ahead: 0.25, news: 30 };
 export const POSTERS = { crowd: 1.35, cost: 0.16 };
 export const SELL_BACK = 0.5;
 
@@ -141,9 +141,11 @@ export const PERKS = {
 /** `calm`, `wind` and `storm` say what share of the catch comes home. */
 export const TRIPS = {
   near: { name: 'Near the shore', info: 'Few fish, always safe',      fish: 17, time: 16, fuel: 0,  calm: 1, wind: 1,    storm: 0.85 },
-  reef: { name: 'The reef',       info: 'More fish, some waves',      fish: 29, time: 21, fuel: 20, calm: 1, wind: 0.9,  storm: 0.35 },
-  deep: { name: 'The deep sea',   info: 'The best catch, if no storm comes', fish: 46, time: 27, fuel: 45, calm: 1, wind: 0.6, storm: 0.06 },
+  reef: { name: 'The reef',       info: 'More fish, some waves',      fish: 29, time: 18, fuel: 20, calm: 1, wind: 0.9,  storm: 0.35 },
+  deep: { name: 'The deep sea',   info: 'The best catch, if no storm comes', fish: 46, time: 20, fuel: 45, calm: 1, wind: 0.6, storm: 0.06 },
 };
+/** Fresh fish: the share the crew carries to the shelf (less when a grill needs it at the dock), and how many more shoppers and fish lovers each fish brings that day. */
+export const LANDING = { crew: 0.8, grill: 0.3, crowd: 0.005, most: 0.25, want: 0.05 };
 export const CATCH_SKILL = [0.7, 0.11];     // share of the catch at no stars, and what each star adds
 /** `chance` is the chance of a storm at sea. */
 export const WEATHER = {

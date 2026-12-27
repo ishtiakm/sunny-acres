@@ -1,7 +1,7 @@
 // Shoppers, prices, patience and what is missing. Farm inherits from Market.
 
 import { clamp } from './entities.js';
-import { CRATES, CRAVE, DAY, EFFECT, GIFTS, LAST_CALL, MARKET, PERKS, POSTERS, PRICES } from './rules.js';
+import { CRATES, CRAVE, DAY, EFFECT, GIFTS, LANDING, LAST_CALL, MARKET, PERKS, POSTERS, PRICES } from './rules.js';
 
 export const newDay = () => ({ earned: 0, wages: 0, spent: 0, served: 0, dropped: 0, spoiled: 0, lost: { empty: 0, queue: 0, price: 0 }, want: {}, sold: {}, missed: {}, pricey: {}, made: {} });
 const add = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
@@ -24,7 +24,7 @@ export class Market {
     const from = src?.ports ? src.ports.reduce((a, p) => a + this.count(this.keyOf(p.needs), 'quality') * EFFECT.recipe, 0) : 0;
     return own + from + EFFECT.display * this.count(`shelf:${type}`, 'display');
   }
-  price(type, lv = this.priceLevel(type), extra = 0) { return Math.max(1, Math.round(this.def.prices[type] * PRICES[lv].mult * this.quality(type, extra))); }
+  price(type, lv = this.priceLevel(type), extra = 0) { return Math.max(1, Math.round((this.craved(type) ? CRAVE.pay : 1) * this.def.prices[type] * PRICES[lv].mult * this.quality(type, extra))); }
   /** Whether today's news or weather makes people want this. */
   craved(type, day = this.world.day) { return this.world.wanted(day).includes(type); }
   /** Chance that a shopper finds `type` too expensive. */
@@ -39,7 +39,7 @@ export class Market {
     return (w.has('patience') ? MARKET.patience : MARKET.hidden) * w.gift('bell') * (chatty ? 1.3 : 1) * (this.perk('ponies') ? PERKS.ponies.patience : 1);
   }
   weight(type) {
-    return PRICES[this.priceLevel(type)].want * (1 + EFFECT.sign * this.count(`shelf:${type}`, 'sign')) * (this.craved(type) ? CRAVE.boost : 1) * (this.world.level.want?.[type] || 1);
+    return PRICES[this.priceLevel(type)].want * (1 + EFFECT.sign * this.count(`shelf:${type}`, 'sign')) * (this.craved(type) ? CRAVE.boost : 1) * (type === 'fish' || type === 'grill' ? 1 + (this.today.landed || 0) * LANDING.want : 1) * (this.world.level.want?.[type] || 1);
   }
   /** People do not pile up at an empty shelf: the next ones see the crowd and do not even try. */
   blocked(type) {
@@ -64,7 +64,7 @@ export class Market {
   /** Shoppers per second right now. */
   arrival() {
     const w = this.world, n = MARKET.base + MARKET.perShelf * Object.keys(this.shelves).length;
-    return n * (w.level.crowd || 1) * w.gift('horn') * (this.perk('sign') ? 1.15 : 1) * (this.perk('billboard') ? PERKS.billboard.crowd : 1) * (w.posters === w.day ? POSTERS.crowd : 1) * w.sky.crowd * (w.eventOn ? w.level.event.crowd : 1) / (DAY - LAST_CALL);
+    return n * (w.level.crowd || 1) * w.gift('horn') * (this.perk('sign') ? 1.15 : 1) * (this.perk('billboard') ? PERKS.billboard.crowd : 1) * (w.posters === w.day ? POSTERS.crowd : 1) * w.sky.crowd * (w.wanted(w.day).length ? CRAVE.crowd : 1) * (1 + Math.min(LANDING.most, (this.today.landed || 0) * LANDING.crowd)) * (w.eventOn ? w.level.event.crowd : 1) / (DAY - LAST_CALL);
   }
 
   /* --------------------------------------------------------------- bookkeeping */

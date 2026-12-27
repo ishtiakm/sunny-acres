@@ -4,7 +4,7 @@ import { Bank } from './bank.js';
 import { clamp } from './entities.js';
 import { newDay } from './market.js';
 import { candidate, fairWage } from './staff.js';
-import { DAY, FEATURES, MAX_STAFF, MOOD, NIGHT, PERKS, POSTERS, STAFF } from './rules.js';
+import { CRATES, DAY, FEATURES, MAX_STAFF, MOOD, NIGHT, PERKS, POSTERS, STAFF } from './rules.js';
 
 export class Days extends Bank {
   setupDays() {
@@ -149,7 +149,7 @@ export class Days extends Bank {
     const f = this.farm;
     this.phase = 'day'; this.day++; this.t = 0;
     f.yesterday = f.today; f.today = newDay();
-    for (const t in this.ordered) if (this.ordered[t] === this.day && f.shelves[t]) { f.shelves[t].back += 14; delete this.ordered[t]; }
+    for (const t in this.ordered) if (this.ordered[t] === this.day && f.shelves[t]) { f.shelves[t].back += CRATES.news; delete this.ordered[t]; }
     this.refreshPool();
     this.newSky();
     this.newOffers();

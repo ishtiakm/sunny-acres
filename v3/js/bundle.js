@@ -323,9 +323,9 @@ const PRICES = [
   { name: 'Premium', mult: 1.5,  want: 0.9,  refuse: 0.58, extra: -0.1 },
 ];
 /** How much more people accept when the news or the weather makes them want something. */
-const CRAVE = { refuse: 0.4, boost: 1.8 };
+const CRAVE = { refuse: 0.4, boost: 2.4, crowd: 1.1, pay: 1.3 };
 /** Crates bought in when something is missing: how many, and their share of the price. Ordered a day ahead they cost less. */
-const CRATES = { n: 10, cost: 0.8, ahead: 0.45, news: 14 };
+const CRATES = { n: 10, cost: 0.8, ahead: 0.25, news: 30 };
 const POSTERS = { crowd: 1.35, cost: 0.16 };
 const SELL_BACK = 0.5;
 
@@ -348,9 +348,11 @@ const PERKS = {
 /** `calm`, `wind` and `storm` say what share of the catch comes home. */
 const TRIPS = {
   near: { name: 'Near the shore', info: 'Few fish, always safe',      fish: 17, time: 16, fuel: 0,  calm: 1, wind: 1,    storm: 0.85 },
-  reef: { name: 'The reef',       info: 'More fish, some waves',      fish: 29, time: 21, fuel: 20, calm: 1, wind: 0.9,  storm: 0.35 },
-  deep: { name: 'The deep sea',   info: 'The best catch, if no storm comes', fish: 46, time: 27, fuel: 45, calm: 1, wind: 0.6, storm: 0.06 },
+  reef: { name: 'The reef',       info: 'More fish, some waves',      fish: 29, time: 18, fuel: 20, calm: 1, wind: 0.9,  storm: 0.35 },
+  deep: { name: 'The deep sea',   info: 'The best catch, if no storm comes', fish: 46, time: 20, fuel: 45, calm: 1, wind: 0.6, storm: 0.06 },
 };
+/** Fresh fish: the share the crew carries to the shelf (less when a grill needs it at the dock), and how many more shoppers and fish lovers each fish brings that day. */
+const LANDING = { crew: 0.8, grill: 0.3, crowd: 0.005, most: 0.25, want: 0.05 };
 const CATCH_SKILL = [0.7, 0.11];     // share of the catch at no stars, and what each star adds
 /** `chance` is the chance of a storm at sea. */
 const WEATHER = {
@@ -367,7 +369,7 @@ const HAND_FISH = { wait: [1.1, 2.6], dip: 1.1, n: 2 };
 
 const CONTRACT = { offers: 3, fine: 0.25, pay: [1.4, 2], days: [1, 3], size: 0.55 };
 
-return { VERSION, DAY, LAST_CALL, NIGHT, FEATURES, MAX_STAFF, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, MOOD, UPGRADES, EFFECT, LEVEL_COST, PERSONAL, GIFTS, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, BANK, PERKS, TRIPS, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, CONTRACT };
+return { VERSION, DAY, LAST_CALL, NIGHT, FEATURES, MAX_STAFF, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, MOOD, UPGRADES, EFFECT, LEVEL_COST, PERSONAL, GIFTS, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, BANK, PERKS, TRIPS, LANDING, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, CONTRACT };
 })();
 
 /* levels.js */
@@ -472,10 +474,10 @@ const STATES = [
     ],
     start: ['dock'],
     levels: [
-      { name: 'The old pier', goal: { k: 'sell', type: 'fish', n: 65 }, pay: [[2, 140]], extra: { k: 'days', n: 4 }, crowd: 1, want: { fish: 1.5 }, weather: ['calm', 'storm', 'wind', 'calm', 'storm', 'wind'],
+      { name: 'The old pier', goal: { k: 'sell', type: 'fish', n: 95 }, pay: [[2, 140]], extra: { k: 'days', n: 4 }, crowd: 1, want: { fish: 1.5 }, weather: ['calm', 'storm', 'wind', 'calm', 'storm', 'wind'],
         before: [['rose', 'Florida! My boat is old, but she still floats. Every day you decide how far she goes.']],
         after: [['grubb', 'Fresh fish? My fish has been frozen since spring.'], ['rose', 'And it tastes like it.']] },
-      { name: 'Storm watch', goal: { k: 'earn', n: 2900 }, pay: [[2, 260], [4, 380]], extra: { k: 'days', n: 4 }, crowd: 1.15,
+      { name: 'Storm watch', goal: { k: 'earn', n: 3300 }, pay: [[2, 280], [4, 420]], extra: { k: 'days', n: 4 }, crowd: 1.15,
         before: [['rose', 'The weather changes everything here. We always know it one day before.']],
         after: [['rose', 'You read the sky like a real sailor.']] },
       { name: 'Hotel Rosa', goal: { k: 'contracts', n: 3 }, pay: [[2, 600], [4, 720]], extra: { k: 'earn', n: 4200 }, crowd: 1.2,
@@ -1458,10 +1460,10 @@ class Shelf {
     this.incoming++;
     w.send(this.type, p.x, p.y, to, () => { this.incoming--; if (w.world.packs(this.type, this)) { w.puff(to.x, to.y, 5, '#ffe58a'); return; } this.count = Math.min(this.cap, this.count + 1); this.bump = 1; w.sfx('pop', n, far ? 0.18 : 1); });
   }
-  update(dt) {
+  update(dt, w) {
     this.age += dt; this.bump = Math.max(0, this.bump - dt * 6);
     // Extra crates for a news day top the shelf up by themselves.
-    if (this.back && this.space > 0 && (this.backT += dt) > 0.4) { this.backT = 0; this.back--; this.count++; this.bump = 0.6; }
+    if (this.back && this.space > 0 && (this.backT += dt) > 0.4) { this.backT = 0; this.back--; if (!w?.world?.packs(this.type, this)) this.count++; this.bump = 0.6; }
   }
   draw(ctx, w) {
     const { x, y } = this, s = elastic(this.age / 0.8), b = this.bump * 0.05;
@@ -1799,7 +1801,7 @@ M.market = (() => {
 // Shoppers, prices, patience and what is missing. Farm inherits from Market.
 
 const { clamp } = M.entities;
-const { CRATES, CRAVE, DAY, EFFECT, GIFTS, LAST_CALL, MARKET, PERKS, POSTERS, PRICES } = M.rules;
+const { CRATES, CRAVE, DAY, EFFECT, GIFTS, LANDING, LAST_CALL, MARKET, PERKS, POSTERS, PRICES } = M.rules;
 
 const newDay = () => ({ earned: 0, wages: 0, spent: 0, served: 0, dropped: 0, spoiled: 0, lost: { empty: 0, queue: 0, price: 0 }, want: {}, sold: {}, missed: {}, pricey: {}, made: {} });
 const add = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
@@ -1822,7 +1824,7 @@ class Market {
     const from = src?.ports ? src.ports.reduce((a, p) => a + this.count(this.keyOf(p.needs), 'quality') * EFFECT.recipe, 0) : 0;
     return own + from + EFFECT.display * this.count(`shelf:${type}`, 'display');
   }
-  price(type, lv = this.priceLevel(type), extra = 0) { return Math.max(1, Math.round(this.def.prices[type] * PRICES[lv].mult * this.quality(type, extra))); }
+  price(type, lv = this.priceLevel(type), extra = 0) { return Math.max(1, Math.round((this.craved(type) ? CRAVE.pay : 1) * this.def.prices[type] * PRICES[lv].mult * this.quality(type, extra))); }
   /** Whether today's news or weather makes people want this. */
   craved(type, day = this.world.day) { return this.world.wanted(day).includes(type); }
   /** Chance that a shopper finds `type` too expensive. */
@@ -1837,7 +1839,7 @@ class Market {
     return (w.has('patience') ? MARKET.patience : MARKET.hidden) * w.gift('bell') * (chatty ? 1.3 : 1) * (this.perk('ponies') ? PERKS.ponies.patience : 1);
   }
   weight(type) {
-    return PRICES[this.priceLevel(type)].want * (1 + EFFECT.sign * this.count(`shelf:${type}`, 'sign')) * (this.craved(type) ? CRAVE.boost : 1) * (this.world.level.want?.[type] || 1);
+    return PRICES[this.priceLevel(type)].want * (1 + EFFECT.sign * this.count(`shelf:${type}`, 'sign')) * (this.craved(type) ? CRAVE.boost : 1) * (type === 'fish' || type === 'grill' ? 1 + (this.today.landed || 0) * LANDING.want : 1) * (this.world.level.want?.[type] || 1);
   }
   /** People do not pile up at an empty shelf: the next ones see the crowd and do not even try. */
   blocked(type) {
@@ -1862,7 +1864,7 @@ class Market {
   /** Shoppers per second right now. */
   arrival() {
     const w = this.world, n = MARKET.base + MARKET.perShelf * Object.keys(this.shelves).length;
-    return n * (w.level.crowd || 1) * w.gift('horn') * (this.perk('sign') ? 1.15 : 1) * (this.perk('billboard') ? PERKS.billboard.crowd : 1) * (w.posters === w.day ? POSTERS.crowd : 1) * w.sky.crowd * (w.eventOn ? w.level.event.crowd : 1) / (DAY - LAST_CALL);
+    return n * (w.level.crowd || 1) * w.gift('horn') * (this.perk('sign') ? 1.15 : 1) * (this.perk('billboard') ? PERKS.billboard.crowd : 1) * (w.posters === w.day ? POSTERS.crowd : 1) * w.sky.crowd * (w.wanted(w.day).length ? CRAVE.crowd : 1) * (1 + Math.min(LANDING.most, (this.today.landed || 0) * LANDING.crowd)) * (w.eventOn ? w.level.event.crowd : 1) / (DAY - LAST_CALL);
   }
 
   /* --------------------------------------------------------------- bookkeeping */
@@ -2375,7 +2377,7 @@ const { Bank } = M.bank;
 const { clamp } = M.entities;
 const { newDay } = M.market;
 const { candidate, fairWage } = M.staff;
-const { DAY, FEATURES, MAX_STAFF, MOOD, NIGHT, PERKS, POSTERS, STAFF } = M.rules;
+const { CRATES, DAY, FEATURES, MAX_STAFF, MOOD, NIGHT, PERKS, POSTERS, STAFF } = M.rules;
 
 class Days extends Bank {
   setupDays() {
@@ -2520,7 +2522,7 @@ class Days extends Bank {
     const f = this.farm;
     this.phase = 'day'; this.day++; this.t = 0;
     f.yesterday = f.today; f.today = newDay();
-    for (const t in this.ordered) if (this.ordered[t] === this.day && f.shelves[t]) { f.shelves[t].back += 14; delete this.ordered[t]; }
+    for (const t in this.ordered) if (this.ordered[t] === this.day && f.shelves[t]) { f.shelves[t].back += CRATES.news; delete this.ordered[t]; }
     this.refreshPool();
     this.newSky();
     this.newOffers();
@@ -2546,7 +2548,7 @@ M.sea = (() => {
 // Sea is the boat of one farm. Plans adds weather, news and orders to the World.
 
 const { Machine, TAU, box, clamp, disc, dist, drawIcon, label, rand, sprite } = M.entities;
-const { CATCH_SKILL, CONTRACT, EFFECT, HAND_FISH, TRIPS, WEATHER, WEATHER_BAG } = M.rules;
+const { CATCH_SKILL, CONTRACT, EFFECT, HAND_FISH, LANDING, TRIPS, WEATHER, WEATHER_BAG } = M.rules;
 const { CLIENTS, NEWS } = M.texts;
 const { Days } = M.days;
 
@@ -2571,7 +2573,9 @@ class Dock extends Machine {
       this.out -= dt;
       if (this.out > 0) return;
       this.out = 0;
-      this.output += this.load; W.lv.fish = (W.lv.fish || 0) + this.load;
+      const crew = w.shelves.fish ? Math.round(this.load * (w.shelves.grill ? LANDING.grill : LANDING.crew)) : 0;
+      if (crew) w.shelves.fish.back += crew;
+      this.output += this.load - crew; W.lv.fish = (W.lv.fish || 0) + this.load;
       for (let i = 0; i < this.load; i++) w.made('fish');
       w.today.landed = (w.today.landed || 0) + this.load;
       const c = w.workers.find((x) => x.away);
@@ -3985,7 +3989,7 @@ function currentLesson(w, seen) {
   if (!w.running) return null;
   for (const l of LESSONS) {
     if (seen.has(l.id) || l.level > w.level.abs || w.level.abs - l.level > 4 || Math.floor((l.level - 1) / 5) !== w.level.state) continue;
-    if (l.done(w)) { seen.add(l.id); continue; }
+    if (l.done(w) || (l.stay && w.level.abs > l.level)) { seen.add(l.id); continue; }
     if (!l.when || l.when(w)) return l;
     if (l.stay) return null;
   }
@@ -4119,7 +4123,7 @@ M.ui = (() => {
 const { audio } = M.audio;
 const { ICONS, clamp, drawPerson } = M.entities;
 const { GOODS, STATES, levelAt, single } = M.levels;
-const { CRATES, GIFTS, PERKS, PERSONAL, POSTERS, PRICES, SKILLS, TRAITS, TRIPS, VERSION } = M.rules;
+const { CRATES, CRAVE, GIFTS, PERKS, PERSONAL, POSTERS, PRICES, SKILLS, TRAITS, TRIPS, VERSION } = M.rules;
 const { HELP, PEOPLE } = M.texts;
 const { answers, reason } = M.advice;
 const { paintCard } = M.map;
@@ -4307,7 +4311,7 @@ function createUI(app) {
       return {
         title: 'Weather and news', icon: b?.sky.icon || 'sun', topic: w.has('news') ? 'prices' : 'boat',
         html: `${line(a, 'Today')}${line(b, 'Tomorrow')}${w.sea ? `<p class="soft">${b.sky.sea === 'storm' ? 'Stay near the shore tomorrow.' : b.sky.sea === 'calm' ? 'Tomorrow is a good day for a long trip.' : 'The deep sea is risky tomorrow.'}${b.sky.crowd < 0.9 ? ' Fewer people will come.' : b.sky.crowd > 1.05 ? ' More people will come.' : ''}</p>` : ''}
-          ${crave.length ? `<h3>Get ready for tomorrow</h3>${crave.map((t) => { const cost = f.crateCost(t, true), on = w.ordered[t] === w.day + 1; return `<div class="line">${ico(t, 28)}<p>${CRATES.news} extra ${GOODS[t]} at sunrise</p>${on ? '<b class="plus">Ordered</b>' : btn('ahead', usd(cost), { type: t, disabled: w.money < cost || undefined }, 'small go')}</div>`; }).join('')}` : ''}${postersRow(w)}`,
+          ${crave.length ? `<h3>Get ready for tomorrow</h3><p class="soft">People come for these and pay ${Math.round((CRAVE.pay - 1) * 100)}% more.</p>${crave.map((t) => { const cost = f.crateCost(t, true), on = w.ordered[t] === w.day + 1; return `<div class="line">${ico(t, 28)}<p>${CRATES.news} extra ${GOODS[t]} at sunrise</p>${on ? '<b class="plus">Ordered</b>' : btn('ahead', usd(cost), { type: t, disabled: w.money < cost || undefined }, 'small go')}</div>`; }).join('')}` : ''}${postersRow(w)}`,
       };
     },
     order() {

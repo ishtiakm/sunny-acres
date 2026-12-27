@@ -98,10 +98,10 @@ export const STATES = [
     ],
     start: ['dock'],
     levels: [
-      { name: 'The old pier', goal: { k: 'sell', type: 'fish', n: 65 }, pay: [[2, 140]], extra: { k: 'days', n: 4 }, crowd: 1, want: { fish: 1.5 }, weather: ['calm', 'storm', 'wind', 'calm', 'storm', 'wind'],
+      { name: 'The old pier', goal: { k: 'sell', type: 'fish', n: 95 }, pay: [[2, 140]], extra: { k: 'days', n: 4 }, crowd: 1, want: { fish: 1.5 }, weather: ['calm', 'storm', 'wind', 'calm', 'storm', 'wind'],
         before: [['rose', 'Florida! My boat is old, but she still floats. Every day you decide how far she goes.']],
         after: [['grubb', 'Fresh fish? My fish has been frozen since spring.'], ['rose', 'And it tastes like it.']] },
-      { name: 'Storm watch', goal: { k: 'earn', n: 2900 }, pay: [[2, 260], [4, 380]], extra: { k: 'days', n: 4 }, crowd: 1.15,
+      { name: 'Storm watch', goal: { k: 'earn', n: 3300 }, pay: [[2, 280], [4, 420]], extra: { k: 'days', n: 4 }, crowd: 1.15,
         before: [['rose', 'The weather changes everything here. We always know it one day before.']],
         after: [['rose', 'You read the sky like a real sailor.']] },
       { name: 'Hotel Rosa', goal: { k: 'contracts', n: 3 }, pay: [[2, 600], [4, 720]], extra: { k: 'earn', n: 4200 }, crowd: 1.2,
