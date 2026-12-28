@@ -1,6 +1,6 @@
 // Every number that shapes the game, apart from the levels (levels.js). Data only, no logic.
 
-export const VERSION = '3.1';
+export const VERSION = '3.2';
 
 /* ------------------------------------------------------------------- time */
 
@@ -127,7 +127,7 @@ export const GEAR = {
     { name: 'Wide net',  cost: 1600, fish: 0.6, info: 'Catches 16 fish instead of 13' },
     { name: 'Giant net', cost: 3400, fish: 1,   info: 'Catches 20 fish instead of 16' },
   ] },
-  sprinkler: { needs: 'fields', name: 'Sprinkler', icon: 'drop', levels: [
+  sprinkler: { needs: 'fields', name: 'Sprinkler', icon: 'rain', levels: [
     { name: 'Garden sprinkler', cost: 380,  grow: 0.08, info: 'All plants grow 8% faster' },
     { name: 'Rainbow sprinkler', cost: 1200, grow: 0.16, info: 'All plants grow 16% faster instead of 8%' },
   ] },
@@ -135,11 +135,11 @@ export const GEAR = {
     { name: 'Milking machine', cost: 520,  speed: 0.15, info: 'Cows give milk 15% faster' },
     { name: 'Milking parlor',  cost: 1500, speed: 0.3,  info: 'Cows give milk 30% faster instead of 15%' },
   ] },
-  belt: { needs: 'house', name: 'Conveyor belt', icon: 'crate', levels: [
+  belt: { needs: 'house', name: 'Conveyor belt', icon: 'basket', levels: [
     { name: 'Conveyor belt', cost: 900,  kitchens: 1, every: 2.4, info: 'Brings the food of one kitchen to its shelf' },
     { name: 'Long belts',    cost: 2600, kitchens: 9, every: 1.7, info: 'Every kitchen gets a belt, and all run faster' },
   ] },
-  donkey: { needs: 'pen', name: 'Donkey cart', icon: 'cart', levels: [
+  donkey: { needs: 'pen', name: 'Donkey cart', icon: 'truck', levels: [
     { name: 'Donkey cart', cost: 640,  load: 6,  info: 'A donkey brings milk and fish to where they are needed, 6 at a time' },
     { name: 'Big cart',    cost: 1700, load: 12, info: 'Carries 12 at a time instead of 6' },
   ] },

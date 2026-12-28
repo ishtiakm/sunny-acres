@@ -1,5 +1,20 @@
 # Changes in version 3
 
+## 3.2
+
+Games from 3.0 and 3.1 load with everything intact.
+
+- **Phones.** The bar always shows the time that is left today, and the goals are a small legend.
+- **Farms you can return to.** A finished state stays as you left it, with its team, buildings and decorations. Go back from the map at any time and keep building, without goals or payments. The map shows each farm as it looks now. After the last level you can stay or drive on, and Rose comes for a grand opening. Playing a level again never changes the farm you keep.
+- **A manager.** One worker stays behind and sends a little money to the travel fund for every day played elsewhere, 10% to 19% of what the farm earned on an average day, more for a manager with a higher rank, and at most $160. A postcard line in the evening tells you. Nothing is earned while the game is closed.
+- **Beginner, Trained, Expert, Master.** People get better by working. Each rank has its own look and one bonus. They wave and give high fives.
+- **Evenings.** Golden mornings, orange sunsets, lamps, fireflies, birds, butterflies, passing cars. The camera button saves a picture of the whole farm.
+- **The big catalog.** 34 things, and all of them move and help: more shoppers, more patience or better tips. Together at most 15%, 20% and 5%, and less on a farm with few shelves. No goal needs them.
+- **Across the road.** Rose's farmhouse in four steps, and three gifts to the town in every state.
+- **Machines.** Sprinklers, a milking machine, belts, a donkey cart and a second boat with its own captain.
+- **Decorating.** The clock stops, every free place shows, and the view moves with a finger.
+- **Between two days.** Tap the summary to keep it open. It shows what you spent, the best seller, what slowed you down most, and the worker of the day.
+
 ## 3.1
 
 Old 3.0 games load with everything intact.

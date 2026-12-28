@@ -8,7 +8,7 @@ import {
 } from './entities.js';
 import './goods.js';
 import { GROWN, drawWorks, dress } from './looks.js';
-import { STATES, levelAt } from './levels.js';
+import { GOODS, STATES, levelAt } from './levels.js';
 import { CHARM, DAY, GEAR, GIFTS, HOMES, MAX_STAFF, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TOWN, TOYS, TRAITS, TRIPS, UPGRADES } from './rules.js';
 import { newDay } from './market.js';
 import { Worker } from './staff.js';
@@ -23,7 +23,7 @@ import { veil } from './life.js';
 import { PATHS, SIGNS, FENCES, ROOFS, Toys, freePlaces, isStyle, paintWay, placesFor, teamHat, truckTint } from './toys.js';
 import { MEADOW, Meadow } from './meadow.js';
 import { Helpers } from './helpers.js';
-import { problems } from './advice.js';
+import { problems, reason } from './advice.js';
 
 /* ------------------------------------------------------------------ layout */
 
@@ -725,6 +725,14 @@ export function paintPhoto(ctx, world, v, w, h) {
 }
 
 export class World extends Moments {
+  /** What the evening card tells when it is tapped: the best seller, what slowed the farm down most, and who worked hardest. */
+  review(d) {
+    const f = this.farm, top = (o) => Object.entries(o).filter(([t, n]) => n > 0 && GOODS[t]).sort((a, b) => b[1] - a[1])[0], best = top(d.sold), out = top(d.missed);
+    const dear = Object.values(d.pricey).reduce((a, n) => a + n, 0), worst = Math.max(out?.[1] || 0, d.lost.queue * 2, dear);
+    const slow = worst < 2 ? null : worst === out?.[1] ? { icon: out[0], n: out[1], why: f.shelves[out[0]] ? reason(f, out[0]) : '' } : worst === dear ? { icon: 'tag', n: dear, kind: 'price' } : { icon: 'register', n: d.lost.queue, kind: 'queue' };
+    const w = [...f.workers].sort((a, b) => b.busyT - a.busyT)[0];
+    return { best: best && { type: best[0], n: best[1] }, slow, star: w && w.busyT > 5 ? { name: w.name, id: w.id, part: clamp(w.busyT / Math.max(w.workT, w.busyT), 0, 1) } : null };
+  }
   /** Plays the level `key`. `from` is the farm as it was at its start, `gifts` are Rose's gifts,
       `save` is a level somebody left in the middle. */
   constructor(key, { from = null, gifts = [], workers = [], save = null, chest = null, kept = null, post = null, canOpen = null } = {}) {

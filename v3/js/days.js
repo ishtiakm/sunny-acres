@@ -128,7 +128,8 @@ export class Days extends Bank {
     for (const p of posts) this.chest.fund += p.n;
     this.sea?.night(this, d);
     this.contractNight();
-    this.report = { day: this.day, earned: d.earned, wages: d.wages, unpaid, served: d.served, lost: d.lost.empty + d.lost.queue + d.lost.price, spoiled: d.spoiled, pay, money: this.money, notes: [], posts };
+    const more = this.review?.(d);
+    this.report = { more, spent: d.spent, day: this.day, earned: d.earned, wages: d.wages, unpaid, served: d.served, lost: d.lost.empty + d.lost.queue + d.lost.price, spoiled: d.spoiled, pay, money: this.money, notes: [], posts };
     this.sleep();
     this.events.push({ type: 'night' });
     this.checkGoal();
@@ -156,7 +157,7 @@ export class Days extends Bank {
   morning() {
     if (this.phase !== 'night') return;
     const f = this.farm;
-    this.phase = 'day'; this.day++; this.t = 0;
+    this.phase = 'day'; this.day++; this.t = 0; this.reading = false;
     this.surpriseAt = rand(...SURPRISE.at);
     f.yesterday = f.today; f.today = newDay();
     const van = {};
@@ -167,7 +168,7 @@ export class Days extends Bank {
     this.newOffers();
     this.events.push({ type: 'morning' });
   }
-  night(dt) { this.nightT += dt; if (this.nightT >= NIGHT) this.morning(); }
+  night(dt) { if (this.reading) return; this.nightT += dt; if (this.nightT >= NIGHT) this.morning(); }
 
   get posterCost() { return Math.max(20, Math.round(Math.max(150, (this.history.at(-1)?.earned || 0)) * POSTERS.cost / 5) * 5); }
   hangPosters() {

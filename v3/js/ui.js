@@ -411,7 +411,7 @@ export function createUI(app) {
     catalog: () => push('catalog'),
     toy: (d) => { if (W().buyToy(d.id, d.from)) { audio.fanfare(); app.save(); if (PLACES[W().toys[d.id]] || (!isStyle(d.id) && TOYS[d.id].where !== 'lights')) { close(true); app.place(d.id); } else { render(); push('style', { id: d.id }); } } },
     place: (d) => { if (isStyle(d.id)) push('style', { id: d.id }); else { close(true); app.place(d.id); } },
-    styled: (d) => { if (W().moveToy(d.id, d.at)) { if (d.id === 'horn' && d.at) audio.tune(d.at); else good(); app.save(); render(); } },
+    styled: (d) => { if (W().moveToy(d.id, d.at)) { if (d.id === 'horn' && d.at) audio.honk(d.at); else good(); app.save(); render(); } },
     home: () => push('home'), deco: () => { close(true); app.place(null); },
     group: (d) => { stack.at(-1).args.group = d.group; audio.click(); render(true); },
     house: (d) => { if (W().buyHouse(d.from)) { app.save(); close(true); app.look('house'); } },

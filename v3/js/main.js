@@ -7,7 +7,7 @@ import { Life, veil } from './life.js';
 import { clamp, dist, lerp, setPixelScale } from './entities.js';
 import { FINDS, LAST_CALL, POWERS, RANKS, TOYS, TRIPS, VERSION } from './rules.js';
 import { GOODS } from './levels.js';
-import { OPENING, PEOPLE, PENNY, SURPRISES } from './texts.js';
+import { EVENING, OPENING, PEOPLE, PENNY, SURPRISES } from './texts.js';
 import { MERCHANT } from './vehicles.js';
 import { YARD } from './bay.js';
 import { LEVELS, STATES, levelAt } from './levels.js';
@@ -202,7 +202,7 @@ function hit(sx, sy, touch) {
   if (inside(f.register, -68, -60, 68, 32)) return ['building', { key: 'till' }];
   for (const m of f.machines) if (m.kind === 'house' ? inside(m, -92, -150, 92, 14) : m.kind === 'dock' ? inside(m, -240, -95, 20, 60) : inside(m, -122, -90, 122, 95)) return ['building', { key: m.id }];
   if (f.tractor.lv && f.tractor.state === 'park' && !f.tractor.rider && dist(x, y, f.tractor.x, f.tractor.y - 30) < 46) return ['shop', {}];
-  if (world.has('gear') && dist(x, y, 480, 1022) < 62) { if (touch !== undefined && world.toys.horn) audio.tune(world.toys.horn); return ['shop', {}]; }
+  if (world.has('gear') && dist(x, y, 480, 1022) < 62) { if (touch !== undefined && world.toys.horn) audio.honk(world.toys.horn); return ['shop', {}]; }
   if (f.meadow.house && Math.abs(x - HOUSE_AT.x) < 110 && y > HOUSE_AT.y - 190 && y < HOUSE_AT.y + 34) return ['album', {}];
   if (world.yard && inside(YARD, -96, -120, 96, 44)) return ['order', {}];
   for (const p of f.perks) if (inside(p, -100, -140, 100, 40)) return ['building', { key: p.id }];
@@ -211,7 +211,7 @@ function hit(sx, sy, touch) {
 }
 /** The golden crop can be tapped from anywhere. */
 function tapGold(sx, sy) { const c = world?.running && world.surprise?.k === 'crop' && world.surprise.c; return !!c && dist(view.x + sx / cam.scale, view.y + sy / cam.scale, c.x, c.y - 24) < 62 && world.takeGold(); }
-function tap(x, y, touch) { if (world?.show) { world.show.skip(); return; } if (world?.phase === 'night') { world.morning(); return; } if (tapGold(x, y)) return; const h = hit(x, y, touch); if (h) ui.open(...h); }
+function tap(x, y, touch) { if (world?.show) { world.show.skip(); return; } if (world?.phase === 'night') { tapNight(); return; } if (tapGold(x, y)) return; const h = hit(x, y, touch); if (h) ui.open(...h); }
 
 /* ---------------------------------------------------------- giving somebody a job */
 
@@ -439,7 +439,7 @@ press('btnRide', () => { const t = world?.farm.tractor; if (!t || !world.running
 press('btnHelp', () => ui.open('help'));
 press('btnMenu', () => ui.open('menu'));
 press('goalPay', () => { if (world.staying) app.onward(); else if (world.payNow()) { audio.upgrade(); save(); } });
-press('night', () => { if (world?.phase === 'night') { world.morning(); audio.click(); } });
+press('night', tapNight);
 for (const s of document.querySelectorAll('[data-dock]')) s.append(iconCanvas(s.dataset.dock, 32));
 $('version').textContent = `Version ${VERSION}`;
 $('trips').addEventListener('click', (e) => {
@@ -569,7 +569,7 @@ function readEvents() {
     else if (e.type === 'late') penny('late', { n: usd(e.fee) });
     else if (e.type === 'part' || e.type === 'forgive') penny(e.type);
     else if (e.type === 'night') { dropInput(); showNight(); save(); }
-    else if (e.type === 'morning') { cardT = 0; if (world.toys.horn) audio.tune(world.toys.horn); free = false; save(); if (world.eventOn && world.day === world.level.event.from) { banner('Today', world.level.event.name); audio.fanfare(); } }
+    else if (e.type === 'morning') { cardT = 0; if (world.toys.horn) audio.honk(world.toys.horn); free = false; save(); if (world.eventOn && world.day === world.level.event.from) { banner('Today', world.level.event.name); audio.fanfare(); } }
     else if (e.type === 'gear') { const x = e.kind === 'tractor' && world.farm.workers.find((h) => h.job?.k === 'tractor'); toast(e.kind === 'nets' ? `${e.name}: watch the boat!` : x ? `${x.name} drives the ${e.name.toLowerCase()}!` : world.farm.workers.length ? 'Whoever is free drives it!' : 'Hire a driver, or ride it yourself!'); lookAt(e.kind === 'nets' ? BOAT_AT : { x: world.farm.tractor.x, y: world.farm.tractor.y }, 2, true); }
     else if (e.type === 'road') scene = { ...e, key: `road${world.day}|${Math.round(world.t)}` };
     else if (e.type === 'toy') { audio.fanfare(); toast(`${TOYS[e.id].name} is yours!`); save(); }
@@ -612,12 +612,26 @@ function startShow(then) {
 }
 
 /** The short summary between two days. It closes by itself. */
+/** The rest of the evening card, for players who want to know more. */
+function moreNight(r) {
+  const m = r.more || {}, row = (icon, name, text) => `<li><i data-ic="${icon}" data-sz="26"></i><div><small>${name}</small><b>${text}</b></div></li>`;
+  const slow = !m.slow ? EVENING.fine : m.slow.kind ? EVENING[m.slow.kind](m.slow.n) : `${EVENING.empty(GOODS[m.slow.icon], m.slow.n)} ${m.slow.why}`;
+  return `<ul class="more">${row('coin', 'Spent today', usd(r.spent || 0))}${m.best ? row(m.best.type, 'Best seller', `${cap(GOODS[m.best.type])}, ${m.best.n} sold`) : ''}${row(m.slow?.icon || 'heart', 'Slowed you down most', slow)}${m.star ? row('trophy', 'Worker of the day', EVENING.star(esc(m.star.name), Math.round(m.star.part * 100))) : ''}</ul><span class="btn go">${EVENING.next}</span>`;
+}
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+/** The first tap keeps the card open and shows more. The next one starts the day. */
+function tapNight() {
+  if (world?.phase !== 'night') return;
+  audio.click();
+  if (world.reading || !world.report) world.morning(); else { world.reading = true; showNight(); }
+}
 function showNight() {
   const r = world.report, p = r.pay, line = (icon, text, cls = '') => `<p class="${cls}"><i data-ic="${icon}" data-sz="24"></i><span>${text}</span></p>`;
   const pay = !p ? '' : p.kind === 'paid' ? line('bank', `Paid <b>${usd(p.amount)}</b>, thank you!`, 'glad') : p.kind === 'late' ? line('bank', `Not enough. One more day, now <b>${usd(p.amount)}</b>`, 'bad') : line('bank', `Ms. Penny took <b>${usd(p.amount)}</b>`, 'bad');
   const notes = r.notes.slice(0, 2).map((n) => (n.kind === 'star' ? line('star', `${esc(n.name)} got better: ${n.n} stars in ${{ field: 'Field', kitchen: 'Kitchen', shop: 'Shop' }[n.skill]}`, 'glad') : line('frown', `${esc(n.name)} was unhappy and left`, 'bad'))).join('');
   const cards = r.posts?.length ? line('card', `${r.posts.map((x, i) => `${esc(x.name)} sent <b>${usd(x.n)}</b> from ${x.state}`).join('. ')}.`, 'glad') : '';
-  $('night').innerHTML = `<h2>Day ${r.day} is over</h2><div class="sums"><div><small>Earned</small><b class="plus">${usd(r.earned)}</b></div>${r.wages ? `<div><small>Wages</small><b class="minus">-${usd(r.wages)}</b></div>` : ''}<div><small>Shoppers</small><b>${r.served}</b></div></div>${pay}${cards}${r.spoiled ? line('fish', `${r.spoiled} fish did not keep`, 'bad') : ''}${notes}<i class="timer"></i>`;
+  $('night').innerHTML = `<h2>Day ${r.day} is over</h2><div class="sums"><div><small>Earned</small><b class="plus">${usd(r.earned)}</b></div>${r.wages ? `<div><small>Wages</small><b class="minus">-${usd(r.wages)}</b></div>` : ''}<div><small>Shoppers</small><b>${r.served}</b></div></div>${pay}${cards}${r.spoiled ? line('fish', `${r.spoiled} fish did not keep`, 'bad') : ''}${notes}${world.reading ? moreNight(r) : '<i class="timer"></i>'}`;
+  $('night').classList.toggle('open', !!world.reading);
   ui.hydrate($('night'));
 }
 

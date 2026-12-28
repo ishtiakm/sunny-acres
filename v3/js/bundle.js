@@ -196,8 +196,8 @@ class AudioEngine {
   }
 
   /** The tunes of the truck: [note, start, length]. */
-  tune(id) {
-    if (!this.ready('tune', 1.2)) return;
+  honk(id) {
+    if (!this.ready('honk', 1.2)) return;
     const N = { toot: [[349, 0, 0.16], [440, 0.22, 0.3]], polka: [[523, 0, 0.12], [392, 0.16, 0.08], [392, 0.26, 0.08], [440, 0.38, 0.12], [392, 0.54, 0.14], [494, 0.78, 0.12], [523, 0.94, 0.24]], bells: [[1047, 0, 0.4], [1319, 0.2, 0.4], [1568, 0.4, 0.4], [2093, 0.62, 0.7]], march: [[392, 0, 0.14], [523, 0.18, 0.14], [659, 0.36, 0.14], [784, 0.54, 0.3], [659, 0.88, 0.12], [784, 1.04, 0.4]] }[id];
     if (N) for (const [f, at, dur] of N) this.tone({ f, at, dur, vol: id === 'bells' ? 0.1 : 0.06, type: id === 'bells' ? 'sine' : 'square', attack: 0.01 }); else { this.tone({ f: 150, to: 205, dur: 0.35, vol: 0.09, type: 'sawtooth', attack: 0.08 }); this.tone({ f: 205, to: 120, at: 0.35, dur: 0.75, vol: 0.09, type: 'sawtooth', attack: 0.01 }); }
   }
@@ -227,7 +227,7 @@ return { audio };
 M.rules = (() => {
 // Every number that shapes the game, apart from the levels (levels.js). Data only, no logic.
 
-const VERSION = '3.1';
+const VERSION = '3.2';
 
 /* ------------------------------------------------------------------- time */
 
@@ -354,7 +354,7 @@ const GEAR = {
     { name: 'Wide net',  cost: 1600, fish: 0.6, info: 'Catches 16 fish instead of 13' },
     { name: 'Giant net', cost: 3400, fish: 1,   info: 'Catches 20 fish instead of 16' },
   ] },
-  sprinkler: { needs: 'fields', name: 'Sprinkler', icon: 'drop', levels: [
+  sprinkler: { needs: 'fields', name: 'Sprinkler', icon: 'rain', levels: [
     { name: 'Garden sprinkler', cost: 380,  grow: 0.08, info: 'All plants grow 8% faster' },
     { name: 'Rainbow sprinkler', cost: 1200, grow: 0.16, info: 'All plants grow 16% faster instead of 8%' },
   ] },
@@ -362,11 +362,11 @@ const GEAR = {
     { name: 'Milking machine', cost: 520,  speed: 0.15, info: 'Cows give milk 15% faster' },
     { name: 'Milking parlor',  cost: 1500, speed: 0.3,  info: 'Cows give milk 30% faster instead of 15%' },
   ] },
-  belt: { needs: 'house', name: 'Conveyor belt', icon: 'crate', levels: [
+  belt: { needs: 'house', name: 'Conveyor belt', icon: 'basket', levels: [
     { name: 'Conveyor belt', cost: 900,  kitchens: 1, every: 2.4, info: 'Brings the food of one kitchen to its shelf' },
     { name: 'Long belts',    cost: 2600, kitchens: 9, every: 1.7, info: 'Every kitchen gets a belt, and all run faster' },
   ] },
-  donkey: { needs: 'pen', name: 'Donkey cart', icon: 'cart', levels: [
+  donkey: { needs: 'pen', name: 'Donkey cart', icon: 'truck', levels: [
     { name: 'Donkey cart', cost: 640,  load: 6,  info: 'A donkey brings milk and fish to where they are needed, 6 at a time' },
     { name: 'Big cart',    cost: 1700, load: 12, info: 'Carries 12 at a time instead of 6' },
   ] },
@@ -704,6 +704,16 @@ const PENNY = {
   forgive: 'Let us forget the rest. A fresh start will do you good.',
 };
 
+/** The evening card, when it is tapped. */
+const EVENING = {
+  empty: (goods, n) => `No ${goods}, ${n} times.`,
+  queue: (n) => `The line was too long for ${n} shoppers.`,
+  price: (n) => `The price was too high ${n} times.`,
+  fine: 'Nothing! What a day!',
+  star: (name, part) => `${name}, busy ${part}% of the day`,
+  next: 'Good morning!',
+};
+
 /** One line when a surprise begins. */
 const SURPRISES = {
   bus: 'The school bus is here! Hungry children!',
@@ -728,13 +738,17 @@ const NEWS = [
 const HELP = [
   { id: 'controls', icon: 'hand', name: 'Controls', text: 'Drag anywhere to walk, or use the arrow keys or WASD. Tap a building or a worker to open its card. Space pauses.' },
   { id: 'goal', icon: 'trophy', name: 'Goals and stars', text: 'Every level has one goal. The first star is for the goal, the second for paying on time, the third for a small challenge. One star is enough to go on.' },
-  { id: 'catalog', icon: 'heart', name: 'Rose\'s catalog', feature: 'gear', text: 'A dog, a fountain, fireworks and more. Pick a free place for each, and move it when you like. Shoppers stop and cheer. Barnaby the merchant sometimes brings something rare.' },
+  { id: 'catalog', icon: 'heart', name: 'Rose\'s catalog', feature: 'gear', text: 'Animals, rides, gardens and colors. Each thing helps a little while it stands on the farm: more shoppers, more patience or better tips. With only a few shelves, it helps less. "Decorate" stops the clock and shows every free place.' },
+  { id: 'town', icon: 'heart', name: 'House and town', feature: 'gear', text: 'Rose\'s farmhouse grows in four steps and keeps your photos and postcards. Every gift to the town changes the land across the road and brings a few more shoppers.' },
+  { id: 'farms', icon: 'deed', name: 'Farms you keep', feature: 'staff', text: 'A finished farm stays yours. Open the map, tap its picture and go back whenever you like. There are no goals and no payments there. Playing a level again never changes it.' },
+  { id: 'manager', icon: 'card', name: 'The manager', feature: 'staff', text: 'When you move to a new state, one worker stays as the manager. After every day you play elsewhere, they send a little money to the travel fund. Nothing can go wrong while you are away.' },
+  { id: 'photos', icon: 'camera', name: 'Photos', text: 'The camera button hides all boxes, shows the whole farm and saves a picture in the album. Try it at sunset!' },
   { id: 'fund', icon: 'coin', name: 'Travel fund', text: 'When a state is finished, all the money that is left goes into Rose\'s travel fund. New second and third stars add to it too. It pays for things that travel with you, but never for buildings, wages or loans.' },
   { id: 'bank', icon: 'bank', name: 'Payments', text: 'The payment is taken at sunset of the day shown. If you are short, Ms. Penny gives you one more day for a small fee.' },
   { id: 'upgrades', icon: 'board', name: 'Making things bigger', feature: 'upgrade', text: 'Tap a building to improve it. A red sign on a building means that people leave because something is missing. Tap the sign to fix it.' },
   { id: 'jobs', icon: 'farmer', name: 'Workers and jobs', feature: 'staff', text: 'Tap a worker, then "Give a job", then a place. The happier the face, the better they fit. When their job is done, they help elsewhere.' },
   { id: 'ranks', icon: 'star', name: 'Beginner to Master', feature: 'staff', text: 'Whoever works gets better. Trained people carry 1 more, experts now and then bring one extra, and masters work faster. You see it by the hat and the badge.' },
-  { id: 'machines', icon: 'tractor', name: 'Machines', feature: 'gear', text: 'Rose\'s truck sells a tractor and fishing nets. You buy each size once, and it rides along to every state. A worker drives the tractor, or you do.' },
+  { id: 'machines', icon: 'tractor', name: 'Machines', feature: 'gear', text: 'Rose\'s truck sells a tractor, sprinklers, a milking machine, belts, a donkey cart, and nets and a second boat for Florida. You buy each size once, and it rides along to every state. A worker drives the tractor, or you do.' },
   { id: 'powers', icon: 'star', name: 'Special powers', feature: 'powers', text: 'Two round buttons fill up while you sell. Big Harvest picks a whole field. Express Checkout lets everybody in line pay at once, and a long line tips more.' },
   { id: 'pay', icon: 'coin', name: 'Skills and pay', feature: 'wages', text: 'Stars show what people are good at, and they grow with practice. Wages are paid every evening. You can raise the pay on every worker card.' },
   { id: 'lots', icon: 'plot', name: 'Empty plots', feature: 'lots', text: 'There are more buildings than plots, so choose what fits your ranch. You can sell a building and get half the money back.' },
@@ -744,7 +758,7 @@ const HELP = [
   { id: 'contracts', icon: 'deed', name: 'Orders', feature: 'contracts', text: 'Hotels pay well for a big order, but you pay a fine if you are late. Watch the pile grow in the loading bay. When it is full, the customer comes and picks it up.' },
 ];
 
-return { OPENING, PEOPLE, PENNY, SURPRISES, BOTTLES, CLIENTS, NEWS, HELP };
+return { OPENING, PEOPLE, PENNY, EVENING, SURPRISES, BOTTLES, CLIENTS, NEWS, HELP };
 })();
 
 /* entities.js */
@@ -1966,6 +1980,8 @@ Object.assign(ICONS, {
   plot(c) { R(c, '#8c5a2d', -12, -7, 24, 16, 4); R(c, '#c9955a', -10, -5, 20, 12, 3); L(c, '#fff', 3.4, [[0, -3], [0, 5]]); L(c, '#fff', 3.4, [[-4, 1], [4, 1]]); },
   sun(c) { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; L(c, '#f5a623', 2.6, [[Math.cos(a) * 9, Math.sin(a) * 9], [Math.cos(a) * 12, Math.sin(a) * 12]]); } E(c, '#ffc93d', 0, 0, 7); E(c, '#ffe58a', -1.6, -1.6, 3.4); },
   wind(c) { c.lineCap = 'round'; c.lineWidth = 2.8; c.strokeStyle = '#5b9fc0'; c.beginPath(); c.moveTo(-11, -4); c.lineTo(4, -4); c.arc(4, -7.5, 3.5, Math.PI / 2, -Math.PI * 0.8, true); c.moveTo(-11, 1.5); c.lineTo(9, 1.5); c.moveTo(-8, 7); c.lineTo(3, 7); c.arc(3, 10, 3, -Math.PI / 2, Math.PI * 0.7); c.stroke(); },
+  camera(c) { c.fillStyle = '#5b6b7d'; rr(c, -12, -7, 24, 17, 4); c.fill(); rr(c, -5, -11, 10, 6, 2); c.fill(); c.fillStyle = '#e9f3fa'; c.beginPath(); c.arc(0, 1.5, 6, 0, 7); c.fill(); c.fillStyle = '#3f8fe0'; c.beginPath(); c.arc(0, 1.5, 3.8, 0, 7); c.fill(); c.fillStyle = '#ffc93d'; c.beginPath(); c.arc(8.5, -3.5, 1.7, 0, 7); c.fill(); },
+  register(c) { c.fillStyle = '#e8872e'; rr(c, -11, -1, 22, 12, 3); c.fill(); c.fillStyle = '#ffc93d'; rr(c, -8, -4, 16, 10, 2); c.fill(); c.fillStyle = '#2f9e55'; rr(c, -7, -12, 14, 7, 2); c.fill(); c.fillStyle = '#fff'; for (const x of [-5, 0, 5]) { c.beginPath(); c.arc(x, 1.5, 1.5, 0, 7); c.fill(); } c.fillRect(-3, 7.5, 6, 1.6); },
   rain(c) { cloud(c, '#8aa3b8', '#b6c9d9'); for (const x of [-6, 0, 6]) L(c, '#3f8fe0', 2.4, [[x + 1, 6], [x - 1, 11]]); },
   storm(c) { cloud(c, '#4d5c74', '#74849d'); P(c, '#ffc93d', [[1, 2], [-5, 9], [-1, 9], [-3, 14], [5, 6.4], [1, 6.4], [4, 2]]); },
   rod(c) { L(c, '#7a5636', 2.8, [[-10, 11], [6, -10]]); L(c, '#6d7583', 1.2, [[6, -10], [9, 2]]); E(c, '#e8412f', 9, 4, 3.4); E(c, '#fff', 9, 5.4, 3, 1.6); },
@@ -3140,7 +3156,8 @@ class Days extends Bank {
     for (const p of posts) this.chest.fund += p.n;
     this.sea?.night(this, d);
     this.contractNight();
-    this.report = { day: this.day, earned: d.earned, wages: d.wages, unpaid, served: d.served, lost: d.lost.empty + d.lost.queue + d.lost.price, spoiled: d.spoiled, pay, money: this.money, notes: [], posts };
+    const more = this.review?.(d);
+    this.report = { more, spent: d.spent, day: this.day, earned: d.earned, wages: d.wages, unpaid, served: d.served, lost: d.lost.empty + d.lost.queue + d.lost.price, spoiled: d.spoiled, pay, money: this.money, notes: [], posts };
     this.sleep();
     this.events.push({ type: 'night' });
     this.checkGoal();
@@ -3168,7 +3185,7 @@ class Days extends Bank {
   morning() {
     if (this.phase !== 'night') return;
     const f = this.farm;
-    this.phase = 'day'; this.day++; this.t = 0;
+    this.phase = 'day'; this.day++; this.t = 0; this.reading = false;
     this.surpriseAt = rand(...SURPRISE.at);
     f.yesterday = f.today; f.today = newDay();
     const van = {};
@@ -3179,7 +3196,7 @@ class Days extends Bank {
     this.newOffers();
     this.events.push({ type: 'morning' });
   }
-  night(dt) { this.nightT += dt; if (this.nightT >= NIGHT) this.morning(); }
+  night(dt) { if (this.reading) return; this.nightT += dt; if (this.nightT >= NIGHT) this.morning(); }
 
   get posterCost() { return Math.max(20, Math.round(Math.max(150, (this.history.at(-1)?.earned || 0)) * POSTERS.cost / 5) * 5); }
   hangPosters() {
@@ -5551,7 +5568,7 @@ const {
 } = M.entities;
 
 const { GROWN, drawWorks, dress } = M.looks;
-const { STATES, levelAt } = M.levels;
+const { GOODS, STATES, levelAt } = M.levels;
 const { CHARM, DAY, GEAR, GIFTS, HOMES, MAX_STAFF, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TOWN, TOYS, TRAITS, TRIPS, UPGRADES } = M.rules;
 const { newDay } = M.market;
 const { Worker } = M.staff;
@@ -5566,7 +5583,7 @@ const { veil } = M.life;
 const { PATHS, SIGNS, FENCES, ROOFS, Toys, freePlaces, isStyle, paintWay, placesFor, teamHat, truckTint } = M.toys;
 const { MEADOW, Meadow } = M.meadow;
 const { Helpers } = M.helpers;
-const { problems } = M.advice;
+const { problems, reason } = M.advice;
 
 /* ------------------------------------------------------------------ layout */
 
@@ -6268,6 +6285,14 @@ function paintPhoto(ctx, world, v, w, h) {
 }
 
 class World extends Moments {
+  /** What the evening card tells when it is tapped: the best seller, what slowed the farm down most, and who worked hardest. */
+  review(d) {
+    const f = this.farm, top = (o) => Object.entries(o).filter(([t, n]) => n > 0 && GOODS[t]).sort((a, b) => b[1] - a[1])[0], best = top(d.sold), out = top(d.missed);
+    const dear = Object.values(d.pricey).reduce((a, n) => a + n, 0), worst = Math.max(out?.[1] || 0, d.lost.queue * 2, dear);
+    const slow = worst < 2 ? null : worst === out?.[1] ? { icon: out[0], n: out[1], why: f.shelves[out[0]] ? reason(f, out[0]) : '' } : worst === dear ? { icon: 'tag', n: dear, kind: 'price' } : { icon: 'register', n: d.lost.queue, kind: 'queue' };
+    const w = [...f.workers].sort((a, b) => b.busyT - a.busyT)[0];
+    return { best: best && { type: best[0], n: best[1] }, slow, star: w && w.busyT > 5 ? { name: w.name, id: w.id, part: clamp(w.busyT / Math.max(w.workT, w.busyT), 0, 1) } : null };
+  }
   /** Plays the level `key`. `from` is the farm as it was at its start, `gifts` are Rose's gifts,
       `save` is a level somebody left in the middle. */
   constructor(key, { from = null, gifts = [], workers = [], save = null, chest = null, kept = null, post = null, canOpen = null } = {}) {
@@ -6867,7 +6892,7 @@ const LESSONS = [
   { id: 'spoil', level: 11, say: 'Fish does not keep overnight. Sell it today, or build an ice house later.', when: (w) => w.day > 1 && w.farm.yesterday?.spoiled > 0, done: () => false },
   { id: 'news', level: 12, say: 'Tomorrow is shown at the top. People pay more for what they crave.', when: (w) => w.t > 6, at: () => ui('#btnSky', '#barSky'), done: (w) => w.marks.has('openPlan') },
   { id: 'prices', level: 12, say: 'You set the prices now. Try a higher price for what sells out.', when: (w) => w.day > 1, at: () => ui('#btnPrices'), done: (w) => w.marks.has('priced') },
-  { id: 'catalog', level: 4, say: 'Rose\'s catalog is in the shop now. It is full of things that are only fun.', when: (w) => !!w.purse(160) && w.t > 12 && w.day > 1 && !w.bill?.late && !Object.keys(w.chest.toys).length, at: () => ui('#btnShop'), done: (w) => Object.keys(w.chest.toys).length > 0 },
+  { id: 'catalog', level: 4, say: 'Rose\'s catalog is in the shop now. A dog, a pond, a Ferris wheel! Shoppers love them.', when: (w) => !!w.purse(160) && w.t > 12 && w.day > 1 && !w.bill?.late && !Object.keys(w.chest.toys).length, at: () => ui('#btnShop'), done: (w) => Object.keys(w.chest.toys).length > 0 },
   { id: 'yard', level: 13, say: 'The order grows here in the loading bay. When it is full, the customer picks it up.', when: (w) => !!w.contract && w.contract.got > 0, at: () => ({ x: YARD.x, y: YARD.y, h: 120 }), done: (w) => w.lv.contracts > 0 },
   { id: 'orders', level: 13, who: 'penny', say: 'Hotels want to order from you. Promise only what you can bring!', when: (w) => w.offers.length > 0 && w.t > 2, at: () => ui('#btnOrder', '#barOrder'), done: (w) => w.marks.has('signed') },
 ];
@@ -7433,7 +7458,7 @@ function createUI(app) {
     catalog: () => push('catalog'),
     toy: (d) => { if (W().buyToy(d.id, d.from)) { audio.fanfare(); app.save(); if (PLACES[W().toys[d.id]] || (!isStyle(d.id) && TOYS[d.id].where !== 'lights')) { close(true); app.place(d.id); } else { render(); push('style', { id: d.id }); } } },
     place: (d) => { if (isStyle(d.id)) push('style', { id: d.id }); else { close(true); app.place(d.id); } },
-    styled: (d) => { if (W().moveToy(d.id, d.at)) { if (d.id === 'horn' && d.at) audio.tune(d.at); else good(); app.save(); render(); } },
+    styled: (d) => { if (W().moveToy(d.id, d.at)) { if (d.id === 'horn' && d.at) audio.honk(d.at); else good(); app.save(); render(); } },
     home: () => push('home'), deco: () => { close(true); app.place(null); },
     group: (d) => { stack.at(-1).args.group = d.group; audio.click(); render(true); },
     house: (d) => { if (W().buyHouse(d.from)) { app.save(); close(true); app.look('house'); } },
@@ -7542,7 +7567,7 @@ const { Life, veil } = M.life;
 const { clamp, dist, lerp, setPixelScale } = M.entities;
 const { FINDS, LAST_CALL, POWERS, RANKS, TOYS, TRIPS, VERSION } = M.rules;
 const { GOODS } = M.levels;
-const { OPENING, PEOPLE, PENNY, SURPRISES } = M.texts;
+const { EVENING, OPENING, PEOPLE, PENNY, SURPRISES } = M.texts;
 const { MERCHANT } = M.vehicles;
 const { YARD } = M.bay;
 const { LEVELS, STATES, levelAt } = M.levels;
@@ -7737,7 +7762,7 @@ function hit(sx, sy, touch) {
   if (inside(f.register, -68, -60, 68, 32)) return ['building', { key: 'till' }];
   for (const m of f.machines) if (m.kind === 'house' ? inside(m, -92, -150, 92, 14) : m.kind === 'dock' ? inside(m, -240, -95, 20, 60) : inside(m, -122, -90, 122, 95)) return ['building', { key: m.id }];
   if (f.tractor.lv && f.tractor.state === 'park' && !f.tractor.rider && dist(x, y, f.tractor.x, f.tractor.y - 30) < 46) return ['shop', {}];
-  if (world.has('gear') && dist(x, y, 480, 1022) < 62) { if (touch !== undefined && world.toys.horn) audio.tune(world.toys.horn); return ['shop', {}]; }
+  if (world.has('gear') && dist(x, y, 480, 1022) < 62) { if (touch !== undefined && world.toys.horn) audio.honk(world.toys.horn); return ['shop', {}]; }
   if (f.meadow.house && Math.abs(x - HOUSE_AT.x) < 110 && y > HOUSE_AT.y - 190 && y < HOUSE_AT.y + 34) return ['album', {}];
   if (world.yard && inside(YARD, -96, -120, 96, 44)) return ['order', {}];
   for (const p of f.perks) if (inside(p, -100, -140, 100, 40)) return ['building', { key: p.id }];
@@ -7746,7 +7771,7 @@ function hit(sx, sy, touch) {
 }
 /** The golden crop can be tapped from anywhere. */
 function tapGold(sx, sy) { const c = world?.running && world.surprise?.k === 'crop' && world.surprise.c; return !!c && dist(view.x + sx / cam.scale, view.y + sy / cam.scale, c.x, c.y - 24) < 62 && world.takeGold(); }
-function tap(x, y, touch) { if (world?.show) { world.show.skip(); return; } if (world?.phase === 'night') { world.morning(); return; } if (tapGold(x, y)) return; const h = hit(x, y, touch); if (h) ui.open(...h); }
+function tap(x, y, touch) { if (world?.show) { world.show.skip(); return; } if (world?.phase === 'night') { tapNight(); return; } if (tapGold(x, y)) return; const h = hit(x, y, touch); if (h) ui.open(...h); }
 
 /* ---------------------------------------------------------- giving somebody a job */
 
@@ -7974,7 +7999,7 @@ press('btnRide', () => { const t = world?.farm.tractor; if (!t || !world.running
 press('btnHelp', () => ui.open('help'));
 press('btnMenu', () => ui.open('menu'));
 press('goalPay', () => { if (world.staying) app.onward(); else if (world.payNow()) { audio.upgrade(); save(); } });
-press('night', () => { if (world?.phase === 'night') { world.morning(); audio.click(); } });
+press('night', tapNight);
 for (const s of document.querySelectorAll('[data-dock]')) s.append(iconCanvas(s.dataset.dock, 32));
 $('version').textContent = `Version ${VERSION}`;
 $('trips').addEventListener('click', (e) => {
@@ -8104,7 +8129,7 @@ function readEvents() {
     else if (e.type === 'late') penny('late', { n: usd(e.fee) });
     else if (e.type === 'part' || e.type === 'forgive') penny(e.type);
     else if (e.type === 'night') { dropInput(); showNight(); save(); }
-    else if (e.type === 'morning') { cardT = 0; if (world.toys.horn) audio.tune(world.toys.horn); free = false; save(); if (world.eventOn && world.day === world.level.event.from) { banner('Today', world.level.event.name); audio.fanfare(); } }
+    else if (e.type === 'morning') { cardT = 0; if (world.toys.horn) audio.honk(world.toys.horn); free = false; save(); if (world.eventOn && world.day === world.level.event.from) { banner('Today', world.level.event.name); audio.fanfare(); } }
     else if (e.type === 'gear') { const x = e.kind === 'tractor' && world.farm.workers.find((h) => h.job?.k === 'tractor'); toast(e.kind === 'nets' ? `${e.name}: watch the boat!` : x ? `${x.name} drives the ${e.name.toLowerCase()}!` : world.farm.workers.length ? 'Whoever is free drives it!' : 'Hire a driver, or ride it yourself!'); lookAt(e.kind === 'nets' ? BOAT_AT : { x: world.farm.tractor.x, y: world.farm.tractor.y }, 2, true); }
     else if (e.type === 'road') scene = { ...e, key: `road${world.day}|${Math.round(world.t)}` };
     else if (e.type === 'toy') { audio.fanfare(); toast(`${TOYS[e.id].name} is yours!`); save(); }
@@ -8147,12 +8172,26 @@ function startShow(then) {
 }
 
 /** The short summary between two days. It closes by itself. */
+/** The rest of the evening card, for players who want to know more. */
+function moreNight(r) {
+  const m = r.more || {}, row = (icon, name, text) => `<li><i data-ic="${icon}" data-sz="26"></i><div><small>${name}</small><b>${text}</b></div></li>`;
+  const slow = !m.slow ? EVENING.fine : m.slow.kind ? EVENING[m.slow.kind](m.slow.n) : `${EVENING.empty(GOODS[m.slow.icon], m.slow.n)} ${m.slow.why}`;
+  return `<ul class="more">${row('coin', 'Spent today', usd(r.spent || 0))}${m.best ? row(m.best.type, 'Best seller', `${cap(GOODS[m.best.type])}, ${m.best.n} sold`) : ''}${row(m.slow?.icon || 'heart', 'Slowed you down most', slow)}${m.star ? row('trophy', 'Worker of the day', EVENING.star(esc(m.star.name), Math.round(m.star.part * 100))) : ''}</ul><span class="btn go">${EVENING.next}</span>`;
+}
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+/** The first tap keeps the card open and shows more. The next one starts the day. */
+function tapNight() {
+  if (world?.phase !== 'night') return;
+  audio.click();
+  if (world.reading || !world.report) world.morning(); else { world.reading = true; showNight(); }
+}
 function showNight() {
   const r = world.report, p = r.pay, line = (icon, text, cls = '') => `<p class="${cls}"><i data-ic="${icon}" data-sz="24"></i><span>${text}</span></p>`;
   const pay = !p ? '' : p.kind === 'paid' ? line('bank', `Paid <b>${usd(p.amount)}</b>, thank you!`, 'glad') : p.kind === 'late' ? line('bank', `Not enough. One more day, now <b>${usd(p.amount)}</b>`, 'bad') : line('bank', `Ms. Penny took <b>${usd(p.amount)}</b>`, 'bad');
   const notes = r.notes.slice(0, 2).map((n) => (n.kind === 'star' ? line('star', `${esc(n.name)} got better: ${n.n} stars in ${{ field: 'Field', kitchen: 'Kitchen', shop: 'Shop' }[n.skill]}`, 'glad') : line('frown', `${esc(n.name)} was unhappy and left`, 'bad'))).join('');
   const cards = r.posts?.length ? line('card', `${r.posts.map((x, i) => `${esc(x.name)} sent <b>${usd(x.n)}</b> from ${x.state}`).join('. ')}.`, 'glad') : '';
-  $('night').innerHTML = `<h2>Day ${r.day} is over</h2><div class="sums"><div><small>Earned</small><b class="plus">${usd(r.earned)}</b></div>${r.wages ? `<div><small>Wages</small><b class="minus">-${usd(r.wages)}</b></div>` : ''}<div><small>Shoppers</small><b>${r.served}</b></div></div>${pay}${cards}${r.spoiled ? line('fish', `${r.spoiled} fish did not keep`, 'bad') : ''}${notes}<i class="timer"></i>`;
+  $('night').innerHTML = `<h2>Day ${r.day} is over</h2><div class="sums"><div><small>Earned</small><b class="plus">${usd(r.earned)}</b></div>${r.wages ? `<div><small>Wages</small><b class="minus">-${usd(r.wages)}</b></div>` : ''}<div><small>Shoppers</small><b>${r.served}</b></div></div>${pay}${cards}${r.spoiled ? line('fish', `${r.spoiled} fish did not keep`, 'bad') : ''}${notes}${world.reading ? moreNight(r) : '<i class="timer"></i>'}`;
+  $('night').classList.toggle('open', !!world.reading);
   ui.hydrate($('night'));
 }
 
