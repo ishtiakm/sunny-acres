@@ -23,9 +23,10 @@
         <span id="carry">0/6</span>
       </div>
       <div class="quest" id="quest" role="button" tabindex="0" aria-expanded="false" aria-label="Your goal. Opens all details.">
-        <div class="quest-row"><span id="goalIcon"></span><b id="goalText"></b></div>
+        <div class="quest-row"><span class="qstars" aria-hidden="true"><i id="star1">★</i></span><span id="goalIcon"></span><b id="goalN"></b></div>
         <div class="bar"><i id="goalFill"></i></div>
-        <div class="quest-row small"><b id="goalN"></b><span class="qstars" aria-hidden="true"><i id="star1">★</i><i id="star2">★</i><i id="star3">★</i></span></div>
+        <div class="quest-row small" id="goalMore"><span data-tip="Star 2: every payment on time" class="qstars"><i id="star2">★</i><span id="payIcon"></span></span><span id="extraTip" class="qstars"><i id="star3">★</i><span id="extraIcon"></span><b id="extraN"></b></span></div>
+        <b id="goalText" hidden></b>
         <button id="goalPay" class="btn small go" type="button" hidden></button>
       </div>
     </div>
@@ -33,7 +34,7 @@
     <div class="hud-mid">
       <div class="pill day" id="dayPill">
         <b id="dayLabel">Day 1</b>
-        <span class="sky" data-tip="The sun shows how much of the day is left"><i id="sun"></i></span>
+        <span class="sky" data-tip="The sun shows how much of the day is left"><i id="sun"></i></span><b id="dayClock">1:15</b>
         <button id="btnPause" class="mini-btn" type="button" title="Pause (Space)" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pa" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" fill="currentColor"/><path class="pl" d="M8 4.6v14.8L19.5 12z" fill="currentColor"/></svg></button>
         <button id="btnSpeed" class="mini-btn" type="button" title="Speed" aria-label="Speed">1x</button>
       </div>
@@ -56,14 +57,15 @@
     <button id="barMain" type="button" aria-expanded="false" aria-label="Money, goal and payment. Opens all details.">
       <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="8" width="28" height="17" rx="4" fill="#2f9e55"/><rect x="4.5" y="10.5" width="23" height="12" rx="2.5" fill="#6fdc8c"/><circle cx="16" cy="16.5" r="4.5" fill="#2f9e55"/></svg>
       <b id="barMoney">$0</b>
+      <span id="barTime" aria-label="Time left today"><span class="sky"><i id="barSun"></i></span><b id="barClock">1:15</b></span>
       <span id="barIcon"></span>
       <span class="bargoal"><b id="barN"></b><span class="bar"><i id="barFill"></i></span></span>
       <span id="barPay" hidden><i data-dock="bank"></i><small id="barPayN"></small></span>
-      <span id="barSky" hidden></span><span id="barOrder" hidden></span>
     </button>
     <button id="barPause" class="mini-btn" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pa" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" fill="currentColor"/><path class="pl" d="M8 4.6v14.8L19.5 12z" fill="currentColor"/></svg></button>
   </div>
   <div id="progress" role="region" aria-label="Progress" hidden></div>
+  <button id="legend" type="button" aria-label="Third star, weather and order. Opens all details."><span id="barOrder" hidden></span><span id="barSky" hidden></span><span id="barExtra"><i>★</i><span id="barXIcon"></span><b id="barXN"></b></span></button>
 
   <div id="banner" aria-live="polite"><small id="bannerSmall"></small><b id="bannerBig"></b></div>
   <button id="night" type="button" hidden aria-live="polite"></button>

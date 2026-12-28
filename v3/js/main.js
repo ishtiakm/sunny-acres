@@ -361,7 +361,7 @@ press('btnMe', () => ui.open('me'));
 press('btnBank', () => ui.open('bank'));
 press('btnSky', () => ui.open('plan'));
 press('btnOrder', () => ui.open('order'));
-press('barMain', () => { audio.click(); toggleProgress(); });
+for (const id of ['barMain', 'legend']) press(id, () => { audio.click(); toggleProgress(); });
 press('barPause', togglePause);
 $('quest').addEventListener('click', (e) => { if (!e.target.closest('#goalPay')) { audio.click(); toggleProgress(); } });
 press('btnBoat', () => { const d = dockOf(); if (!d) return; audio.click(); lookAt(BOAT_AT, 6, true); tripsOpen = !tripsOpen; closeProgress(); });
@@ -389,7 +389,7 @@ function closeProgress() { progressT = 0; }
 function toggleProgress() { if (progressT > 0) closeProgress(); else { openProgress(Infinity); tripsOpen = false; } }
 /** Tapping anywhere else closes the small windows; the tap itself still counts. */
 addEventListener('pointerdown', (e) => {
-  if (progressT > 0 && !e.target.closest?.('#progress, #barMain, #quest')) closeProgress();
+  if (progressT > 0 && !e.target.closest?.('#progress, #barMain, #legend, #quest')) closeProgress();
   if (tripsOpen && !e.target.closest?.('#trips, #btnBoat')) tripsOpen = false;
 }, true);
 $('progress').addEventListener('click', (e) => {
@@ -593,7 +593,11 @@ function updateHud(dt) {
   set('carry', p.stack.length ? `${p.stack.length}/${p.cap}` : '', (v) => { $('carryPill').hidden = !v; $('carry').textContent = v; });
   set('full', p.stack.length >= p.cap, (v) => $('carryPill').classList.toggle('full', v));
   set('day', w.eventOn ? l.event.name : `Day ${w.day}`, (v) => { $('dayLabel').textContent = v; });
-  set('sun', Math.round(clamp(w.t / w.dayLen, 0, 1) * 200) / 2, (v) => { $('sun').style.left = `${v}%`; });
+  set('sun', Math.round(clamp(w.t / w.dayLen, 0, 1) * 200) / 2, (v) => { $('sun').style.left = $('barSun').style.left = `${v}%`; });
+  // The time that is left of the day is always on the screen, on a phone too.
+  const left = Math.max(0, w.dayLen - w.t);
+  set('clock', clock(Math.ceil(left)), (v) => { $('barClock').textContent = $('dayClock').textContent = v; });
+  set('late', left < LAST_CALL + 4, (v) => { $('barTime').classList.toggle('late', v); $('dayClock').classList.toggle('late', v); });
   set('paused', w.paused, (v) => { $('btnPause').classList.toggle('paused', v); $('barPause').classList.toggle('paused', v); for (const id of ['btnPause', 'barPause']) $(id).setAttribute('aria-label', v ? 'Go on' : 'Pause'); $('pausedNote').hidden = !v; });
   set('speed', w.speed, (v) => { $('btnSpeed').textContent = `${v}x`; $('btnSpeed').classList.toggle('fast', v > 1); });
   set('night', w.phase === 'night', (v) => { $('night').hidden = !v; document.body.classList.toggle('night', v); });
@@ -615,22 +619,27 @@ function updateHud(dt) {
 
   // The goal and the three stars.
   const [n, of] = w.progress(l.goal), [text, icon] = goalText(l.goal, l), pay = w.reached && bill;
-  set('goal', w.staying ? 'Level done! Stay as long as you like.' : pay ? 'Goal reached! Only the payment is left.' : text, (v) => { $('goalText').textContent = v; });
-  set('goalIcon', icon, (v) => { $('goalIcon').replaceChildren(iconCanvas(v, 28)); $('barIcon').replaceChildren(iconCanvas(v, 26)); });
-  set('goalN', pay || w.staying ? '' : l.goal.k === 'event' && !w.eventOn ? `starts on day ${l.event.from}` : `${l.goal.k === 'earn' ? `${usd(Math.min(n, of))} / ${usd(of)}` : `${Math.min(n, of)} / ${of}`}`, (v) => { $('goalN').textContent = v; });
+  // The goal is a legend: a picture and a number for every star. Words appear only when there is something to do.
+  set('goal', w.staying ? 'Level done! Stay as long as you like.' : pay ? 'Goal reached! Only the payment is left.' : '', (v) => { $('goalText').textContent = v; $('goalText').hidden = !v; $('goalMore').hidden = !!v; });
+  set('goalTip', text, (v) => { $('quest').dataset.tip = v; });
+  set('goalIcon', icon, (v) => { $('goalIcon').replaceChildren(iconCanvas(v, 28)); $('barIcon').replaceChildren(iconCanvas(v, 26)); $('payIcon').replaceChildren(iconCanvas('bank', 22)); });
+  const x = l.extra, [xText, xIcon] = goalText(x, l), xn = x.k === 'days' ? w.day : x.k === 'lost' ? w.lv.lost : Math.min(x.n, w.progress(x)[0]);
+  set('extra', `${xIcon}|${x.k === 'days' ? `day ${xn}/${x.n}` : ['cash', 'earn'].includes(x.k) ? `$${short(xn)}/${short(x.n)}` : `${Math.floor(xn)}/${x.n}`}|${xText}`, (v) => { const [i, n3, t] = v.split('|'); $('extraIcon').replaceChildren(iconCanvas(i, 22)); $('barXIcon').replaceChildren(iconCanvas(i, 20)); $('extraN').textContent = $('barXN').textContent = n3; $('extraTip').dataset.tip = `Star 3: ${t}`; });
+  set('goalN', w.staying ? '' : l.goal.k === 'event' && !w.eventOn ? `starts on day ${l.event.from}` : `${l.goal.k === 'earn' ? `${usd(Math.min(n, of))} / ${usd(of)}` : `${Math.min(n, of)} / ${of}`}`, (v) => { $('goalN').textContent = v; });
   set('barN', w.staying ? 'Next stop' : pay ? 'Pay!' : l.goal.k === 'event' && !w.eventOn ? `day ${l.event.from}` : l.goal.k === 'earn' ? `$${short(Math.min(n, of))}/${short(of)}` : `${Math.min(n, of)}/${of}`, (v) => { $('barN').textContent = v; });
   set('goalBar', Math.round(clamp(n / of, 0, 1) * 100), (v) => { $('goalFill').style.width = $('barFill').style.width = `${v}%`; });
   set('star1', w.reached, (v) => { $('star1').className = v ? 'on' : ''; });
   const safe = w.reached ? 'on' : 'maybe';                  // still possible, but not yet won
   set('star2', w.staying ? (w.won > 1 && !w.missed ? 'on' : 'off') : w.missed ? 'off' : safe, (v) => { $('star2').className = v; });
-  set('star3', w.staying ? (w.won > 2 || (w.won > 1 && w.missed) ? 'on' : 'off') : ['days', 'lost'].includes(l.extra.k) ? (w.extraOk ? safe : 'off') : w.extraOk ? 'on' : '', (v) => { $('star3').className = v; });
+  set('star3', w.staying ? (w.won > 2 || (w.won > 1 && w.missed) ? 'on' : 'off') : ['days', 'lost'].includes(l.extra.k) ? (w.extraOk ? safe : 'off') : w.extraOk ? 'on' : '', (v) => { $('star3').className = v; $('barExtra').className = v; });
+  set('barX', w.staying, (v) => { $('barExtra').hidden = v; });
   set('goalPay', w.staying ? 'next' : pay ? `${w.money >= bill.amount ? 1 : 0}|${bill.amount}` : '', (v) => { $('goalPay').hidden = !v; $('goalPay').disabled = v !== 'next' && v[0] !== '1'; $('goalPay').textContent = v === 'next' ? 'Next stop' : `Pay ${usd(+v.split('|')[1] || 0)} and finish`; });
 
   // Buttons appear when their part of the game does.
   for (const [id, k] of [['btnStaff', 'staff'], ['btnBoard', 'board'], ['btnMe', 'upgrade'], ['btnPrices', 'prices'], ['btnShop', 'gear']]) set(id, w.has(k), (v) => { $(id).hidden = !v; });
   set('dot', f.workers.some((h) => h.asks || h.warned), (v) => { $('btnStaff').querySelector('.dot').hidden = !v; });
   const next = w.notice(w.day + 1);
-  set('barSky', next?.icon || '', (v) => { $('barSky').hidden = !v; if (v) $('barSky').replaceChildren(iconCanvas(v, 26)); });
+  set('barSky', next?.icon || '', (v) => { $('barSky').hidden = !v; if (v) $('barSky').replaceChildren(iconCanvas(v, 21)); });
   set('sky', next ? `${w.notice(w.day).sky.icon}|${next.icon}|${next.types[0] || ''}|${next.text}` : '', (v) => {
     $('btnSky').hidden = !v;
     if (!v) return;
@@ -639,7 +648,7 @@ function updateHud(dt) {
     $('btnSky').dataset.tip = `Tomorrow: ${words}`;
   });
   const c = w.contract;
-  set('barOrder', c ? `${c.type}|${Math.round(c.got / c.n * 20)}` : w.offers.length ? 'deed|0' : '', (v) => { const [i, k] = v.split('|'); $('barOrder').hidden = !v; if (v) $('barOrder').replaceChildren(iconCanvas(i, 26)); $('barOrder').style.setProperty('--k', `${(k || 0) * 5}%`); });
+  set('barOrder', c ? `${c.type}|${Math.round(c.got / c.n * 20)}` : w.offers.length ? 'deed|0' : '', (v) => { const [i, k] = v.split('|'); $('barOrder').hidden = !v; if (v) $('barOrder').replaceChildren(iconCanvas(i, 21)); $('barOrder').style.setProperty('--k', `${(k || 0) * 5}%`); });
   set('order', c ? `${c.type}|${c.got}/${c.n}|${c.until === w.day ? 'tonight' : `day ${c.until}`}` : w.offers.length ? `deed|${w.offers.length} offers|` : '', (v) => {
     $('btnOrder').hidden = !v;
     const [i, a, b] = v.split('|');
