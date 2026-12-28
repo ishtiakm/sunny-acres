@@ -8,6 +8,10 @@ export const DAY = 75;             // seconds
 export const LAST_CALL = 8;        // nobody new arrives this many seconds before sunset
 export const NIGHT = 4.2;          // how long the summary between two days stays
 
+/** The light of a day, as shares of its length: when the gold of the morning is gone, when the sky turns orange,
+    and when the first lamp goes on. Then how much small life there is; `cars` is the time between two of them. */
+export const LIGHT = { morning: 0.2, sunset: 0.66, lamps: 0.74, butterflies: 7, birds: 4, fireflies: 34, cars: [5, 13] };
+
 /** The level from which each part of the game appears, counted across all states. */
 export const FEATURES = {
   upgrade: 2, staff: 2, signs: 2, powers: 2, surprises: 2, board: 3, gear: 3, skills: 6, wages: 6, patience: 6, answers: 6, posters: 6, lots: 7, mood: 8,

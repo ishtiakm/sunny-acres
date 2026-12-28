@@ -229,6 +229,10 @@ const DAY = 75;             // seconds
 const LAST_CALL = 8;        // nobody new arrives this many seconds before sunset
 const NIGHT = 4.2;          // how long the summary between two days stays
 
+/** The light of a day, as shares of its length: when the gold of the morning is gone, when the sky turns orange,
+    and when the first lamp goes on. Then how much small life there is; `cars` is the time between two of them. */
+const LIGHT = { morning: 0.2, sunset: 0.66, lamps: 0.74, butterflies: 7, birds: 4, fireflies: 34, cars: [5, 13] };
+
 /** The level from which each part of the game appears, counted across all states. */
 const FEATURES = {
   upgrade: 2, staff: 2, signs: 2, powers: 2, surprises: 2, board: 3, gear: 3, skills: 6, wages: 6, patience: 6, answers: 6, posters: 6, lots: 7, mood: 8,
@@ -460,7 +464,7 @@ const COLLECTION = 300;
 
 const CONTRACT = { offers: 3, fine: 0.25, pay: [1.4, 2], days: [1, 3], size: 0.55 };
 
-return { VERSION, DAY, LAST_CALL, NIGHT, FEATURES, MAX_STAFF, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, RANKS, RANK, MOOD, UPGRADES, EFFECT, LEVEL_COST, PERSONAL, GIFTS, GEAR, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, POWERS, STEP_CHARGE, SURPRISE, BUS, MERCHANT_DEAL, PRIZE, BANK, TOYS, KEEP, STAR_FUND, PERKS, TRIPS, BOAT_REST, ANGLER, LANDING, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, FINDS, COLLECTION, CONTRACT };
+return { VERSION, DAY, LAST_CALL, NIGHT, LIGHT, FEATURES, MAX_STAFF, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, RANKS, RANK, MOOD, UPGRADES, EFFECT, LEVEL_COST, PERSONAL, GIFTS, GEAR, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, POWERS, STEP_CHARGE, SURPRISE, BUS, MERCHANT_DEAL, PRIZE, BANK, TOYS, KEEP, STAR_FUND, PERKS, TRIPS, BOAT_REST, ANGLER, LANDING, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, FINDS, COLLECTION, CONTRACT };
 })();
 
 /* levels.js */
@@ -1239,6 +1243,13 @@ class Customer extends Actor {
     }
     drawPerson(ctx, this, this.look, false);
     const n = this.stack.length;
+    // Whoever has paid carries it home in a paper bag.
+    if (n && this.state === 'leave') {
+      const x = this.x + (this.fx < 0 ? -1 : 1) * 15, y = this.y - 5 - Math.abs(Math.sin(this.walk)) * 4 * this.moveAmt;
+      ctx.strokeStyle = '#a5753f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y - 21, 5, Math.PI, 0); ctx.stroke();
+      drawIcon(ctx, this.stack[n - 1], x + 2, y - 23, 0.6); box(ctx, '#d9b07a', x - 10, y - 20, 20, 20, 3); box(ctx, '#e8c795', x - 10, y - 20, 20, 5, 2); disc(ctx, '#e8503f', x, y - 9, 3.6);
+      return;
+    }
     if (!n) return;
     // Shopping basket held in front.
     const bob = Math.abs(Math.sin(this.walk)) * 4.5 * this.moveAmt, bx = this.x + this.fx * 12, by = this.y - 13 - bob;
@@ -4811,6 +4822,132 @@ function balloon(c, x, y, col, s) { disc(c, col, x, y, 12 * s, 15 * s); disc(c, 
 return { STAGE, Opening };
 })();
 
+/* life.js */
+M.life = (() => {
+// Light and small life: the color of the hour, lamps and windows, fireflies, butterflies, birds and passing cars.
+// Everything here is only to look at. It never changes what the farm earns.
+
+const { TAU, box, clamp, disc, dist, pick, rand, shadow, sprite } = M.entities;
+const { LIGHT } = M.rules;
+const { LANE } = M.vehicles;
+
+/** How far the day is, 0 to 1. A long event day has the same light, only slower. */
+const hour = (w) => (w.phase === 'night' ? 1.2 : w.phase === 'done' ? Math.min(0.6, w.t / w.dayLen) : w.t / w.dayLen);
+const ramp = (x, a, b) => clamp((x - a) / (b - a), 0, 1);
+/** The veil of color over the farm: a list of [css color]. Morning is golden, the evening orange, the night blue. */
+function veil(w) {
+  const h = hour(w), out = [], gold = 1 - ramp(h, 0.02, LIGHT.morning), red = ramp(h, LIGHT.sunset, 1), dusk = ramp(h, 0.9, 1.0);
+  if (h > 1) return ['rgba(24,30,84,.52)'];
+  if (gold > 0) out.push(`rgba(255,206,110,${(0.24 * gold).toFixed(3)})`);
+  if (red > 0) out.push(`rgba(242,120,48,${(0.34 * red).toFixed(3)})`);
+  if (dusk > 0) out.push(`rgba(70,50,130,${(0.17 * dusk).toFixed(3)})`);
+  return out;
+}
+
+let halo = null;
+/** A soft round light, painted once. */
+function glow(ctx, x, y, r, a) {
+  if (!halo) { halo = document.createElement('canvas'); halo.width = halo.height = 64; const g = halo.getContext('2d'), s = g.createRadialGradient(32, 32, 0, 32, 32, 32); s.addColorStop(0, 'rgba(255,226,140,1)'); s.addColorStop(0.35, 'rgba(255,196,90,.5)'); s.addColorStop(1, 'rgba(255,180,70,0)'); g.fillStyle = s; g.fillRect(0, 0, 64, 64); }
+  ctx.globalAlpha = a; ctx.drawImage(halo, x - r, y - r, r * 2, r * 2);
+}
+
+const CARS = [['#4fa3e0', '#3a83bd'], ['#e8503f', '#bb3a2c'], ['#ffc93d', '#d99a1d'], ['#7ac46f', '#559c4c'], ['#f4efe4', '#cbc3b0'], ['#9d7be0', '#7a59bd']];
+const PERCH = [[560, 1062], [760, 1062], [1310, 1062], [1700, 1062], [250, 1062], [520, 262], [760, 268], [1000, 270], [1420, 1000], [330, 120], [1690, 300], [470, 560], [820, 860]];
+const WINGS = ['#ff9f5a', '#8fc7f5', '#fff2a8', '#f59ac0', '#fff'];
+
+class Life {
+  constructor(world) {
+    this.w = world; this.t = rand(0, 50); this.cars = []; this.carT = 3;
+    this.butterflies = Array.from({ length: LIGHT.butterflies }, (_, i) => ({ x: rand(100, 1800), y: rand(130, 1050), p: rand(0, 9), c: WINGS[i % WINGS.length], to: null, rest: 0 }));
+    this.birds = Array.from({ length: LIGHT.birds }, (_, i) => ({ on: false, wait: 1 + i * 2.4, c: ['#5b7fb8', '#c96f4a', '#6d6a75'][i % 3], x: 0, y: 0, p: rand(0, 9), hop: 0 }));
+    this.flies = Array.from({ length: LIGHT.fireflies }, () => ({ x: rand(60, 1840), y: rand(120, 1080), p: rand(0, 20), v: rand(0.5, 1.1) }));
+  }
+  update(dt) {
+    const w = this.w; if (w.calm) dt *= 0.25;
+    this.t += dt;
+    for (const b of this.butterflies) {
+      if (b.rest > 0) { b.rest -= dt; continue; }
+      if (!b.to || dist(b.x, b.y, b.to.x, b.to.y) < 14) { if (b.to && Math.random() < 0.6) b.rest = rand(0.8, 2.4); const g = pick(w.farm.greens.length ? [...w.farm.greens, null, null] : [null]); b.to = g ? { x: g.x + rand(-20, 20), y: g.y - 20 } : { x: clamp(b.x + rand(-260, 260), 70, 1830), y: clamp(b.y + rand(-200, 200), 110, 1060) }; continue; }
+      const d = dist(b.x, b.y, b.to.x, b.to.y), v = 62 * dt;
+      b.x += (b.to.x - b.x) / d * v + Math.cos(this.t * 3 + b.p) * 34 * dt; b.y += (b.to.y - b.y) / d * v + Math.sin(this.t * 4.3 + b.p) * 40 * dt;
+    }
+    for (const b of this.birds) this.bird(b, dt);
+    this.traffic(dt);
+  }
+  /** Lands somewhere quiet, pecks a little, and flies off when somebody comes close. */
+  bird(b, dt) {
+    const w = this.w, p = w.player;
+    if (!b.on) { if ((b.wait -= dt) > 0 || hour(w) > 0.93) return; const [x, y] = pick(PERCH); if (dist(p.x, p.y, x, y) < 190) { b.wait = 1; return; } const s = Math.random() < 0.5 ? -1 : 1; Object.assign(b, { on: true, state: 'in', tx: x + rand(-20, 20), ty: y, x: x - s * 520, y: y - 330, dir: s, stay: rand(5, 13) }); return; }
+    if (b.state === 'in') { const d = dist(b.x, b.y, b.tx, b.ty), v = Math.min(d, (90 + d * 0.9) * dt); if (d < 3) { b.state = 'sit'; b.y = b.ty; } else { b.x += (b.tx - b.x) / d * v; b.y += (b.ty - b.y) / d * v; } }
+    else if (b.state === 'sit') { b.stay -= dt; if (Math.random() < dt * 0.9) { b.hop = 0.3; b.dir = Math.random() < 0.3 ? -b.dir : b.dir; } if (b.hop > 0) { b.hop -= dt; b.x += b.dir * 26 * dt; } if (b.stay < 0 || dist(p.x, p.y, b.x, b.y) < 105) b.state = 'out'; }
+    else { b.x += b.dir * 330 * dt; b.y -= 215 * dt; if (b.y < -160 || b.x < -120 || b.x > 2020) { b.on = false; b.wait = rand(2, 7); } }
+  }
+  /** Cars drive by, and stop when somebody wants to cross the road. */
+  traffic(dt) {
+    const w = this.w;
+    if ((this.carT -= dt) <= 0) { this.carT = rand(...LIGHT.cars); if (!w.rides.length && this.cars.length < 3 && w.phase !== 'done') { const [a, b] = pick(CARS); this.cars.push({ x: -140, v: 0, a, b, top: rand(210, 300), kind: Math.random() < 0.3 ? 'pickup' : 'car' }); } }
+    let ahead = Infinity;
+    for (const c of this.cars) {
+      let stop = ahead - 170;
+      for (const door of [1150, 1580]) if (c.x + 70 < door && w.farm.customers.some((k) => Math.abs(k.x - door) < 60 && k.y > 1165 && k.y < 1290)) stop = Math.min(stop, door - 118);
+      for (const r of w.rides) if (r.x > c.x) stop = Math.min(stop, r.x - 210);
+      const want = clamp((stop - c.x) * 1.8, 0, c.top); c.v += clamp(want - c.v, -900 * dt, 260 * dt); c.x += Math.max(0, c.v) * dt; ahead = c.x;
+    }
+    this.cars = this.cars.filter((c) => c.x < 2060);
+  }
+  /** What stands or drives among the people. */
+  collect(add, ctx, vis) {
+    for (const c of this.cars) if (vis(c.x, LANE, 120)) add(LANE, () => this.car(ctx, c));
+    for (const b of this.birds) if (b.on && b.state === 'sit' && vis(b.x, b.y, 30)) add(b.y, () => this.drawBird(ctx, b));
+  }
+  drawOver(ctx) {
+    for (const b of this.birds) if (b.on && b.state !== 'sit') this.drawBird(ctx, b);
+    if (hour(this.w) > 0.9) return;
+    for (const b of this.butterflies) {
+      const f = b.rest > 0 ? 0.35 + Math.abs(Math.sin(this.t * 2 + b.p)) * 0.4 : Math.abs(Math.sin(this.t * 13 + b.p));
+      ctx.fillStyle = 'rgba(60,50,20,.14)'; ctx.beginPath(); ctx.ellipse(b.x, b.y + 22, 5, 2, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = b.c; ctx.beginPath(); ctx.ellipse(b.x - 5 * f - 0.6, b.y - 2, 5 * f + 1, 6.4, -0.4, 0, TAU); ctx.ellipse(b.x + 5 * f + 0.6, b.y - 2, 5 * f + 1, 6.4, 0.4, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#4a3526'; ctx.fillRect(b.x - 1, b.y - 5, 2, 9);
+    }
+  }
+  drawBird(c, b) {
+    const fly = b.state !== 'sit', flap = Math.sin(this.t * 24 + b.p), peck = !fly && Math.sin(this.t * 2.2 + b.p) > 0.75 ? 5 : 0, up = b.hop > 0 ? Math.sin(b.hop / 0.3 * Math.PI) * 9 : 0;
+    if (!fly) shadow(c, b.x, b.y, 9, 3, 0.2);
+    c.save(); c.translate(b.x, b.y - up); c.scale(b.dir, 1);
+    disc(c, b.c, 0, -8, 9, 7); disc(c, '#fff3df', 2, -5, 6, 4); disc(c, b.c, 8, -14 + peck * 1.6, 5.4); c.fillStyle = '#f2a81d'; c.beginPath(); c.moveTo(12, -16 + peck * 1.6); c.lineTo(19, -13 + peck * 1.6); c.lineTo(12, -11 + peck * 1.6); c.fill(); disc(c, '#2f2620', 9.4, -15 + peck * 1.6, 1.2);
+    c.fillStyle = b.c; c.beginPath(); c.moveTo(-7, -9); c.lineTo(-18, -12); c.lineTo(-15, -6); c.fill();
+    if (fly) { c.fillStyle = '#46546e'; c.beginPath(); c.moveTo(-5, -10); c.quadraticCurveTo(-7, -14 - flap * 17, 1, -13 - flap * 21); c.quadraticCurveTo(6, -13, 5, -9); c.fill(); } else disc(c, 'rgba(40,40,60,.35)', -2, -8, 6, 3.6);
+    c.restore();
+  }
+  car(c, k) {
+    shadow(c, k.x, LANE + 2, 58, 8, 0.24);
+    sprite(c, `car|${k.kind}|${k.a}`, k.x, LANE - Math.abs(Math.sin(k.x / 21)) * 1.2, -66, -58, 132, 62, (g) => {
+      if (k.kind === 'pickup') { box(g, k.a, -2, -50, 40, 30, 9); box(g, '#cdeaf7', 4, -45, 15, 15, 4); box(g, '#cdeaf7', 22, -45, 12, 15, 4); box(g, '#8c5a2d', -52, -36, 48, 10, 3); for (let i = 0; i < 4; i++) disc(g, ['#7ac46f', '#ffc93d', '#e8503f'][i % 3], -44 + i * 11, -38, 7); }
+      else { box(g, k.a, -36, -51, 66, 32, 14); box(g, '#cdeaf7', -29, -45, 25, 15, 5); box(g, '#cdeaf7', 0, -45, 22, 15, 5); }
+      box(g, k.a, -58, -31, 116, 23, 9); box(g, k.b, -58, -16, 116, 8, 4); disc(g, '#fff2a8', 54, -23, 5, 4.4); box(g, '#e8503f', -59, -26, 5, 8, 2);
+    }, false);
+    for (const x of [-34, 34]) { disc(c, '#3b3f4a', k.x + x, LANE - 7, 11); disc(c, '#dfe3e8', k.x + x, LANE - 7, 5.5); c.fillStyle = '#98a1ad'; const a = k.x / 11; c.fillRect(k.x + x + Math.cos(a) * 3 - 1, LANE - 7 + Math.sin(a) * 3 - 1, 2.4, 2.4); }
+  }
+  /** Windows and lamps go on one by one. Drawn over the veil, in world units. */
+  shine(ctx) {
+    const w = this.w, f = w.farm, h = hour(w), on = [];
+    if (h < LIGHT.lamps) return;
+    for (const g of f.greens) if (g.k === 'lamp') on.push([g.x, g.y - 62, 78]);
+    for (const m of f.machines) if (m.kind === 'house') on.push([m.x - 38, m.y - 62, 40], [m.x + 38, m.y - 62, 40]); else if (m.kind === 'cow') on.push([m.x - 60, m.y - 70, 44]);
+    on.push([330, 214, 62], [f.register.x, f.register.y - 40, 84], [540, 1034, 40], [1150, 1006, 58], [1580, 1006, 58], [890, 420, 60], [1735, 420, 60], [1312, 340, 84]);
+    for (const s of f.world.lamps?.() || []) on.push(s);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    on.forEach(([x, y, r], i) => { const k = ramp(h, LIGHT.lamps + i * 0.18 / on.length, LIGHT.lamps + i * 0.18 / on.length + 0.012); if (k) glow(ctx, x, y, r * (0.7 + 0.3 * k), (h > 1 ? 0.75 : 0.42) * k); });
+    for (const c of this.cars) glow(ctx, c.x + 82, LANE - 18, 44, 0.6);
+    const n = ramp(h, 0.82, 0.96);
+    if (n) for (const q of this.flies) { const a = Math.max(0, Math.sin(this.t * q.v * 1.7 + q.p)) ** 2 * n, x = q.x + Math.sin(this.t * q.v * 0.6 + q.p) * 46, y = q.y + Math.cos(this.t * q.v * 0.8 + q.p * 2) * 30; if (a > 0.03) { glow(ctx, x, y, 15, a); ctx.globalAlpha = a; disc(ctx, '#f8ffb0', x, y, 2.4); } }
+    ctx.restore();
+  }
+}
+
+return { veil, Life };
+})();
+
 /* world.js */
 M.world = (() => {
 // One farm in one state, its player and its wallet. A Farm holds everything that lives on the land
@@ -4834,6 +4971,7 @@ const { Chest } = M.chest;
 const { Moments } = M.moments;
 const { Tractor } = M.gear;
 const { Opening } = M.opening;
+const { veil } = M.life;
 const { Toys, freePlaces, truckTint } = M.toys;
 const { problems } = M.advice;
 
@@ -5347,6 +5485,7 @@ class Farm extends Builds {
     this.tractor.collect(add, ctx, this);
     add(this.compost.y, () => this.compost.draw(ctx));
     for (const r of this.world.rides) if (vis(r.x, r.y, 330)) add(r.y, () => r.draw(ctx, this));
+    this.world.life?.collect(add, ctx, vis);
     if (this.world.show) this.world.show.collect(add, ctx);
     else for (const a of [this.player, ...this.workers, ...this.customers]) if (vis(a.x, a.y, 320)) add(a.y, () => a.draw(ctx, this));
     list.sort((a, b) => a.y - b.y);
@@ -5357,6 +5496,7 @@ class Farm extends Builds {
   drawOver(ctx) {
     if (this.bay) drawAir(ctx, this);
     this.toys.drawOver(ctx);
+    this.world.life?.drawOver(ctx);
     if (this.world.show) return;
     for (const c of this.customers) c.drawBubble(ctx, this);
     this.register.drawProgress(ctx, this);
@@ -5505,10 +5645,13 @@ function paintFarm(ctx, farm, w, h) {
 /** A photo of the part `v` of the farm, w x h pixels, with everything that moves. */
 function paintPhoto(ctx, world, v, w, h) {
   const s = w / v.w; v = { ...v, px: s };
+  ctx.fillStyle = THEMES[world.farm.def.theme].grass; ctx.fillRect(0, 0, w, h);
   ctx.save(); ctx.scale(s, s); ctx.translate(-v.x, -v.y);
   world.farm.paintGround(ctx, v); world.farm.draw(ctx, v);
   for (const q of world.particles) q.draw(ctx);
-  world.farm.toys.drawOver(ctx); world.show?.drawOver(ctx);
+  world.farm.toys.drawOver(ctx); world.life?.drawOver(ctx); world.show?.drawOver(ctx);
+  for (const c of world.life ? veil(world) : []) { ctx.fillStyle = c; ctx.fillRect(v.x, v.y, v.w, v.h); }
+  world.life?.shine(ctx);
   ctx.restore();
 }
 
@@ -5613,6 +5756,8 @@ class World extends Moments {
 
   /* ----------------------------------------------------------------- update */
 
+  /** The part of the land that belongs on a photo of the whole farm. */
+  get area() { return { x: 0, y: 0, w: FARM_W, h: FARM_H }; }
   /** Rose cuts a ribbon. `look` is what she looks like. */
   open(look) { this.landAll(); this.show = new Opening(this, look); }
   /** Every site and plot is used, and every building is as good as it can be. */
@@ -6738,6 +6883,7 @@ M.main = (() => {
 const { audio } = M.audio;
 const { FARM_H, FARM_W, paintFarm, paintPhoto } = M.world;
 const { STAGE } = M.opening;
+const { Life, veil } = M.life;
 const { clamp, dist, lerp, setPixelScale } = M.entities;
 const { FINDS, LAST_CALL, POWERS, RANKS, TOYS, TRIPS, VERSION } = M.rules;
 const { GOODS } = M.levels;
@@ -6824,6 +6970,7 @@ function resize(force) {
     document.body.classList.toggle('phone', phone); document.body.classList.toggle('sideways', sideways);
     if (!world) layoutMap();
   }
+  if (shoot) { const v = world.area; Object.assign(overview, { x: v.x + v.w / 2, y: v.y + v.h / 2, scale: Math.min(vw / v.w, vh / v.h) }); cam.scale = overview.scale; setPixelScale(cam.scale * dpr); return; }
   // Show roughly 1180 x 730 world units, or one whole farm while choosing a job.
   if (assigning) {
     const js = assigning.toy ? freePlaces(world.toys, assigning.toy).map((at) => PLACES[at]) : world.farm.jobs(), xs = js.map((j) => j.x), ys = js.map((j) => j.y), [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
@@ -6853,6 +7000,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') { toggleMute(); return; }
   if (ui.isOpen || assigning || !world) return;
   if (e.code === 'Space') { e.preventDefault(); if (world.farm.rod?.pull(world.farm)) return; if (world.phase === 'night') world.morning(); else togglePause(); return; }
+  if (e.code === 'KeyP') { startShot(); return; }
   if (DIRS[e.code]) { keys.add(e.code); e.preventDefault(); }
 });
 addEventListener('keyup', (e) => {
@@ -7006,6 +7154,20 @@ function endAssign() {
 $('assignAuto').addEventListener('click', () => pickSpot('auto'));
 $('assignCancel').addEventListener('click', endAssign);
 
+/* ------------------------------------------------------------------ photos */
+
+/** The photo button: every box goes away, the whole farm is on the screen, and the picture goes into the album. */
+let shoot = null;
+function startShot() {
+  if (!world || shoot || assigning || world.show || world.phase === 'done') return;
+  ui.close(true); closeProgress(); dropInput(); audio.click();
+  const now = performance.now();
+  shoot = { at: now + 700, until: now + 1900, done: false };
+  document.body.classList.add('showtime', 'shooting');
+  resize(true);
+}
+function endShot() { shoot = null; document.body.classList.remove('showtime', 'shooting'); resize(true); toast('The photo is in your album!'); journey.seen.add('photo'); }
+
 /* ----------------------------------------------------- what the cards may ask for */
 
 const app = {
@@ -7050,7 +7212,7 @@ function startLevel(key, again, home) {
   const l = levelAt(key), going = !!home || (!again && journey.run?.key === key);
   world = home ? journey.visit(home) : journey.begin(key, again);
   document.body.classList.remove('showtime');
-  world.calm = calmer.matches;
+  world.calm = calmer.matches; world.life = new Life(world);
   result = null; focus = null; talk.length = 0; speech = null; cardT = 0; lesson = null;
   cardDay = going ? world.day : 0;
   Object.assign(cam, { x: world.player.x, y: world.player.y });
@@ -7124,6 +7286,7 @@ press('btnMe', () => ui.open('me'));
 press('btnBank', () => ui.open('bank'));
 press('btnSky', () => ui.open('plan'));
 press('btnOrder', () => ui.open('order'));
+for (const id of ['btnShot', 'btnCam']) press(id, startShot);
 for (const id of ['barMain', 'legend']) press(id, () => { audio.click(); toggleProgress(); });
 press('barPause', togglePause);
 $('quest').addEventListener('click', (e) => { if (!e.target.closest('#goalPay')) { audio.click(); toggleProgress(); } });
@@ -7307,7 +7470,7 @@ function startShow(then) {
 
 /** The short summary between two days. It closes by itself. */
 function showNight() {
-  const r = world.report, p = r.pay, line = (icon, text, cls = '') => `<p class="${cls}"><i data-ic="${icon}" data-sz="24"></i>${text}</p>`;
+  const r = world.report, p = r.pay, line = (icon, text, cls = '') => `<p class="${cls}"><i data-ic="${icon}" data-sz="24"></i><span>${text}</span></p>`;
   const pay = !p ? '' : p.kind === 'paid' ? line('bank', `Paid <b>${usd(p.amount)}</b>, thank you!`, 'glad') : p.kind === 'late' ? line('bank', `Not enough. One more day, now <b>${usd(p.amount)}</b>`, 'bad') : line('bank', `Ms. Penny took <b>${usd(p.amount)}</b>`, 'bad');
   const notes = r.notes.slice(0, 2).map((n) => (n.kind === 'star' ? line('star', `${esc(n.name)} got better: ${n.n} stars in ${{ field: 'Field', kitchen: 'Kitchen', shop: 'Shop' }[n.skill]}`, 'glad') : line('frown', `${esc(n.name)} was unhappy and left`, 'bad'))).join('');
   const cards = r.posts?.length ? line('card', `${r.posts.map((x, i) => `${esc(x.name)} sent <b>${usd(x.n)}</b> from ${x.state}`).join('. ')}.`, 'glad') : '';
@@ -7660,7 +7823,7 @@ function render(dt) {
   if (focus && performance.now() > focus.until) focus = null;
   const target = pointAt();
   let x, y;
-  if (assigning) { x = overview.x - w / 2; y = overview.y - h / 2; }
+  if (assigning || shoot) { x = overview.x - w / 2; y = overview.y - h / 2; }
   else {
     if (!world.paused) free = false;
     const party = world.show ? { x: STAGE.x, y: STAGE.y + 20 } : world.phase === 'done' ? { x: 1240, y: 600 } : null, on = world.show ? party : focus || party;
@@ -7676,14 +7839,14 @@ function render(dt) {
   x = Math.round(x * s) / s; y = Math.round(y * s) / s;
   Object.assign(view, { x, y, w, h });
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (assigning || x < 0 || x + w > FARM_W) { ctx.fillStyle = '#8fd16a'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+  if (assigning || shoot || x < 0 || x + w > FARM_W) { ctx.fillStyle = '#8fd16a'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
   ctx.setTransform(s, 0, 0, s, -x * s, -y * s);
   world.draw(ctx, { x: x - 2, y: y - 2, w: w + 4, h: h + 4, px: s });
   if (target && !target.el && !ui.isOpen && !assigning) drawGuide({ h: 85, ...target }, x, y, w, h);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   // Evening light, and a short night between two days.
-  const late = world.phase === 'night' ? 0.5 : world.phase === 'done' ? 0 : clamp((world.t / world.dayLen - 0.86) / 0.14, 0, 1) * 0.2;
-  if (late) { ctx.fillStyle = world.phase === 'night' ? 'rgba(24,30,80,.5)' : `rgba(240,120,50,${late})`; ctx.fillRect(0, 0, vw, vh); }
+  for (const color of veil(world)) { ctx.fillStyle = color; ctx.fillRect(0, 0, vw, vh); }
+  ctx.setTransform(s, 0, 0, s, -x * s, -y * s); world.life.shine(ctx); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawStick();
   if (assigning) for (const b of $('spots').children) { b.style.left = `${(b.dataset.x - x) * cam.scale}px`; b.style.top = `${(b.dataset.y - y) * cam.scale}px`; }
   drawFinger(target?.el);
@@ -7750,10 +7913,12 @@ function frame(now) {
   resize();
   audio.music(ui.isOpen);
   if (!world) { updateMap(dt, now); return; }
-  if (!ui.isOpen && !assigning) {
+  if (shoot && now > shoot.until) endShot(); else if (shoot && !shoot.done && now > shoot.at) { shoot.done = true; takePhoto(world.area, 960, `${world.state.name}, ${world.phase === 'night' ? 'night' : 'day'} ${world.day}`); }
+  if (!ui.isOpen && !assigning && !shoot) {
     readInput();
     const sim = dt * (world.running ? world.speed : 1), n = Math.max(1, Math.ceil(sim / STEP - 0.01));
     for (let i = 0; i < n; i++) world.update(sim / n);
+    if (!world.paused) world.life.update(dt);
   }
   render(dt);
   updateHud(dt);

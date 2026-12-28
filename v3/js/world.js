@@ -19,6 +19,7 @@ import { Chest } from './chest.js';
 import { Moments } from './moments.js';
 import { Tractor } from './gear.js';
 import { Opening } from './opening.js';
+import { veil } from './life.js';
 import { Toys, freePlaces, truckTint } from './toys.js';
 import { problems } from './advice.js';
 
@@ -532,6 +533,7 @@ export class Farm extends Builds {
     this.tractor.collect(add, ctx, this);
     add(this.compost.y, () => this.compost.draw(ctx));
     for (const r of this.world.rides) if (vis(r.x, r.y, 330)) add(r.y, () => r.draw(ctx, this));
+    this.world.life?.collect(add, ctx, vis);
     if (this.world.show) this.world.show.collect(add, ctx);
     else for (const a of [this.player, ...this.workers, ...this.customers]) if (vis(a.x, a.y, 320)) add(a.y, () => a.draw(ctx, this));
     list.sort((a, b) => a.y - b.y);
@@ -542,6 +544,7 @@ export class Farm extends Builds {
   drawOver(ctx) {
     if (this.bay) drawAir(ctx, this);
     this.toys.drawOver(ctx);
+    this.world.life?.drawOver(ctx);
     if (this.world.show) return;
     for (const c of this.customers) c.drawBubble(ctx, this);
     this.register.drawProgress(ctx, this);
@@ -690,10 +693,13 @@ export function paintFarm(ctx, farm, w, h) {
 /** A photo of the part `v` of the farm, w x h pixels, with everything that moves. */
 export function paintPhoto(ctx, world, v, w, h) {
   const s = w / v.w; v = { ...v, px: s };
+  ctx.fillStyle = THEMES[world.farm.def.theme].grass; ctx.fillRect(0, 0, w, h);
   ctx.save(); ctx.scale(s, s); ctx.translate(-v.x, -v.y);
   world.farm.paintGround(ctx, v); world.farm.draw(ctx, v);
   for (const q of world.particles) q.draw(ctx);
-  world.farm.toys.drawOver(ctx); world.show?.drawOver(ctx);
+  world.farm.toys.drawOver(ctx); world.life?.drawOver(ctx); world.show?.drawOver(ctx);
+  for (const c of world.life ? veil(world) : []) { ctx.fillStyle = c; ctx.fillRect(v.x, v.y, v.w, v.h); }
+  world.life?.shine(ctx);
   ctx.restore();
 }
 
@@ -798,6 +804,8 @@ export class World extends Moments {
 
   /* ----------------------------------------------------------------- update */
 
+  /** The part of the land that belongs on a photo of the whole farm. */
+  get area() { return { x: 0, y: 0, w: FARM_W, h: FARM_H }; }
   /** Rose cuts a ribbon. `look` is what she looks like. */
   open(look) { this.landAll(); this.show = new Opening(this, look); }
   /** Every site and plot is used, and every building is as good as it can be. */

@@ -3,6 +3,7 @@
 import { audio } from './audio.js';
 import { FARM_H, FARM_W, paintFarm, paintPhoto } from './world.js';
 import { STAGE } from './opening.js';
+import { Life, veil } from './life.js';
 import { clamp, dist, lerp, setPixelScale } from './entities.js';
 import { FINDS, LAST_CALL, POWERS, RANKS, TOYS, TRIPS, VERSION } from './rules.js';
 import { GOODS } from './levels.js';
@@ -89,6 +90,7 @@ function resize(force) {
     document.body.classList.toggle('phone', phone); document.body.classList.toggle('sideways', sideways);
     if (!world) layoutMap();
   }
+  if (shoot) { const v = world.area; Object.assign(overview, { x: v.x + v.w / 2, y: v.y + v.h / 2, scale: Math.min(vw / v.w, vh / v.h) }); cam.scale = overview.scale; setPixelScale(cam.scale * dpr); return; }
   // Show roughly 1180 x 730 world units, or one whole farm while choosing a job.
   if (assigning) {
     const js = assigning.toy ? freePlaces(world.toys, assigning.toy).map((at) => PLACES[at]) : world.farm.jobs(), xs = js.map((j) => j.x), ys = js.map((j) => j.y), [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
@@ -118,6 +120,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') { toggleMute(); return; }
   if (ui.isOpen || assigning || !world) return;
   if (e.code === 'Space') { e.preventDefault(); if (world.farm.rod?.pull(world.farm)) return; if (world.phase === 'night') world.morning(); else togglePause(); return; }
+  if (e.code === 'KeyP') { startShot(); return; }
   if (DIRS[e.code]) { keys.add(e.code); e.preventDefault(); }
 });
 addEventListener('keyup', (e) => {
@@ -271,6 +274,20 @@ function endAssign() {
 $('assignAuto').addEventListener('click', () => pickSpot('auto'));
 $('assignCancel').addEventListener('click', endAssign);
 
+/* ------------------------------------------------------------------ photos */
+
+/** The photo button: every box goes away, the whole farm is on the screen, and the picture goes into the album. */
+let shoot = null;
+function startShot() {
+  if (!world || shoot || assigning || world.show || world.phase === 'done') return;
+  ui.close(true); closeProgress(); dropInput(); audio.click();
+  const now = performance.now();
+  shoot = { at: now + 700, until: now + 1900, done: false };
+  document.body.classList.add('showtime', 'shooting');
+  resize(true);
+}
+function endShot() { shoot = null; document.body.classList.remove('showtime', 'shooting'); resize(true); toast('The photo is in your album!'); journey.seen.add('photo'); }
+
 /* ----------------------------------------------------- what the cards may ask for */
 
 const app = {
@@ -315,7 +332,7 @@ function startLevel(key, again, home) {
   const l = levelAt(key), going = !!home || (!again && journey.run?.key === key);
   world = home ? journey.visit(home) : journey.begin(key, again);
   document.body.classList.remove('showtime');
-  world.calm = calmer.matches;
+  world.calm = calmer.matches; world.life = new Life(world);
   result = null; focus = null; talk.length = 0; speech = null; cardT = 0; lesson = null;
   cardDay = going ? world.day : 0;
   Object.assign(cam, { x: world.player.x, y: world.player.y });
@@ -389,6 +406,7 @@ press('btnMe', () => ui.open('me'));
 press('btnBank', () => ui.open('bank'));
 press('btnSky', () => ui.open('plan'));
 press('btnOrder', () => ui.open('order'));
+for (const id of ['btnShot', 'btnCam']) press(id, startShot);
 for (const id of ['barMain', 'legend']) press(id, () => { audio.click(); toggleProgress(); });
 press('barPause', togglePause);
 $('quest').addEventListener('click', (e) => { if (!e.target.closest('#goalPay')) { audio.click(); toggleProgress(); } });
@@ -572,7 +590,7 @@ function startShow(then) {
 
 /** The short summary between two days. It closes by itself. */
 function showNight() {
-  const r = world.report, p = r.pay, line = (icon, text, cls = '') => `<p class="${cls}"><i data-ic="${icon}" data-sz="24"></i>${text}</p>`;
+  const r = world.report, p = r.pay, line = (icon, text, cls = '') => `<p class="${cls}"><i data-ic="${icon}" data-sz="24"></i><span>${text}</span></p>`;
   const pay = !p ? '' : p.kind === 'paid' ? line('bank', `Paid <b>${usd(p.amount)}</b>, thank you!`, 'glad') : p.kind === 'late' ? line('bank', `Not enough. One more day, now <b>${usd(p.amount)}</b>`, 'bad') : line('bank', `Ms. Penny took <b>${usd(p.amount)}</b>`, 'bad');
   const notes = r.notes.slice(0, 2).map((n) => (n.kind === 'star' ? line('star', `${esc(n.name)} got better: ${n.n} stars in ${{ field: 'Field', kitchen: 'Kitchen', shop: 'Shop' }[n.skill]}`, 'glad') : line('frown', `${esc(n.name)} was unhappy and left`, 'bad'))).join('');
   const cards = r.posts?.length ? line('card', `${r.posts.map((x, i) => `${esc(x.name)} sent <b>${usd(x.n)}</b> from ${x.state}`).join('. ')}.`, 'glad') : '';
@@ -925,7 +943,7 @@ function render(dt) {
   if (focus && performance.now() > focus.until) focus = null;
   const target = pointAt();
   let x, y;
-  if (assigning) { x = overview.x - w / 2; y = overview.y - h / 2; }
+  if (assigning || shoot) { x = overview.x - w / 2; y = overview.y - h / 2; }
   else {
     if (!world.paused) free = false;
     const party = world.show ? { x: STAGE.x, y: STAGE.y + 20 } : world.phase === 'done' ? { x: 1240, y: 600 } : null, on = world.show ? party : focus || party;
@@ -941,14 +959,14 @@ function render(dt) {
   x = Math.round(x * s) / s; y = Math.round(y * s) / s;
   Object.assign(view, { x, y, w, h });
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (assigning || x < 0 || x + w > FARM_W) { ctx.fillStyle = '#8fd16a'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+  if (assigning || shoot || x < 0 || x + w > FARM_W) { ctx.fillStyle = '#8fd16a'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
   ctx.setTransform(s, 0, 0, s, -x * s, -y * s);
   world.draw(ctx, { x: x - 2, y: y - 2, w: w + 4, h: h + 4, px: s });
   if (target && !target.el && !ui.isOpen && !assigning) drawGuide({ h: 85, ...target }, x, y, w, h);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   // Evening light, and a short night between two days.
-  const late = world.phase === 'night' ? 0.5 : world.phase === 'done' ? 0 : clamp((world.t / world.dayLen - 0.86) / 0.14, 0, 1) * 0.2;
-  if (late) { ctx.fillStyle = world.phase === 'night' ? 'rgba(24,30,80,.5)' : `rgba(240,120,50,${late})`; ctx.fillRect(0, 0, vw, vh); }
+  for (const color of veil(world)) { ctx.fillStyle = color; ctx.fillRect(0, 0, vw, vh); }
+  ctx.setTransform(s, 0, 0, s, -x * s, -y * s); world.life.shine(ctx); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawStick();
   if (assigning) for (const b of $('spots').children) { b.style.left = `${(b.dataset.x - x) * cam.scale}px`; b.style.top = `${(b.dataset.y - y) * cam.scale}px`; }
   drawFinger(target?.el);
@@ -1015,10 +1033,12 @@ function frame(now) {
   resize();
   audio.music(ui.isOpen);
   if (!world) { updateMap(dt, now); return; }
-  if (!ui.isOpen && !assigning) {
+  if (shoot && now > shoot.until) endShot(); else if (shoot && !shoot.done && now > shoot.at) { shoot.done = true; takePhoto(world.area, 960, `${world.state.name}, ${world.phase === 'night' ? 'night' : 'day'} ${world.day}`); }
+  if (!ui.isOpen && !assigning && !shoot) {
     readInput();
     const sim = dt * (world.running ? world.speed : 1), n = Math.max(1, Math.ceil(sim / STEP - 0.01));
     for (let i = 0; i < n; i++) world.update(sim / n);
+    if (!world.paused) world.life.update(dt);
   }
   render(dt);
   updateHud(dt);

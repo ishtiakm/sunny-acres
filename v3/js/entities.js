@@ -562,6 +562,13 @@ export class Customer extends Actor {
     }
     drawPerson(ctx, this, this.look, false);
     const n = this.stack.length;
+    // Whoever has paid carries it home in a paper bag.
+    if (n && this.state === 'leave') {
+      const x = this.x + (this.fx < 0 ? -1 : 1) * 15, y = this.y - 5 - Math.abs(Math.sin(this.walk)) * 4 * this.moveAmt;
+      ctx.strokeStyle = '#a5753f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y - 21, 5, Math.PI, 0); ctx.stroke();
+      drawIcon(ctx, this.stack[n - 1], x + 2, y - 23, 0.6); box(ctx, '#d9b07a', x - 10, y - 20, 20, 20, 3); box(ctx, '#e8c795', x - 10, y - 20, 20, 5, 2); disc(ctx, '#e8503f', x, y - 9, 3.6);
+      return;
+    }
     if (!n) return;
     // Shopping basket held in front.
     const bob = Math.abs(Math.sin(this.walk)) * 4.5 * this.moveAmt, bx = this.x + this.fx * 12, by = this.y - 13 - bob;
