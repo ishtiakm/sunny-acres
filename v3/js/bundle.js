@@ -227,7 +227,7 @@ return { audio };
 M.rules = (() => {
 // Every number that shapes the game, apart from the levels (levels.js). Data only, no logic.
 
-const VERSION = '3.2';
+const VERSION = '3.2.1';
 
 /* ------------------------------------------------------------------- time */
 
@@ -704,6 +704,9 @@ const PENNY = {
   forgive: 'Let us forget the rest. A fresh start will do you good.',
 };
 
+/** Said on the map before a level is played again. */
+const REPLAY = (state) => `Starts from the beginning, with your team from back then.${state ? ` Your farm in ${state} stays as it is.` : ''}`;
+
 /** The evening card, when it is tapped. */
 const EVENING = {
   empty: (goods, n) => `No ${goods}, ${n} times.`,
@@ -758,7 +761,7 @@ const HELP = [
   { id: 'contracts', icon: 'deed', name: 'Orders', feature: 'contracts', text: 'Hotels pay well for a big order, but you pay a fine if you are late. Watch the pile grow in the loading bay. When it is full, the customer comes and picks it up.' },
 ];
 
-return { OPENING, PEOPLE, PENNY, EVENING, SURPRISES, BOTTLES, CLIENTS, NEWS, HELP };
+return { OPENING, PEOPLE, PENNY, REPLAY, EVENING, SURPRISES, BOTTLES, CLIENTS, NEWS, HELP };
 })();
 
 /* entities.js */
@@ -6691,6 +6694,8 @@ class Journey {
     for (const st of STATES) if (obj(s.banked)[st.id]) this.banked[st.id] = amount(s.banked[st.id]);
     for (const l of LEVELS) if (obj(s.used)[l.key]) this.used[l.key] = amount(s.used[l.key]);
     this.run = obj(s.run).key && levelAt(s.run.key) ? s.run : null;
+    // A new level that waits while the player plays an older one again for stars.
+    this.aside = obj(s.aside).key && levelAt(s.aside.key) && s.aside.key !== this.run?.key ? s.aside : null;
     this.started = !!s.started;
     this.chest = new Chest(s.chest);
     // Version 3.0 sold bigger nets as part of the dock. Whoever had them gets the first net for free.
@@ -6748,7 +6753,7 @@ class Journey {
 
   serialize(world) {
     this.hold(world, true);
-    return { game: GAME, v: SAVE_VERSION, stars: this.stars, starts: this.starts, gifts: this.gifts, crew: this.crew, teams: this.teams, seen: [...this.seen], at: this.at, started: this.started, banked: this.banked, used: this.used, chest: this.chest.pack(), farms: this.farms, opened: this.opened, run: world && !world.kept ? world.serialize() : this.run };
+    return { game: GAME, v: SAVE_VERSION, stars: this.stars, starts: this.starts, gifts: this.gifts, crew: this.crew, teams: this.teams, seen: [...this.seen], at: this.at, started: this.started, banked: this.banked, used: this.used, chest: this.chest.pack(), farms: this.farms, opened: this.opened, aside: this.aside, run: world && !world.kept ? world.serialize() : this.run };
   }
   /** Remembers the farm in `world`: a kept farm in its own place, any other one as the level in the middle. */
   hold(world, quick) {
@@ -6763,6 +6768,8 @@ class Journey {
     return new World(lastKey(s), { ...this.common(levelAt(lastKey(s))), save: k.run, kept: k });
   }
 
+  /** The level that was left in the middle and goes on when it is picked. */
+  waiting(key) { return this.run?.key === key || this.aside?.key === key; }
   open(key) { const i = LEVELS.findIndex((l) => l.key === key); return i === 0 || !!this.stars[LEVELS[i - 1].key]; }
   get total() { return Object.values(this.stars).reduce((a, b) => a + b, 0); }
   /** The first level that is not done yet, or the last one. */
@@ -6778,7 +6785,8 @@ class Journey {
     this.at = key; this.started = true;
     let w = null;
     this.paid = null;
-    if (this.run && (again || this.run.key !== key)) { if (this.run.won) this.paid = this.settle(); else this.giveUp(this.run); }
+    if (this.run && (again || this.run.key !== key)) { if (this.run.won) this.paid = this.settle(); else if (!again && this.stars[key] && !this.stars[this.run.key]) { this.aside = this.run; this.run = null; } else this.giveUp(this.run); }
+    if (this.aside?.key === key) { this.run = this.aside; this.aside = null; }
     if (!again && this.run?.key === key) { try { w = new World(key, { ...o, save: this.run }); } catch { w = null; } }
     w ||= new World(key, { ...o, from: this.starts[key] || null, workers: l.n === 1 ? this.crew[s.id] || [] : [] });
     if (!w.resumed) w.first = !this.stars[key];
@@ -7567,7 +7575,7 @@ const { Life, veil } = M.life;
 const { clamp, dist, lerp, setPixelScale } = M.entities;
 const { FINDS, LAST_CALL, POWERS, RANKS, TOYS, TRIPS, VERSION } = M.rules;
 const { GOODS } = M.levels;
-const { EVENING, OPENING, PEOPLE, PENNY, SURPRISES } = M.texts;
+const { EVENING, OPENING, PEOPLE, PENNY, REPLAY, SURPRISES } = M.texts;
 const { MERCHANT } = M.vehicles;
 const { YARD } = M.bay;
 const { LEVELS, STATES, levelAt } = M.levels;
@@ -7912,7 +7920,7 @@ let result = null, cardDay = 0, cardT = 0, doneT = 0;
 /** Starts the level `key`, or visits the farm that is kept in the state `home`. */
 function startLevel(key, again, home) {
   if (world) journey.hold(world);
-  const l = levelAt(key), going = !!home || (!again && journey.run?.key === key);
+  const l = levelAt(key), going = !!home || (!again && journey.waiting(key));
   world = home ? journey.visit(home) : journey.begin(key, again);
   document.body.classList.remove('showtime');
   world.calm = calmer.matches; world.life = new Life(world);
@@ -8363,7 +8371,7 @@ function showMap(key, settled) {
   for (const id of ['bubble', 'night', 'trips', 'ring', 'finger', 'progress', 'btnBoat', 'deal', 'power-harvest', 'power-express', 'btnRide']) $(id).hidden = true;
   $('toast').classList.remove('show'); toasts.length = 0;
   layoutMap();
-  pickLevel(key);
+  pickStop(key);
   if (calmer.matches) mapAt = mapTo;
   if (journey.welcome) { const n = $('fundNote'); n.textContent = `+${usd(journey.welcome)} for your stars`; n.hidden = false; journey.welcome = 0; setTimeout(() => { n.hidden = true; }, 6000); }
   save();
@@ -8378,7 +8386,13 @@ function pickFarm(id) {
   $('mapStars').replaceChildren(li(faceCanvas((m || PEOPLE.rose).look, 26), m ? `${m.name} looks after it` : 'Rose looks after it'), li('coin', n ? `Sends ${usd(n)} after each day you play elsewhere` : 'Sends money once it had a few good days'), li('heart', 'No goal, no payments'));
   mapGoal = null; Object.assign(mapPos, { drag: null }); glideTo(FARMS[id]);
   $('mapGo').textContent = 'Visit'; $('mapMore').hidden = journey.team(id).length < 2;
+  $('mapAgain').hidden = false; $('mapAgain').textContent = `Replay level ${s.levels.length}`;
   for (const b of $('dots').children) b.classList.toggle('here', b.dataset.farm === id);
+}
+/** The last stop of a finished state is the farm that the player keeps. Playing the level again is a second choice there. */
+function pickStop(key) {
+  const l = levelAt(key), s = STATES[l.state];
+  if (l.n === s.levels.length && journey.farms[s.id] && !journey.waiting(key)) pickFarm(s.id); else pickLevel(key);
 }
 const farmPics = {};
 /** Paints a kept farm once and again after every visit. */
@@ -8393,11 +8407,12 @@ function farmPic(id) {
   return farmPics[id].c;
 }
 function pickLevel(key) {
-  pickedFarm = null; $('mapMore').hidden = true;
+  pickedFarm = null; $('mapMore').hidden = $('mapAgain').hidden = true;
   picked = key; mapTo = dotIndex(key); mapT = 0;
-  const l = levelAt(key), s = STATES[l.state], got = journey.stars[key] || 0, going = journey.run?.key === key;
+  const l = levelAt(key), s = STATES[l.state], got = journey.stars[key] || 0, going = journey.waiting(key);
   $('mapTitle').textContent = `${s.name} ${l.n}: ${l.name}`;
   $('mapStars').replaceChildren(...[goalText(l.goal, l)[0], 'Every payment on time', goalText(l.extra, l)[0]].map((t, i) => { const li = document.createElement('li'); li.append(iconCanvas(i < got ? 'star' : 'starOff', 24), t); return li; }));
+  if (got && !going) { const li = document.createElement('li'); li.className = 'soft'; li.append(iconCanvas('clock', 24), REPLAY(journey.farms[s.id] ? s.name : '')); $('mapStars').append(li); }
   $('mapGo').textContent = going ? 'Go on' : got ? 'Play again' : 'Play';
   for (const b of $('dots').children) b.classList.toggle('here', b.dataset.key === key);
   glideMap();
@@ -8446,7 +8461,8 @@ function drawDots() {
       return b;
     }));
 }
-$('dots').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !mapPos.moved) { audio.unlock(); audio.click(); if (b.dataset.farm) pickFarm(b.dataset.farm); else pickLevel(b.dataset.key); } });
+$('dots').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !mapPos.moved) { audio.unlock(); audio.click(); if (b.dataset.farm) pickFarm(b.dataset.farm); else pickStop(b.dataset.key); } });
+press('mapAgain', () => { audio.click(); pickLevel(picked); });
 press('mapMore', () => ui.open('manager', { id: pickedFarm }));
 /** The whole country on a desktop; on a phone the map is larger than the screen and can be dragged. */
 function layoutMap() {

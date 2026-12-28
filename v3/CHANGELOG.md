@@ -1,5 +1,10 @@
 # Changes in version 3
 
+## 3.2.1
+
+- **Going back to a finished state opens your farm.** Tapping its last level on the map used to start that level from the beginning, with the old team. Now it shows your farm, and "Replay" is a second button that says what it does.
+- **Playing an old level again no longer loses the new one.** The level you were in the middle of waits and goes on where you left it.
+
 ## 3.2
 
 Games from 3.0 and 3.1 load with everything intact.

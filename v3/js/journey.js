@@ -36,6 +36,8 @@ export class Journey {
     for (const st of STATES) if (obj(s.banked)[st.id]) this.banked[st.id] = amount(s.banked[st.id]);
     for (const l of LEVELS) if (obj(s.used)[l.key]) this.used[l.key] = amount(s.used[l.key]);
     this.run = obj(s.run).key && levelAt(s.run.key) ? s.run : null;
+    // A new level that waits while the player plays an older one again for stars.
+    this.aside = obj(s.aside).key && levelAt(s.aside.key) && s.aside.key !== this.run?.key ? s.aside : null;
     this.started = !!s.started;
     this.chest = new Chest(s.chest);
     // Version 3.0 sold bigger nets as part of the dock. Whoever had them gets the first net for free.
@@ -93,7 +95,7 @@ export class Journey {
 
   serialize(world) {
     this.hold(world, true);
-    return { game: GAME, v: SAVE_VERSION, stars: this.stars, starts: this.starts, gifts: this.gifts, crew: this.crew, teams: this.teams, seen: [...this.seen], at: this.at, started: this.started, banked: this.banked, used: this.used, chest: this.chest.pack(), farms: this.farms, opened: this.opened, run: world && !world.kept ? world.serialize() : this.run };
+    return { game: GAME, v: SAVE_VERSION, stars: this.stars, starts: this.starts, gifts: this.gifts, crew: this.crew, teams: this.teams, seen: [...this.seen], at: this.at, started: this.started, banked: this.banked, used: this.used, chest: this.chest.pack(), farms: this.farms, opened: this.opened, aside: this.aside, run: world && !world.kept ? world.serialize() : this.run };
   }
   /** Remembers the farm in `world`: a kept farm in its own place, any other one as the level in the middle. */
   hold(world, quick) {
@@ -108,6 +110,8 @@ export class Journey {
     return new World(lastKey(s), { ...this.common(levelAt(lastKey(s))), save: k.run, kept: k });
   }
 
+  /** The level that was left in the middle and goes on when it is picked. */
+  waiting(key) { return this.run?.key === key || this.aside?.key === key; }
   open(key) { const i = LEVELS.findIndex((l) => l.key === key); return i === 0 || !!this.stars[LEVELS[i - 1].key]; }
   get total() { return Object.values(this.stars).reduce((a, b) => a + b, 0); }
   /** The first level that is not done yet, or the last one. */
@@ -123,7 +127,8 @@ export class Journey {
     this.at = key; this.started = true;
     let w = null;
     this.paid = null;
-    if (this.run && (again || this.run.key !== key)) { if (this.run.won) this.paid = this.settle(); else this.giveUp(this.run); }
+    if (this.run && (again || this.run.key !== key)) { if (this.run.won) this.paid = this.settle(); else if (!again && this.stars[key] && !this.stars[this.run.key]) { this.aside = this.run; this.run = null; } else this.giveUp(this.run); }
+    if (this.aside?.key === key) { this.run = this.aside; this.aside = null; }
     if (!again && this.run?.key === key) { try { w = new World(key, { ...o, save: this.run }); } catch { w = null; } }
     w ||= new World(key, { ...o, from: this.starts[key] || null, workers: l.n === 1 ? this.crew[s.id] || [] : [] });
     if (!w.resumed) w.first = !this.stars[key];

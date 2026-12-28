@@ -7,7 +7,7 @@ import { Life, veil } from './life.js';
 import { clamp, dist, lerp, setPixelScale } from './entities.js';
 import { FINDS, LAST_CALL, POWERS, RANKS, TOYS, TRIPS, VERSION } from './rules.js';
 import { GOODS } from './levels.js';
-import { EVENING, OPENING, PEOPLE, PENNY, SURPRISES } from './texts.js';
+import { EVENING, OPENING, PEOPLE, PENNY, REPLAY, SURPRISES } from './texts.js';
 import { MERCHANT } from './vehicles.js';
 import { YARD } from './bay.js';
 import { LEVELS, STATES, levelAt } from './levels.js';
@@ -352,7 +352,7 @@ let result = null, cardDay = 0, cardT = 0, doneT = 0;
 /** Starts the level `key`, or visits the farm that is kept in the state `home`. */
 function startLevel(key, again, home) {
   if (world) journey.hold(world);
-  const l = levelAt(key), going = !!home || (!again && journey.run?.key === key);
+  const l = levelAt(key), going = !!home || (!again && journey.waiting(key));
   world = home ? journey.visit(home) : journey.begin(key, again);
   document.body.classList.remove('showtime');
   world.calm = calmer.matches; world.life = new Life(world);
@@ -803,7 +803,7 @@ function showMap(key, settled) {
   for (const id of ['bubble', 'night', 'trips', 'ring', 'finger', 'progress', 'btnBoat', 'deal', 'power-harvest', 'power-express', 'btnRide']) $(id).hidden = true;
   $('toast').classList.remove('show'); toasts.length = 0;
   layoutMap();
-  pickLevel(key);
+  pickStop(key);
   if (calmer.matches) mapAt = mapTo;
   if (journey.welcome) { const n = $('fundNote'); n.textContent = `+${usd(journey.welcome)} for your stars`; n.hidden = false; journey.welcome = 0; setTimeout(() => { n.hidden = true; }, 6000); }
   save();
@@ -818,7 +818,13 @@ function pickFarm(id) {
   $('mapStars').replaceChildren(li(faceCanvas((m || PEOPLE.rose).look, 26), m ? `${m.name} looks after it` : 'Rose looks after it'), li('coin', n ? `Sends ${usd(n)} after each day you play elsewhere` : 'Sends money once it had a few good days'), li('heart', 'No goal, no payments'));
   mapGoal = null; Object.assign(mapPos, { drag: null }); glideTo(FARMS[id]);
   $('mapGo').textContent = 'Visit'; $('mapMore').hidden = journey.team(id).length < 2;
+  $('mapAgain').hidden = false; $('mapAgain').textContent = `Replay level ${s.levels.length}`;
   for (const b of $('dots').children) b.classList.toggle('here', b.dataset.farm === id);
+}
+/** The last stop of a finished state is the farm that the player keeps. Playing the level again is a second choice there. */
+function pickStop(key) {
+  const l = levelAt(key), s = STATES[l.state];
+  if (l.n === s.levels.length && journey.farms[s.id] && !journey.waiting(key)) pickFarm(s.id); else pickLevel(key);
 }
 const farmPics = {};
 /** Paints a kept farm once and again after every visit. */
@@ -833,11 +839,12 @@ function farmPic(id) {
   return farmPics[id].c;
 }
 function pickLevel(key) {
-  pickedFarm = null; $('mapMore').hidden = true;
+  pickedFarm = null; $('mapMore').hidden = $('mapAgain').hidden = true;
   picked = key; mapTo = dotIndex(key); mapT = 0;
-  const l = levelAt(key), s = STATES[l.state], got = journey.stars[key] || 0, going = journey.run?.key === key;
+  const l = levelAt(key), s = STATES[l.state], got = journey.stars[key] || 0, going = journey.waiting(key);
   $('mapTitle').textContent = `${s.name} ${l.n}: ${l.name}`;
   $('mapStars').replaceChildren(...[goalText(l.goal, l)[0], 'Every payment on time', goalText(l.extra, l)[0]].map((t, i) => { const li = document.createElement('li'); li.append(iconCanvas(i < got ? 'star' : 'starOff', 24), t); return li; }));
+  if (got && !going) { const li = document.createElement('li'); li.className = 'soft'; li.append(iconCanvas('clock', 24), REPLAY(journey.farms[s.id] ? s.name : '')); $('mapStars').append(li); }
   $('mapGo').textContent = going ? 'Go on' : got ? 'Play again' : 'Play';
   for (const b of $('dots').children) b.classList.toggle('here', b.dataset.key === key);
   glideMap();
@@ -886,7 +893,8 @@ function drawDots() {
       return b;
     }));
 }
-$('dots').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !mapPos.moved) { audio.unlock(); audio.click(); if (b.dataset.farm) pickFarm(b.dataset.farm); else pickLevel(b.dataset.key); } });
+$('dots').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !mapPos.moved) { audio.unlock(); audio.click(); if (b.dataset.farm) pickFarm(b.dataset.farm); else pickStop(b.dataset.key); } });
+press('mapAgain', () => { audio.click(); pickLevel(picked); });
 press('mapMore', () => ui.open('manager', { id: pickedFarm }));
 /** The whole country on a desktop; on a phone the map is larger than the screen and can be dragged. */
 function layoutMap() {

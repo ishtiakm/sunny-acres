@@ -23,6 +23,9 @@ export const PENNY = {
   forgive: 'Let us forget the rest. A fresh start will do you good.',
 };
 
+/** Said on the map before a level is played again. */
+export const REPLAY = (state) => `Starts from the beginning, with your team from back then.${state ? ` Your farm in ${state} stays as it is.` : ''}`;
+
 /** The evening card, when it is tapped. */
 export const EVENING = {
   empty: (goods, n) => `No ${goods}, ${n} times.`,
