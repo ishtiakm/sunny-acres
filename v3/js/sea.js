@@ -24,7 +24,9 @@ export class Dock extends Machine {
     super.update(dt, w);
     const W = w.world, cap = this.captain(w);
     if (this.out > 0) {
+      const was = this.out;
       this.out -= dt;
+      if (was > 4 && this.out <= 4) W.events.push({ type: 'boat', way: 'home', trip: W.sailed });
       if (this.out > 0) return;
       this.out = 0;
       const crew = w.shelves.fish ? Math.round(this.load * (w.shelves.grill ? LANDING.grill : LANDING.crew)) : 0;
@@ -57,6 +59,7 @@ export class Dock extends Machine {
     this.load = Math.max(1, Math.round(g[this.storm ? 'storm' : sky.sea === 'wind' ? 'wind' : 'calm'] * rand(0.92, 1.08)));
     this.out = this.long = t.time;
     cap.release(); cap.task = null; cap.away = true;
+    W.events.push({ type: 'boat', way: 'out', trip: W.sailed });
   }
 
   /* --------------------------------------------------------------- drawing */
