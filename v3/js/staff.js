@@ -114,7 +114,7 @@ export class Worker extends Actor {
 
   update(dt, w) {
     this.vx = this.vy = 0;
-    if (this.away) return;                  // out at sea
+    if (this.away || this.driving) return;  // out at sea, or on the tractor
     this.workT += dt;
     this.happyT = Math.max(0, this.happyT - dt);
     const kind = this.task?.kind || JOB_SKILL[this.job?.k] || 'field', focus = this.task?.focused ? STAFF.focus : 1;
@@ -124,6 +124,7 @@ export class Worker extends Actor {
     const wasTill = this.atTill;
     this.atTill = false;
     if (this.dayOff) this.goto(w, dt, this.homeX(w), this.homeY(w));
+    else if (!this.load && w.tractor.calls(w, this)) { this.release(); this.task = null; if (this.goto(w, dt, w.tractor.x, w.tractor.y + 12)) w.tractor.start(w, this); }
     else if (!this.task && !this.load && this.wantsTill(w, wasTill)) this.runTill(w, dt);
     else if (!this.task && !this.load) {
       this.think -= dt;
@@ -253,7 +254,7 @@ export class Worker extends Actor {
   /* --------------------------------------------------------------- drawing */
 
   draw(ctx, w) {
-    if (this.away) return;
+    if (this.away || this.driving) return;
     const cheer = this.happyT > 0 && !this.stack.length, look = this.mood < 25 ? { ...this.look, sad: true } : this.look;
     ctx.save();
     if (cheer) ctx.translate(0, -Math.abs(Math.sin(this.happyT * 9)) * 13);       // jumps for joy
@@ -262,7 +263,7 @@ export class Worker extends Actor {
     this.drawStack(ctx);
   }
   drawOverlay(ctx, w) {
-    if (this.away) return;
+    if (this.away || this.driving) return;
     this.drawRing(ctx);
     const n = this.stack.length, y = (n ? this.slot(n).y : this.y - 74) - 16, idle = this.idleT > 6 && !this.dayOff;
     const icon = this.dayOff ? 'heart' : idle ? 'zzz' : w.jobIcon(this);

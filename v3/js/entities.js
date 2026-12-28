@@ -395,7 +395,8 @@ export class Player extends Actor {
     this.vx = lerp(this.vx, w.input.x * sp, k); this.vy = lerp(this.vy, w.input.y * sp, k);
     this.x += this.vx * dt; this.y += this.vy * dt;
     this.animate(dt);
-    this.harvest(w, dt, w.harvestRate, 98); // reaches a whole plot from its middle
+    this.riding = w.tractor?.rider === this;
+    if (!this.riding) this.harvest(w, dt, w.harvestRate, 98); // reaches a whole plot from its middle
     if (!this.xfer) this.transfer(w);
     const full = this.stack.length >= this.cap;
     if (full && !this.maxT) w.sfx('full');
@@ -414,7 +415,7 @@ export class Player extends Actor {
       if (!this.full && m.output > 0 && dist(this.x, this.y, m.outX, m.outY) < 54) { m.give(w, this); this.xfer = step; return; }
     }
   }
-  draw(ctx) { drawPerson(ctx, this, this.look, this.stack.length > 0); this.drawStack(ctx); }
+  draw(ctx) { if (this.riding) return; drawPerson(ctx, this, this.look, this.stack.length > 0); this.drawStack(ctx); }
   drawOverlay(ctx) {
     this.drawRing(ctx);
     if (this.maxT) {

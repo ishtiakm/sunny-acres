@@ -28,6 +28,8 @@ export const LESSONS = [
   { id: 'gold', level: 2, say: 'Tap the glowing plant or walk through it. The prize goes into the travel fund.', when: (w) => w.surprise?.k === 'crop', at: (w) => w.surprise?.c && { x: w.surprise.c.x, y: w.surprise.c.y, h: 90 }, done: (w) => w.marks.has('gold') },
   { id: 'tomato', level: 3, say: 'Build the tomato field. Tomatoes need no kitchen.', at: (w) => pad(w, 'tomato'), done: (w) => w.farm.unlocked.has('tomato') },
   { id: 'board', level: 3, say: 'The Sales card shows what people wanted and did not get.', when: (w) => w.day > 1, at: () => ui('#btnBoard'), done: (w) => w.marks.has('openBoard') },
+  { id: 'shop', level: 3, say: 'Rose\'s truck sells machines. They stay with you for the whole journey!', when: (w) => w.t > 8 && w.day > 1 && w.farm.workers.length > 0, at: () => ui('#btnShop'), done: (w) => w.marks.has('openShop') },
+  { id: 'ride', level: 3, say: 'Somebody drives the tractor for you. Or walk to it and take a ride, just for fun!', when: (w) => w.farm.tractor.lv > 0 && w.farm.tractor.state === 'park' && w.t > 5, at: (w) => ({ x: w.farm.tractor.x, y: w.farm.tractor.y, h: 100 }), done: (w) => w.marks.has('rode') },
   { id: 'cow', level: 4, say: 'Cows eat wheat and give milk. Build the cow pen!', at: (w) => pad(w, 'cow'), done: (w) => w.farm.unlocked.has('cow') },
   { id: 'till', level: 4, say: 'Hire someone for the register, and you are free to walk around.', when: (w) => w.farm.unlocked.has('cow') && !w.farm.workers.some((x) => x.job?.k === 'till'), at: () => ui('#btnStaff'), done: (w) => w.farm.workers.some((x) => x.job?.k === 'till') },
   { id: 'fair', level: 5, say: 'The fair starts on day 3. Fill the shelves and make things bigger before!', when: (w) => w.t > 3, done: () => false },

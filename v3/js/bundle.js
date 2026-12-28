@@ -223,7 +223,7 @@ const NIGHT = 4.2;          // how long the summary between two days stays
 
 /** The level from which each part of the game appears, counted across all states. */
 const FEATURES = {
-  upgrade: 2, staff: 2, signs: 2, powers: 2, surprises: 2, board: 3, skills: 6, wages: 6, patience: 6, answers: 6, posters: 6, lots: 7, mood: 8,
+  upgrade: 2, staff: 2, signs: 2, powers: 2, surprises: 2, board: 3, gear: 3, skills: 6, wages: 6, patience: 6, answers: 6, posters: 6, lots: 7, mood: 8,
   boat: 11, weather: 11, news: 12, prices: 12, contracts: 13,
 };
 
@@ -236,7 +236,7 @@ const SKILLS = {
   shop:    { name: 'Shop',    info: 'Shelves and register', good: 'Good with shoppers', icon: 'basket' },
 };
 /** Which skill each kind of job uses. */
-const JOB_SKILL = { field: 'field', machine: 'kitchen', stock: 'shop', till: 'shop', boat: 'field' };
+const JOB_SKILL = { field: 'field', machine: 'kitchen', stock: 'shop', till: 'shop', boat: 'field', tractor: 'field' };
 
 /** Every trait has a good side and a price. */
 const TRAITS = {
@@ -280,8 +280,8 @@ const UPGRADES = {
     [o('more', 'Another cow', 1.05), o('quality', 'Fresh clover', 1.1)],
     [o('thrift', 'Better barn', 0.85), o('quality', 'Fresh clover', 1.1)]] },
   dock: { cost: 90, levels: [
-    [o('nets', 'Bigger nets', 1.05), o('hull', 'Strong hull', 0.9)],
-    [o('nets', 'Bigger nets', 1.05), o('quality', 'Fresh bait', 1.1)],
+    [o('engine', 'Faster engine', 1.05), o('hull', 'Strong hull', 0.9)],
+    [o('engine', 'Faster engine', 1.05), o('quality', 'Fresh bait', 1.1)],
     [o('hull', 'Strong hull', 0.9), o('quality', 'Fresh bait', 1.1)]] },
   shelf: { cost: 40, levels: [
     [o('space', 'Bigger shelf', 0.9), o('display', 'Pretty display', 1.1)],
@@ -293,7 +293,7 @@ const UPGRADES = {
     [o('sweets', 'Free sweets', 0.8), o('tips', 'Tip jar', 1.1)]] },
 };
 /** What the options do, in numbers. */
-const EFFECT = { quality: 0.15, recipe: 0.05, display: 0.06, sign: 0.4, thrift: 0.35, shelf: 10, space: 8, oven: [1, 2, 2.8], grow: 1.35, nets: 0.35, hull: 0.45, scan: 0.7, tips: 0.05 };
+const EFFECT = { quality: 0.15, recipe: 0.05, display: 0.06, sign: 0.4, thrift: 0.35, shelf: 10, space: 8, oven: [1, 2, 2.8], grow: 1.35, engine: 0.82, hull: 0.45, scan: 0.7, tips: 0.05 };
 const LEVEL_COST = [1, 1.8, 3];
 
 /** The player's own upgrades: cheap and small. */
@@ -311,6 +311,23 @@ const GIFTS = {
   seeds:  { name: 'Heirloom seeds',     info: 'Everything grows 25% faster', icon: 'wheat', v: 1.25 },
   basket: { name: 'Woven baskets',      info: 'Workers carry 2 more', icon: 'basket', v: 2 },
   horn:   { name: 'The truck horn',     info: '12% more shoppers', icon: 'truck', v: 1.12 },
+};
+
+/* --------------------------------------------------------------- machines */
+
+/** Bought once, for the whole journey. `needs` says where they fit: fields or a boat.
+    `plants` is how many a pass picks, `speed` how fast the tractor drives, `fish` the share a net adds to the catch. */
+const GEAR = {
+  tractor: { needs: 'fields', name: 'Tractor', icon: 'tractor', levels: [
+    { name: 'Little tractor',   cost: 320,  plants: 6,  speed: 135, info: 'Harvests 6 plants at once instead of 1' },
+    { name: 'Farm tractor',     cost: 1300, plants: 9,  speed: 190, info: 'Harvests 9 plants at once instead of 6. Its trailer drives to the shelves' },
+    { name: 'Harvest champion', cost: 3200, plants: 12, speed: 260, info: 'Harvests 12 plants at once instead of 9, and drives much faster' },
+  ] },
+  nets: { needs: 'boat', name: 'Fishing net', icon: 'net', levels: [
+    { name: 'Good net',  cost: 600,  fish: 0.3, info: 'Catches 13 fish instead of 10' },
+    { name: 'Wide net',  cost: 1600, fish: 0.6, info: 'Catches 16 fish instead of 13' },
+    { name: 'Giant net', cost: 3400, fish: 1,   info: 'Catches 20 fish instead of 16' },
+  ] },
 };
 
 /* ----------------------------------------------------------------- market */
@@ -392,7 +409,7 @@ const HAND_FISH = { wait: [1.1, 2.6], dip: 1.1, n: 2 };
 
 const CONTRACT = { offers: 3, fine: 0.25, pay: [1.4, 2], days: [1, 3], size: 0.55 };
 
-return { VERSION, DAY, LAST_CALL, NIGHT, FEATURES, MAX_STAFF, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, MOOD, UPGRADES, EFFECT, LEVEL_COST, PERSONAL, GIFTS, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, POWERS, STEP_CHARGE, SURPRISE, BUS, MERCHANT_DEAL, PRIZE, BANK, PERKS, TRIPS, LANDING, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, CONTRACT };
+return { VERSION, DAY, LAST_CALL, NIGHT, FEATURES, MAX_STAFF, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, MOOD, UPGRADES, EFFECT, LEVEL_COST, PERSONAL, GIFTS, GEAR, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, POWERS, STEP_CHARGE, SURPRISE, BUS, MERCHANT_DEAL, PRIZE, BANK, PERKS, TRIPS, LANDING, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, CONTRACT };
 })();
 
 /* levels.js */
@@ -471,7 +488,7 @@ const STATES = [
       { name: 'The big blue sign', goal: { k: 'serve', n: 200 }, pay: [[2, 480], [4, 620]], extra: { k: 'earn', n: 3700 }, crowd: 1.25,
         before: [['grubb', 'My new sign is as tall as a church. All your shoppers will come to me.'], ['rose', 'A sign cannot smile at anybody. Look after people and they will stay.']],
         after: [['rose', 'They drove past his sign and came to you.']] },
-      { name: 'The last plot', goal: { k: 'earn', n: 4700 }, pay: [[2, 700], [4, 860]], extra: { k: 'up', n: 5 }, crowd: 1.35,
+      { name: 'The last plot', goal: { k: 'earn', n: 4700 }, pay: [[2, 700], [4, 860]], extra: { k: 'lost', n: 12 }, crowd: 1.35,
         before: [['penny', 'Mr. Grubb could not pay for his land. One plot is yours now.'], ['rose', 'The rodeo is coming. Make this ranch strong.']],
         after: [['rose', 'You run this ranch better than I ever did.']] },
       { name: 'The rodeo weekend', goal: { k: 'event', n: 185 }, pay: [[2, 900]], extra: { k: 'lost', n: 20 }, crowd: 1.35, event: { from: 3, days: 2, length: 1.2, crowd: 1.7, name: 'Rodeo weekend' },
@@ -581,6 +598,8 @@ const HELP = [
   { id: 'bank', icon: 'bank', name: 'Payments', text: 'The payment is taken at sunset of the day shown. If you are short, Ms. Penny gives you one more day for a small fee.' },
   { id: 'upgrades', icon: 'board', name: 'Making things bigger', feature: 'upgrade', text: 'Tap a building to improve it. A red sign on a building means that people leave because something is missing. Tap the sign to fix it.' },
   { id: 'jobs', icon: 'farmer', name: 'Workers and jobs', feature: 'staff', text: 'Tap a worker, then "Give a job", then a place. The happier the face, the better they fit. When their job is done, they help elsewhere.' },
+  { id: 'machines', icon: 'tractor', name: 'Machines', feature: 'gear', text: 'Rose\'s truck sells a tractor and fishing nets. You buy each size once, and it rides along to every state. A worker drives the tractor, or you do.' },
+  { id: 'powers', icon: 'star', name: 'Special powers', feature: 'powers', text: 'Two round buttons fill up while you sell. Big Harvest picks a whole field. Express Checkout lets everybody in line pay at once, and a long line tips more.' },
   { id: 'pay', icon: 'coin', name: 'Skills and pay', feature: 'wages', text: 'Stars show what people are good at, and they grow with practice. Wages are paid every evening. You can raise the pay on every worker card.' },
   { id: 'lots', icon: 'plot', name: 'Empty plots', feature: 'lots', text: 'There are more buildings than plots, so choose what fits your ranch. You can sell a building and get half the money back.' },
   { id: 'boat', icon: 'fish', name: 'The boat', feature: 'boat', text: 'Pick a trip every morning and look at the weather first. A better captain brings more fish. Fish must be sold the same day, unless you have an ice house.' },
@@ -990,7 +1009,8 @@ class Player extends Actor {
     this.vx = lerp(this.vx, w.input.x * sp, k); this.vy = lerp(this.vy, w.input.y * sp, k);
     this.x += this.vx * dt; this.y += this.vy * dt;
     this.animate(dt);
-    this.harvest(w, dt, w.harvestRate, 98); // reaches a whole plot from its middle
+    this.riding = w.tractor?.rider === this;
+    if (!this.riding) this.harvest(w, dt, w.harvestRate, 98); // reaches a whole plot from its middle
     if (!this.xfer) this.transfer(w);
     const full = this.stack.length >= this.cap;
     if (full && !this.maxT) w.sfx('full');
@@ -1009,7 +1029,7 @@ class Player extends Actor {
       if (!this.full && m.output > 0 && dist(this.x, this.y, m.outX, m.outY) < 54) { m.give(w, this); this.xfer = step; return; }
     }
   }
-  draw(ctx) { drawPerson(ctx, this, this.look, this.stack.length > 0); this.drawStack(ctx); }
+  draw(ctx) { if (this.riding) return; drawPerson(ctx, this, this.look, this.stack.length > 0); this.drawStack(ctx); }
   drawOverlay(ctx) {
     this.drawRing(ctx);
     if (this.maxT) {
@@ -1762,6 +1782,8 @@ Object.assign(ICONS, {
   boat(c) { P(c, '#c8452f', [[-13, 2], [13, 1], [8, 10], [-9, 10]]); P(c, '#fff6e6', [[-13, 0], [13, -1], [12.4, 3], [-12.4, 4]]); R(c, '#3f8fb0', -7, -8, 10, 9, 2); R(c, '#d9f3ff', -5, -6, 6, 4, 1); R(c, '#7a5636', 5, -13, 2, 13, 1); P(c, '#ffc93d', [[7, -13], [13, -10], [7, -7]]); L(c, '#8fd0ea', 2, [[-13, 12.6], [13, 12.6]]); },
   truck(c) { R(c, '#a93a2b', -13, -3, 15, 9, 2); R(c, '#e8503f', 1, -8, 11, 14, 3); R(c, '#bfe6f5', 4.5, -5.5, 5.5, 5, 1.2); E(c, '#3b3f4a', -7, 7, 3.6); E(c, '#3b3f4a', 6.5, 7, 3.6); E(c, '#dfe3e8', -7, 7, 1.5); E(c, '#dfe3e8', 6.5, 7, 1.5); },
   bus(c) { R(c, '#cf8f0d', -13, -7, 26, 14, 3.5); R(c, '#ffc93d', -13, -8, 26, 12, 3.5); for (const x of [-10.5, -4, 2.5]) R(c, '#bfe6f5', x, -5.5, 5, 5, 1); R(c, '#bfe6f5', 9, -5.5, 3, 6, 1); R(c, '#e8503f', -13, 1.5, 26, 1.8, 0); E(c, '#3b3f4a', -7, 7, 3.2); E(c, '#3b3f4a', 7, 7, 3.2); E(c, '#dfe3e8', -7, 7, 1.4); E(c, '#dfe3e8', 7, 7, 1.4); },
+  tractor(c) { R(c, '#e8503f', -9, -4, 20, 8, 2.5); R(c, '#a93a2b', -9, 1, 20, 3, 1); R(c, '#e8503f', -9, -9, 9, 8, 2); L(c, '#3b3f4a', 1.8, [[-9, -13], [-9, -6]]); L(c, '#3b3f4a', 1.8, [[0, -13], [0, -6]]); R(c, '#a93a2b', -12, -14, 15, 3, 1.5); L(c, '#6d7583', 2.2, [[7, -10], [7, -4]]); E(c, '#3b3f4a', -5, 5, 7); E(c, '#ffd34d', -5, 5, 3.4); E(c, '#3b3f4a', 8, 7.5, 4.4); E(c, '#ffd34d', 8, 7.5, 2); },
+  net(c) { c.strokeStyle = '#8c5a2d'; c.lineWidth = 2.6; c.beginPath(); c.ellipse(0, -5, 10, 4, 0, 0, TAU); c.stroke(); c.strokeStyle = '#4b7f96'; c.lineWidth = 1.5; c.beginPath(); for (const x of [-9, -4.5, 0, 4.5, 9]) { c.moveTo(x, -3); c.quadraticCurveTo(x * 0.9, 8, 0, 12); } for (const y of [1, 5, 9]) { c.moveTo(-10 + y * 0.6, y - 1); c.quadraticCurveTo(0, y + 3, 10 - y * 0.6, y - 1); } c.stroke(); E(c, '#5fb7cd', 0, 4, 4.6, 2.8); E(c, '#d9f1f5', -1, 4.6, 2.6, 1.3); },
   trophy(c) { c.strokeStyle = '#d6930f'; c.lineWidth = 2.6; c.beginPath(); c.arc(-7, -5, 4, 1.2, 5); c.stroke(); c.beginPath(); c.arc(7, -5, 4, -1.9, 1.9); c.stroke(); P(c, '#d6930f', [[-8, -11], [8, -11], [5, 1], [1.8, 4], [1.8, 8], [-1.8, 8], [-1.8, 4], [-5, 1]]); P(c, '#ffd042', [[-7, -10.5], [4, -10.5], [2, 0], [0, 2], [-4, 0]]); R(c, '#8f5a27', -6, 7.5, 12, 4, 1.5); },
 
   tortilla(c) { E(c, '#b97a35', 0, 4, 12, 6.4); E(c, '#f0cf8a', 0, 2.6, 12, 6.4); E(c, '#d9a550', 0, 0.8, 11.6, 6.2); E(c, '#ffe6ab', 0, -0.8, 11.6, 6.2); for (const [x, y] of [[-5, -2], [3, -3.4], [6, 0], [-1, 1.6], [-7, 1]]) E(c, '#d99a48', x, y, 1.7, 1); },
@@ -2448,7 +2470,7 @@ class Worker extends Actor {
 
   update(dt, w) {
     this.vx = this.vy = 0;
-    if (this.away) return;                  // out at sea
+    if (this.away || this.driving) return;  // out at sea, or on the tractor
     this.workT += dt;
     this.happyT = Math.max(0, this.happyT - dt);
     const kind = this.task?.kind || JOB_SKILL[this.job?.k] || 'field', focus = this.task?.focused ? STAFF.focus : 1;
@@ -2458,6 +2480,7 @@ class Worker extends Actor {
     const wasTill = this.atTill;
     this.atTill = false;
     if (this.dayOff) this.goto(w, dt, this.homeX(w), this.homeY(w));
+    else if (!this.load && w.tractor.calls(w, this)) { this.release(); this.task = null; if (this.goto(w, dt, w.tractor.x, w.tractor.y + 12)) w.tractor.start(w, this); }
     else if (!this.task && !this.load && this.wantsTill(w, wasTill)) this.runTill(w, dt);
     else if (!this.task && !this.load) {
       this.think -= dt;
@@ -2587,7 +2610,7 @@ class Worker extends Actor {
   /* --------------------------------------------------------------- drawing */
 
   draw(ctx, w) {
-    if (this.away) return;
+    if (this.away || this.driving) return;
     const cheer = this.happyT > 0 && !this.stack.length, look = this.mood < 25 ? { ...this.look, sad: true } : this.look;
     ctx.save();
     if (cheer) ctx.translate(0, -Math.abs(Math.sin(this.happyT * 9)) * 13);       // jumps for joy
@@ -2596,7 +2619,7 @@ class Worker extends Actor {
     this.drawStack(ctx);
   }
   drawOverlay(ctx, w) {
-    if (this.away) return;
+    if (this.away || this.driving) return;
     this.drawRing(ctx);
     const n = this.stack.length, y = (n ? this.slot(n).y : this.y - 74) - 16, idle = this.idleT > 6 && !this.dayOff;
     const icon = this.dayOff ? 'heart' : idle ? 'zzz' : w.jobIcon(this);
@@ -2690,7 +2713,7 @@ class Builds extends Market {
       thrift: `${n('thrift') ? 7 : 'About 1'} in ${n('thrift') ? 10 : 3} need no ${b.ports?.[0] ? GOODS[b.ports[0].needs] : 'goods'}`,
       space: `Holds ${b.cap} → ${b.cap + EFFECT.space}`, display: 'People wait 40% longer, pay 6% more', sign: '40% more people want it',
       scan: 'The line moves 40% faster', sweets: 'People wait in line 40% longer', tips: 'Every sale earns 5% more',
-      nets: '35% more fish on every trip', hull: 'A storm costs only half as much',
+      engine: 'Every trip takes 18% less time', hull: 'A storm costs only half as much',
     }[id];
   }
 }
@@ -2948,7 +2971,7 @@ M.sea = (() => {
 // Sea is the boat of one farm. Plans adds weather, news and orders to the World.
 
 const { LOOKS, Machine, TAU, box, clamp, disc, dist, drawIcon, label, rand, sprite } = M.entities;
-const { CATCH_SKILL, CONTRACT, EFFECT, HAND_FISH, LANDING, TRIPS, WEATHER, WEATHER_BAG } = M.rules;
+const { CATCH_SKILL, CONTRACT, EFFECT, GEAR, HAND_FISH, LANDING, TRIPS, WEATHER, WEATHER_BAG } = M.rules;
 const { CLIENTS, NEWS } = M.texts;
 const { Days } = M.days;
 
@@ -2992,7 +3015,7 @@ class Dock extends Machine {
   captain(w) { return w.workers.find((x) => x.job?.k === 'machine' && x.job.id === 'dock'); }
   /** What a trip brings home, without luck. */
   guess(w, id, cap = this.captain(w)) {
-    const t = TRIPS[id], n = w.count('dock', 'nets'), k = (CATCH_SKILL[0] + CATCH_SKILL[1] * (cap ? cap.skill.field : 2)) * (1 + n * EFFECT.nets);
+    const t = TRIPS[id], net = w.world.chest.own.nets, k = (CATCH_SKILL[0] + CATCH_SKILL[1] * (cap ? cap.skill.field : 2)) * (1 + (net ? GEAR.nets.levels[net - 1].fish : 0));
     const bad = 1 - (1 - t.storm) * EFFECT.hull ** w.count('dock', 'hull');
     return { calm: Math.round(t.fish * t.calm * k), wind: Math.round(t.fish * t.wind * k), storm: Math.round(t.fish * bad * k) };
   }
@@ -3003,23 +3026,69 @@ class Dock extends Machine {
     W.sailed = W.day;
     this.storm = Math.random() < sky.chance;
     this.load = Math.max(1, Math.round(g[this.storm ? 'storm' : sky.sea === 'wind' ? 'wind' : 'calm'] * rand(0.92, 1.08)));
-    this.out = this.long = t.time;
+    this.out = this.long = t.time * EFFECT.engine ** w.count('dock', 'engine');
+    this.where = W.trip;
     cap.release(); cap.task = null; cap.away = true;
     W.events.push({ type: 'boat', way: 'out', trip: W.sailed });
   }
 
   /* --------------------------------------------------------------- drawing */
 
-  /** 0 at the pier, 1 far out. */
-  get far() { return this.out ? clamp(Math.min(this.long - this.out, this.out) / 4.5, 0, 1) : 0; }
+  /** Where the boat is right now: { x, y, dir, s, fish }. `fish` runs from 0 to 1 while the net is out. */
+  get place() {
+    const p = this.out ? 1 - this.out / this.long : 0, go = this.out ? clamp(Math.min(p / 0.32, (1 - p) / 0.3), 0, 1) : 0;
+    const e = go * go * (3 - 2 * go), way = ROUTE[this.where] || ROUTE.near, back = p > 0.5;
+    let i = 0, d = e * way.long;
+    while (i < way.legs.length - 1 && d > way.legs[i]) d -= way.legs[i++];
+    const a = way.pts[i], b = way.pts[i + 1], k = clamp(d / way.legs[i], 0, 1), left = b.x < a.x;
+    return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, dir: go >= 1 ? way.look : (left ? -1 : 1) * (back ? -1 : 1), s: 1 - (1 - way.s) * e, fish: go >= 1 ? clamp((p - 0.32) / 0.38, 0, 1) : 0, go };
+  }
   drawFloor(ctx) { this.zone(ctx, this.outX, this.outY, 'FISH'); }
   collect(add, ctx, w) {
     add(this.y - 20, () => sprite(ctx, `pier|${LOOKS.key(this)}`, this.x, this.y, -64, -108, 82, 96, (c) => LOOKS.pier(c, this)));
     if (this.lv) for (const px of this.lv === 1 ? [96] : [40, 136, 232]) add(this.y + 20, () => sprite(ctx, `pierL|${this.lv}`, this.x - px - 10, this.y + 24, -20, -84, 40, 92, (c) => LOOKS.pierLamp(c, this)));
     add(this.outY, () => this.crate(ctx, this.outX, this.outY, 'fish', this.output, '#5b9fc0', 0));
-    const k = this.far, e = k * k * (3 - 2 * k), x = w.ox + HOME.x - e * 420, y = HOME.y + e * 60 + Math.sin(w.time * 1.8) * 2.5;
-    if (k < 1) add(y, () => drawBoat(ctx, x, y, w.time, this.out > this.long / 2 ? -1 : 1, this));
+    const at = this.place, x = w.ox + at.x, y = at.y + Math.sin(w.time * 1.8) * 2.5, net = w.world.chest.own.nets;
+    add(at.y, () => {
+      if (at.fish) this.drawCatch(ctx, x, y, at, net, w.time);
+      ctx.save(); ctx.translate(x, y); ctx.scale(at.s, at.s);
+      drawBoat(ctx, 0, 0, w.time, this.out ? at.dir : 1, this);
+      ctx.restore();
+    });
   }
+  /** The net flies out, sinks, and comes up full of jumping fish. */
+  drawCatch(ctx, x, y, at, net, t) {
+    const f = at.fish, s = at.s * (0.62 + net * 0.13), nx = x + at.dir * (78 + net * 8) * at.s, sea = y + 12 * at.s, side = x + at.dir * 40 * at.s, top = y - 60 * at.s;
+    ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 2.4;
+    for (const k of [0, 0.5]) { const r = ((t * 0.5 + k) % 1) * 34 * s + 10; ctx.globalAlpha = 1 - ((t * 0.5 + k) % 1); ctx.beginPath(); ctx.ellipse(nx, sea, r, r * 0.4, 0, 0, TAU); ctx.stroke(); } ctx.globalAlpha = 1;
+    const up = f < 0.14 ? f / 0.14 : f > 0.6 ? (f - 0.6) / 0.4 : -1;
+    if (up < 0) { ctx.strokeStyle = '#5b463c'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(side, top); ctx.quadraticCurveTo(nx, sea - 40, nx + Math.sin(t * 5) * 2, sea); ctx.stroke(); disc(ctx, '#e8503f', nx, sea - 2, 4.5 * s); return; }
+    const full = f > 0.5, X = full ? nx : side + (nx - side) * up, Y = full ? sea - up * 62 * s : top - Math.sin(up * Math.PI) * 34 + (sea - top) * up;
+    ctx.strokeStyle = '#5b463c'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(side, top); ctx.lineTo(X, Y - 34 * s); ctx.stroke();
+    drawNet(ctx, X, Y, net, full ? 1 : 0, t, s);
+  }
+}
+
+const route = (pts, s, look) => { const legs = pts.slice(1).map((p, i) => dist(p.x, p.y, pts[i].x, pts[i].y)); return { pts, legs, long: legs.reduce((a, b) => a + b, 0), s, look }; };
+/** The way to each fishing place. All of them are in sight; the deep sea is far away, so the boat looks small. */
+const ROUTE = {
+  near: route([HOME, { x: 190, y: 965 }, { x: 128, y: 1008 }], 0.95, -1),
+  reef: route([HOME, { x: 110, y: 905 }, { x: 84, y: 780 }, { x: 178, y: 712 }], 0.82, 1),
+  deep: route([HOME, { x: 110, y: 905 }, { x: 78, y: 780 }, { x: 66, y: 676 }], 0.58, 1),
+};
+/** A net of size 0 to 3 around (x, y). `fill` of 1 shows fish that jump in it. */
+function drawNet(ctx, x, y, lv, fill, t, s = 1) {
+  const [rope, rim, W] = [['#b9a07a', '#8c5a2d', 26], ['#4b7f96', '#a5753f', 34], ['#3f8f6a', '#e8503f', 44], ['#d99a22', '#2f6fae', 54]][lv];
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  if (fill) for (let i = 0; i < 4 + lv * 3; i++) drawIcon(ctx, 'fish', Math.sin(i * 2.4) * W * 0.62, 6 - (i % 3) * 9 + Math.sin(t * 9 + i * 1.7) * 5, 0.75, Math.sin(t * 7 + i) * 0.5);
+  ctx.strokeStyle = rope; ctx.lineWidth = 2.2; ctx.beginPath();
+  for (let i = -3; i <= 3; i++) { ctx.moveTo(i * W / 3, -18); ctx.quadraticCurveTo(i * W / 3.2, 16, i * 3, 28); }
+  for (let j = 0; j < 4; j++) { const r = W * (1 - j * 0.17); ctx.moveTo(-r, -8 + j * 10); ctx.quadraticCurveTo(0, 2 + j * 11, r, -8 + j * 10); }
+  ctx.stroke();
+  ctx.strokeStyle = rim; ctx.lineWidth = 4.5; ctx.beginPath(); ctx.ellipse(0, -18, W, 8, 0, 0, TAU); ctx.stroke();
+  if (lv > 1) for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; disc(ctx, lv === 3 ? '#ffc93d' : '#fff', Math.cos(a) * W, -18 + Math.sin(a) * 8, 5); }
+  if (lv === 3) for (const d of [-1, 1]) { ctx.fillStyle = '#e8503f'; ctx.beginPath(); ctx.moveTo(d * W, -44); ctx.lineTo(d * W + 17, -37); ctx.lineTo(d * W, -30); ctx.fill(); box(ctx, '#7a5636', d * W - 1.5, -46, 3, 28, 1); }
+  ctx.restore();
 }
 
 function drawBoat(ctx, x, y, t, dir = 1, b = {}) {
@@ -3170,7 +3239,7 @@ const SEA = {
   },
 };
 
-return { BAY, SPOT, Dock, drawBoat, Rod, Plans };
+return { BAY, SPOT, Dock, drawNet, drawBoat, Rod, Plans };
 })();
 
 /* places.js */
@@ -3371,7 +3440,7 @@ function answers(f, type) {
     if (id) out.push({ act: 'upgrade', key: 'till', id, label: f.options('till')[f.upLevel('till')][0].name, info: f.effect('till', id), cost: f.upCost('till', id), down: 'Still needs a person' });
     return out.slice(0, 3);
   }
-  const c = f.cause(type), now = f.options(c.key)[f.upLevel(c.key)] || [], up = now.find((o) => ['more', 'fast', 'nets'].includes(o.id)) || now.find((o) => o.id === 'thrift');
+  const c = f.cause(type), now = f.options(c.key)[f.upLevel(c.key)] || [], up = now.find((o) => ['more', 'fast', 'engine'].includes(o.id)) || now.find((o) => o.id === 'thrift');
   const bigger = () => { if (up) out.push({ act: 'upgrade', key: c.key, id: up.id, label: up.name, info: f.effect(c.key, up.id), cost: f.upCost(c.key, up.id), down: f.source(f.typeOf(c.key)).ports?.length ? `Uses more ${GOODS[f.source(f.typeOf(c.key)).ports[0].needs]}` : 'Needs more carrying' }); };
   if (c.why === 'carry' || c.why === 'feed') { if (w.has('staff')) crew(c.key, 'Give someone this job'); bigger(); } else { bigger(); if (c.why === 'boat' && w.trip !== 'deep') out.push({ act: 'trip', id: w.trip === 'near' ? 'reef' : 'deep', label: `Tomorrow: ${TRIPS[w.trip === 'near' ? 'reef' : 'deep'].name.toLowerCase()}`, info: 'A bigger catch', cost: 0, down: `${usd(TRIPS[w.trip === 'near' ? 'reef' : 'deep'].fuel)} fuel, and a storm hurts more` }); else if (!up && w.has('staff')) crew(c.key, 'Give someone this job'); }
   // Crates always work, so there is always an answer that can be paid for soon.
@@ -3493,13 +3562,24 @@ M.chest = (() => {
 const whole = (v, max = 1e9) => (Number.isFinite(v) ? Math.min(max, Math.max(0, Math.floor(v))) : 0);
 
 class Chest {
+  /** What a farm bought with its own money goes back when that farm is given up before the goal,
+      because the money comes back too. Later steps of the same machine are paid back to the fund. */
+  undo(tab) {
+    for (const kind in this.own) {
+      const first = tab.find((x) => x.kind === kind && x.from === 'farm');
+      if (!first || this.own[kind] < first.level) continue;
+      for (const x of tab) if (x.kind === kind && x.level >= first.level && x.from === 'fund') this.fund += x.cost;
+      this.own[kind] = first.level - 1;
+    }
+  }
   constructor(s) {
     s = s && typeof s === 'object' ? s : {};
     this.fund = whole(s.fund);
+    this.own = { tractor: whole(s.own?.tractor, 3), nets: whole(s.own?.nets, 3) };
     this.gold = {};                  // the last day in each level on which a prize went into the fund
     for (const k in s.gold || {}) this.gold[k] = whole(s.gold[k], 9999);
   }
-  pack() { return { fund: this.fund, gold: this.gold }; }
+  pack() { return { fund: this.fund, own: this.own, gold: this.gold }; }
 
   /** A prize for the fund. Each day of a level pays once, so starting again never pays twice. */
   prize(n, key, day) {
@@ -3645,10 +3725,10 @@ class Moments extends Plans {
     if (v.t >= 1) this.wave = null;
   }
   /** One item flies to wherever it is needed: a kitchen, its shelf, or the crates beside the shelf. */
-  fling(type, x, y, delay = 0) {
+  fling(type, x, y, delay = 0, only = false) {
     const f = this.farm, s = f.shelves[type], ports = f.targets().filter((q) => q.needs === type && q.space > 0).sort((a, b) => a.count + a.incoming - b.count - b.incoming), port = ports[0];
     const o = { dur: 0.75, h: 130, delay };
-    if (port && (!s || s.space <= 0 || port.count + port.incoming < s.count + s.incoming)) { port.incoming++; this.send(type, x, y, { x: port.inX, y: port.inY - 14 }, () => { port.incoming--; port.count++; port.bump = 1; }, o); return; }
+    if (port && (only || !s || s.space <= 0 || port.count + port.incoming < s.count + s.incoming)) { port.incoming++; this.send(type, x, y, { x: port.inX, y: port.inY - 14 }, () => { port.incoming--; port.count++; port.bump = 1; }, o); return; }
     if (!s) return;
     if (s.space > 0) { s.incoming++; this.send(type, x, y, s.itemPos(s.count + s.incoming - 1), () => { s.incoming--; if (!this.packs(type, s)) s.count = Math.min(s.cap, s.count + 1); s.bump = 1; }, o); } else this.send(type, x, y, { x: s.x + 77, y: s.y }, () => { s.back++; }, o);
   }
@@ -3806,6 +3886,189 @@ const goldAt = (c) => c.y - (TREES.has(c.type) ? 44 : 24);
 return { Moments, goldAt };
 })();
 
+/* gear.js */
+M.gear = (() => {
+// The tractor: bought once, it rides along on Rose's truck and works in every state with fields.
+// A worker drives it over a whole field in one pass, and the player can take it for a ride.
+
+const { box, disc, dist, drawIcon, drawPerson, elastic, scaled, shadow, sprite } = M.entities;
+const { GEAR } = M.rules;
+const { drawNet } = M.sea;
+
+const PARK = { x: 505, y: 562 }, LANE = 556, GATE = { x: 806, y: LANE }, BEHIND = 356;
+const LOOK = [null, { a: '#a93a2b', b: '#e8503f', c: '#ff8a70' }, { a: '#2f7a3e', b: '#4fae5a', c: '#8fdc8a' }, { a: '#1f4f96', b: '#3f82dc', c: '#8fc0ff' }];
+
+/** Facing right, wheels at (0, 0). The bigger models carry a trailer. */
+function paint(c, lv) {
+  const k = LOOK[lv];
+  if (lv > 1) {                                        // the trailer
+    const L = lv === 3 ? 74 : 54, X = -44 - L;
+    box(c, '#6d7583', -48, -13, 16, 4, 2);
+    box(c, '#8c5a2d', X, -34, L, 24, 4); box(c, '#c9955a', X, -36, L, 18, 4); for (let i = 1; i < L / 13; i++) box(c, '#a5753f', X + i * 13, -36, 2, 18, 0);
+    if (lv === 3) { box(c, '#ffc93d', X, -39, L, 5, 2); box(c, k.b, X + 6, -28, L - 12, 6, 2); }
+  }
+  if (lv === 1) {
+    box(c, k.a, -28, -34, 34, 24, 7); box(c, k.b, -28, -36, 34, 20, 7);
+    box(c, k.a, 0, -36, 38, 25, 7); box(c, k.b, 0, -38, 36, 20, 7); box(c, k.c, 4, -36, 26, 4, 2); box(c, '#5b4a3a', -24, -42, 18, 8, 3);
+  } else {
+    box(c, k.a, -34, -44, 44, 34, 8); box(c, k.b, -34, -46, 44, 30, 8); box(c, k.a, 2, -46, lv === 3 ? 54 : 46, 34, 9); box(c, k.b, 2, -48, lv === 3 ? 52 : 44, 28, 9); box(c, k.c, 8, -45, 30, 5, 2.5);
+    for (const x of [-32, 4]) box(c, '#3b3f4a', x, -88, 4, 44, 1.5);                     // the roof stands on four posts
+    box(c, k.a, -40, -94, 56, 9, 4); box(c, k.c, -40, -96, 56, 6, 3);
+    if (lv === 3) { disc(c, '#fff3b0', -30, -99, 4.5); disc(c, '#fff3b0', 8, -99, 4.5); box(c, '#ffc93d', 6, -34, 46, 5, 2); drawIcon(c, 'star', 30, -24, 0.6); }
+  }
+  const front = lv === 3 ? 56 : lv === 2 ? 48 : 38;
+  box(c, '#6d7583', 20, lv === 1 ? -56 : -66, 5, 20, 2); disc(c, '#ffe58a', front, -28, 4);
+  // The cutter in front is as wide as the machine is good.
+  box(c, '#8b95a3', front, -11, 14, 5, 2); for (let i = 0; i < 2 + lv; i++) { c.fillStyle = lv === 3 ? '#ffc93d' : '#dfe3e8'; c.beginPath(); c.moveTo(front + 12, -20 + i * 5); c.lineTo(front + 24, -16 + i * 5); c.lineTo(front + 12, -14 + i * 5); c.fill(); }
+}
+const wheels = (lv) => [[-16, lv === 1 ? 16 : 20], [26, lv === 1 ? 10 : 12], ...(lv > 1 ? [[-66, 9]] : []), ...(lv === 3 ? [[-96, 9]] : [])];
+
+function drawTractor(ctx, x, y, lv, o = {}) {
+  const { dir = 1, wheel = 0, who = null, load = 0, type = 'wheat', time = 0, s = 1 } = o, hop = o.moving ? Math.abs(Math.sin(wheel * 1.7)) * 1.6 : 0;
+  ctx.save(); ctx.translate(x, y); ctx.scale(dir * s, s);
+  shadow(ctx, lv > 1 ? -20 : 0, 0, lv === 3 ? 90 : lv === 2 ? 72 : 46, 9, 0.24);
+  if (lv > 1) for (let i = 0; i < Math.min(lv * 6, load); i++) drawIcon(ctx, type, -56 - (i % (lv === 3 ? 5 : 3)) * 13, -40 - Math.floor(i / (lv === 3 ? 5 : 3)) * 9 - hop, 0.85);
+  if (who) { ctx.save(); ctx.translate(-14, (lv === 1 ? -24 : -28) - hop); ctx.scale(0.82, 0.82); ctx.beginPath(); ctx.rect(-30, -80, 60, 72); ctx.clip(); drawPerson(ctx, { x: 0, y: 0, vx: 0, vy: 0, fx: 0.8, fy: 0.3, walk: 0, moveAmt: 0, squash: 0, age: 9 + time, phase: 1 }, who, false); ctx.restore(); }
+  sprite(ctx, `tractor|${lv}`, 0, -hop, -134, -106, 222, 112, (c) => paint(c, lv), false);
+  if (lv === 1) for (let i = 0; i < Math.min(4, load); i++) drawIcon(ctx, type, -30 - i * 3, -40 - i * 6 - hop, 0.8);
+  for (const [wx, r] of wheels(lv)) { disc(ctx, '#3b3f4a', wx, -r + 2, r); disc(ctx, r > 14 && lv === 3 ? '#ffc93d' : '#f3e6c8', wx, -r + 2, r * 0.52); ctx.strokeStyle = '#8b8371'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(wx - Math.cos(wheel) * r * 0.48, 2 - r - Math.sin(wheel) * r * 0.48); ctx.lineTo(wx + Math.cos(wheel) * r * 0.48, 2 - r + Math.sin(wheel) * r * 0.48); ctx.stroke(); }
+  ctx.restore();
+}
+/** A machine in the shop, painted into a box of w by h. */
+function paintGear(c, kind, lv, w, h) {
+  c.save(); c.translate(w / 2, h - 10);
+  if (!lv) { c.globalAlpha = 0.5; drawIcon(c, kind === 'tractor' ? 'hand' : 'rod', 0, -h / 2 + 10, h / 34); }
+  else if (kind === 'tractor') { const s = Math.min(w / (lv === 1 ? 100 : 206), h / 112); drawTractor(c, lv === 1 ? 0 : 28 * s, 0, lv, { s }); } else drawNet(c, 0, -h / 2 + 6, lv, 1, 0, Math.min(w / 118, h / 88));
+  c.restore();
+}
+
+class Tractor {
+  constructor() { Object.assign(this, { ...PARK, path: [], state: 'park', who: null, rider: null, cargo: {}, dir: 1, wheel: 0, smoke: 0, plot: null, moving: false, age: 9, rest: 3 }); }
+  get spec() { return GEAR.tractor.levels[this.lv - 1]; }
+  get load() { let n = 0; for (const t in this.cargo) n += this.cargo[t]; return n; }
+  get type() { return Object.keys(this.cargo).find((t) => this.cargo[t] > 0) || 'wheat'; }
+
+  /* ----------------------------------------------------------------- work */
+
+  /** The field that is worth a drive: enough is ripe, and somebody needs it. */
+  target(w) {
+    let best = null, top = 0;
+    for (const t in w.plots) {
+      const p = w.plots[t], n = Math.min(p.ripeCount, this.spec.plants);
+      if (n < Math.min(4, p.crops.length * 0.5)) continue;
+      const s = w.shelves[t], room = (s?.space || 0) + w.targets().reduce((a, q) => a + (q.needs === t ? q.space : 0), 0);
+      if (room < 4) continue;
+      const v = Math.min(n, room) * (w.short(t) || w.machines.some((m) => w.short(m.makes) && m.ports.some((q) => q.needs === t)) ? 2 : 1);
+      if (v > top) { top = v; best = p; }
+    }
+    return best;
+  }
+  /** Who should come over now: the driver, or somebody without a job and with empty hands. */
+  driver(w) { return w.workers.find((x) => x.job?.k === 'tractor' && !x.dayOff) || (w.workers.some((x) => x.job?.k === 'tractor') ? null : w.workers.find((x) => !x.job && !x.dayOff && !x.away && !x.atTill && !x.load && !x.task) || null); }
+  calls(w, x) { return this.state === 'park' && !this.rider && this.rest <= 0 && !!this.plot && this.wanted === x; }
+  start(w, x) {
+    const p = this.plot;
+    if (!p) return;
+    const l = p.x - p.w / 2 - 44, r = p.x + p.w / 2 + 44;
+    this.who = x; x.driving = true; x.task = null; x.release();
+    this.state = 'work'; this.edge = l;
+    this.path = [{ x: l, y: LANE }, { x: l, y: p.y + 18 }, { x: r, y: p.y + 18, cut: true }, { x: r, y: LANE }];
+    w.sfx('horn');
+  }
+  deliverPath(w) {
+    if (this.lv === 1) return [{ ...GATE, drop: true }];
+    // With a trailer it drives along the shelves.
+    const stops = Object.keys(this.cargo).map((t) => w.shelves[t]).filter(Boolean).sort((a, b) => a.x - b.x);
+    return [GATE, { x: 846, y: 400 }, { x: 860, y: BEHIND, drop: 'ports' }, ...stops.map((s) => ({ x: s.x, y: BEHIND, drop: s.type })), { x: 846, y: BEHIND }, GATE];
+  }
+  cut(w, x0, x1, p) {
+    let n = this.done;
+    for (const c of p.crops) if (c.ripe && !c.gold && n < this.spec.plants && c.x > Math.min(x0, x1) + 30 && c.x <= Math.max(x0, x1) + 30) { c.by?.release(); c.pick(w); n++; this.cargo[p.type] = (this.cargo[p.type] || 0) + 1; w.sfx('pop', n % 12, 0.5); }
+    this.done = n;
+  }
+  /** Everything on the trailer flies to where it is needed. */
+  drop(w, what) {
+    let i = 0;
+    for (const t in this.cargo) {
+      if (typeof what === 'string' && what !== 'ports' && what !== t) continue;
+      let n = this.cargo[t];
+      if (what === 'ports') n = Math.min(n, w.targets().reduce((a, q) => a + (q.needs === t ? q.space : 0), 0));
+      for (let j = 0; j < n; j++) w.world.fling(t, this.x - 60 * this.dir * (this.lv > 1 ? 1 : 0.3), this.y - 40, i++ * 0.045, what === 'ports');
+      this.cargo[t] -= n;
+      if (!this.cargo[t]) delete this.cargo[t];
+    }
+  }
+  update(dt, w) {
+    this.lv = w.world.chest.own.tractor;
+    if (!this.lv) return;
+    this.age += dt; this.rest -= dt;
+    const x0 = this.x, y0 = this.y;
+    if (this.rider) this.ride(dt, w);
+    else if (this.state === 'park') {
+      if ((this.think = (this.think || 0) - dt) <= 0) { this.think = 0.5; this.plot = this.target(w); this.wanted = this.plot && this.driver(w); }
+    } else {
+      const k = 0.85 + 0.05 * (this.who?.skill.field || 2), to = this.path[0];
+      let step = this.spec.speed * k * dt * (to?.cut ? 0.72 : 1);
+      if (!to) this.finish(w);
+      else {
+        const d = dist(this.x, this.y, to.x, to.y), q = Math.min(1, step / Math.max(d, 0.001));
+        const nx = this.x + (to.x - this.x) * q, ny = this.y + (to.y - this.y) * q;
+        if (to.cut) this.cut(w, this.x, nx, this.plot);
+        this.x = nx; this.y = ny;
+        if (q >= 1) { this.path.shift(); if (to.drop) this.drop(w, to.drop); if (!this.path.length && this.state === 'work') { this.state = 'bring'; this.path = this.load ? this.deliverPath(w) : []; this.path.push({ ...PARK }); } }
+      }
+      if (this.who) { this.who.x = this.x; this.who.y = this.y; this.who.busyT += dt; this.who.workT += dt; this.who.xp.field += dt; }
+    }
+    const v = Math.hypot(this.x - x0, this.y - y0) / Math.max(dt, 1e-4);
+    this.moving = v > 12;
+    if (Math.abs(this.x - x0) > 0.05) this.dir = this.x > x0 ? 1 : -1;
+    this.wheel += (Math.abs(this.x - x0) + Math.abs(this.y - y0)) / 13;
+    if (this.moving && (this.smoke -= dt) <= 0) { this.smoke = 0.16; w.steam(this.x + 22 * this.dir, this.y - (this.lv === 1 ? 60 : 72)); }
+  }
+  finish(w) {
+    this.drop(w); this.done = 0; this.state = 'park'; this.plot = null; this.rest = 1.2; this.dir = 1;
+    if (this.who) { Object.assign(this.who, { driving: false, idleT: 0, think: 0.2 }); this.who = null; }
+  }
+
+  /* ------------------------------------------------------------- for fun */
+
+  near(w) { return !!this.lv && !this.rider && this.state === 'park' && dist(w.player.x, w.player.y, this.x, this.y) < 96; }
+  mount(w) { if (!this.near(w)) return false; w.player.release(); this.rider = w.player; this.dir = w.player.fx < 0 ? -1 : 1; w.sfx('horn'); w.world.mark('rode'); return true; }
+  dismount(w) {
+    if (!this.rider) return;
+    this.rider = null; this.done = 0; this.rest = 4;
+    this.path = [{ ...PARK }]; this.state = 'bring';
+    w.player.y += 30;
+  }
+  /** The player is on the seat: everything ripe under the wheels is picked and flies off at once. */
+  ride(dt, w) {
+    const p = this.rider;
+    this.x = p.x; this.y = p.y;
+    const reach = 40 + this.lv * 16;
+    for (const t in w.plots) for (const c of w.plots[t].crops) if (c.ripe && !c.gold && dist(c.x, c.y, this.x, this.y) < reach) {
+      const s = w.shelves[t], room = (s?.space || 0) + w.targets().reduce((a, q) => a + (q.needs === t ? q.space : 0), 0);
+      if (room < 1) continue;
+      c.by?.release(); c.pick(w); w.world.fling(t, c.x, c.y - 26); w.sfx('pop', this.n = ((this.n || 0) + 1) % 12, 0.6);
+    }
+  }
+  /** Closing time. */
+  park(w) {
+    this.rider = null;
+    for (const t in this.cargo) { const s = w.shelves[t]; if (s) s.count = Math.min(s.cap, s.count + this.cargo[t]); }
+    this.cargo = {}; this.done = 0; this.state = 'park'; this.path = []; this.plot = null; this.rest = 3; Object.assign(this, PARK); this.dir = 1;
+    if (this.who) { this.who.driving = false; this.who = null; }
+  }
+
+  collect(add, ctx, w) {
+    if (!this.lv) return;
+    const s = elastic(this.age / 0.8), who = this.rider ? this.rider.look : this.who?.look;
+    add(this.y + (this.rider ? 1 : 0), () => scaled(ctx, this.x, this.y, s, s, () => drawTractor(ctx, this.x, this.y, this.lv, { dir: this.dir, wheel: this.wheel, moving: this.moving, who, load: this.load, type: this.type, time: w.time })));
+  }
+}
+
+return { drawTractor, paintGear, Tractor };
+})();
+
 /* world.js */
 M.world = (() => {
 // One farm in one state, its player and its wallet. A Farm holds everything that lives on the land
@@ -3819,7 +4082,7 @@ const {
 
 const { GROWN, drawWorks, dress } = M.looks;
 const { STATES, levelAt } = M.levels;
-const { GIFTS, MAX_STAFF, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TRAITS, TRIPS, UPGRADES } = M.rules;
+const { GEAR, GIFTS, MAX_STAFF, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TRAITS, TRIPS, UPGRADES } = M.rules;
 const { newDay } = M.market;
 const { Worker } = M.staff;
 const { Builds } = M.upgrades;
@@ -3827,6 +4090,7 @@ const { ATTRACTION, Lot, Perk, drawFlags, drawSign, drawTruck } = M.places;
 const { BAY, Dock, Rod } = M.sea;
 const { Chest } = M.chest;
 const { Moments } = M.moments;
+const { Tractor } = M.gear;
 const { problems } = M.advice;
 
 /* ------------------------------------------------------------------ layout */
@@ -3921,6 +4185,7 @@ class Farm extends Builds {
         : [{ x: POND.x - POND.rx + 14, y: POND.y - POND.ry + 6, w: POND.rx * 2 - 28, h: POND.ry * 2 - 12 }]),
     ];
     this.rod = this.bay ? new Rod() : null;
+    this.tractor = new Tractor();
 
     const first = this.def.order[0];
     this.addPlot(first, SLOTS[this.def.crops[first].slot], true, 1);
@@ -4116,19 +4381,20 @@ class Farm extends Builds {
     const out = [];
     for (const t in this.plots) out.push({ k: 'field', id: t, icon: t, x: this.plots[t].x, y: this.plots[t].y });
     for (const m of this.machines) out.push({ k: 'machine', id: m.id, icon: m.makes, x: m.kind === 'dock' ? m.x - 90 : m.x, y: m.y - (m.kind === 'house' ? 50 : 0) });
+    if (this.world.chest.own.tractor) out.push({ k: 'tractor', id: '', icon: 'tractor', x: 505, y: 545 });
     out.push({ k: 'stock', id: '', icon: 'basket', x: 1300, y: 440 }, { k: 'till', id: '', icon: 'cash', x: 1010, y: 720 });
     return out;
   }
   jobKey(j) { return j ? `${j.k}:${j.id || ''}` : 'auto'; }
-  jobFor(key) { return key === 'till' ? { k: 'till', id: '' } : key.startsWith('shelf:') ? { k: 'stock', id: '' } : this.plots[key] ? { k: 'field', id: key } : { k: 'machine', id: key }; }
+  jobFor(key) { return key === 'till' ? { k: 'till', id: '' } : key === 'tractor' ? { k: 'tractor', id: '' } : key.startsWith('shelf:') ? { k: 'stock', id: '' } : this.plots[key] ? { k: 'field', id: key } : { k: 'machine', id: key }; }
   findJob(key) { return this.jobs().find((j) => this.jobKey(j) === key); }
   jobIcon(w) { return this.jobs().find((j) => this.jobKey(j) === this.jobKey(w.job))?.icon || 'auto'; }
   /** Gives a worker a job. An empty job means that they decide. */
   assign(w, key) {
     const j = key === 'auto' ? null : this.findJob(key), job = j && { k: j.k, id: j.id };
     if (!j && key !== 'auto') return false;
-    // There is room for one person at the register, and for one captain.
-    if (job?.k === 'till' || job?.id === 'dock') for (const x of this.workers) if (x !== w && this.jobKey(x.job) === key) x.job = null;
+    // There is room for one person at the register, one on the tractor, and for one captain.
+    if (job?.k === 'till' || job?.k === 'tractor' || job?.id === 'dock') for (const x of this.workers) if (x !== w && this.jobKey(x.job) === key) x.job = null;
     w.job = job;
     if (!w.load) w.task = null;
     w.release(); w.idleT = 0; w.think = 0;
@@ -4156,6 +4422,7 @@ class Farm extends Builds {
     this.cash.update(dt, this);
     this.compost.update(dt, this);
     this.rod?.update(dt, this);
+    this.tractor.update(dt, this);
     for (const k in this.signs) this.signs[k].age += dt;
     for (const pad of [...this.pads]) pad.update(dt, this);
     for (const l of [...this.lots]) l.update(dt, this);
@@ -4196,6 +4463,7 @@ class Farm extends Builds {
   close() {
     for (const c of this.queue.splice(0)) this.checkout(c);
     this.customers = [];
+    this.tractor.park(this);
     for (const t in this.shelves) this.shelves[t].back = 0;
     this.register.prog = 0;
     for (const w of this.workers) { w.away = false; w.drop(this); w.x = w.homeX(this); w.y = w.homeY(this); w.idleT = 0; w.atTill = false; }
@@ -4236,7 +4504,7 @@ class Farm extends Builds {
   serialize() {
     const paid = {}, shelves = {}, crops = {}, machines = {};
     for (const p of this.pads) if (p.paid) paid[p.id] = p.paid;
-    for (const k in this.shelves) shelves[k] = [this.shelves[k].count, this.shelves[k].back];
+    for (const k in this.shelves) shelves[k] = [this.shelves[k].count, this.shelves[k].back + (this.tractor.cargo[k] || 0)];
     for (const k in this.plots) crops[k] = this.plots[k].crops.map((c) => Math.round(c.g * 100) / 100);
     for (const m of this.machines) machines[m.id] = [m.output + (m.load || 0), ...m.ports.map((p) => p.count)];
     return {
@@ -4258,7 +4526,7 @@ class Farm extends Builds {
       used.add(lot); this.build(id, true, lot); this.base[id] = price(id);
     }
     for (const key of this.keys()) {
-      const list = arr(s.ups?.[key]).slice(0, 3), ok = UPGRADES[this.kindOf(key)].levels;
+      const list = arr(s.ups?.[key]).slice(0, 3).map((id) => (key === 'dock' && id === 'nets' ? 'engine' : id)), ok = UPGRADES[this.kindOf(key)].levels;
       if (list.length && list.every((id, i) => ok[i].some((x) => x.id === id))) { this.ups[key] = list; this.applyUps(key); this.spentOn[key] = num(s.spentOn?.[key], 5000); }
     }
     this.savedPaid = {};
@@ -4306,6 +4574,7 @@ class Farm extends Builds {
     for (const k in this.shelves) { const s = this.shelves[k]; add(s.y + 25, () => s.draw(ctx, this)); }
     add(this.register.y + 27, () => this.register.draw(ctx, this));
     this.cash.collect(add, ctx);
+    this.tractor.collect(add, ctx, this);
     add(this.compost.y, () => this.compost.draw(ctx));
     for (const r of this.world.rides) if (vis(r.x, r.y, 330)) add(r.y, () => r.draw(ctx, this));
     for (const a of [this.player, ...this.workers, ...this.customers]) if (vis(a.x, a.y, 320)) add(a.y, () => a.draw(ctx, this));
@@ -4472,6 +4741,8 @@ class World extends Moments {
   constructor(key, { from = null, gifts = [], workers = [], save = null, chest = null } = {}) {
     super();
     this.chest = chest || new Chest();
+    this.first = true;          // the goal of this level was never reached before
+    this.tab = [];              // machines bought in this level, in case it is given up
     this.level = levelAt(key);
     this.state = STATES[this.level.state];
     this.gifts = arr(gifts).filter((g) => GIFTS[g]);
@@ -4507,7 +4778,7 @@ class World extends Moments {
   }
 
   get width() { return FARM_W; }
-  get playerSpeed() { return 240 * (1 + this.up.speed * 0.08); }
+  get playerSpeed() { return 240 * (1 + this.up.speed * 0.08) * (this.farm?.tractor.rider ? 1 + this.farm.tractor.lv * 0.12 : 1); }
   get harvestRate() { return 1 + this.up.harvest * 0.2; }
   mark(name) { this.marks.add(name); }
   /** How strong one of Rose's gifts is, or 1 without it. */
@@ -4518,6 +4789,31 @@ class World extends Moments {
     if (cost === undefined || this.money < cost) return false;
     this.spend(cost);
     this.up[id]++;
+    return true;
+  }
+
+  /* ------------------------------------------------------------- machines */
+
+  /** Machines that are useful in this state. */
+  get gearHere() { return Object.keys(GEAR).filter((k) => GEAR[k].needs !== 'boat' || this.sea); }
+  /** Pays for something that belongs to the whole journey: from the fund, or from this farm the first
+      time a level is played. On a second visit the farm's money was counted before. */
+  affords(cost, from) { return from === 'fund' ? this.chest.fund >= cost : this.first && this.money >= cost; }
+  pay(cost, from) { if (!this.affords(cost, from)) return false; if (from === 'fund') this.chest.fund -= cost; else this.spend(cost); return true; }
+  buyGear(kind, from) {
+    const { own } = this.chest, f = this.farm, next = GEAR[kind]?.levels[own[kind]];
+    if (!next || !this.pay(next.cost, from)) return false;
+    own[kind]++;
+    this.tab.push({ kind, level: own[kind], cost: next.cost, from });
+    this.mark('gear');
+    if (kind === 'tractor') {
+      const t = f.tractor;
+      t.lv = own.tractor; t.age = 0;
+      if (!f.workers.some((x) => !x.job || x.job.k === 'tractor')) { const x = f.workers.filter((h) => h.job.k !== 'till' && h.job.id !== 'dock').sort((a, b) => (b.job.k === 'field') - (a.job.k === 'field') || b.skill.field - a.skill.field)[0]; if (x) f.assign(x, 'tractor:'); }
+      this.dust(t.x, t.y); this.confetti(t.x, t.y - 40, 40); this.ring(t.x, t.y);
+    } else { const d = f.machines.find((m) => m.kind === 'dock'); if (d) this.confetti(d.x - 150, d.y, 40); }
+    f.sfx('fanfare');
+    this.events.push({ type: 'gear', kind, name: next.name });
     return true;
   }
 
@@ -4604,11 +4900,13 @@ class World extends Moments {
     return {
       key: this.level.key, gifts: [...this.gifts], money: this.money, up: { ...this.up }, day: this.day, t: this.t, phase: this.phase, played: Math.floor(this.played), marks: [...this.marks],
       bills: this.bills, lv: this.lv, reached: this.reached, history: this.history, report: this.report, pool: this.pool, posters: this.posters, ordered: this.ordered,
-      skies: this.skies, news: this.news, trip: this.trip, tripDay: this.tripDay, sailed: this.sailed, offers: this.offers, contract: this.contract, nextId: this.nextId, fun: this.packMoments(), farm: this.farm.serialize(),
+      skies: this.skies, news: this.news, trip: this.trip, tripDay: this.tripDay, sailed: this.sailed, offers: this.offers, contract: this.contract, nextId: this.nextId, first: this.first, tab: this.tab, fun: this.packMoments(), farm: this.farm.serialize(),
     };
   }
   load(s) {
     this.day = Math.max(1, num(s.day, 999));
+    this.resumed = true; this.first = s.first !== false;
+    this.tab = arr(s.tab).filter((x) => x && this.chest.own[x.kind] !== undefined && Number.isFinite(x.level) && Number.isFinite(x.cost)).slice(0, 12);
     this.t = Number.isFinite(s.t) ? clamp(s.t, 0, this.dayLen) : 0;
     this.played = num(s.played);
     this.marks = new Set(arr(s.marks).filter((x) => typeof x === 'string'));
@@ -4772,6 +5070,8 @@ class Journey {
     this.run = obj(s.run).key && levelAt(s.run.key) ? s.run : null;
     this.started = !!s.started;
     this.chest = new Chest(s.chest);
+    // Version 3.0 sold bigger nets as part of the dock. Whoever had them gets the first net for free.
+    if (!s.chest && [this.run, ...Object.values(this.starts)].some((x) => x?.farm?.ups?.dock?.includes?.('nets'))) this.chest.own.nets = 1;
   }
   serialize(world) {
     return { game: GAME, v: SAVE_VERSION, stars: this.stars, starts: this.starts, gifts: this.gifts, crew: this.crew, teams: this.teams, seen: [...this.seen], at: this.at, started: this.started, chest: this.chest.pack(), run: world ? world.serialize() : this.run };
@@ -4791,11 +5091,15 @@ class Journey {
     const l = levelAt(key), s = STATES[l.state], o = { gifts: this.giftsFor(l), chest: this.chest };
     this.at = key; this.started = true;
     let w = null;
+    if (this.run && (again || this.run.key !== key)) this.giveUp(this.run);
     if (!again && this.run?.key === key) { try { w = new World(key, { ...o, save: this.run }); } catch { w = null; } }
     w ||= new World(key, { ...o, from: this.starts[key] || null, workers: l.n === 1 ? this.crew[s.id] || [] : [] });
+    if (!w.resumed) w.first = !this.stars[key];
     this.run = null;
     return w;
   }
+  /** A farm that is left before its goal. What it bought for the journey goes back with its money. */
+  giveUp(run) { this.chest.undo(Array.isArray(run.tab) ? run.tab : []); this.run = null; }
   firstDay(state) { return new World(`${state.id}1`).farm; }
   /** Writes down the result. A better farm than last time goes on to the next level. */
   finish(world) {
@@ -4844,6 +5148,8 @@ const LESSONS = [
   { id: 'gold', level: 2, say: 'Tap the glowing plant or walk through it. The prize goes into the travel fund.', when: (w) => w.surprise?.k === 'crop', at: (w) => w.surprise?.c && { x: w.surprise.c.x, y: w.surprise.c.y, h: 90 }, done: (w) => w.marks.has('gold') },
   { id: 'tomato', level: 3, say: 'Build the tomato field. Tomatoes need no kitchen.', at: (w) => pad(w, 'tomato'), done: (w) => w.farm.unlocked.has('tomato') },
   { id: 'board', level: 3, say: 'The Sales card shows what people wanted and did not get.', when: (w) => w.day > 1, at: () => ui('#btnBoard'), done: (w) => w.marks.has('openBoard') },
+  { id: 'shop', level: 3, say: 'Rose\'s truck sells machines. They stay with you for the whole journey!', when: (w) => w.t > 8 && w.day > 1 && w.farm.workers.length > 0, at: () => ui('#btnShop'), done: (w) => w.marks.has('openShop') },
+  { id: 'ride', level: 3, say: 'Somebody drives the tractor for you. Or walk to it and take a ride, just for fun!', when: (w) => w.farm.tractor.lv > 0 && w.farm.tractor.state === 'park' && w.t > 5, at: (w) => ({ x: w.farm.tractor.x, y: w.farm.tractor.y, h: 100 }), done: (w) => w.marks.has('rode') },
   { id: 'cow', level: 4, say: 'Cows eat wheat and give milk. Build the cow pen!', at: (w) => pad(w, 'cow'), done: (w) => w.farm.unlocked.has('cow') },
   { id: 'till', level: 4, say: 'Hire someone for the register, and you are free to walk around.', when: (w) => w.farm.unlocked.has('cow') && !w.farm.workers.some((x) => x.job?.k === 'till'), at: () => ui('#btnStaff'), done: (w) => w.farm.workers.some((x) => x.job?.k === 'till') },
   { id: 'fair', level: 5, say: 'The fair starts on day 3. Fill the shelves and make things bigger before!', when: (w) => w.t > 3, done: () => false },
@@ -5012,11 +5318,12 @@ M.ui = (() => {
 const { audio } = M.audio;
 const { ICONS, LOOKS, clamp, drawPerson } = M.entities;
 const { GOODS, STATES, levelAt, single } = M.levels;
-const { CRATES, CRAVE, GIFTS, PERKS, PERSONAL, POSTERS, PRICES, SKILLS, TRAITS, TRIPS, VERSION } = M.rules;
+const { CRATES, CRAVE, GEAR, GIFTS, PERKS, PERSONAL, POSTERS, PRICES, SKILLS, TRAITS, TRIPS, VERSION } = M.rules;
 const { HELP, PEOPLE } = M.texts;
 const { answers, reason } = M.advice;
 const { paintCard, paintPhotos } = M.map;
 const { paintFarm } = M.world;
+const { paintGear } = M.gear;
 
 const $ = (id) => document.getElementById(id);
 const usd = (n) => `${n < 0 ? '-' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
@@ -5069,6 +5376,14 @@ function cardCanvas(state, got, width) {
   paintCard(g, state, got);
   return c;
 }
+/** A machine at one of its sizes; size 0 is how the work is done without it. */
+function gearCanvas(kind, lv, w, h) {
+  const c = document.createElement('canvas'), k = Math.max(2, devicePixelRatio || 1);
+  c.width = w * k; c.height = h * k; c.style.width = `${w}px`; c.style.height = `${h}px`; c.className = 'look';
+  const g = c.getContext('2d');
+  g.scale(k, k); paintGear(g, kind, lv, w, h);
+  return c;
+}
 const ico = (type, size = 26) => `<i data-ic="${type}" data-sz="${size}"></i>`;
 const face = (w, size = 46) => `<i data-face="${w.id}" data-sz="${size}"></i>`;
 const starRow = (n, tip) => `<span class="stars" data-tip="${esc(tip)}" aria-label="${esc(tip)}">${'★'.repeat(n)}<s>${'★'.repeat(5 - n)}</s></span>`;
@@ -5094,7 +5409,7 @@ function createUI(app) {
 
   /* -------------------------------------------------------------- small parts */
 
-  const jobName = (f, j) => (!j ? 'Helps anywhere' : j.k === 'field' ? `${single(j.id)} field` : j.k === 'machine' ? (j.id === 'dock' ? 'Boat captain' : f.machines.find((m) => m.id === j.id)?.name || 'Kitchen') : { stock: 'Shelves', till: 'Register' }[j.k]);
+  const jobName = (f, j) => (!j ? 'Helps anywhere' : j.k === 'field' ? `${single(j.id)} field` : j.k === 'machine' ? (j.id === 'dock' ? 'Boat captain' : f.machines.find((m) => m.id === j.id)?.name || 'Kitchen') : { stock: 'Shelves', till: 'Register', tractor: 'Tractor' }[j.k]);
   const keyName = (f, key) => (key === 'till' ? 'Register' : key.startsWith('shelf:') ? `${single(key.slice(6))} shelf` : f.plots[key] ? `${single(key)} field` : f.building(key)?.name || f.perks.find((p) => p.id === key)?.name);
   const keyIcon = (f, key) => (key === 'till' ? 'cash' : f.typeOf(key) || f.perks.find((p) => p.id === key)?.icon);
   const skillKeys = Object.keys(SKILLS);
@@ -5160,6 +5475,7 @@ function createUI(app) {
     building({ key }) {
       const f = F(), w = W(), perk = f.perks.find((p) => p.id === key), b = f.building(key);
       if (perk) return { title: perk.name, icon: perk.icon, html: `<p class="big">${PERKS[key]?.info || { ice: 'Fish keeps overnight here', sign: '15% more shoppers' }[key]}.</p>${sellRow(f, key)}` };
+      if (key === 'tractor') return VIEWS.shop();
       if (!b) return VIEWS.board();
       const type = f.typeOf(key), shelf = key.startsWith('shelf:'), make = !shelf && key !== 'till', dock = key === 'dock', day = f.today;
       const here = f.workers.filter((x) => f.jobKey(x.job) === f.jobKey(f.jobFor(key))), lv = f.upLevel(key), opts = w.has('upgrade') ? f.options(key)[lv] : null;
@@ -5268,6 +5584,18 @@ function createUI(app) {
     },
     album() { return { title: 'Rose\'s postcard album', icon: 'card', wide: true, html: `<div class="album">${STATES.map((s) => `<div data-card="${s.id}" aria-label="${s.name}"></div>`).join('')}</div><p class="soft">Finish a state to win its postcard.</p>` }; },
 
+    /* --------------------------------------------------------- Rose's truck */
+
+    shop() {
+      const w = W(), { fund, own } = w.chest;
+      const one = (kind) => {
+        const g = GEAR[kind], lv = own[kind], next = g.levels[lv];
+        if (!next) return `<div class="gear full"><span class="nowafter"><i data-gear="${kind}" data-lv="${lv}"></i></span><div><b>${g.levels[lv - 1].name}</b><small class="up">The best there is!</small></div></div>`;
+        return `<div class="gear"><span class="nowafter" aria-hidden="true"><i data-gear="${kind}" data-lv="${lv}"></i><em>→</em><i data-gear="${kind}" data-lv="${lv + 1}"></i></span><div><b>${next.name}</b><small class="up">${next.info}</small>${payRow2(w, 'gear', kind, next.cost)}</div></div>`;
+      };
+      return { title: 'Rose\'s truck', icon: 'truck', topic: 'machines', cls: 'shop', html: `${fundLine(w)}${w.gearHere.map(one).join('')}<p class="soft">Machines stay with you for the whole journey.${w.first ? '' : ' On a second visit only the travel fund pays for them.'}</p>` };
+    },
+
     /* ---------------------------------------------------------- everything else */
 
     me() {
@@ -5289,6 +5617,12 @@ function createUI(app) {
     },
   };
   const sellRow = (f, key) => (f.worth(key) ? `<div class="row wrap quiet">${btn('sellAsk', `Sell for ${usd(f.worth(key))}`, { key }, 'small')}</div>` : '');
+  const fundLine = (w) => `<div class="line fund">${ico('coin', 30)}<p><b>Travel fund: ${usd(w.chest.fund)}</b><br><small>It rides along to every state.</small></p></div>`;
+  /** Two ways to pay for things that belong to the whole journey. */
+  function payRow2(w, act, id, cost) {
+    const { fund } = w.chest, best = w.first ? Math.max(fund, w.money) : fund;
+    return best < cost ? `<span class="cost">${usd(cost)} <em>${usd(cost - best)} more to save</em></span>` : `<span class="paybtns">${fund >= cost ? btn(act, `${usd(cost)} from the fund`, { id, from: 'fund' }, 'small go') : ''}${w.affords(cost, 'farm') ? btn(act, `${usd(cost)} from the farm`, { id, from: 'farm' }, `small ${fund >= cost ? '' : 'go'}`) : ''}</span>`;
+  }
   function postersRow(w) {
     if (!w.has('posters')) return '';
     const on = w.posters > w.day, cost = w.posterCost;
@@ -5330,6 +5664,7 @@ function createUI(app) {
     posters: () => { if (W().hangPosters()) { good(); render(); } },
     sign: (d) => { if (W().sign(+d.i)) { good(); close(true); } }, first: (d) => { W().contract.first = !!d.v; done(); }, packShelf: () => { W().packShelf(); good(); if (W().contract) render(); else close(true); },
     payNow: () => { if (W().payNow()) { good(); close(true); } },
+    gear: (d) => { if (W().buyGear(d.id, d.from)) { app.save(); close(true); } },
     personal: (d) => { if (W().buyPersonal(d.id)) { good(); render(); } },
     gift: (d) => { stack.at(-1).args.gift = d.id; audio.click(); render(); },
     crew: (d) => { const a = stack.at(-1).args, id = +d.id, max = STATES[levelAt(a.key).state].bring; a.crew = a.crew.includes(id) ? a.crew.filter((x) => x !== id) : [...a.crew, id].slice(-max); audio.click(); render(); },
@@ -5347,6 +5682,7 @@ function createUI(app) {
     for (const i of root.querySelectorAll('[data-face]')) { const x = person(i.dataset.face); i.replaceWith(faceCanvas(x.look, +i.dataset.sz, x.mood < 25)); }
     for (const i of root.querySelectorAll('[data-who]')) i.replaceWith(faceCanvas(PEOPLE[i.dataset.who].look, +i.dataset.sz));
     for (const i of root.querySelectorAll('[data-look]')) { const f = F(), key = i.dataset.look, next = i.dataset.next, now = f.ups[key] || []; i.replaceWith(lookCanvas(f, key, next ? [...now, next] : now, next ? 82 : 56, next ? 70 : 48)); }
+    for (const i of root.querySelectorAll('[data-gear]')) { const now = i.nextElementSibling?.tagName === 'EM'; i.replaceWith(gearCanvas(i.dataset.gear, +i.dataset.lv, now ? 58 : 104, now ? 54 : 78)); }
     for (const i of root.querySelectorAll('[data-photos]')) i.append(photoCanvas(W().state, app.firstDay(), F(), 320));
     for (const i of root.querySelectorAll('[data-card]')) { const s = STATES.find((x) => x.id === i.dataset.card); i.append(cardCanvas(s, app.journey.finished(s), 300)); }
   }
@@ -5360,7 +5696,7 @@ function createUI(app) {
     const again = was && was.act && [...card.querySelectorAll('[data-act]')].find((b) => !b.disabled && Object.keys(was).every((k) => b.dataset[k] === was[k]));
     (again || $('sheetTitle')).focus({ preventScroll: true });
   }
-  const MARKS = { board: 'openBoard', plan: 'openPlan' };
+  const MARKS = { board: 'openBoard', plan: 'openPlan', shop: 'openShop' };
   function show(name) { if (MARKS[name] && W()) W().mark(MARKS[name]); render(true); if (name === 'feedback') $('fbText').focus(); }
   function open(name, args = {}) {
     if (sheet.hidden) { lastFocus = document.activeElement; audio.click(); }
@@ -5588,6 +5924,8 @@ function hit(sx, sy, touch) {
   for (const t in f.shelves) if (inside(f.shelves[t], -62, -90, 62, 32)) return ['building', { key: `shelf:${t}` }];
   if (inside(f.register, -68, -60, 68, 32)) return ['building', { key: 'till' }];
   for (const m of f.machines) if (m.kind === 'house' ? inside(m, -92, -150, 92, 14) : m.kind === 'dock' ? inside(m, -240, -95, 20, 60) : inside(m, -122, -90, 122, 95)) return ['building', { key: m.id }];
+  if (f.tractor.lv && f.tractor.state === 'park' && !f.tractor.rider && dist(x, y, f.tractor.x, f.tractor.y - 30) < 46) return ['shop', {}];
+  if (world.has('gear') && dist(x, y, 480, 1022) < 62) return ['shop', {}];
   for (const p of f.perks) if (inside(p, -100, -140, 100, 40)) return ['building', { key: p.id }];
   for (const t in f.plots) { const p = f.plots[t]; if (inside(p, -p.w / 2, -p.h / 2 - 15, p.w / 2, p.h / 2)) return ['building', { key: t }]; }
   return null;
@@ -5671,6 +6009,7 @@ const ui = createUI(app);
 
 let result = null, cardDay = 0, cardT = 0, doneT = 0;
 function startLevel(key, again) {
+  if (world && world.phase !== 'done') journey.run = world.serialize();
   const l = levelAt(key), going = !again && journey.run?.key === key;
   world = journey.begin(key, again);
   world.calm = calmer.matches;
@@ -5749,6 +6088,8 @@ press('barMain', () => { audio.click(); toggleProgress(); });
 press('barPause', togglePause);
 $('quest').addEventListener('click', (e) => { if (!e.target.closest('#goalPay')) { audio.click(); toggleProgress(); } });
 press('btnBoat', () => { const d = dockOf(); if (!d) return; audio.click(); lookAt(BOAT_AT, 6, true); tripsOpen = !tripsOpen; closeProgress(); });
+press('btnShop', () => ui.open('shop'));
+press('btnRide', () => { const t = world?.farm.tractor; if (!t || !world.running) return; if (t.rider) { t.dismount(world.farm); audio.click(); } else t.mount(world.farm); });
 press('btnHelp', () => ui.open('help'));
 press('btnMenu', () => ui.open('menu'));
 press('goalPay', () => { if (world.payNow()) { audio.upgrade(); save(); } });
@@ -5874,6 +6215,7 @@ function readEvents() {
     else if (e.type === 'part' || e.type === 'forgive') penny(e.type);
     else if (e.type === 'night') { dropInput(); showNight(); save(); }
     else if (e.type === 'morning') { cardT = 0; free = false; save(); if (world.eventOn && world.day === world.level.event.from) { banner('Today', world.level.event.name); audio.fanfare(); } }
+    else if (e.type === 'gear') { const x = e.kind === 'tractor' && world.farm.workers.find((h) => h.job?.k === 'tractor'); toast(e.kind === 'nets' ? `${e.name}: watch the boat!` : x ? `${x.name} drives the ${e.name.toLowerCase()}!` : world.farm.workers.length ? 'Whoever is free drives it!' : 'Hire a driver, or ride it yourself!'); lookAt(e.kind === 'nets' ? BOAT_AT : { x: world.farm.tractor.x, y: world.farm.tractor.y }, 2, true); }
     else if (e.type === 'step') { again($('quest'), 'done'); again($('bar'), 'done'); audio.fanfare(); banner(e.i ? 'Almost there!' : 'A good start!', e.i ? 'Two steps done' : 'One step done'); }
     else if (e.type === 'surprise') { toast(SURPRISES[e.k]); lookAt(e.at, 2, false, `surprise${world.day}`); }
     else if (e.type === 'busOff') toast(e.pay ? `${e.n} of ${e.of} children served! +${usd(e.pay)}` : `The bus leaves. ${e.n} of ${e.of} children served`);
@@ -5929,6 +6271,8 @@ for (const k in POWERS) {
   $('powers').append(b);
 }
 function updatePowers() {
+  const t = world.farm.tractor;
+  set('ride', assigning || world.phase !== 'day' ? '' : t.rider ? 'Get off' : t.near(world.farm) ? 'Ride' : '', (v) => { $('btnRide').hidden = !v; $('btnRide').lastElementChild.textContent = v; $('btnRide').setAttribute('aria-label', v === 'Ride' ? 'Ride the tractor' : 'Get off the tractor'); });
   for (const k in POWERS) {
     const b = powerKeys[k], v = !world.has('powers') || world.phase !== 'day' || assigning ? '' : world.charge[k] >= 1 ? 'full' : String(Math.floor(world.charge[k] * 40) / 40);
     set(`power${k}`, v, (x) => { b.hidden = !x; b.classList.toggle('full', x === 'full'); b.style.setProperty('--k', x === 'full' ? '100%' : `${(+x || 0) * 100}%`); b.setAttribute('aria-label', `${POWERS[k].name}${x === 'full' ? ', ready' : `, ${Math.round((+x || 0) * 100)}% full`}`); });
@@ -5994,7 +6338,7 @@ function updateHud(dt) {
   set('goalPay', pay ? `${w.money >= bill.amount ? 1 : 0}|${bill.amount}` : '', (v) => { $('goalPay').hidden = !v; $('goalPay').disabled = v[0] !== '1'; $('goalPay').textContent = `Pay ${usd(+v.split('|')[1] || 0)} and finish`; });
 
   // Buttons appear when their part of the game does.
-  for (const [id, k] of [['btnStaff', 'staff'], ['btnBoard', 'board'], ['btnMe', 'upgrade'], ['btnPrices', 'prices']]) set(id, w.has(k), (v) => { $(id).hidden = !v; });
+  for (const [id, k] of [['btnStaff', 'staff'], ['btnBoard', 'board'], ['btnMe', 'upgrade'], ['btnPrices', 'prices'], ['btnShop', 'gear']]) set(id, w.has(k), (v) => { $(id).hidden = !v; });
   set('dot', f.workers.some((h) => h.asks || h.warned), (v) => { $('btnStaff').querySelector('.dot').hidden = !v; });
   const next = w.notice(w.day + 1);
   set('barSky', next?.icon || '', (v) => { $('barSky').hidden = !v; if (v) $('barSky').replaceChildren(iconCanvas(v, 26)); });
@@ -6055,7 +6399,7 @@ function showMap(key) {
   ui.close(true); if (assigning) endAssign();
   world = null; speech = null; talk.length = 0; dropInput();
   $('map').hidden = false; document.body.classList.add('on-map'); document.body.classList.remove('night');
-  for (const id of ['bubble', 'night', 'trips', 'ring', 'finger', 'progress', 'btnBoat', 'deal', 'power-harvest', 'power-express']) $(id).hidden = true;
+  for (const id of ['bubble', 'night', 'trips', 'ring', 'finger', 'progress', 'btnBoat', 'deal', 'power-harvest', 'power-express', 'btnRide']) $(id).hidden = true;
   $('toast').classList.remove('show'); toasts.length = 0;
   layoutMap();
   pickLevel(key);

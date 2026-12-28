@@ -10,7 +10,7 @@ export const NIGHT = 4.2;          // how long the summary between two days stay
 
 /** The level from which each part of the game appears, counted across all states. */
 export const FEATURES = {
-  upgrade: 2, staff: 2, signs: 2, powers: 2, surprises: 2, board: 3, skills: 6, wages: 6, patience: 6, answers: 6, posters: 6, lots: 7, mood: 8,
+  upgrade: 2, staff: 2, signs: 2, powers: 2, surprises: 2, board: 3, gear: 3, skills: 6, wages: 6, patience: 6, answers: 6, posters: 6, lots: 7, mood: 8,
   boat: 11, weather: 11, news: 12, prices: 12, contracts: 13,
 };
 
@@ -23,7 +23,7 @@ export const SKILLS = {
   shop:    { name: 'Shop',    info: 'Shelves and register', good: 'Good with shoppers', icon: 'basket' },
 };
 /** Which skill each kind of job uses. */
-export const JOB_SKILL = { field: 'field', machine: 'kitchen', stock: 'shop', till: 'shop', boat: 'field' };
+export const JOB_SKILL = { field: 'field', machine: 'kitchen', stock: 'shop', till: 'shop', boat: 'field', tractor: 'field' };
 
 /** Every trait has a good side and a price. */
 export const TRAITS = {
@@ -67,8 +67,8 @@ export const UPGRADES = {
     [o('more', 'Another cow', 1.05), o('quality', 'Fresh clover', 1.1)],
     [o('thrift', 'Better barn', 0.85), o('quality', 'Fresh clover', 1.1)]] },
   dock: { cost: 90, levels: [
-    [o('nets', 'Bigger nets', 1.05), o('hull', 'Strong hull', 0.9)],
-    [o('nets', 'Bigger nets', 1.05), o('quality', 'Fresh bait', 1.1)],
+    [o('engine', 'Faster engine', 1.05), o('hull', 'Strong hull', 0.9)],
+    [o('engine', 'Faster engine', 1.05), o('quality', 'Fresh bait', 1.1)],
     [o('hull', 'Strong hull', 0.9), o('quality', 'Fresh bait', 1.1)]] },
   shelf: { cost: 40, levels: [
     [o('space', 'Bigger shelf', 0.9), o('display', 'Pretty display', 1.1)],
@@ -80,7 +80,7 @@ export const UPGRADES = {
     [o('sweets', 'Free sweets', 0.8), o('tips', 'Tip jar', 1.1)]] },
 };
 /** What the options do, in numbers. */
-export const EFFECT = { quality: 0.15, recipe: 0.05, display: 0.06, sign: 0.4, thrift: 0.35, shelf: 10, space: 8, oven: [1, 2, 2.8], grow: 1.35, nets: 0.35, hull: 0.45, scan: 0.7, tips: 0.05 };
+export const EFFECT = { quality: 0.15, recipe: 0.05, display: 0.06, sign: 0.4, thrift: 0.35, shelf: 10, space: 8, oven: [1, 2, 2.8], grow: 1.35, engine: 0.82, hull: 0.45, scan: 0.7, tips: 0.05 };
 export const LEVEL_COST = [1, 1.8, 3];
 
 /** The player's own upgrades: cheap and small. */
@@ -98,6 +98,23 @@ export const GIFTS = {
   seeds:  { name: 'Heirloom seeds',     info: 'Everything grows 25% faster', icon: 'wheat', v: 1.25 },
   basket: { name: 'Woven baskets',      info: 'Workers carry 2 more', icon: 'basket', v: 2 },
   horn:   { name: 'The truck horn',     info: '12% more shoppers', icon: 'truck', v: 1.12 },
+};
+
+/* --------------------------------------------------------------- machines */
+
+/** Bought once, for the whole journey. `needs` says where they fit: fields or a boat.
+    `plants` is how many a pass picks, `speed` how fast the tractor drives, `fish` the share a net adds to the catch. */
+export const GEAR = {
+  tractor: { needs: 'fields', name: 'Tractor', icon: 'tractor', levels: [
+    { name: 'Little tractor',   cost: 320,  plants: 6,  speed: 135, info: 'Harvests 6 plants at once instead of 1' },
+    { name: 'Farm tractor',     cost: 1300, plants: 9,  speed: 190, info: 'Harvests 9 plants at once instead of 6. Its trailer drives to the shelves' },
+    { name: 'Harvest champion', cost: 3200, plants: 12, speed: 260, info: 'Harvests 12 plants at once instead of 9, and drives much faster' },
+  ] },
+  nets: { needs: 'boat', name: 'Fishing net', icon: 'net', levels: [
+    { name: 'Good net',  cost: 600,  fish: 0.3, info: 'Catches 13 fish instead of 10' },
+    { name: 'Wide net',  cost: 1600, fish: 0.6, info: 'Catches 16 fish instead of 13' },
+    { name: 'Giant net', cost: 3400, fish: 1,   info: 'Catches 20 fish instead of 16' },
+  ] },
 };
 
 /* ----------------------------------------------------------------- market */

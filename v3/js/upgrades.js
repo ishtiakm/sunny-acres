@@ -77,7 +77,7 @@ export class Builds extends Market {
       thrift: `${n('thrift') ? 7 : 'About 1'} in ${n('thrift') ? 10 : 3} need no ${b.ports?.[0] ? GOODS[b.ports[0].needs] : 'goods'}`,
       space: `Holds ${b.cap} → ${b.cap + EFFECT.space}`, display: 'People wait 40% longer, pay 6% more', sign: '40% more people want it',
       scan: 'The line moves 40% faster', sweets: 'People wait in line 40% longer', tips: 'Every sale earns 5% more',
-      nets: '35% more fish on every trip', hull: 'A storm costs only half as much',
+      engine: 'Every trip takes 18% less time', hull: 'A storm costs only half as much',
     }[id];
   }
 }

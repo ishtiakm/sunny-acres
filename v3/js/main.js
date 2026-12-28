@@ -171,6 +171,8 @@ function hit(sx, sy, touch) {
   for (const t in f.shelves) if (inside(f.shelves[t], -62, -90, 62, 32)) return ['building', { key: `shelf:${t}` }];
   if (inside(f.register, -68, -60, 68, 32)) return ['building', { key: 'till' }];
   for (const m of f.machines) if (m.kind === 'house' ? inside(m, -92, -150, 92, 14) : m.kind === 'dock' ? inside(m, -240, -95, 20, 60) : inside(m, -122, -90, 122, 95)) return ['building', { key: m.id }];
+  if (f.tractor.lv && f.tractor.state === 'park' && !f.tractor.rider && dist(x, y, f.tractor.x, f.tractor.y - 30) < 46) return ['shop', {}];
+  if (world.has('gear') && dist(x, y, 480, 1022) < 62) return ['shop', {}];
   for (const p of f.perks) if (inside(p, -100, -140, 100, 40)) return ['building', { key: p.id }];
   for (const t in f.plots) { const p = f.plots[t]; if (inside(p, -p.w / 2, -p.h / 2 - 15, p.w / 2, p.h / 2)) return ['building', { key: t }]; }
   return null;
@@ -254,6 +256,7 @@ const ui = createUI(app);
 
 let result = null, cardDay = 0, cardT = 0, doneT = 0;
 function startLevel(key, again) {
+  if (world && world.phase !== 'done') journey.run = world.serialize();
   const l = levelAt(key), going = !again && journey.run?.key === key;
   world = journey.begin(key, again);
   world.calm = calmer.matches;
@@ -332,6 +335,8 @@ press('barMain', () => { audio.click(); toggleProgress(); });
 press('barPause', togglePause);
 $('quest').addEventListener('click', (e) => { if (!e.target.closest('#goalPay')) { audio.click(); toggleProgress(); } });
 press('btnBoat', () => { const d = dockOf(); if (!d) return; audio.click(); lookAt(BOAT_AT, 6, true); tripsOpen = !tripsOpen; closeProgress(); });
+press('btnShop', () => ui.open('shop'));
+press('btnRide', () => { const t = world?.farm.tractor; if (!t || !world.running) return; if (t.rider) { t.dismount(world.farm); audio.click(); } else t.mount(world.farm); });
 press('btnHelp', () => ui.open('help'));
 press('btnMenu', () => ui.open('menu'));
 press('goalPay', () => { if (world.payNow()) { audio.upgrade(); save(); } });
@@ -457,6 +462,7 @@ function readEvents() {
     else if (e.type === 'part' || e.type === 'forgive') penny(e.type);
     else if (e.type === 'night') { dropInput(); showNight(); save(); }
     else if (e.type === 'morning') { cardT = 0; free = false; save(); if (world.eventOn && world.day === world.level.event.from) { banner('Today', world.level.event.name); audio.fanfare(); } }
+    else if (e.type === 'gear') { const x = e.kind === 'tractor' && world.farm.workers.find((h) => h.job?.k === 'tractor'); toast(e.kind === 'nets' ? `${e.name}: watch the boat!` : x ? `${x.name} drives the ${e.name.toLowerCase()}!` : world.farm.workers.length ? 'Whoever is free drives it!' : 'Hire a driver, or ride it yourself!'); lookAt(e.kind === 'nets' ? BOAT_AT : { x: world.farm.tractor.x, y: world.farm.tractor.y }, 2, true); }
     else if (e.type === 'step') { again($('quest'), 'done'); again($('bar'), 'done'); audio.fanfare(); banner(e.i ? 'Almost there!' : 'A good start!', e.i ? 'Two steps done' : 'One step done'); }
     else if (e.type === 'surprise') { toast(SURPRISES[e.k]); lookAt(e.at, 2, false, `surprise${world.day}`); }
     else if (e.type === 'busOff') toast(e.pay ? `${e.n} of ${e.of} children served! +${usd(e.pay)}` : `The bus leaves. ${e.n} of ${e.of} children served`);
@@ -512,6 +518,8 @@ for (const k in POWERS) {
   $('powers').append(b);
 }
 function updatePowers() {
+  const t = world.farm.tractor;
+  set('ride', assigning || world.phase !== 'day' ? '' : t.rider ? 'Get off' : t.near(world.farm) ? 'Ride' : '', (v) => { $('btnRide').hidden = !v; $('btnRide').lastElementChild.textContent = v; $('btnRide').setAttribute('aria-label', v === 'Ride' ? 'Ride the tractor' : 'Get off the tractor'); });
   for (const k in POWERS) {
     const b = powerKeys[k], v = !world.has('powers') || world.phase !== 'day' || assigning ? '' : world.charge[k] >= 1 ? 'full' : String(Math.floor(world.charge[k] * 40) / 40);
     set(`power${k}`, v, (x) => { b.hidden = !x; b.classList.toggle('full', x === 'full'); b.style.setProperty('--k', x === 'full' ? '100%' : `${(+x || 0) * 100}%`); b.setAttribute('aria-label', `${POWERS[k].name}${x === 'full' ? ', ready' : `, ${Math.round((+x || 0) * 100)}% full`}`); });
@@ -577,7 +585,7 @@ function updateHud(dt) {
   set('goalPay', pay ? `${w.money >= bill.amount ? 1 : 0}|${bill.amount}` : '', (v) => { $('goalPay').hidden = !v; $('goalPay').disabled = v[0] !== '1'; $('goalPay').textContent = `Pay ${usd(+v.split('|')[1] || 0)} and finish`; });
 
   // Buttons appear when their part of the game does.
-  for (const [id, k] of [['btnStaff', 'staff'], ['btnBoard', 'board'], ['btnMe', 'upgrade'], ['btnPrices', 'prices']]) set(id, w.has(k), (v) => { $(id).hidden = !v; });
+  for (const [id, k] of [['btnStaff', 'staff'], ['btnBoard', 'board'], ['btnMe', 'upgrade'], ['btnPrices', 'prices'], ['btnShop', 'gear']]) set(id, w.has(k), (v) => { $(id).hidden = !v; });
   set('dot', f.workers.some((h) => h.asks || h.warned), (v) => { $('btnStaff').querySelector('.dot').hidden = !v; });
   const next = w.notice(w.day + 1);
   set('barSky', next?.icon || '', (v) => { $('barSky').hidden = !v; if (v) $('barSky').replaceChildren(iconCanvas(v, 26)); });
@@ -638,7 +646,7 @@ function showMap(key) {
   ui.close(true); if (assigning) endAssign();
   world = null; speech = null; talk.length = 0; dropInput();
   $('map').hidden = false; document.body.classList.add('on-map'); document.body.classList.remove('night');
-  for (const id of ['bubble', 'night', 'trips', 'ring', 'finger', 'progress', 'btnBoat', 'deal', 'power-harvest', 'power-express']) $(id).hidden = true;
+  for (const id of ['bubble', 'night', 'trips', 'ring', 'finger', 'progress', 'btnBoat', 'deal', 'power-harvest', 'power-express', 'btnRide']) $(id).hidden = true;
   $('toast').classList.remove('show'); toasts.length = 0;
   layoutMap();
   pickLevel(key);

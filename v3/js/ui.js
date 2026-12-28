@@ -5,11 +5,12 @@
 import { audio } from './audio.js';
 import { ICONS, LOOKS, clamp, drawPerson } from './entities.js';
 import { GOODS, STATES, levelAt, single } from './levels.js';
-import { CRATES, CRAVE, GIFTS, PERKS, PERSONAL, POSTERS, PRICES, SKILLS, TRAITS, TRIPS, VERSION } from './rules.js';
+import { CRATES, CRAVE, GEAR, GIFTS, PERKS, PERSONAL, POSTERS, PRICES, SKILLS, TRAITS, TRIPS, VERSION } from './rules.js';
 import { HELP, PEOPLE } from './texts.js';
 import { answers, reason } from './advice.js';
 import { paintCard, paintPhotos } from './map.js';
 import { paintFarm } from './world.js';
+import { paintGear } from './gear.js';
 
 const $ = (id) => document.getElementById(id);
 export const usd = (n) => `${n < 0 ? '-' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
@@ -62,6 +63,14 @@ export function cardCanvas(state, got, width) {
   paintCard(g, state, got);
   return c;
 }
+/** A machine at one of its sizes; size 0 is how the work is done without it. */
+function gearCanvas(kind, lv, w, h) {
+  const c = document.createElement('canvas'), k = Math.max(2, devicePixelRatio || 1);
+  c.width = w * k; c.height = h * k; c.style.width = `${w}px`; c.style.height = `${h}px`; c.className = 'look';
+  const g = c.getContext('2d');
+  g.scale(k, k); paintGear(g, kind, lv, w, h);
+  return c;
+}
 const ico = (type, size = 26) => `<i data-ic="${type}" data-sz="${size}"></i>`;
 const face = (w, size = 46) => `<i data-face="${w.id}" data-sz="${size}"></i>`;
 const starRow = (n, tip) => `<span class="stars" data-tip="${esc(tip)}" aria-label="${esc(tip)}">${'★'.repeat(n)}<s>${'★'.repeat(5 - n)}</s></span>`;
@@ -87,7 +96,7 @@ export function createUI(app) {
 
   /* -------------------------------------------------------------- small parts */
 
-  const jobName = (f, j) => (!j ? 'Helps anywhere' : j.k === 'field' ? `${single(j.id)} field` : j.k === 'machine' ? (j.id === 'dock' ? 'Boat captain' : f.machines.find((m) => m.id === j.id)?.name || 'Kitchen') : { stock: 'Shelves', till: 'Register' }[j.k]);
+  const jobName = (f, j) => (!j ? 'Helps anywhere' : j.k === 'field' ? `${single(j.id)} field` : j.k === 'machine' ? (j.id === 'dock' ? 'Boat captain' : f.machines.find((m) => m.id === j.id)?.name || 'Kitchen') : { stock: 'Shelves', till: 'Register', tractor: 'Tractor' }[j.k]);
   const keyName = (f, key) => (key === 'till' ? 'Register' : key.startsWith('shelf:') ? `${single(key.slice(6))} shelf` : f.plots[key] ? `${single(key)} field` : f.building(key)?.name || f.perks.find((p) => p.id === key)?.name);
   const keyIcon = (f, key) => (key === 'till' ? 'cash' : f.typeOf(key) || f.perks.find((p) => p.id === key)?.icon);
   const skillKeys = Object.keys(SKILLS);
@@ -153,6 +162,7 @@ export function createUI(app) {
     building({ key }) {
       const f = F(), w = W(), perk = f.perks.find((p) => p.id === key), b = f.building(key);
       if (perk) return { title: perk.name, icon: perk.icon, html: `<p class="big">${PERKS[key]?.info || { ice: 'Fish keeps overnight here', sign: '15% more shoppers' }[key]}.</p>${sellRow(f, key)}` };
+      if (key === 'tractor') return VIEWS.shop();
       if (!b) return VIEWS.board();
       const type = f.typeOf(key), shelf = key.startsWith('shelf:'), make = !shelf && key !== 'till', dock = key === 'dock', day = f.today;
       const here = f.workers.filter((x) => f.jobKey(x.job) === f.jobKey(f.jobFor(key))), lv = f.upLevel(key), opts = w.has('upgrade') ? f.options(key)[lv] : null;
@@ -261,6 +271,18 @@ export function createUI(app) {
     },
     album() { return { title: 'Rose\'s postcard album', icon: 'card', wide: true, html: `<div class="album">${STATES.map((s) => `<div data-card="${s.id}" aria-label="${s.name}"></div>`).join('')}</div><p class="soft">Finish a state to win its postcard.</p>` }; },
 
+    /* --------------------------------------------------------- Rose's truck */
+
+    shop() {
+      const w = W(), { fund, own } = w.chest;
+      const one = (kind) => {
+        const g = GEAR[kind], lv = own[kind], next = g.levels[lv];
+        if (!next) return `<div class="gear full"><span class="nowafter"><i data-gear="${kind}" data-lv="${lv}"></i></span><div><b>${g.levels[lv - 1].name}</b><small class="up">The best there is!</small></div></div>`;
+        return `<div class="gear"><span class="nowafter" aria-hidden="true"><i data-gear="${kind}" data-lv="${lv}"></i><em>→</em><i data-gear="${kind}" data-lv="${lv + 1}"></i></span><div><b>${next.name}</b><small class="up">${next.info}</small>${payRow2(w, 'gear', kind, next.cost)}</div></div>`;
+      };
+      return { title: 'Rose\'s truck', icon: 'truck', topic: 'machines', cls: 'shop', html: `${fundLine(w)}${w.gearHere.map(one).join('')}<p class="soft">Machines stay with you for the whole journey.${w.first ? '' : ' On a second visit only the travel fund pays for them.'}</p>` };
+    },
+
     /* ---------------------------------------------------------- everything else */
 
     me() {
@@ -282,6 +304,12 @@ export function createUI(app) {
     },
   };
   const sellRow = (f, key) => (f.worth(key) ? `<div class="row wrap quiet">${btn('sellAsk', `Sell for ${usd(f.worth(key))}`, { key }, 'small')}</div>` : '');
+  const fundLine = (w) => `<div class="line fund">${ico('coin', 30)}<p><b>Travel fund: ${usd(w.chest.fund)}</b><br><small>It rides along to every state.</small></p></div>`;
+  /** Two ways to pay for things that belong to the whole journey. */
+  function payRow2(w, act, id, cost) {
+    const { fund } = w.chest, best = w.first ? Math.max(fund, w.money) : fund;
+    return best < cost ? `<span class="cost">${usd(cost)} <em>${usd(cost - best)} more to save</em></span>` : `<span class="paybtns">${fund >= cost ? btn(act, `${usd(cost)} from the fund`, { id, from: 'fund' }, 'small go') : ''}${w.affords(cost, 'farm') ? btn(act, `${usd(cost)} from the farm`, { id, from: 'farm' }, `small ${fund >= cost ? '' : 'go'}`) : ''}</span>`;
+  }
   function postersRow(w) {
     if (!w.has('posters')) return '';
     const on = w.posters > w.day, cost = w.posterCost;
@@ -323,6 +351,7 @@ export function createUI(app) {
     posters: () => { if (W().hangPosters()) { good(); render(); } },
     sign: (d) => { if (W().sign(+d.i)) { good(); close(true); } }, first: (d) => { W().contract.first = !!d.v; done(); }, packShelf: () => { W().packShelf(); good(); if (W().contract) render(); else close(true); },
     payNow: () => { if (W().payNow()) { good(); close(true); } },
+    gear: (d) => { if (W().buyGear(d.id, d.from)) { app.save(); close(true); } },
     personal: (d) => { if (W().buyPersonal(d.id)) { good(); render(); } },
     gift: (d) => { stack.at(-1).args.gift = d.id; audio.click(); render(); },
     crew: (d) => { const a = stack.at(-1).args, id = +d.id, max = STATES[levelAt(a.key).state].bring; a.crew = a.crew.includes(id) ? a.crew.filter((x) => x !== id) : [...a.crew, id].slice(-max); audio.click(); render(); },
@@ -340,6 +369,7 @@ export function createUI(app) {
     for (const i of root.querySelectorAll('[data-face]')) { const x = person(i.dataset.face); i.replaceWith(faceCanvas(x.look, +i.dataset.sz, x.mood < 25)); }
     for (const i of root.querySelectorAll('[data-who]')) i.replaceWith(faceCanvas(PEOPLE[i.dataset.who].look, +i.dataset.sz));
     for (const i of root.querySelectorAll('[data-look]')) { const f = F(), key = i.dataset.look, next = i.dataset.next, now = f.ups[key] || []; i.replaceWith(lookCanvas(f, key, next ? [...now, next] : now, next ? 82 : 56, next ? 70 : 48)); }
+    for (const i of root.querySelectorAll('[data-gear]')) { const now = i.nextElementSibling?.tagName === 'EM'; i.replaceWith(gearCanvas(i.dataset.gear, +i.dataset.lv, now ? 58 : 104, now ? 54 : 78)); }
     for (const i of root.querySelectorAll('[data-photos]')) i.append(photoCanvas(W().state, app.firstDay(), F(), 320));
     for (const i of root.querySelectorAll('[data-card]')) { const s = STATES.find((x) => x.id === i.dataset.card); i.append(cardCanvas(s, app.journey.finished(s), 300)); }
   }
@@ -353,7 +383,7 @@ export function createUI(app) {
     const again = was && was.act && [...card.querySelectorAll('[data-act]')].find((b) => !b.disabled && Object.keys(was).every((k) => b.dataset[k] === was[k]));
     (again || $('sheetTitle')).focus({ preventScroll: true });
   }
-  const MARKS = { board: 'openBoard', plan: 'openPlan' };
+  const MARKS = { board: 'openBoard', plan: 'openPlan', shop: 'openShop' };
   function show(name) { if (MARKS[name] && W()) W().mark(MARKS[name]); render(true); if (name === 'feedback') $('fbText').focus(); }
   function open(name, args = {}) {
     if (sheet.hidden) { lastFocus = document.activeElement; audio.click(); }

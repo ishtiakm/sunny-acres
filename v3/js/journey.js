@@ -27,6 +27,8 @@ export class Journey {
     this.run = obj(s.run).key && levelAt(s.run.key) ? s.run : null;
     this.started = !!s.started;
     this.chest = new Chest(s.chest);
+    // Version 3.0 sold bigger nets as part of the dock. Whoever had them gets the first net for free.
+    if (!s.chest && [this.run, ...Object.values(this.starts)].some((x) => x?.farm?.ups?.dock?.includes?.('nets'))) this.chest.own.nets = 1;
   }
   serialize(world) {
     return { game: GAME, v: SAVE_VERSION, stars: this.stars, starts: this.starts, gifts: this.gifts, crew: this.crew, teams: this.teams, seen: [...this.seen], at: this.at, started: this.started, chest: this.chest.pack(), run: world ? world.serialize() : this.run };
@@ -46,11 +48,15 @@ export class Journey {
     const l = levelAt(key), s = STATES[l.state], o = { gifts: this.giftsFor(l), chest: this.chest };
     this.at = key; this.started = true;
     let w = null;
+    if (this.run && (again || this.run.key !== key)) this.giveUp(this.run);
     if (!again && this.run?.key === key) { try { w = new World(key, { ...o, save: this.run }); } catch { w = null; } }
     w ||= new World(key, { ...o, from: this.starts[key] || null, workers: l.n === 1 ? this.crew[s.id] || [] : [] });
+    if (!w.resumed) w.first = !this.stars[key];
     this.run = null;
     return w;
   }
+  /** A farm that is left before its goal. What it bought for the journey goes back with its money. */
+  giveUp(run) { this.chest.undo(Array.isArray(run.tab) ? run.tab : []); this.run = null; }
   firstDay(state) { return new World(`${state.id}1`).farm; }
   /** Writes down the result. A better farm than last time goes on to the next level. */
   finish(world) {
