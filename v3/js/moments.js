@@ -235,7 +235,7 @@ export class Moments extends Orders {
   }
   /** What piles up the most, and a good price for it. */
   merchantOffer() {
-    const f = this.farm, rare = Object.keys(TOYS).filter((id) => TOYS[id].rare && !this.chest.toys[id] && this.has('gear') && this.purse(TOYS[id].cost));
+    const f = this.farm, rare = Object.keys(TOYS).filter((id) => TOYS[id].rare && !this.owns(id) && this.has('gear') && this.purse(TOYS[id].cost));
     if (rare.length && Math.random() < 0.5) { const toy = pick(rare); return { toy, pay: TOYS[toy].cost, from: this.purse(TOYS[toy].cost) }; }
     let best = null, top = 5;
     for (const t in f.shelves) { const s = f.shelves[t], n = s.count + s.back + Math.min(8, f.supply(t)); if (s.count >= 4 && n > top) { top = n; best = t; } }

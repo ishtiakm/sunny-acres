@@ -86,7 +86,7 @@ const ART = {
   },
 };
 function rail(ctx, side) { ctx.lineWidth = 5; ctx.strokeStyle = '#fff6e0'; ctx.beginPath(); ctx.ellipse(0, -14, 106, 48, 0, side > 0 ? 0.05 : Math.PI + 0.05, side > 0 ? Math.PI - 0.05 : TAU - 0.05); ctx.stroke(); }
-function pony(c) {
+export function pony(c) {
   shadow(c, 0, 0, 20, 6); for (const x of [-11, -4, 6, 12]) box(c, '#7a4a22', x - 2, -14, 5, 14, 2);
   box(c, '#b97a3a', -17, -30, 34, 19, 9); poly(c, '#b97a3a', [[9, -26], [18, -44], [27, -40], [18, -18]]); box(c, '#b97a3a', 18, -46, 16, 11, 5); poly(c, '#4a2f1a', [[10, -28], [17, -47], [21, -46], [14, -24]]);
   box(c, '#e8503f', -8, -34, 14, 9, 3); disc(c, '#2e221c', 25, -42, 1.7); c.strokeStyle = '#4a2f1a'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(-16, -26); c.quadraticCurveTo(-25, -22, -23, -10); c.stroke();

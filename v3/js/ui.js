@@ -5,13 +5,15 @@
 import { audio } from './audio.js';
 import { ICONS, LOOKS, clamp, drawPerson } from './entities.js';
 import { GOODS, STATES, levelAt, single } from './levels.js';
-import { COLLECTION, CRATES, CRAVE, FINDS, GEAR, GIFTS, PERKS, PERSONAL, POSTERS, PRICES, SKILLS, TOYS, TRAITS, TRIPS, VERSION } from './rules.js';
+import { COLLECTION, CRATES, CRAVE, FINDS, GEAR, GIFTS, HOMES, PERKS, PERSONAL, POSTERS, PRICES, RANKS, SKILLS, TOWN, TOYS, TRAITS, TRIPS, VERSION } from './rules.js';
 import { HELP, PEOPLE } from './texts.js';
+import { rankLook, rankOf, rankPart } from './staff.js';
 import { answers, reason } from './advice.js';
 import { paintCard, paintPhotos } from './map.js';
 import { paintFarm } from './world.js';
 import { paintGear } from './gear.js';
-import { HATS, PLACES, paintToy, placesFor } from './toys.js';
+import { PLACES, charmSum, charmText, isStyle, paintToy, placesFor, styleName } from './toys.js';
+import { paintHouse, paintProject } from './meadow.js';
 
 const $ = (id) => document.getElementById(id);
 export const usd = (n) => `${n < 0 ? '-' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
@@ -65,6 +67,8 @@ export function cardCanvas(state, got, width) {
   return c;
 }
 /** A machine at one of its sizes; size 0 is how the work is done without it. */
+/** Any small picture for a card. */
+function artCanvas(w, h, fn) { const c = document.createElement('canvas'), d = Math.min(3, devicePixelRatio || 1); c.width = w * d; c.height = h * d; c.className = 'look'; c.style.width = `${w}px`; c.style.height = `${h}px`; const g = c.getContext('2d'); g.scale(d, d); fn(g); return c; }
 function gearCanvas(kind, lv, w, h) {
   const c = document.createElement('canvas'), k = Math.max(2, devicePixelRatio || 1);
   c.width = w * k; c.height = h * k; c.style.width = `${w}px`; c.style.height = `${h}px`; c.className = 'look';
@@ -111,6 +115,17 @@ export function createUI(app) {
   const skillKeys = Object.keys(SKILLS);
   const skills = (w, bars) => (W() && !W().has('skills') ? '' : `<div class="skills">${skillKeys.map((k) => { const s = SKILLS[k], n = Math.floor(w.skill[k]); return `<div data-tip="${s.name}: ${s.info}">${ico(s.icon, 22)}<b>${s.name}</b>${starRow(n, `${s.name}: ${n} of 5 stars`)}${bars && n < 5 ? `<span class="grow" data-tip="Practice until the next star"><i style="width:${Math.round((w.skill[k] - n) * 100)}%"></i></span>` : ''}</div>`; }).join('')}</div>`);
   const bestSkill = (w) => skillKeys.reduce((a, b) => (w.skill[b] > w.skill[a] ? b : a));
+  /** Choosing the manager of a farm, with what a postcard is worth. */
+  const boss = (j, s, crew, id) => {
+    if (!s || !j.farms[s.id]) return '';
+    const list = j.team(s.id).filter((x) => !crew.includes(x.id)), on = list.find((x) => x.id === id) || list.find((x) => x.id === j.farms[s.id].manager) || list[0];
+    if (!list.length) return `<p class="soft">Nobody stays in ${s.name}, so Rose looks after the farm.</p>`;
+    return `<h3>Who runs ${s.name} while you are away?</h3><div class="crew">${list.map((x) => `<button type="button" class="person ${x === on ? 'mine' : ''}" data-act="boss" data-id="${x.id}" aria-pressed="${x === on}">${faceOf(x, 42)}<span class="who"><b>${esc(x.name)}</b><small>${RANKS[rankOf(x)].name}</small></span></button>`).join('')}</div><p class="soft">${esc(on.name)} sends a postcard with some money for the travel fund after every day you play somewhere else. Nothing can go wrong there.</p>`;
+  };
+  let faces = [];
+  const faceOf = (x, sz) => `<i data-face2="${faces.push(x) - 1}" data-sz="${sz}"></i>`;
+  const wall = () => (app.photos.length ? `<h3>Your photos</h3><div class="photo-wall">${[...app.photos].reverse().map((p) => `<button type="button" data-act="photo" data-id="${p.id}"><img src="${p.img}" alt="">${esc(p.text)}</button>`).join('')}</div>` : '');
+  const rankTag = (x) => `<span class="rank r${rankOf(x)}" data-tip="${RANKS.slice(1, rankOf(x) + 1).map((r) => r.info).join('. ') || RANKS[0].info}">${RANKS[rankOf(x)].name}</span>`;
   const moodText = (m) => (m > 66 ? 'Happy' : m > 33 ? 'Fine' : m > 20 ? 'Unhappy' : 'Very unhappy');
   const tabs = (list, on) => `<div class="tabs">${list.map(([id, name, act]) => `<button type="button" data-act="${act}" class="${id === on ? 'on' : ''}">${name}</button>`).join('')}</div>`;
   const people = () => tabs([['team', `Team ${F().workers.length}/${W().maxStaff}`, 'staff'], ['hire', 'Hire', 'hire']], stack.at(-1).name === 'hire' ? 'hire' : 'team');
@@ -132,7 +147,7 @@ export function createUI(app) {
       return {
         title: 'Your team', icon: 'farmer', topic: 'jobs',
         html: `${people()}${team.length ? '' : '<p>Nobody works here yet.</p>'}
-          <div class="people">${team.map((x) => `<button type="button" class="person" data-act="worker" data-id="${x.id}">${face(x)}<span class="who"><b>${esc(x.name)}</b>${w.has('skills') ? `<small>${skillKeys.map((k) => `<span data-tip="${SKILLS[k].name}">${ico(SKILLS[k].icon, 16)}${Math.floor(x.skill[k])}</span>`).join('')}</small>` : ''}</span>${w.has('mood') ? `<span data-tip="${x.asks ? 'Asks for more pay' : moodText(x.mood)}">${ico(x.asks ? 'coin' : x.warned ? 'frown' : x.moodIcon, 24)}</span>` : ''}<span class="jobchip ${x.idleT > 14 ? 'idle' : ''}">${ico(x.idleT > 14 ? 'zzz' : f.jobIcon(x), 22)}<span>${x.dayOff ? 'Day off' : x.idleT > 14 ? 'Nothing to do' : esc(jobName(f, x.job))}</span></span></button>`).join('')}</div>
+          <div class="people">${team.map((x) => `<button type="button" class="person" data-act="worker" data-id="${x.id}">${face(x)}<span class="who"><b>${esc(x.name)}</b>${rankTag(x)}${w.has('skills') ? `<small>${skillKeys.map((k) => `<span data-tip="${SKILLS[k].name}">${ico(SKILLS[k].icon, 16)}${Math.floor(x.skill[k])}</span>`).join('')}</small>` : ''}</span>${w.has('mood') ? `<span data-tip="${x.asks ? 'Asks for more pay' : moodText(x.mood)}">${ico(x.asks ? 'coin' : x.warned ? 'frown' : x.moodIcon, 24)}</span>` : ''}<span class="jobchip ${x.idleT > 14 ? 'idle' : ''}">${ico(x.idleT > 14 ? 'zzz' : f.jobIcon(x), 22)}<span>${x.dayOff ? 'Day off' : x.idleT > 14 ? 'Nothing to do' : esc(jobName(f, x.job))}</span></span></button>`).join('')}</div>
           ${team.length && open.length ? `<h3>Jobs without a worker</h3><div class="chips">${open.map((j) => `<button type="button" class="chip" data-act="addWorker" data-key="${f.jobKey(j)}">${ico(j.icon, 22)}<span>${jobName(f, j)}</span><b>+</b></button>`).join('')}</div>` : ''}`,
       };
     },
@@ -152,6 +167,7 @@ export function createUI(app) {
         title: esc(x.name), pic: face(x, 52), topic: w.has('wages') ? 'pay' : 'jobs',
         html: `${w.has('skills') ? `<p class="trait"><b>${TRAITS[x.trait].name}.</b> ${TRAITS[x.trait].info}.</p>` : `<p class="trait">${SKILLS[bestSkill(x)].good}.</p>`}
           ${w.has('wages') ? payRow(x) : ''}${skills(x, true)}
+          <div class="rankline">${rankTag(x)}<span class="grow"><i style="width:${Math.round(rankPart(x) * 100)}%"></i></span><small>${rankOf(x) < 3 ? `Next: <b>${RANKS[rankOf(x) + 1].name}</b>. ${RANKS[rankOf(x) + 1].info}` : 'The best there is!'}</small></div>
           <div class="facts">${w.has('mood') ? `<div>${ico(x.moodIcon, 28)}<span><b>${moodText(x.mood)}</b><small>${x.warned ? 'Thinks about leaving!' : why}</small></span>${btn('dayOff', x.dayOff ? 'Work today' : 'Day off', { id }, 'small')}</div>` : ''}
             <div>${ico(f.jobIcon(x), 28)}<span><b>${esc(jobName(f, x.job))}</b><small>${x.job ? fitWord(fit) : 'A fixed job is faster'}</small></span>${btn('assign', 'Give a job', { id }, 'go small')}</div></div>
           <div class="row wrap quiet">${btn('letGo', 'Let go', { id }, 'small')}</div>`,
@@ -266,26 +282,33 @@ export function createUI(app) {
 
     /* --------------------------------------------------------- the journey */
 
-    setup({ key, crew, gift }) {
+    /** Who looks after a farm while the player is somewhere else. */
+    manager({ id }) {
+      const s = STATES.find((x) => x.id === id), j = app.journey;
+      return { title: `${s.name} while you are away`, icon: 'card', wide: true, html: `${boss(j, s, [], j.farms[id].manager)}<div class="row">${btn('close', 'Done', {}, 'go')}</div>` };
+    },
+    setup({ key, crew, gift, manager }) {
       const l = levelAt(key), s = STATES[l.state], list = app.choosable();
       return {
         title: `Off to ${s.name}!`, icon: 'truck', wide: true, cls: 'setup',
         html: `<h3>A gift from Rose's truck, for the whole journey</h3><div class="builds three">${s.gifts.map((g) => `<button type="button" class="opt build ${gift === g ? 'mine' : ''}" data-act="gift" data-id="${g}">${ico(GIFTS[g].icon, 36)}<b>${GIFTS[g].name}</b><small class="up">${GIFTS[g].info}</small></button>`).join('')}</div>
           ${list.length ? `<h3>Who comes along? Choose ${Math.min(s.bring, list.length)}</h3><div class="crew">${list.map((x) => `<button type="button" class="person ${crew.includes(x.id) ? 'mine' : ''}" data-act="crew" data-id="${x.id}">${face(x, 42)}<span class="who"><b>${esc(x.name)}</b><small>${skillKeys.map((k) => `<span data-tip="${SKILLS[k].name}">${ico(SKILLS[k].icon, 16)}${Math.floor(x.skill[k])}</span>`).join('')}</small></span></button>`).join('')}</div>` : ''}
+          ${boss(app.journey, STATES[l.state - 1], crew, manager)}
           <div class="row">${btn('close', 'Not yet')}${btn('setupGo', 'Drive on', { disabled: !gift || crew.length < Math.min(s.bring, list.length) || undefined }, 'go')}</div>`,
       };
     },
-    win({ stars, best, last, state, level, paid, extra, extraText, gift, end, banked }) {
+    win({ stars, best, last, state, level, paid, extra, extraText, gift, end, banked, name, next, replay }) {
       const left = Math.floor(W().money + F().cash.value), more = Math.max(0, left - banked);
-      const money = `${gift ? `<p class="fundplus">${ico('star', 24)}<span>New stars: <b>+${usd(gift)}</b> for Rose's travel fund</span></p>` : ''}${end ? `<p class="fundplus">${ico('coin', 24)}<span>${banked ? `This farm already gave ${usd(banked)}. Now it adds <b>${usd(more)}</b>.` : `All <b>${usd(left)}</b> goes into Rose's travel fund.`}</span></p>` : ''}`;
+      const money = `${gift ? `<p class="fundplus">${ico('star', 24)}<span>New stars: <b>+${usd(gift)}</b> for Rose's travel fund</span></p>` : ''}${end ? `<p class="fundplus">${ico('coin', 24)}<span>${banked ? `This farm already gave ${usd(banked)}. Now it adds <b>${usd(more)}</b>.` : `When you leave, all <b>${usd(left)}</b> goes into Rose's travel fund.`}</span></p>` : ''}${end ? `<p class="fundplus keep">${ico('heart', 24)}<span>${replay ? `This was only for the stars. Your own farm in ${name} did not change.` : `This farm is yours now. Come back whenever you like.`}</span></p>` : ''}`;
       return {
         title: state ? `${state.name} is finished!` : 'Level done!', icon: 'trophy', fixed: true, cls: 'win',
         html: `<div class="winstars">${[1, 2, 3].map((i) => `<i class="${i <= stars ? 'on' : ''}" style="--i:${i}">${ico(i <= stars ? 'star' : 'starOff', 62)}</i>`).join('')}</div>${state ? '<div class="newcard" data-photos="1"></div>' : ''}
           <ul class="checks"><li class="ok">${ico('star', 22)}${goalText(level.goal, level)[0]}</li><li class="${paid ? 'ok' : ''}">${ico(paid ? 'star' : 'starOff', 22)}Every payment on time</li><li class="${extra ? 'ok' : ''}">${ico(extra ? 'star' : 'starOff', 22)}${extraText}</li></ul>${best > stars ? `<p class="soft">Your best is still ${best} stars.</p>` : ''}
-          ${money}<div class="row">${btn('again', 'Play again', {}, 'small')}${btn('stay', 'Stay a while')}${btn('onward', last ? 'To the map' : 'Next stop', {}, 'go')}</div>`,
+          ${money}<div class="row">${btn('again', 'Play again', {}, 'small')}${btn('stay', end && !replay ? `Stay in ${name}` : 'Stay a while')}${btn('onward', last ? 'To the map' : end ? `Drive to ${next}` : 'Next stop', {}, 'go')}</div>`,
       };
     },
-    album() { return { title: 'Rose\'s postcard album', icon: 'card', wide: true, html: `<div class="album">${STATES.map((s) => `<div data-card="${s.id}" aria-label="${s.name}"></div>`).join('')}</div><p class="soft">Finish a state to win its postcard.</p>` }; },
+    album() { return { title: 'Rose\'s postcard album', icon: 'card', wide: true, html: `<div class="album">${STATES.map((s) => `<div data-card="${s.id}" aria-label="${s.name}"></div>`).join('')}</div><p class="soft">Finish a state to win its postcard.</p>${wall()}` }; },
+    photo({ id }) { const p = app.photos.find((x) => x.id === id); return p ? { title: esc(p.text), icon: 'card', wide: true, html: `<img class="bigphoto" src="${p.img}" alt="${esc(p.text)}"><div class="row">${btn('photoGone', 'Throw away', { id }, 'danger small')}${btn('photoSave', 'Save picture', { id }, 'go')}</div>` } : { title: 'Gone', html: '' }; },
 
     /* --------------------------------------------------------- Rose's truck */
 
@@ -296,18 +319,24 @@ export function createUI(app) {
         if (!next) return `<div class="gear full"><span class="nowafter"><i data-gear="${kind}" data-lv="${lv}"></i></span><div><b>${g.levels[lv - 1].name}</b><small class="up">The best there is!</small></div></div>`;
         return `<div class="gear"><span class="nowafter" aria-hidden="true"><i data-gear="${kind}" data-lv="${lv}"></i><em>→</em><i data-gear="${kind}" data-lv="${lv + 1}"></i></span><div><b>${next.name}</b><small class="up">${next.info}</small>${payRow2(w, 'gear', kind, next.cost)}</div></div>`;
       };
-      return { title: 'Rose\'s truck', icon: 'truck', topic: 'machines', cls: 'shop', html: `${fundLine(w)}<div class="row left">${btn('catalog', 'Rose\'s catalog', {}, 'small')}</div>${w.gearHere.map(one).join('')}<p class="soft">Machines stay with you for the whole journey.${w.first ? '' : ' On a second visit only the travel fund pays for them.'}</p>` };
+      return { title: 'Rose\'s truck', icon: 'truck', topic: 'machines', cls: 'shop', html: `${fundLine(w)}<div class="row left shoptabs">${btn('catalog', 'Rose\'s catalog', {}, 'small go')}${btn('home', 'House and town', {}, 'small')}${btn('deco', 'Decorate', {}, 'small')}</div>${w.gearHere.map(one).join('')}<p class="soft">Machines stay with you for the whole journey.${w.first ? '' : ' On a second visit only the travel fund pays for them.'}</p>` };
     },
 
-    /** Things that are only fun. */
-    catalog() {
-      const w = W(), own = w.chest.toys, ids = Object.keys(TOYS).filter((id) => !TOYS[id].rare || own[id]), many = (id) => (TOYS[id].where === 'paint' ? 'Colors' : TOYS[id].where === 'hats' ? 'Hats' : 'Move');
-      return { title: 'Rose\'s catalog', icon: 'heart', topic: 'catalog', cls: 'shop', html: `${fundLine(w)}${ids.map((id) => `<div class="gear toyrow"><i data-toy="${id}" data-at="${own[id] || ''}"></i><div><b>${TOYS[id].name}</b><small>${TOYS[id].info}</small>${own[id] ? btn('place', many(id), { id }, 'small') : payRow2(w, 'toy', id, TOYS[id].cost)}</div></div>`).join('')}<p class="soft">Only for fun. No goal needs any of it.</p>` };
+    /** Rose's farmhouse and the gifts to the town. */
+    home() {
+      const w = W(), lv = w.chest.own.house, next = HOMES[lv], town = TOWN[w.state.id];
+      const row = (art, name, text, end) => `<div class="gear toyrow">${art}<div><b>${name}</b><small>${text}</small>${end}</div></div>`;
+      return { title: 'House and town', icon: 'heart', topic: 'town', cls: 'shop', html: `${fundLine(w)}<h3>Rose's farmhouse</h3>${row(`<i data-house="${next ? lv + 1 : lv}"></i>`, next ? next.name : HOMES[lv - 1].name, next ? next.info : 'The nicest house far and wide', next ? payRow2(w, 'house', lv, next.cost) : '')}${lv ? `<div class="row left">${btn('album', 'Photos and postcards', {}, 'small')}</div>` : ''}<h3>Gifts to ${w.state.name}</h3>${Object.entries(town).map(([id, p]) => row(`<i data-project="${id}"></i>`, p.name, `${p.info}<em class="charm">${Math.round(TOWN.crowd * 100)}% more shoppers</em>`, w.chest.town[id] ? '<b class="plus">Built</b>' : payRow2(w, 'town', id, p.cost))).join('')}<p class="soft">They stand across the road. You can walk there.</p>` };
+    },
+    /** Everything Rose sells for the farm, one group at a time. */
+    catalog({ group }) {
+      const w = W(), own = w.chest.toys, groups = [...new Set(Object.values(TOYS).map((t) => t.group))], g = groups.includes(group) ? group : groups[0], ids = Object.keys(TOYS).filter((id) => TOYS[id].group === g && (!TOYS[id].rare || w.owns(id))), many = (id) => (isStyle(id) ? 'Change' : w.toys[id] ? 'Move' : 'Put it up'), sum = (k) => Math.round(charmSum(w.toys, k) * 100);
+      return { title: 'Rose\'s catalog', icon: 'heart', topic: 'catalog', cls: 'shop', html: `${fundLine(w)}<p class="soft charms">Now: <b>+${sum('crowd')}%</b> shoppers, <b>+${sum('patience')}%</b> patience, <b>+${sum('tip')}%</b> tips</p><div class="seg groups" role="group">${groups.map((x) => `<button type="button" data-act="group" data-group="${esc(x)}" class="${x === g ? 'on' : ''}" aria-pressed="${x === g}">${x === 'Colors and styles' ? 'Colors' : x === 'Rides and shows' ? 'Rides' : x}</button>`).join('')}</div>${ids.map((id) => `<div class="gear toyrow"><i data-toy="${id}" data-at="${w.toys[id] || own[id] || ''}"></i><div><b>${TOYS[id].name}</b><small>${TOYS[id].info}<em class="charm">${charmText(id)}</em></small>${w.owns(id) ? btn('place', many(id), { id }, `small ${w.toys[id] || isStyle(id) ? '' : 'go'}`) : payRow2(w, 'toy', id, TOYS[id].cost)}</div></div>`).join('')}<p class="soft">Everything helps a little while it stands on the farm. No goal needs any of it.</p>` };
     },
     /** A color for the truck, or a hat for the team. */
     style({ id }) {
-      const at = W().chest.toys[id];
-      return { title: TOYS[id].name, icon: 'heart', html: `<div class="styles">${placesFor(id).map((p) => `<button type="button" class="opt ${p === at ? 'mine' : ''}" data-act="styled" data-id="${id}" data-at="${p}" aria-label="${HATS[p] || p}" aria-pressed="${p === at}"><i data-toy="${id}" data-at="${p}"></i></button>`).join('')}</div>` };
+      const at = W().toys[id] || '';
+      return { title: TOYS[id].name, icon: 'heart', html: `<div class="styles">${placesFor(id).map((p) => `<button type="button" class="opt ${p === at ? 'mine' : ''}" data-act="styled" data-id="${id}" data-at="${p}" aria-pressed="${p === at}"><i data-toy="${id}" data-at="${p}"></i><small>${styleName(id, p)}</small></button>`).join('')}</div><div class="row">${at ? btn('styled', 'As it was before', { id, at: '' }, 'small') : ''}</div>` };
     },
 
     /* ---------------------------------------------------------- everything else */
@@ -322,7 +351,7 @@ export function createUI(app) {
       return { title: h.name, html: `<div class="helppic">${ico(h.icon, 92)}</div><p class="big">${h.text}</p><div class="row">${btn('helpAll', 'All topics')}</div>` };
     },
     menu() {
-      return { title: 'Menu', icon: 'deed', badge: `Version ${VERSION}`, html: `<div class="menu">${W() ? (W().staying ? btn('onward', 'Next stop', {}, 'go') : '') + btn('toMap', 'To the map', {}, W().staying ? '' : 'go') + btn('restartAsk', 'Start this level again') : ''}${btn('mute', audio.muted ? 'Turn sound and music on' : 'Turn sound and music off')}${btn('album', 'Postcard album')}${btn('help', 'How to play')}${btn('feedback', 'Send feedback')}${btn('resetAsk', 'Erase the whole journey', {}, 'danger')}</div><p class="soft">Your game saves itself.</p>` };
+      return { title: 'Menu', icon: 'deed', badge: `Version ${VERSION}`, html: `<div class="menu">${W() ? (W().staying && !W().kept ? btn('onward', 'Next stop', {}, 'go') : '') + btn('toMap', 'To the map', {}, W().staying && !W().kept ? '' : 'go') + (W().kept ? '' : btn('restartAsk', 'Start this level again')) : ''}${btn('mute', audio.muted ? 'Turn sound and music on' : 'Turn sound and music off')}${btn('album', 'Postcards and photos')}${btn('help', 'How to play')}${btn('feedback', 'Send feedback')}${btn('resetAsk', 'Erase the whole journey', {}, 'danger')}</div><p class="soft">Your game saves itself.</p>` };
     },
     restartAsk() { return { title: 'Start this level again?', icon: 'clock', html: `<p>The farm goes back to how it was at the start of this level.</p><div class="row">${btn('back', 'Keep playing')}${btn('restart', 'Start again', {}, 'go')}</div>` }; },
     resetAsk() { return { title: 'Erase everything?', icon: 'sad', html: `<p>This erases all levels, stars and postcards of version 3. It cannot be undone. Versions 1 and 2 are not touched.</p><div class="row">${btn('back', 'Keep playing')}${btn('reset', 'Erase', {}, 'danger')}</div>` }; },
@@ -334,7 +363,7 @@ export function createUI(app) {
   const fundLine = (w) => `<div class="line fund">${ico('coin', 30)}<p><b>Travel fund: ${usd(w.chest.fund)}</b><br><small>It rides along to every state.</small></p></div>`;
   /** Two ways to pay for things that belong to the whole journey. */
   function payRow2(w, act, id, cost) {
-    const { fund } = w.chest, best = w.first ? Math.max(fund, w.money) : fund;
+    const { fund } = w.chest, best = w.first || w.kept ? Math.max(fund, w.money) : fund;
     return best < cost ? `<span class="cost">${usd(cost)} <em>${usd(cost - best)} more to save</em></span>` : `<span class="paybtns">${fund >= cost ? btn(act, `Fund ${usd(cost)}`, { id, from: 'fund' }, 'small go') : ''}${w.affords(cost, 'farm') ? btn(act, `Farm ${usd(cost)}`, { id, from: 'farm' }, `small ${fund >= cost ? '' : 'go'}`) : ''}</span>`;
   }
   function postersRow(w) {
@@ -380,14 +409,20 @@ export function createUI(app) {
     payNow: () => { if (W().payNow()) { good(); close(true); } },
     finds: () => push('finds'),
     catalog: () => push('catalog'),
-    toy: (d) => { if (W().buyToy(d.id, d.from)) { audio.fanfare(); app.save(); if (PLACES[W().chest.toys[d.id]]) { close(true); app.place(d.id); } else { render(); push('style', { id: d.id }); } } },
-    place: (d) => { if (PLACES[W().chest.toys[d.id]]) { close(true); app.place(d.id); } else push('style', { id: d.id }); },
-    styled: (d) => { if (W().moveToy(d.id, d.at)) { good(); close(true); } },
+    toy: (d) => { if (W().buyToy(d.id, d.from)) { audio.fanfare(); app.save(); if (PLACES[W().toys[d.id]] || (!isStyle(d.id) && TOYS[d.id].where !== 'lights')) { close(true); app.place(d.id); } else { render(); push('style', { id: d.id }); } } },
+    place: (d) => { if (isStyle(d.id)) push('style', { id: d.id }); else { close(true); app.place(d.id); } },
+    styled: (d) => { if (W().moveToy(d.id, d.at)) { if (d.id === 'horn' && d.at) audio.honk(d.at); else good(); app.save(); render(); } },
+    home: () => push('home'), deco: () => { close(true); app.place(null); },
+    group: (d) => { stack.at(-1).args.group = d.group; audio.click(); render(true); },
+    house: (d) => { if (W().buyHouse(d.from)) { app.save(); close(true); app.look('house'); } },
+    town: (d) => { if (W().buyTown(d.id, d.from)) { app.save(); close(true); app.look(d.id); } },
     gear: (d) => { if (W().buyGear(d.id, d.from)) { app.save(); close(true); } },
     personal: (d) => { if (W().buyPersonal(d.id)) { good(); render(); } },
     gift: (d) => { stack.at(-1).args.gift = d.id; audio.click(); render(); },
     crew: (d) => { const a = stack.at(-1).args, id = +d.id, max = STATES[levelAt(a.key).state].bring; a.crew = a.crew.includes(id) ? a.crew.filter((x) => x !== id) : [...a.crew, id].slice(-max); audio.click(); render(); },
     stay: () => { close(true); app.stay(); },
+    boss: (d) => { const t = stack.at(-1); if (t.name === 'manager') { app.journey.setManager(t.args.id, +d.id); app.save(); } else t.args.manager = +d.id; audio.click(); render(); },
+    photo: (d) => push('photo', { id: d.id }), photoGone: (d) => { app.dropPhoto(d.id); back(); }, photoSave: (d) => app.savePhoto(d.id),
     setupGo: () => app.setup(stack.at(-1).args), onward: () => { close(true); app.onward(); }, again: () => { close(true); app.restart(); },
     help: (d) => push('help', { id: d.id }), helpAll: () => swap('help', {}), album: () => push('album'),
     mute: () => { app.toggleMute(); render(); }, feedback: () => push('feedback'),
@@ -399,15 +434,19 @@ export function createUI(app) {
 
   function hydrate(root) {
     for (const i of root.querySelectorAll('[data-ic]')) i.replaceWith(iconCanvas(i.dataset.ic, +i.dataset.sz));
-    for (const i of root.querySelectorAll('[data-face]')) { const x = person(i.dataset.face); i.replaceWith(faceCanvas(x.look, +i.dataset.sz, x.mood < 25)); }
+    for (const i of root.querySelectorAll('[data-face]')) { const x = person(i.dataset.face); i.replaceWith(faceCanvas(rankLook(x), +i.dataset.sz, x.mood < 25)); }
+    for (const i of root.querySelectorAll('[data-face2]')) i.replaceWith(faceCanvas(rankLook(faces[+i.dataset.face2]), +i.dataset.sz));
+    faces = [];
     for (const i of root.querySelectorAll('[data-who]')) i.replaceWith(faceCanvas(PEOPLE[i.dataset.who].look, +i.dataset.sz));
     for (const i of root.querySelectorAll('[data-look]')) { const f = F(), key = i.dataset.look, next = i.dataset.next, now = f.ups[key] || []; i.replaceWith(lookCanvas(f, key, next ? [...now, next] : now, next ? 82 : 56, next ? 70 : 48)); }
     for (const i of root.querySelectorAll('[data-toy]')) i.replaceWith(toyCanvas(i.dataset.toy, i.dataset.at, 86, 78));
+    for (const i of root.querySelectorAll('[data-house]')) i.replaceWith(artCanvas(110, 96, (c) => { const lv = +i.dataset.house, s = Math.min(0.62, [0.62, 0.52, 0.42, 0.33][lv - 1]); c.translate(55, lv > 2 ? 80 : 86); c.scale(s, s); paintHouse(c, lv); }));
+    for (const i of root.querySelectorAll('[data-project]')) i.replaceWith(artCanvas(110, 96, (c) => paintProject(c, i.dataset.project, 110, 96)));
     for (const i of root.querySelectorAll('[data-gear]')) { const now = i.nextElementSibling?.tagName === 'EM'; i.replaceWith(gearCanvas(i.dataset.gear, +i.dataset.lv, now ? 58 : 104, now ? 54 : 78)); }
     for (const i of root.querySelectorAll('[data-photos]')) i.append(photoCanvas(W().state, app.firstDay(), F(), 320));
     for (const i of root.querySelectorAll('[data-card]')) { const s = STATES.find((x) => x.id === i.dataset.card); i.append(cardCanvas(s, app.journey.finished(s), 300)); }
   }
-  const PLAIN = new Set(['win', 'setup', 'album', 'help', 'feedback', 'menu', 'resetAsk', 'restartAsk']);
+  const PLAIN = new Set(['win', 'setup', 'manager', 'photo', 'album', 'help', 'feedback', 'menu', 'resetAsk', 'restartAsk']);
   function render(fresh) {
     const { name, args } = stack[stack.length - 1], v = VIEWS[name](args), y = card.querySelector('.body')?.scrollTop || 0, f = document.activeElement, was = card.contains(f) && { ...f.dataset };
     card.className = `card ${v.wide ? 'wide' : ''} ${v.cls || ''} ${fresh ? 'fresh' : ''}`;

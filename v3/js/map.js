@@ -45,6 +45,9 @@ export const DOTS = LEVELS.map((l) => ({ key: l.key, x: PLACES[STATES[l.state].i
 export const SOON = STATES.filter((s) => s.soon).map((s) => ({ id: s.id, name: s.name, x: PLACES[s.id][0][0], y: PLACES[s.id][0][1] }));
 export const NAMES = STATES.filter((s) => !s.soon).map((s) => ({ id: s.id, name: s.name, ...{ iowa: { x: 716, y: 246 }, texas: { x: 452, y: 582 }, florida: { x: 866, y: 652 } }[s.id] }));
 
+/** Where the picture of a kept farm hangs. */
+export const FARMS = { iowa: { x: 838, y: 250 }, texas: { x: 404, y: 492 }, florida: { x: 1096, y: 606 } };
+
 /** A smooth road through all stops: Catmull-Rom, `u` counts stops. */
 export function road(u) {
   const P = DOTS, i = clamp(Math.floor(u), 0, P.length - 2), t = u - i, p = (k) => P[clamp(k, 0, P.length - 1)], f = (a, b, c, d) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3);

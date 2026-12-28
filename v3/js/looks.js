@@ -9,7 +9,7 @@ const GOLD = '#f5b921', GOLD2 = '#ffe07a', DARK = '#8c5a2d', WOOD = '#b98148', P
 const opt = (b, id) => b.opt?.[id] || 0;
 
 /** A name for the look of a building, used as the key of its sprite. */
-LOOKS.key = (b) => b.dress || '0';
+LOOKS.key = (b) => (b.dress || '0') + (b.tint || '');
 
 /* ------------------------------------------------------------- small parts */
 

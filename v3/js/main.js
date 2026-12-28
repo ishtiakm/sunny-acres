@@ -1,29 +1,33 @@
 // Boot, game loop, input, camera, the HUD, the map, story bubbles, guidance and saving.
 
 import { audio } from './audio.js';
-import { FARM_H, FARM_W } from './world.js';
+import { FARM_H, FARM_W, paintFarm, paintPhoto } from './world.js';
+import { STAGE } from './opening.js';
+import { Life, veil } from './life.js';
 import { clamp, dist, lerp, setPixelScale } from './entities.js';
-import { FINDS, LAST_CALL, POWERS, TOYS, TRIPS, VERSION } from './rules.js';
+import { FINDS, LAST_CALL, POWERS, RANKS, TOYS, TRIPS, VERSION } from './rules.js';
 import { GOODS } from './levels.js';
-import { PEOPLE, PENNY, SURPRISES } from './texts.js';
+import { EVENING, OPENING, PEOPLE, PENNY, SURPRISES } from './texts.js';
 import { MERCHANT } from './vehicles.js';
 import { YARD } from './bay.js';
 import { LEVELS, STATES, levelAt } from './levels.js';
 import { Journey } from './journey.js';
 import { currentLesson } from './lessons.js';
-import { DOTS, MAP_H, MAP_W, NAMES, SOON, paintMap, paintTruck, road } from './map.js';
+import { DOTS, FARMS, MAP_H, MAP_W, NAMES, SOON, paintMap, paintTruck, road } from './map.js';
 import { createUI, esc, faceCanvas, goalText, iconCanvas, toyCanvas, usd } from './ui.js';
-import { PLACES, freePlaces, truckTint } from './toys.js';
+import { PLACES, isStyle, placesFor, truckTint } from './toys.js';
+import { HOUSE_AT, TOWN_AT, townOf } from './meadow.js';
 
 /* All versions live at the same web address, so every key here has its own name. */
 const SAVE_KEY = 'sunny-acres-3-save';
 const MUTE_KEY = 'sunny-acres-3-muted';
+const PHOTO_KEY = 'sunny-acres-3-photos';
 const $ = (id) => document.getElementById(id);
 
 /* Storage can throw (private windows, blocked cookies); the game still runs without it. */
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k, v) { try { localStorage.setItem(k, v); } catch { /* not saved */ } },
+  set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
   del(k) { try { localStorage.removeItem(k); } catch { /* nothing to remove */ } },
 };
 /** The saved journey, or a new one. A damaged save must never stop the game. */
@@ -32,6 +36,26 @@ let journey = loadJourney();
 /** The level being played, or null while the map is open. */
 let world = null;
 const save = () => { if (journey.started) store.set(SAVE_KEY, JSON.stringify(journey.serialize(world))); };
+/* Photos have a place of their own, so a full album never gets in the way of the save. */
+const ALBUM = 14;
+let photos = [];
+try { photos = (JSON.parse(store.get(PHOTO_KEY)) || []).filter((p) => p && typeof p.id === 'string' && typeof p.text === 'string' && /^data:image\/(jpeg|png);base64,[\w+/=]+$/.test(p.img)); } catch { photos = []; }
+/** Puts a picture into the album. The oldest one makes room, but photos of a grand opening stay the longest. */
+function addPhoto(img, text, big) {
+  photos.push({ id: `p${Date.now().toString(36)}${photos.length}`, img, text, big: !!big });
+  const oldest = () => { const i = photos.findIndex((p, k) => !p.big && k < photos.length - 1); return i < 0 ? 0 : i; };
+  while (photos.length > ALBUM) photos.splice(oldest(), 1);
+  while (!store.set(PHOTO_KEY, JSON.stringify(photos)) && photos.length > 1) photos.splice(oldest(), 1);
+}
+/** Paints the part `v` of the farm on a canvas of its own. Nothing on the page is in the picture. */
+function takePhoto(v, w, text, big) {
+  const c = document.createElement('canvas'); c.width = w; c.height = Math.round(w * v.h / v.w);
+  setPixelScale(w / v.w * 2);
+  paintPhoto(c.getContext('2d', { alpha: false }), world, v, c.width, c.height);
+  setPixelScale(cam.scale * dpr);
+  addPhoto(c.toDataURL('image/jpeg', 0.86), text, big);
+  audio.shutter(); again($('flash'), 'on');
+}
 /** People who ask their device for less motion get no shaking, gliding or flying confetti. */
 const calmer = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -67,9 +91,11 @@ function resize(force) {
     document.body.classList.toggle('phone', phone); document.body.classList.toggle('sideways', sideways);
     if (!world) layoutMap();
   }
+  if (shoot) { const v = world.area; Object.assign(overview, { x: v.x + v.w / 2, y: v.y + v.h / 2, scale: Math.min(vw / v.w, vh / v.h) }); cam.scale = overview.scale; setPixelScale(cam.scale * dpr); return; }
   // Show roughly 1180 x 730 world units, or one whole farm while choosing a job.
-  if (assigning) {
-    const js = assigning.toy ? freePlaces(world.chest.toys, assigning.toy).map((at) => PLACES[at]) : world.farm.jobs(), xs = js.map((j) => j.x), ys = js.map((j) => j.y), [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  if (assigning?.deco) { overview.scale = clamp(Math.min(vw / world.width, (vh - 170) / 1880), phone ? 0.36 : 0.3, 1); panDeco(0, 0); }
+  else if (assigning) {
+    const js = world.farm.jobs(), xs = js.map((j) => j.x), ys = js.map((j) => j.y), [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     overview.x = (l + r) / 2; overview.y = (t + b) / 2;
     overview.scale = Math.min((vw - 84) / Math.max(300, r - l), (vh - (vh > 500 ? 330 : 235)) / Math.max(200, b - t), 1);
   }
@@ -96,6 +122,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') { toggleMute(); return; }
   if (ui.isOpen || assigning || !world) return;
   if (e.code === 'Space') { e.preventDefault(); if (world.farm.rod?.pull(world.farm)) return; if (world.phase === 'night') world.morning(); else togglePause(); return; }
+  if (e.code === 'KeyP') { startShot(); return; }
   if (DIRS[e.code]) { keys.add(e.code); e.preventDefault(); }
 });
 addEventListener('keyup', (e) => {
@@ -111,7 +138,7 @@ canvas.addEventListener('pointerdown', (e) => {
   audio.unlock();
   if (e.button !== 0 || stick.id !== null || !world) return;
   // A tap ends a look at something far away.
-  if (focus?.look) { focus = null; return; }
+  if (focus?.look && !assigning) { focus = null; return; }
   // The float dips only for a moment, so fishing answers at once.
   if (world.running && world.farm.rod?.pull(world.farm)) return;
   Object.assign(stick, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, at: performance.now() });
@@ -125,6 +152,7 @@ canvas.addEventListener('pointermove', (e) => {
   const px = stick.x, py = stick.y;
   stick.x = e.clientX; stick.y = e.clientY;
   if (!stick.moved && Math.hypot(stick.x - stick.x0, stick.y - stick.y0) > TAP) { stick.moved = true; canvas.classList.add('dragging'); }
+  if (stick.moved && assigning?.deco) { panDeco(stick.x - px, stick.y - py); return; }
   // While time stands still, dragging looks around instead of walking.
   if (stick.moved && world.paused) { cam.x -= (stick.x - px) / cam.scale; cam.y -= (stick.y - py) / cam.scale; focus = null; free = true; return; }
   // The base trails a long drag, so reversing direction is always immediate.
@@ -174,7 +202,8 @@ function hit(sx, sy, touch) {
   if (inside(f.register, -68, -60, 68, 32)) return ['building', { key: 'till' }];
   for (const m of f.machines) if (m.kind === 'house' ? inside(m, -92, -150, 92, 14) : m.kind === 'dock' ? inside(m, -240, -95, 20, 60) : inside(m, -122, -90, 122, 95)) return ['building', { key: m.id }];
   if (f.tractor.lv && f.tractor.state === 'park' && !f.tractor.rider && dist(x, y, f.tractor.x, f.tractor.y - 30) < 46) return ['shop', {}];
-  if (world.has('gear') && dist(x, y, 480, 1022) < 62) return ['shop', {}];
+  if (world.has('gear') && dist(x, y, 480, 1022) < 62) { if (touch !== undefined && world.toys.horn) audio.honk(world.toys.horn); return ['shop', {}]; }
+  if (f.meadow.house && Math.abs(x - HOUSE_AT.x) < 110 && y > HOUSE_AT.y - 190 && y < HOUSE_AT.y + 34) return ['album', {}];
   if (world.yard && inside(YARD, -96, -120, 96, 44)) return ['order', {}];
   for (const p of f.perks) if (inside(p, -100, -140, 100, 40)) return ['building', { key: p.id }];
   for (const t in f.plots) { const p = f.plots[t]; if (inside(p, -p.w / 2, -p.h / 2 - 15, p.w / 2, p.h / 2)) return ['building', { key: t }]; }
@@ -182,7 +211,7 @@ function hit(sx, sy, touch) {
 }
 /** The golden crop can be tapped from anywhere. */
 function tapGold(sx, sy) { const c = world?.running && world.surprise?.k === 'crop' && world.surprise.c; return !!c && dist(view.x + sx / cam.scale, view.y + sy / cam.scale, c.x, c.y - 24) < 62 && world.takeGold(); }
-function tap(x, y, touch) { if (world?.phase === 'night') { world.morning(); return; } if (tapGold(x, y)) return; const h = hit(x, y, touch); if (h) ui.open(...h); }
+function tap(x, y, touch) { if (world?.show) { world.show.skip(); return; } if (world?.phase === 'night') { tapNight(); return; } if (tapGold(x, y)) return; const h = hit(x, y, touch); if (h) ui.open(...h); }
 
 /* ---------------------------------------------------------- giving somebody a job */
 
@@ -218,36 +247,67 @@ function pickSpot(key) {
   toast(key === 'auto' ? `${worker.name} helps anywhere` : `${worker.name}: ${ui.jobName(farm, farm.findJob(key))}`);
   save();
 }
-/** The player picks a free place for something from the catalog. */
+/** Decorating: time stands still, every place is on the screen, and the tray holds what the player owns. */
 function startPlace(id) {
-  const own = world.chest.toys;
   ui.close(true);
-  assigning = { toy: id };
   dropInput();
-  $('assignWho').replaceChildren(toyCanvas(id, own[id], 44, 44));
-  $('assignText').textContent = `${TOYS[id].name}: pick a place`;
-  $('assignBar').hidden = false; $('assignAuto').hidden = true; $('assignCancel').textContent = 'Keep it here';
-  document.body.classList.add('assigning');
-  $('spots').replaceChildren(...freePlaces(own, id).map((at) => {
-    const p = PLACES[at], b = Object.assign(document.createElement('button'), { type: 'button', className: `spot place ${own[id] === at ? 'now' : ''}` });
-    b.dataset.key = at; b.dataset.x = p.x; b.dataset.y = p.y;
-    b.setAttribute('aria-label', p.name);
-    b.append(toyCanvas(id, at, 40, 40));
-    b.addEventListener('click', () => { world.moveToy(id, at); endAssign(); audio.upgrade(); lookAt({ x: p.x, y: p.y }, 2, true); save(); });
-    return b;
-  }));
+  const own = Object.keys(world.chest.toys).filter((k) => TOYS[k] && !isStyle(k) && TOYS[k].where !== 'lights');
+  assigning = { deco: true, toy: id && own.includes(id) ? id : own.find((k) => !world.toys[k]) || own[0] || null };
+  const at = PLACES[world.toys[assigning.toy]];
+  Object.assign(overview, at ? { x: at.x, y: at.y } : { x: world.player.x, y: world.player.y });
+  $('assignBar').hidden = false; $('assignAuto').textContent = 'Put away'; $('assignCancel').textContent = 'Done';
+  $('tray').hidden = false;
+  document.body.classList.add('assigning', 'deco');
+  showDeco();
   resize(true);
 }
+function showDeco() {
+  const id = assigning.toy, own = world.toys, all = Object.keys(world.chest.toys).filter((k) => TOYS[k] && !isStyle(k) && TOYS[k].where !== 'lights');
+  $('assignWho').replaceChildren(...(id ? [toyCanvas(id, own[id], 40, 40)] : []));
+  $('assignText').textContent = id ? `${TOYS[id].name}: tap a place` : 'Nothing to place yet';
+  $('assignAuto').hidden = !id || !own[id];
+  const button = (cls, name) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: cls }); b.setAttribute('aria-label', name); return b; };
+  $('spots').replaceChildren(...(id ? placesFor(id) : []).map((at) => {
+    const p = PLACES[at], who = Object.keys(own).find((o) => own[o] === at), b = button(`spot place ${who === id ? 'now' : who ? 'taken' : 'free'}`, who ? `${p.name}: ${TOYS[who].name}` : p.name);
+    b.dataset.key = at; b.dataset.x = p.x; b.dataset.y = p.y;
+    if (who) b.append(toyCanvas(who, at, 40, 40)); else b.textContent = '+';
+    b.addEventListener('click', () => { if (who === id) return; world.moveToy(id, at); audio.upgrade(); save(); showDeco(); });
+    return b;
+  }));
+  const x = $('tray').scrollLeft;
+  $('tray').replaceChildren(...all.map((k) => { const b = button(`${k === id ? 'on' : ''} ${own[k] ? '' : 'away'}`, TOYS[k].name); b.append(toyCanvas(k, own[k], 50, 46)); b.addEventListener('click', () => { assigning.toy = k; const p = PLACES[own[k]]; if (p) Object.assign(overview, { x: p.x, y: p.y }); audio.click(); showDeco(); resize(true); }); return b; }),
+    Object.assign(button('more', 'Rose\'s catalog'), { textContent: 'Buy more', onclick: () => { endAssign(); ui.open('catalog', {}); } }));
+  $('tray').scrollLeft = x;
+}
+/** While decorating, a drag moves the view over the land. */
+function panDeco(dx, dy) {
+  const { scale } = overview, W = world.farm.width || world.width, H = 1880, w = vw / scale, h = vh / scale, pad = 60 / scale;
+  overview.x = w > W ? W / 2 : clamp(overview.x - dx / scale, w / 2 - pad, W - w / 2 + pad); overview.y = h > H + 2 * pad ? H / 2 : clamp(overview.y - dy / scale, h / 2 - pad * 2, H - h / 2 + pad * 2);
+}
 function endAssign() {
-  assigning = null;
-  $('assignAuto').hidden = false; $('assignCancel').textContent = 'Cancel';
+  assigning = null; $('tray').hidden = true; document.body.classList.remove('deco');
+  $('assignAuto').hidden = false; $('assignAuto').textContent = 'Help anywhere'; $('assignCancel').textContent = 'Cancel';
   $('assignBar').hidden = true;
   $('spots').replaceChildren();
   document.body.classList.remove('assigning');
   resize(true);
 }
-$('assignAuto').addEventListener('click', () => pickSpot('auto'));
+$('assignAuto').addEventListener('click', () => { if (!assigning?.deco) { pickSpot('auto'); return; } world.moveToy(assigning.toy, ''); audio.click(); save(); showDeco(); });
 $('assignCancel').addEventListener('click', endAssign);
+
+/* ------------------------------------------------------------------ photos */
+
+/** The photo button: every box goes away, the whole farm is on the screen, and the picture goes into the album. */
+let shoot = null;
+function startShot() {
+  if (!world || shoot || assigning || world.show || world.phase === 'done') return;
+  ui.close(true); closeProgress(); dropInput(); audio.click();
+  const now = performance.now();
+  shoot = { at: now + 700, until: now + 1900, done: false };
+  document.body.classList.add('showtime', 'shooting');
+  resize(true);
+}
+function endShot() { shoot = null; document.body.classList.remove('showtime', 'shooting'); resize(true); toast('The photo is in your album!'); journey.seen.add('photo'); }
 
 /* ----------------------------------------------------- what the cards may ask for */
 
@@ -256,39 +316,46 @@ const app = {
   get journey() { return journey; },
   save, toggleMute, feedbackInfo, copyFeedback, shareFeedback, toast,
   assign: startAssign, place: startPlace,
+  /** Shows what was just built across the road. */
+  look: (id) => { const p = id === 'house' ? HOUSE_AT : TOWN_AT[townOf(world.state.id).indexOf(id)]; world.confetti(p.x, p.y - 90, 50); lookAt({ x: p.x, y: p.y - 70 }, 3.2, true); },
   onOpen() { dropInput(); document.body.classList.add('modal-open'); $('tip').hidden = true; },
-  onClose() { document.body.classList.remove('modal-open'); save(); },
+  onClose() { document.body.classList.remove('modal-open'); if (!world && pickedFarm) pickFarm(pickedFarm); save(); },
   /** Everybody who could come along to the next state. */
-  choosable() { const l = levelAt(picked); return world ? [] : journey.teams[STATES[l.state - 1]?.id] || []; },
-  setup({ key, crew, gift }) {
-    const s = STATES[levelAt(key).state];
-    journey.gifts[s.id] = gift;
-    journey.crew[s.id] = app.choosable().filter((x) => crew.includes(x.id));
+  choosable() { const s = STATES[levelAt(picked).state - 1]; return world || !s ? [] : journey.farms[s.id] ? journey.team(s.id) : journey.teams[s.id] || []; },
+  setup({ key, crew, gift, manager }) {
+    journey.moveOn(key, crew, gift, manager);
     ui.close(true);
     startLevel(key);
   },
   /** The farm as it looked on the very first day in this state, for the postcard. */
   firstDay: () => journey.firstDay(world.state),
   onward() {
-    const key = world.level.key, next = journey.after(key), paid = journey.leave(world);
+    const key = world.level.key, state = world.state.id, next = journey.after(key), had = !!journey.farms[state], paid = journey.leave(world);
     showMap(next && journey.open(next.key) ? next.key : key, true);
     payFund(paid);
+    // After the very last state nobody asks who stays, so this is the moment.
+    if (paid?.state && !next && !had && journey.team(state).length > 1) ui.open('manager', { id: state });
   },
-  stay() { world.stay(); starsWere = null; toast('No goal and no payments. Leave when you like!'); save(); },
+  get photos() { return photos; },
+  dropPhoto(id) { photos = photos.filter((p) => p.id !== id); store.set(PHOTO_KEY, JSON.stringify(photos)); },
+  savePhoto(id) { const p = photos.find((x) => x.id === id); if (p) Object.assign(document.createElement('a'), { href: p.img, download: `sunny-acres-${p.text.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.jpg` }).click(); },
+  stay() { world.stay(); starsWere = null; toast(world.state.levels.length === world.level.n && !journey.farms[world.state.id] ? `${world.state.name} is yours. No goal, no payments!` : 'No goal and no payments. Leave when you like!'); save(); },
   restart() { startLevel(world.level.key, true); },
   toMap() { showMap(world.level.key); },
-  reset() { store.del(SAVE_KEY); journey = new Journey(null); world = null; showMap('iowa1'); },
+  reset() { store.del(SAVE_KEY); store.del(PHOTO_KEY); photos = []; journey = new Journey(null); world = null; showMap('iowa1'); },
 };
 const ui = createUI(app);
 
 /* ------------------------------------------------------------ playing a level */
 
 let result = null, cardDay = 0, cardT = 0, doneT = 0;
-function startLevel(key, again) {
-  if (world) journey.run = world.serialize();
-  const l = levelAt(key), going = !again && journey.run?.key === key;
-  world = journey.begin(key, again);
-  world.calm = calmer.matches;
+/** Starts the level `key`, or visits the farm that is kept in the state `home`. */
+function startLevel(key, again, home) {
+  if (world) journey.hold(world);
+  const l = levelAt(key), going = !!home || (!again && journey.run?.key === key);
+  world = home ? journey.visit(home) : journey.begin(key, again);
+  document.body.classList.remove('showtime');
+  world.calm = calmer.matches; world.life = new Life(world);
   result = null; focus = null; talk.length = 0; speech = null; cardT = 0; lesson = null;
   cardDay = going ? world.day : 0;
   Object.assign(cam, { x: world.player.x, y: world.player.y });
@@ -297,7 +364,8 @@ function startLevel(key, again) {
   $('map').hidden = true; document.body.classList.remove('on-map');
   $('toast').classList.remove('show'); toasts.length = 0;
   closeProgress(); tripsOpen = false; starsWere = null; peekT = 2.7; glided = '';
-  banner(`${world.state.name} ${l.n}`, l.name);
+  if (home) { journey.paid = null; journey.at = key; }
+  if (home) banner(`Welcome back to ${world.state.name}`, world.state.farm); else banner(`${world.state.name} ${l.n}`, l.name);
   if (!going) story(l.before);
   if (journey.paid?.gain) toast(`+${usd(journey.paid.gain)} for Rose's travel fund!`);
   resize(true);
@@ -361,7 +429,8 @@ press('btnMe', () => ui.open('me'));
 press('btnBank', () => ui.open('bank'));
 press('btnSky', () => ui.open('plan'));
 press('btnOrder', () => ui.open('order'));
-press('barMain', () => { audio.click(); toggleProgress(); });
+for (const id of ['btnShot', 'btnCam']) press(id, startShot);
+for (const id of ['barMain', 'legend']) press(id, () => { audio.click(); toggleProgress(); });
 press('barPause', togglePause);
 $('quest').addEventListener('click', (e) => { if (!e.target.closest('#goalPay')) { audio.click(); toggleProgress(); } });
 press('btnBoat', () => { const d = dockOf(); if (!d) return; audio.click(); lookAt(BOAT_AT, 6, true); tripsOpen = !tripsOpen; closeProgress(); });
@@ -370,7 +439,7 @@ press('btnRide', () => { const t = world?.farm.tractor; if (!t || !world.running
 press('btnHelp', () => ui.open('help'));
 press('btnMenu', () => ui.open('menu'));
 press('goalPay', () => { if (world.staying) app.onward(); else if (world.payNow()) { audio.upgrade(); save(); } });
-press('night', () => { if (world?.phase === 'night') { world.morning(); audio.click(); } });
+press('night', tapNight);
 for (const s of document.querySelectorAll('[data-dock]')) s.append(iconCanvas(s.dataset.dock, 32));
 $('version').textContent = `Version ${VERSION}`;
 $('trips').addEventListener('click', (e) => {
@@ -389,7 +458,7 @@ function closeProgress() { progressT = 0; }
 function toggleProgress() { if (progressT > 0) closeProgress(); else { openProgress(Infinity); tripsOpen = false; } }
 /** Tapping anywhere else closes the small windows; the tap itself still counts. */
 addEventListener('pointerdown', (e) => {
-  if (progressT > 0 && !e.target.closest?.('#progress, #barMain, #quest')) closeProgress();
+  if (progressT > 0 && !e.target.closest?.('#progress, #barMain, #legend, #quest')) closeProgress();
   if (tripsOpen && !e.target.closest?.('#trips, #btnBoat')) tripsOpen = false;
 }, true);
 $('progress').addEventListener('click', (e) => {
@@ -400,7 +469,7 @@ $('progress').addEventListener('click', (e) => {
   if (go === 'speed') { $('btnSpeed').click(); return; }
   if (go === 'mute') { toggleMute(); return; }
   closeProgress();
-  if (go === 'next') app.onward(); else if (go === 'pay') $('goalPay').click(); else ui.open(go);
+  if (go === 'next') app.onward(); else if (go === 'map') app.toMap(); else if (go === 'pay') $('goalPay').click(); else ui.open(go);
 });
 const row = (icon, text, go, word = 'Open', cls = '') => `<div class="prog-row ${cls}"><i data-ic="${icon}" data-sz="26"></i><p>${text}</p>${go ? `<button type="button" class="btn small ${go === 'pay' || go === 'next' ? 'go' : ''}" data-go="${go}">${word}</button>` : ''}</div>`;
 /** Everything the bar only hints at: the goal, the stars, the payment, the weather and the orders. */
@@ -419,7 +488,7 @@ function updateProgress(dt) {
   const [n, of] = w.progress(l.goal), money = (v) => (l.goal.k === 'earn' ? usd(v) : v), bill = w.guided ? null : w.bill, c = w.contract, today = w.notice(w.day), next = w.notice(w.day + 1), x = l.extra, xn = x.k === 'days' ? '' : `: ${Math.floor(x.k === 'lost' ? w.lv.lost : Math.min(x.n, w.progress(x)[0]))}`;
   const star = (cls, text) => `<li class="${cls}"><i>★</i>${text}</li>`, bad = x.k === 'days' || x.k === 'lost';
   const html = `<div class="prog-top"><b>${esc(w.eventOn ? l.event.name : `Day ${w.day}`)}</b><span class="sky"><i style="left:${Math.round(clamp(w.t / w.dayLen, 0, 1) * 50) * 2}%"></i></span><button type="button" class="mini-btn ${w.speed > 1 ? 'fast' : ''}" data-go="speed" aria-label="Speed">${w.speed}x</button><button type="button" class="mini-btn" data-go="help" aria-label="How to play">?</button><button type="button" class="mini-btn" data-go="menu" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>
-    ${w.staying ? row('truck', 'The level is done.<small>Stay as long as you like.</small>', 'next', 'Next stop') : `<ul class="prog-stars">${star(w.reached ? 'on' : '', `${goalText(l.goal, l)[0]}: ${money(Math.min(n, of))}`)}${star(w.missed ? 'off' : w.reached && !w.bill ? 'on' : 'maybe', 'Every payment on time')}${star(w.extraOk ? (bad && !w.reached ? 'maybe' : 'on') : bad ? 'off' : '', goalText(x, l)[0] + xn)}</ul>`}
+    ${w.kept ? row('heart', 'This farm is yours.<small>No goal and no payments.</small>', 'map', 'To the map') : w.staying ? row('truck', 'The level is done.<small>Stay as long as you like.</small>', 'next', 'Next stop') : `<ul class="prog-stars">${star(w.reached ? 'on' : '', `${goalText(l.goal, l)[0]}: ${money(Math.min(n, of))}`)}${star(w.missed ? 'off' : w.reached && !w.bill ? 'on' : 'maybe', 'Every payment on time')}${star(w.extraOk ? (bad && !w.reached ? 'maybe' : 'on') : bad ? 'off' : '', goalText(x, l)[0] + xn)}</ul>`}
     ${bill ? row('bank', `<b>${usd(bill.amount)}</b> ${w.daysLeft ? `at sunset of day ${bill.day}` : 'at sunset today'}<small>${{ ok: 'You are on track', tight: 'It will be close', short: 'Not enough yet' }[w.track]}</small>`, w.reached ? (w.money >= bill.amount ? 'pay' : 'bank') : 'bank', w.reached && w.money >= bill.amount ? 'Pay now' : 'Open', w.track === 'short' ? 'bad' : '') : ''}
     ${next ? row(next.sky.icon, `Tomorrow: <b>${esc(next.text)}</b><small>Today: ${esc(today.text)}</small>`, 'plan') : ''}
     ${c ? row(c.type, `<b>${esc(c.who)}</b>: ${c.got} of ${c.n}<small>${c.until === w.day ? 'Ready by tonight' : `Ready by day ${c.until}`}</small>`, 'order') : w.offers.length ? row('deed', `<b>${w.offers.length} orders</b> to choose from`, 'order') : ''}`;
@@ -493,13 +562,14 @@ function readEvents() {
       if (e.id === 'bakery' && world.level.guided) penny('seed', { n: world.due });
     } else if (e.type === 'toast') toast(e.text);
     else if (e.type === 'money') again($('moneyPill'), 'bump');
+    else if (e.type === 'rank') toast(`${e.name} is now ${['', 'trained', 'an expert', 'a master'][e.rank]}! ${RANKS[e.rank].info}`);
     else if (e.type === 'lot') { if (!ui.isOpen && !assigning) ui.open('lot', { id: e.id }); }
     else if (e.type === 'reached') { again($('quest'), 'done'); audio.fanfare(); world.confetti(p.x, p.y - 60, 40); toast(world.bill ? 'Goal reached! Now the payment.' : 'Goal reached!'); }
     else if (e.type === 'paid') { audio.chime(); world.coins(p.x, p.y - 40, 18); world.confetti(p.x, p.y - 60, 30); toast(`Paid ${usd(e.amount)}!`); if (world.level.guided || e.late) penny(e.late ? 'paidLate' : 'paid'); }
     else if (e.type === 'late') penny('late', { n: usd(e.fee) });
     else if (e.type === 'part' || e.type === 'forgive') penny(e.type);
     else if (e.type === 'night') { dropInput(); showNight(); save(); }
-    else if (e.type === 'morning') { cardT = 0; free = false; save(); if (world.eventOn && world.day === world.level.event.from) { banner('Today', world.level.event.name); audio.fanfare(); } }
+    else if (e.type === 'morning') { cardT = 0; if (world.toys.horn) audio.honk(world.toys.horn); free = false; save(); if (world.eventOn && world.day === world.level.event.from) { banner('Today', world.level.event.name); audio.fanfare(); } }
     else if (e.type === 'gear') { const x = e.kind === 'tractor' && world.farm.workers.find((h) => h.job?.k === 'tractor'); toast(e.kind === 'nets' ? `${e.name}: watch the boat!` : x ? `${x.name} drives the ${e.name.toLowerCase()}!` : world.farm.workers.length ? 'Whoever is free drives it!' : 'Hire a driver, or ride it yourself!'); lookAt(e.kind === 'nets' ? BOAT_AT : { x: world.farm.tractor.x, y: world.farm.tractor.y }, 2, true); }
     else if (e.type === 'road') scene = { ...e, key: `road${world.day}|${Math.round(world.t)}` };
     else if (e.type === 'toy') { audio.fanfare(); toast(`${TOYS[e.id].name} is yours!`); save(); }
@@ -514,23 +584,54 @@ function readEvents() {
     else if (e.type === 'find') { audio.fanfare(); toast(e.text ? `Rose wrote: "${e.text}"` : `${e.first ? 'New: ' : ''}${FINDS[e.id].name}!`); save(); }
     else if (e.type === 'collection') { toast(`The whole collection! +${usd(e.n)} for the travel fund`); save(); }
     else if (e.type === 'contract') { toast(e.ok ? `${e.who}: thank you! +${usd(e.pay)}` : `${e.who} is sad. -${usd(e.pay)}`); if (e.ok) { audio.fanfare(); world.coins(p.x, p.y - 40, 18); } }
+    else if (e.type === 'opening') { ui.close(true); if (assigning) endAssign(); startShow(() => { toast('The farm is complete!'); save(); }); }
+    else if (e.type === 'flash') takePhoto({ x: STAGE.x - STAGE.w / 2, y: STAGE.y - STAGE.h / 2 - 20, w: STAGE.w, h: STAGE.h }, 640, `Grand opening in ${world.state.name}`, true);
+    else if (e.type === 'showEnd') { document.body.classList.remove('showtime'); const f = afterShow; afterShow = null; f?.(); }
     else if (e.type === 'won') {
       result = journey.finish(world);
-      const w = world, x = goalText(w.level.extra, w.level)[0], won = { stars: result.stars, best: result.best, last: !result.next, state: result.card, level: w.level, paid: !w.missed, extra: w.extraOk, extraText: x, gift: result.gift, end: result.end, banked: result.banked };
+      const w = world, x = goalText(w.level.extra, w.level)[0], won = { stars: result.stars, best: result.best, last: !result.next, state: result.card, level: w.level, paid: !w.missed, extra: w.extraOk, extraText: x, gift: result.gift, end: result.end, banked: result.banked, name: w.state.name, next: STATES[w.level.state + 1]?.name, replay: !!journey.farms[w.state.id] };
       ui.close(true); if (assigning) endAssign();
       speech = null; talk.length = 0;
       audio.fanfare(); doneT = 0; save();
-      story(w.level.after, () => { toasts.length = 0; ui.open('win', won); audio.fanfare(); });
+      const card = () => story(w.level.after, () => { toasts.length = 0; ui.open('win', won); audio.fanfare(); });
+      if (result.end && w.won >= 3 && w.canOpen?.()) startShow(card); else card();
     }
   }
 }
+/** The grand opening. Afterwards `then` goes on with whatever was next. */
+let afterShow = null;
+function startShow(then) {
+  afterShow = then; journey.opened[world.state.id] = true;
+  dropInput(); closeProgress(); speech = null; talk.length = 0; tripsOpen = false;
+  document.body.classList.add('showtime');
+  world.open(PEOPLE.rose.look);
+  banner('Grand opening', world.state.farm);
+  audio.horn();
+  story(OPENING[world.state.id].map((t) => ['rose', t]));
+  save();
+}
 
 /** The short summary between two days. It closes by itself. */
+/** The rest of the evening card, for players who want to know more. */
+function moreNight(r) {
+  const m = r.more || {}, row = (icon, name, text) => `<li><i data-ic="${icon}" data-sz="26"></i><div><small>${name}</small><b>${text}</b></div></li>`;
+  const slow = !m.slow ? EVENING.fine : m.slow.kind ? EVENING[m.slow.kind](m.slow.n) : `${EVENING.empty(GOODS[m.slow.icon], m.slow.n)} ${m.slow.why}`;
+  return `<ul class="more">${row('coin', 'Spent today', usd(r.spent || 0))}${m.best ? row(m.best.type, 'Best seller', `${cap(GOODS[m.best.type])}, ${m.best.n} sold`) : ''}${row(m.slow?.icon || 'heart', 'Slowed you down most', slow)}${m.star ? row('trophy', 'Worker of the day', EVENING.star(esc(m.star.name), Math.round(m.star.part * 100))) : ''}</ul><span class="btn go">${EVENING.next}</span>`;
+}
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+/** The first tap keeps the card open and shows more. The next one starts the day. */
+function tapNight() {
+  if (world?.phase !== 'night') return;
+  audio.click();
+  if (world.reading || !world.report) world.morning(); else { world.reading = true; showNight(); }
+}
 function showNight() {
-  const r = world.report, p = r.pay, line = (icon, text, cls = '') => `<p class="${cls}"><i data-ic="${icon}" data-sz="24"></i>${text}</p>`;
+  const r = world.report, p = r.pay, line = (icon, text, cls = '') => `<p class="${cls}"><i data-ic="${icon}" data-sz="24"></i><span>${text}</span></p>`;
   const pay = !p ? '' : p.kind === 'paid' ? line('bank', `Paid <b>${usd(p.amount)}</b>, thank you!`, 'glad') : p.kind === 'late' ? line('bank', `Not enough. One more day, now <b>${usd(p.amount)}</b>`, 'bad') : line('bank', `Ms. Penny took <b>${usd(p.amount)}</b>`, 'bad');
   const notes = r.notes.slice(0, 2).map((n) => (n.kind === 'star' ? line('star', `${esc(n.name)} got better: ${n.n} stars in ${{ field: 'Field', kitchen: 'Kitchen', shop: 'Shop' }[n.skill]}`, 'glad') : line('frown', `${esc(n.name)} was unhappy and left`, 'bad'))).join('');
-  $('night').innerHTML = `<h2>Day ${r.day} is over</h2><div class="sums"><div><small>Earned</small><b class="plus">${usd(r.earned)}</b></div>${r.wages ? `<div><small>Wages</small><b class="minus">-${usd(r.wages)}</b></div>` : ''}<div><small>Shoppers</small><b>${r.served}</b></div></div>${pay}${r.spoiled ? line('fish', `${r.spoiled} fish did not keep`, 'bad') : ''}${notes}<i class="timer"></i>`;
+  const cards = r.posts?.length ? line('card', `${r.posts.map((x, i) => `${esc(x.name)} sent <b>${usd(x.n)}</b> from ${x.state}`).join('. ')}.`, 'glad') : '';
+  $('night').innerHTML = `<h2>Day ${r.day} is over</h2><div class="sums"><div><small>Earned</small><b class="plus">${usd(r.earned)}</b></div>${r.wages ? `<div><small>Wages</small><b class="minus">-${usd(r.wages)}</b></div>` : ''}<div><small>Shoppers</small><b>${r.served}</b></div></div>${pay}${cards}${r.spoiled ? line('fish', `${r.spoiled} fish did not keep`, 'bad') : ''}${notes}${world.reading ? moreNight(r) : '<i class="timer"></i>'}`;
+  $('night').classList.toggle('open', !!world.reading);
   ui.hydrate($('night'));
 }
 
@@ -593,7 +694,11 @@ function updateHud(dt) {
   set('carry', p.stack.length ? `${p.stack.length}/${p.cap}` : '', (v) => { $('carryPill').hidden = !v; $('carry').textContent = v; });
   set('full', p.stack.length >= p.cap, (v) => $('carryPill').classList.toggle('full', v));
   set('day', w.eventOn ? l.event.name : `Day ${w.day}`, (v) => { $('dayLabel').textContent = v; });
-  set('sun', Math.round(clamp(w.t / w.dayLen, 0, 1) * 200) / 2, (v) => { $('sun').style.left = `${v}%`; });
+  set('sun', Math.round(clamp(w.t / w.dayLen, 0, 1) * 200) / 2, (v) => { $('sun').style.left = $('barSun').style.left = `${v}%`; });
+  // The time that is left of the day is always on the screen, on a phone too.
+  const left = Math.max(0, w.dayLen - w.t);
+  set('clock', clock(Math.ceil(left)), (v) => { $('barClock').textContent = $('dayClock').textContent = v; });
+  set('late', left < LAST_CALL + 4, (v) => { $('barTime').classList.toggle('late', v); $('dayClock').classList.toggle('late', v); });
   set('paused', w.paused, (v) => { $('btnPause').classList.toggle('paused', v); $('barPause').classList.toggle('paused', v); for (const id of ['btnPause', 'barPause']) $(id).setAttribute('aria-label', v ? 'Go on' : 'Pause'); $('pausedNote').hidden = !v; });
   set('speed', w.speed, (v) => { $('btnSpeed').textContent = `${v}x`; $('btnSpeed').classList.toggle('fast', v > 1); });
   set('night', w.phase === 'night', (v) => { $('night').hidden = !v; document.body.classList.toggle('night', v); });
@@ -615,22 +720,27 @@ function updateHud(dt) {
 
   // The goal and the three stars.
   const [n, of] = w.progress(l.goal), [text, icon] = goalText(l.goal, l), pay = w.reached && bill;
-  set('goal', w.staying ? 'Level done! Stay as long as you like.' : pay ? 'Goal reached! Only the payment is left.' : text, (v) => { $('goalText').textContent = v; });
-  set('goalIcon', icon, (v) => { $('goalIcon').replaceChildren(iconCanvas(v, 28)); $('barIcon').replaceChildren(iconCanvas(v, 26)); });
-  set('goalN', pay || w.staying ? '' : l.goal.k === 'event' && !w.eventOn ? `starts on day ${l.event.from}` : `${l.goal.k === 'earn' ? `${usd(Math.min(n, of))} / ${usd(of)}` : `${Math.min(n, of)} / ${of}`}`, (v) => { $('goalN').textContent = v; });
-  set('barN', w.staying ? 'Next stop' : pay ? 'Pay!' : l.goal.k === 'event' && !w.eventOn ? `day ${l.event.from}` : l.goal.k === 'earn' ? `$${short(Math.min(n, of))}/${short(of)}` : `${Math.min(n, of)}/${of}`, (v) => { $('barN').textContent = v; });
+  // The goal is a legend: a picture and a number for every star. Words appear only when there is something to do.
+  set('goal', w.kept ? 'Your farm. Build whatever you like!' : w.staying ? 'Level done! Stay as long as you like.' : pay ? 'Goal reached! Only the payment is left.' : '', (v) => { $('goalText').textContent = v; $('goalText').hidden = !v; $('goalMore').hidden = !!v; });
+  set('goalTip', text, (v) => { $('quest').dataset.tip = v; });
+  set('goalIcon', icon, (v) => { $('goalIcon').replaceChildren(iconCanvas(v, 28)); $('barIcon').replaceChildren(iconCanvas(v, 26)); $('payIcon').replaceChildren(iconCanvas('bank', 22)); });
+  const x = l.extra, [xText, xIcon] = goalText(x, l), xn = x.k === 'days' ? w.day : x.k === 'lost' ? w.lv.lost : Math.min(x.n, w.progress(x)[0]);
+  set('extra', `${xIcon}|${x.k === 'days' ? `day ${xn}/${x.n}` : ['cash', 'earn'].includes(x.k) ? `$${short(xn)}/${short(x.n)}` : `${Math.floor(xn)}/${x.n}`}|${xText}`, (v) => { const [i, n3, t] = v.split('|'); $('extraIcon').replaceChildren(iconCanvas(i, 22)); $('barXIcon').replaceChildren(iconCanvas(i, 20)); $('extraN').textContent = $('barXN').textContent = n3; $('extraTip').dataset.tip = `Star 3: ${t}`; });
+  set('goalN', w.kept ? w.state.name : w.staying ? '' : l.goal.k === 'event' && !w.eventOn ? `starts on day ${l.event.from}` : `${l.goal.k === 'earn' ? `${usd(Math.min(n, of))} / ${usd(of)}` : `${Math.min(n, of)} / ${of}`}`, (v) => { $('goalN').textContent = v; });
+  set('barN', w.kept ? 'Your farm' : w.staying ? 'Next stop' : pay ? 'Pay!' : l.goal.k === 'event' && !w.eventOn ? `day ${l.event.from}` : l.goal.k === 'earn' ? `$${short(Math.min(n, of))}/${short(of)}` : `${Math.min(n, of)}/${of}`, (v) => { $('barN').textContent = v; });
   set('goalBar', Math.round(clamp(n / of, 0, 1) * 100), (v) => { $('goalFill').style.width = $('barFill').style.width = `${v}%`; });
   set('star1', w.reached, (v) => { $('star1').className = v ? 'on' : ''; });
   const safe = w.reached ? 'on' : 'maybe';                  // still possible, but not yet won
   set('star2', w.staying ? (w.won > 1 && !w.missed ? 'on' : 'off') : w.missed ? 'off' : safe, (v) => { $('star2').className = v; });
-  set('star3', w.staying ? (w.won > 2 || (w.won > 1 && w.missed) ? 'on' : 'off') : ['days', 'lost'].includes(l.extra.k) ? (w.extraOk ? safe : 'off') : w.extraOk ? 'on' : '', (v) => { $('star3').className = v; });
-  set('goalPay', w.staying ? 'next' : pay ? `${w.money >= bill.amount ? 1 : 0}|${bill.amount}` : '', (v) => { $('goalPay').hidden = !v; $('goalPay').disabled = v !== 'next' && v[0] !== '1'; $('goalPay').textContent = v === 'next' ? 'Next stop' : `Pay ${usd(+v.split('|')[1] || 0)} and finish`; });
+  set('star3', w.staying ? (w.won > 2 || (w.won > 1 && w.missed) ? 'on' : 'off') : ['days', 'lost'].includes(l.extra.k) ? (w.extraOk ? safe : 'off') : w.extraOk ? 'on' : '', (v) => { $('star3').className = v; $('barExtra').className = v; });
+  set('barX', w.staying, (v) => { $('barExtra').hidden = v; });
+  set('goalPay', w.kept ? '' : w.staying ? 'next' : pay ? `${w.money >= bill.amount ? 1 : 0}|${bill.amount}` : '', (v) => { $('goalPay').hidden = !v; $('goalPay').disabled = v !== 'next' && v[0] !== '1'; $('goalPay').textContent = v === 'next' ? 'Next stop' : `Pay ${usd(+v.split('|')[1] || 0)} and finish`; });
 
   // Buttons appear when their part of the game does.
   for (const [id, k] of [['btnStaff', 'staff'], ['btnBoard', 'board'], ['btnMe', 'upgrade'], ['btnPrices', 'prices'], ['btnShop', 'gear']]) set(id, w.has(k), (v) => { $(id).hidden = !v; });
   set('dot', f.workers.some((h) => h.asks || h.warned), (v) => { $('btnStaff').querySelector('.dot').hidden = !v; });
   const next = w.notice(w.day + 1);
-  set('barSky', next?.icon || '', (v) => { $('barSky').hidden = !v; if (v) $('barSky').replaceChildren(iconCanvas(v, 26)); });
+  set('barSky', next?.icon || '', (v) => { $('barSky').hidden = !v; if (v) $('barSky').replaceChildren(iconCanvas(v, 21)); });
   set('sky', next ? `${w.notice(w.day).sky.icon}|${next.icon}|${next.types[0] || ''}|${next.text}` : '', (v) => {
     $('btnSky').hidden = !v;
     if (!v) return;
@@ -639,7 +749,7 @@ function updateHud(dt) {
     $('btnSky').dataset.tip = `Tomorrow: ${words}`;
   });
   const c = w.contract;
-  set('barOrder', c ? `${c.type}|${Math.round(c.got / c.n * 20)}` : w.offers.length ? 'deed|0' : '', (v) => { const [i, k] = v.split('|'); $('barOrder').hidden = !v; if (v) $('barOrder').replaceChildren(iconCanvas(i, 26)); $('barOrder').style.setProperty('--k', `${(k || 0) * 5}%`); });
+  set('barOrder', c ? `${c.type}|${Math.round(c.got / c.n * 20)}` : w.offers.length ? 'deed|0' : '', (v) => { const [i, k] = v.split('|'); $('barOrder').hidden = !v; if (v) $('barOrder').replaceChildren(iconCanvas(i, 21)); $('barOrder').style.setProperty('--k', `${(k || 0) * 5}%`); });
   set('order', c ? `${c.type}|${c.got}/${c.n}|${c.until === w.day ? 'tonight' : `day ${c.until}`}` : w.offers.length ? `deed|${w.offers.length} offers|` : '', (v) => {
     $('btnOrder').hidden = !v;
     const [i, a, b] = v.split('|');
@@ -684,7 +794,8 @@ const mapPos = { x: 0, y: 0, s: 1, drag: null };
 const dotIndex = (key) => DOTS.findIndex((d) => d.key === key);
 /** Leaves the farm. The truck drives to the level `key`. */
 function showMap(key, settled) {
-  if (world && !settled) journey.run = world.serialize();
+  if (world && !settled) journey.hold(world);
+  document.body.classList.remove('showtime');
   if (world) { mapAt = dotIndex(world.level.key); journey.at = world.level.key; }
   ui.close(true); if (assigning) endAssign();
   world = null; speech = null; talk.length = 0; dropInput();
@@ -697,7 +808,32 @@ function showMap(key, settled) {
   if (journey.welcome) { const n = $('fundNote'); n.textContent = `+${usd(journey.welcome)} for your stars`; n.hidden = false; journey.welcome = 0; setTimeout(() => { n.hidden = true; }, 6000); }
   save();
 }
+/** The farm of a finished state waits on the map, as a picture of what it looks like now. */
+let pickedFarm = null;
+function pickFarm(id) {
+  const s = STATES.find((x) => x.id === id), m = journey.manager(id), n = journey.income(id), li = (icon, text) => { const e = document.createElement('li'); e.append(typeof icon === 'string' ? iconCanvas(icon, 24) : icon, text); return e; };
+  pickLevel(`${id}${s.levels.length}`);
+  pickedFarm = id;
+  $('mapTitle').textContent = `Your farm in ${s.name}`;
+  $('mapStars').replaceChildren(li(faceCanvas((m || PEOPLE.rose).look, 26), m ? `${m.name} looks after it` : 'Rose looks after it'), li('coin', n ? `Sends ${usd(n)} after each day you play elsewhere` : 'Sends money once it had a few good days'), li('heart', 'No goal, no payments'));
+  mapGoal = null; Object.assign(mapPos, { drag: null }); glideTo(FARMS[id]);
+  $('mapGo').textContent = 'Visit'; $('mapMore').hidden = journey.team(id).length < 2;
+  for (const b of $('dots').children) b.classList.toggle('here', b.dataset.farm === id);
+}
+const farmPics = {};
+/** Paints a kept farm once and again after every visit. */
+function farmPic(id) {
+  const run = journey.farms[id].run, key = JSON.stringify([run.day, run.t, run.money, run.farm.ups, run.farm.unlocked, journey.farms[id].toys]);
+  if (farmPics[id]?.key !== key) {
+    const c = document.createElement('canvas'), w = journey.visit(id);
+    c.width = 228; c.height = 158; c.style.width = '114px'; c.style.height = '79px';
+    setPixelScale(1); paintFarm(c.getContext('2d'), w.farm, 228, 158); setPixelScale(mapPos.s * dpr);
+    farmPics[id] = { key, c };
+  }
+  return farmPics[id].c;
+}
 function pickLevel(key) {
+  pickedFarm = null; $('mapMore').hidden = true;
   picked = key; mapTo = dotIndex(key); mapT = 0;
   const l = levelAt(key), s = STATES[l.state], got = journey.stars[key] || 0, going = journey.run?.key === key;
   $('mapTitle').textContent = `${s.name} ${l.n}: ${l.name}`;
@@ -729,6 +865,8 @@ function payFund(paid) {
   run(t0);
 }
 function drawDots() {
+  // On a phone only a part of the map is on the screen, so the farms also have a row of their own.
+  $('farmRow').replaceChildren(...STATES.filter((s) => journey.farms[s.id]).map((s) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'infochip' }); b.append(iconCanvas('heart', 20), s.name); b.setAttribute('aria-label', `Your farm in ${s.name}`); b.addEventListener('click', () => { audio.unlock(); audio.click(); pickFarm(s.id); }); return b; }));
   $('fundSum').textContent = usd(journey.chest.fund); if (!$('fundIcon').firstChild) $('fundIcon').append(iconCanvas('coin', 26));
   $('starSum').textContent = `${journey.total} / ${LEVELS.length * 3}`;
   const el = (cls, x, y, html, tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.style.left = `${x}px`; e.style.top = `${y}px`; e.innerHTML = html; return e; };
@@ -740,9 +878,16 @@ function drawDots() {
       b.type = 'button'; b.dataset.key = d.key; b.disabled = !open;
       b.setAttribute('aria-label', `${STATES[l.state].name} ${l.n}, ${l.name}${open ? n ? `, ${n} stars` : '' : ', not open yet'}`);
       return b;
+    }),
+    ...STATES.filter((s) => journey.farms[s.id]).map((s) => {
+      const b = el('farm-btn', FARMS[s.id].x, FARMS[s.id].y, '', 'button');
+      b.type = 'button'; b.dataset.farm = s.id; b.setAttribute('aria-label', `Your farm in ${s.name}`);
+      b.append(farmPic(s.id), Object.assign(document.createElement('span'), { textContent: 'Your farm' }));
+      return b;
     }));
 }
-$('dots').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !mapPos.moved) { audio.unlock(); audio.click(); pickLevel(b.dataset.key); } });
+$('dots').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !mapPos.moved) { audio.unlock(); audio.click(); if (b.dataset.farm) pickFarm(b.dataset.farm); else pickLevel(b.dataset.key); } });
+press('mapMore', () => ui.open('manager', { id: pickedFarm }));
 /** The whole country on a desktop; on a phone the map is larger than the screen and can be dragged. */
 function layoutMap() {
   const s = Math.max(Math.min(vw / MAP_W, vh / MAP_H), vh / MAP_H * 0.8, 0.72);
@@ -764,11 +909,12 @@ function layoutMap() {
 }
 const mapLimit = () => { const s = mapPos.s, low = vw <= 620 ? 230 : vh <= 500 ? 0 : 150; mapPos.x = MAP_W * s <= vw ? (vw - MAP_W * s) / 2 : clamp(mapPos.x, vw - MAP_W * s, 0); mapPos.y = MAP_H * s <= vh - low ? (vh - low - MAP_H * s) / 2 + 20 : clamp(mapPos.y, vh - low - MAP_H * s, 50); };
 let mapGoal = null;
-function glideMap(now) { const d = DOTS[mapTo], s = mapPos.s; mapGoal = { x: vw / 2 - d.x * s, y: (vh - (vw <= 620 ? 220 : 120)) / 2 - d.y * s }; if (now) { Object.assign(mapPos, mapGoal); mapLimit(); } }
+function glideMap(now) { glideTo(DOTS[mapTo], now); }
+function glideTo(d, now) { const s = mapPos.s; mapGoal = { x: vw / 2 - d.x * s, y: (vh - (vw <= 620 ? 220 : 120)) / 2 - d.y * s }; if (now) { Object.assign(mapPos, mapGoal); mapLimit(); } }
 $('map').addEventListener('pointerdown', (e) => { audio.unlock(); mapPos.moved = false; if (!e.target.closest('#mapPanel, .maptop')) mapPos.drag = { x: e.clientX, y: e.clientY }; });
 addEventListener('pointermove', (e) => { const d = mapPos.drag; if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!mapPos.moved && Math.hypot(dx, dy) < 8) return; mapPos.moved = true; mapGoal = null; mapPos.x += dx; mapPos.y += dy; d.x = e.clientX; d.y = e.clientY; mapLimit(); });
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { mapPos.drag = null; });
-press('mapGo', () => { if (journey.needsSetup(picked)) ui.open('setup', { key: picked, crew: app.choosable().slice(0, STATES[levelAt(picked).state].bring).map((x) => x.id), gift: null }); else { audio.horn(); startLevel(picked); } });
+press('mapGo', () => { if (pickedFarm) { audio.horn(); startLevel(picked, false, pickedFarm); return; } if (journey.needsSetup(picked)) { const key = picked, paid = journey.closeRun(); if (paid) { drawDots(); payFund(paid); picked = key; save(); } } if (journey.needsSetup(picked)) ui.open('setup', { key: picked, crew: app.choosable().slice(0, STATES[levelAt(picked).state].bring).map((x) => x.id), gift: null }); else { audio.horn(); startLevel(picked); } });
 press('mapAlbum', () => ui.open('album'));
 press('mapMenu', () => ui.open('menu'));
 function updateMap(dt, now) {
@@ -834,13 +980,13 @@ function render(dt) {
   if (focus && performance.now() > focus.until) focus = null;
   const target = pointAt();
   let x, y;
-  if (assigning) { x = overview.x - w / 2; y = overview.y - h / 2; }
+  if (assigning || shoot) { x = overview.x - w / 2; y = overview.y - h / 2; }
   else {
     if (!world.paused) free = false;
-    const party = world.phase === 'done' ? { x: 1240, y: 600 } : null, on = focus || party;
+    const party = world.show ? { x: STAGE.x, y: STAGE.y + 20 } : world.phase === 'done' ? { x: 1240, y: 600 } : null, on = world.show ? party : focus || party;
     if (on) { cam.x = lerp(cam.x, on.x, k * 0.6); cam.y = lerp(cam.y, on.y, k * 0.6); }
     else if (!free) { cam.x = lerp(cam.x, p.x + p.vx * 0.16, k); cam.y = lerp(cam.y, p.y - 30 + p.vy * 0.12, k); }
-    cam.x = clamp(cam.x, w / 2, Math.max(w / 2, FARM_W - w / 2)); cam.y = clamp(cam.y, h / 2 - headroom, Math.max(h / 2 - headroom, FARM_H + footroom - h / 2 + (roadT > 0 ? (phone ? 190 : 60) * Math.min(1, roadT) / cam.scale : 0)));
+    cam.x = clamp(cam.x, w / 2, Math.max(w / 2, FARM_W - w / 2)); cam.y = clamp(cam.y, h / 2 - headroom, Math.max(h / 2 - headroom, world.bottom + footroom - h / 2 + (roadT > 0 ? (phone ? 190 : 60) * Math.min(1, roadT) / cam.scale : 0)));
     roadT = focus?.road ? Math.min(1, roadT + dt * 2) : Math.max(0, roadT - dt * 1.5);
     x = cam.x - w / 2; y = cam.y - h / 2;
     if (world.shake > 0) { x += Math.sin(world.time * 71) * 5 * world.shake; y += Math.cos(world.time * 83) * 5 * world.shake; }
@@ -850,14 +996,14 @@ function render(dt) {
   x = Math.round(x * s) / s; y = Math.round(y * s) / s;
   Object.assign(view, { x, y, w, h });
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (assigning || x < 0 || x + w > FARM_W) { ctx.fillStyle = '#8fd16a'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+  if (assigning || shoot || x < 0 || x + w > FARM_W) { ctx.fillStyle = '#8fd16a'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
   ctx.setTransform(s, 0, 0, s, -x * s, -y * s);
   world.draw(ctx, { x: x - 2, y: y - 2, w: w + 4, h: h + 4, px: s });
   if (target && !target.el && !ui.isOpen && !assigning) drawGuide({ h: 85, ...target }, x, y, w, h);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   // Evening light, and a short night between two days.
-  const late = world.phase === 'night' ? 0.5 : world.phase === 'done' ? 0 : clamp((world.t / world.dayLen - 0.86) / 0.14, 0, 1) * 0.2;
-  if (late) { ctx.fillStyle = world.phase === 'night' ? 'rgba(24,30,80,.5)' : `rgba(240,120,50,${late})`; ctx.fillRect(0, 0, vw, vh); }
+  for (const color of veil(world)) { ctx.fillStyle = color; ctx.fillRect(0, 0, vw, vh); }
+  ctx.setTransform(s, 0, 0, s, -x * s, -y * s); world.life.shine(ctx); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawStick();
   if (assigning) for (const b of $('spots').children) { b.style.left = `${(b.dataset.x - x) * cam.scale}px`; b.style.top = `${(b.dataset.y - y) * cam.scale}px`; }
   drawFinger(target?.el);
@@ -924,10 +1070,12 @@ function frame(now) {
   resize();
   audio.music(ui.isOpen);
   if (!world) { updateMap(dt, now); return; }
-  if (!ui.isOpen && !assigning) {
+  if (shoot && now > shoot.until) endShot(); else if (shoot && !shoot.done && now > shoot.at) { shoot.done = true; takePhoto(world.area, 960, `${world.state.name}, ${world.phase === 'night' ? 'night' : 'day'} ${world.day}`); }
+  if (!ui.isOpen && !assigning && !shoot) {
     readInput();
     const sim = dt * (world.running ? world.speed : 1), n = Math.max(1, Math.ceil(sim / STEP - 0.01));
     for (let i = 0; i < n; i++) world.update(sim / n);
+    if (!world.paused) world.life.update(dt);
   }
   render(dt);
   updateHud(dt);

@@ -27,12 +27,12 @@ export class Days extends Bank {
     this.lv = { earned: 0, served: 0, lost: 0, event: 0, contracts: 0, failed: 0, up: 0, kids: 0, sold: {} };
   }
   has(feature) { return this.level.abs >= (FEATURES[feature] || 1); }
-  get running() { return this.phase === 'day' && !this.paused; }
+  get running() { return this.phase === 'day' && !this.paused && !this.show; }
   get guided() { return !!this.level.guided && !this.farm.unlocked.has('bakery'); }
 
   /* ------------------------------------------------------------ the big event */
 
-  isEvent(day) { const e = this.level.event; return !!e && day >= e.from && (day < e.from + e.days || !this.goalMet); }
+  isEvent(day) { const e = this.level.event; return !!e && !this.kept && day >= e.from && (day < e.from + e.days || !this.goalMet); }
   get eventOn() { return this.isEvent(this.day); }
   get dayLen() { return this.eventOn ? DAY * this.level.event.length : DAY; }
 
@@ -124,10 +124,12 @@ export class Days extends Bank {
     this.history.push({ day: this.day, earned: d.earned, wages: d.wages, spent: d.spent, served: d.served });
     this.history = this.history.slice(-10);
     this.phase = 'night'; this.nightT = 0;
-    const pay = this.settle();
+    const pay = this.settle(), posts = this.post?.() || [];
+    for (const p of posts) this.chest.fund += p.n;
     this.sea?.night(this, d);
     this.contractNight();
-    this.report = { day: this.day, earned: d.earned, wages: d.wages, unpaid, served: d.served, lost: d.lost.empty + d.lost.queue + d.lost.price, spoiled: d.spoiled, pay, money: this.money, notes: [] };
+    const more = this.review?.(d);
+    this.report = { more, spent: d.spent, day: this.day, earned: d.earned, wages: d.wages, unpaid, served: d.served, lost: d.lost.empty + d.lost.queue + d.lost.price, spoiled: d.spoiled, pay, money: this.money, notes: [], posts };
     this.sleep();
     this.events.push({ type: 'night' });
     this.checkGoal();
@@ -155,7 +157,7 @@ export class Days extends Bank {
   morning() {
     if (this.phase !== 'night') return;
     const f = this.farm;
-    this.phase = 'day'; this.day++; this.t = 0;
+    this.phase = 'day'; this.day++; this.t = 0; this.reading = false;
     this.surpriseAt = rand(...SURPRISE.at);
     f.yesterday = f.today; f.today = newDay();
     const van = {};
@@ -166,7 +168,7 @@ export class Days extends Bank {
     this.newOffers();
     this.events.push({ type: 'morning' });
   }
-  night(dt) { this.nightT += dt; if (this.nightT >= NIGHT) this.morning(); }
+  night(dt) { if (this.reading) return; this.nightT += dt; if (this.nightT >= NIGHT) this.morning(); }
 
   get posterCost() { return Math.max(20, Math.round(Math.max(150, (this.history.at(-1)?.earned || 0)) * POSTERS.cost / 5) * 5); }
   hangPosters() {

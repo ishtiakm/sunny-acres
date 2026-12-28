@@ -1,10 +1,18 @@
 // Workers: people with a face, three skills, a trait, a wage, a mood and a job.
 
 import { Actor, SKINS, HAIR, SHIRTS, clamp, lerp, rand, pick, dist, drawPerson, drawIcon, disc, Shelf } from './entities.js';
-import { DAY, JOB_SKILL, MOOD, NAMES, SKILLS, STAFF, TRAITS } from './rules.js';
+import { DAY, JOB_SKILL, MOOD, NAMES, RANK, RANKS, SKILLS, STAFF, TRAITS } from './rules.js';
 
 const KINDS = Object.keys(SKILLS);
 export const sameJob = (a, b) => (!a && !b) || (!!a && !!b && a.k === b.k && a.id === b.id);
+
+/** 0 Beginner, 1 Trained, 2 Expert, 3 Master: how many whole days somebody has really worked. */
+export function rankOf(w) { let r = 0; while (RANKS[r + 1] && (w.exp || 0) >= RANKS[r + 1].days * DAY) r++; return r; }
+/** How far it is to the next rank, 0 to 1. */
+export function rankPart(w) { const r = rankOf(w), a = RANKS[r].days, b = RANKS[r + 1]?.days; return b ? clamp((w.exp / DAY - a) / (b - a), 0, 1) : 1; }
+/** Every rank has a hat and a badge of its own. */
+const RANK_HAT = [null, 'cap', 'cowboy', 'master'];
+export const rankLook = (w) => { const r = rankOf(w); return r ? { ...w.look, hat: RANK_HAT[r], badge: r } : w.look; };
 
 /* ------------------------------------------------------------- candidates */
 
@@ -22,18 +30,19 @@ export function candidate(world, level, want) {
   for (const k of KINDS) skill[k] = k === best ? clamp(Math.round(level + rand(-0.6, 1.1)), world.has('skills') ? 1 : 3, 5) : clamp(Math.round(rand(0.6, level * 0.75)), 1, 4);
   const trait = pick(world.has('skills') ? Object.keys(TRAITS) : ['learner', 'steady', 'strong']), free = NAMES.filter((n) => !used.has(n));
   const wage = Math.max(5, Math.round(fairWage(skill, trait) * rand(0.94, 1.06)));
-  return { id: world.nextId++, name: pick(free.length ? free : NAMES), look: newLook(), skill, trait, wage, mood: 70 };
+  return { id: world.nextId++, name: pick(free.length ? free : NAMES), look: newLook(), skill, trait, wage, mood: 70, exp: 0 };
 }
 
 /* ----------------------------------------------------------------- worker */
 
-const SAVED = ['id', 'name', 'look', 'skill', 'trait', 'wage', 'mood', 'job', 'asks', 'denied', 'warned', 'dayOff', 'days'];
+const SAVED = ['id', 'name', 'look', 'skill', 'trait', 'wage', 'mood', 'job', 'asks', 'denied', 'warned', 'dayOff', 'days', 'exp'];
 
 export class Worker extends Actor {
   constructor(d, x, y) {
     super(x, y);
-    Object.assign(this, { job: null, asks: 0, denied: 0, warned: false, dayOff: false, days: 0, mood: 70 }, d);
-    Object.assign(this, { task: null, wait: 0, think: rand(0, 0.4), route: null, idleT: 0, busyT: 0, workT: 0, xp: { field: 0, kitchen: 0, shop: 0 }, picked: 0, atTill: false, happyT: 0, away: false });
+    Object.assign(this, { job: null, asks: 0, denied: 0, warned: false, dayOff: false, days: 0, mood: 70, exp: 0 }, d);
+    Object.assign(this, { task: null, wait: 0, think: rand(0, 0.4), route: null, idleT: 0, busyT: 0, workT: 0, xp: { field: 0, kitchen: 0, shop: 0 }, picked: 0, atTill: false, happyT: 0, away: false, waveT: 0, waved: 0, five: null });
+    this.rank = rankOf(this);
   }
   pack() { const o = {}; for (const k of SAVED) o[k] = this[k]; return o; }
 
@@ -54,7 +63,7 @@ export class Worker extends Actor {
   get moodIcon() { return this.mood > 66 ? 'smile' : this.mood > 33 ? 'meh' : 'frown'; }
 
   pace(w, kind) {
-    let k = (STAFF.pace[0] + STAFF.pace[1] * this.skill[kind]) * this.moodFactor * w.world.gift('boots');
+    let k = (STAFF.pace[0] + STAFF.pace[1] * this.skill[kind]) * this.moodFactor * w.world.gift('boots') * (this.rank > 2 ? RANK.pace : 1);
     if (this.trait === 'owl') k *= w.world.t < 25 ? 0.75 : 1.14;
     if (this.trait === 'animals') { const m = this.task?.m; k *= m?.kind === 'cow' ? 1.28 : 0.96; }
     return k;
@@ -108,7 +117,7 @@ export class Worker extends Actor {
     });
     return best;
   }
-  capacity(kind, w) { return Math.round(STAFF.load[0] + STAFF.load[1] * this.skill[kind]) + (this.trait === 'strong' ? 3 : 0) + (w.world.gift('basket') === 2 ? 2 : 0); }
+  capacity(kind, w) { return Math.round(STAFF.load[0] + STAFF.load[1] * this.skill[kind]) + (this.trait === 'strong' ? 3 : 0) + (this.rank > 0 ? RANK.carry : 0) + (w.world.gift('basket') === 2 ? 2 : 0); }
 
   /* ---------------------------------------------------------------- moving */
 
@@ -125,6 +134,8 @@ export class Worker extends Actor {
     if (this.away || this.driving) return;  // out at sea, or on the tractor
     this.workT += dt;
     this.happyT = Math.max(0, this.happyT - dt);
+    this.greet(w, dt);
+    if (this.five) { this.highFive(w, dt); this.animate(dt); return; }
     const kind = this.task?.kind || JOB_SKILL[this.job?.k] || 'field', focus = this.task?.focused ? STAFF.focus : 1;
     this.rate = this.pace(w, kind) * focus;
     this.walkSpeed = 158 * (0.28 + 0.72 * this.rate) * (this.trait === 'strong' ? 0.9 : 1);
@@ -146,10 +157,34 @@ export class Worker extends Actor {
       if (!this.task) { this.idleT += dt; if (this.idleT > 0.8) this.goto(w, dt, this.homeX(w), this.homeY(w)); }
     } else if (!this.task) { this.task = this.redirect(w); this.step = 'deliver'; }
     else {
-      this.idleT = 0; this.busyT += dt; this.xp[kind] += dt;
+      this.idleT = 0; this.busyT += dt; this.xp[kind] += dt; this.practice(w, dt);
       if (this.step === 'gather') this.gather(w, dt); else this.deliver(w, dt);
     }
     this.animate(dt);
+  }
+  /** Everything they do makes them better. A new rank is a small party. */
+  practice(w, dt) {
+    this.exp += dt;
+    const r = this.rank;
+    if (r + 1 >= RANKS.length || this.exp < RANKS[r + 1].days * DAY) return;
+    this.rank = r + 1; this.happyT = 3;
+    w.world.confetti(this.x, this.y - 50, 24); w.sfx('upgrade');
+    w.float(`${RANKS[this.rank].name}!`, this.x, this.y - 96, '#e08a1e', 24);
+    w.events.push({ type: 'rank', name: this.name, rank: this.rank });
+  }
+  /** Waves when the player walks by. It never stops the work. */
+  greet(w, dt) {
+    this.waveT = Math.max(0, this.waveT - dt); this.waved -= dt;
+    if (this.waved > 0 || this.stack.length || this.dayOff || this.mood < 34) return;
+    const p = w.player, d = dist(this.x, this.y, p.x, p.y);
+    if (d < 120 && Math.hypot(p.vx, p.vy) > 40) { this.waveT = 1.1; this.waved = 14; this.fx = clamp((p.x - this.x) / d, -1, 1); }
+  }
+  /** Two people meet for a moment after a rush. */
+  highFive(w, dt) {
+    const f = this.five;
+    f.t -= dt;
+    if (!f.hit && this.goto(w, dt, f.x + f.side * 15, f.y)) { this.fx = -f.side * 0.8; this.fy = 0.2; f.there = true; if (f.with.five?.there && f.with.five.with === this) { f.hit = f.with.five.hit = true; f.t = f.with.five.t = 0.7; w.sfx('pop', 9); w.float('★', f.x, f.y - 74, '#f2a81d', 26); } }
+    if (f.t <= 0) this.five = null;
   }
   homeX(w) { return w.ox + 548 + (w.workers.indexOf(this) % 6) * 52; }
   homeY(w) { return 812 + Math.floor(w.workers.indexOf(this) / 6) * 34; }
@@ -166,7 +201,7 @@ export class Worker extends Actor {
     this.atTill = true;
     this.ready = this.goto(w, dt, r.x + 26, r.y - 34);
     if (this.ready) { this.fx = lerp(this.fx, 0.75, dt * 8); this.fy = lerp(this.fy, 0.5, dt * 8); }
-    if (w.queue.length) { this.busyT += dt; this.xp.shop += dt; this.idleT = 0; } else if (w.world.t > 12) this.idleT += dt * 0.2;
+    if (w.queue.length) { this.busyT += dt; this.xp.shop += dt; this.practice(w, dt); this.idleT = 0; } else if (w.world.t > 12) this.idleT += dt * 0.2;
   }
 
   gather(w, dt) {
@@ -211,6 +246,7 @@ export class Worker extends Actor {
       this.xfer = 0.15;
       if (this.trait === 'clumsy' && Math.random() < 0.09) { const p = this.take(); w.puff(p.x, p.y, 6, '#d9b98a'); w.today.dropped++; return; }
       to.accept(w, this, true);
+      if (this.rank > 1 && to.space > 1 && to !== w.world.yard && Math.random() < RANK.extra) { to.count++; w.float('+1', this.x, this.y - 86, '#2f9e55', 20); }
       return;
     }
     // It filled up meanwhile. Try elsewhere, and in the end give the load up rather than block forever.
@@ -264,7 +300,7 @@ export class Worker extends Actor {
 
   draw(ctx, w) {
     if (this.away || this.driving) return;
-    const cheer = this.happyT > 0 && !this.stack.length, hat = w.world.chest.toys.hats, own = hat ? { ...this.look, hat } : this.look, look = this.mood < 25 ? { ...own, sad: true } : own;
+    const cheer = this.happyT > 0 && !this.stack.length, mine = w.teamLook(rankLook(this)), pose = this.five?.hit ? { five: -this.five.side } : this.waveT > 0 && !this.stack.length ? { wave: Math.sin(this.waveT * 18) } : null, own = pose ? { ...mine, ...pose } : mine, look = this.mood < 25 ? { ...own, sad: true } : own;
     ctx.save();
     if (cheer) ctx.translate(0, -Math.abs(Math.sin(this.happyT * 9)) * 13);       // jumps for joy
     drawPerson(ctx, this, look, cheer || this.stack.length > 0);
