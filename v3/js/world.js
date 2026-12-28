@@ -825,7 +825,7 @@ export class World extends Moments {
   get worth() { const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0); return this.money + sum(this.farm.base) + sum(this.farm.spentOn) + this.farm.workers.length * 60; }
   serialize() {
     return {
-      key: this.level.key, gifts: [...this.gifts], money: this.money, up: { ...this.up }, day: this.day, t: this.t, phase: this.phase, played: Math.floor(this.played), marks: [...this.marks],
+      key: this.level.key, gifts: [...this.gifts], money: this.money, up: { ...this.up }, day: this.day, t: this.t, phase: this.phase === 'done' ? this.wonIn : this.phase, won: this.won, played: Math.floor(this.played), marks: [...this.marks],
       bills: this.bills, lv: this.lv, reached: this.reached, history: this.history, report: this.report, pool: this.pool, posters: this.posters, ordered: this.ordered,
       skies: this.skies, news: this.news, trip: this.trip, tripDay: this.tripDay, sailed: this.sailed, trips: this.trips, offers: this.offers, contract: this.contract, nextId: this.nextId, first: this.first, tab: this.tab, fun: this.packMoments(), farm: this.farm.serialize(),
     };
@@ -840,6 +840,7 @@ export class World extends Moments {
     arr(s.bills).slice(0, this.bills.length).forEach((b, i) => { if (b) Object.assign(this.bills[i], { day: num(b.day, 999), amount: num(b.amount), late: !!b.late, paid: !!b.paid, tries: num(b.tries, 9) }); });
     for (const k in this.lv) this.lv[k] = k === 'sold' ? numbers(s.lv?.sold) : num(s.lv?.[k]);
     this.reached = !!s.reached;
+    this.won = num(s.won, 3); this.staying = this.won > 0;
     this.history = arr(s.history).filter((h) => h && Number.isFinite(h.earned) && Number.isFinite(h.wages)).slice(-10);
     this.pool = arr(s.pool).map(readWorker).filter(Boolean).slice(0, 3);
     this.posters = num(s.posters); this.ordered = numbers(s.ordered);

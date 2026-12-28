@@ -373,7 +373,10 @@ const PRIZE = [15, 45, 70];
 
 /* ------------------------------------------------------------------- bank */
 
-const BANK = { share: [0.42, 0.6], fee: 0.1, keep: 30, tries: 3 };
+const BANK = { share: [0.3, 0.42], fee: 0.1, keep: 30, tries: 3 };
+
+/** What a second and a third star put into Rose's travel fund, for each state. */
+const STAR_FUND = [[30, 50], [60, 90], [90, 140]];
 
 /* ---------------------------------------------------------- Texas: the land */
 
@@ -425,7 +428,7 @@ const COLLECTION = 300;
 
 const CONTRACT = { offers: 3, fine: 0.25, pay: [1.4, 2], days: [1, 3], size: 0.55 };
 
-return { VERSION, DAY, LAST_CALL, NIGHT, FEATURES, MAX_STAFF, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, MOOD, UPGRADES, EFFECT, LEVEL_COST, PERSONAL, GIFTS, GEAR, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, POWERS, STEP_CHARGE, SURPRISE, BUS, MERCHANT_DEAL, PRIZE, BANK, PERKS, TRIPS, BOAT_REST, ANGLER, LANDING, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, FINDS, COLLECTION, CONTRACT };
+return { VERSION, DAY, LAST_CALL, NIGHT, FEATURES, MAX_STAFF, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, MOOD, UPGRADES, EFFECT, LEVEL_COST, PERSONAL, GIFTS, GEAR, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, POWERS, STEP_CHARGE, SURPRISE, BUS, MERCHANT_DEAL, PRIZE, BANK, STAR_FUND, PERKS, TRIPS, BOAT_REST, ANGLER, LANDING, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, FINDS, COLLECTION, CONTRACT };
 })();
 
 /* levels.js */
@@ -462,7 +465,7 @@ const STATES = [
       { id: 'apple',  label: 'Apple orchard', cost: 130, at: C,   icon: 'apple',  needs: ['cow'], level: 5 },
     ],
     levels: [
-      { name: 'The old stand', goal: { k: 'sell', type: 'bread', n: 28 }, pay: [[1, 40]], extra: { k: 'days', n: 3 }, crowd: 0.7, guided: true, want: { bread: 1.1 },
+      { name: 'The old stand', goal: { k: 'sell', type: 'bread', n: 28 }, pay: [[1, 40]], extra: { k: 'days', n: 3 }, crowd: 0.58, guided: true, want: { bread: 1.1 },
         before: [['rose', 'Welcome to Iowa, dear! My very first stand stood right here.']],
         after: [['rose', 'Fresh bread in Iowa again! I can smell it from my kitchen.'], ['grubb', 'What a cute little stand. MegaMart will buy it for ten dollars.']] },
       { name: 'The bread rush', goal: { k: 'sell', type: 'bread', n: 150 }, steps: [40, 90], bring: ['bus', 'merchant'], pay: [[2, 80]], extra: { k: 'kids', n: 15 }, crowd: 1.1, want: { bread: 2.2 },
@@ -481,7 +484,7 @@ const STATES = [
     card: { title: 'Greetings from Iowa', text: 'The blue ribbon hangs above the oven again.' },
   },
   {
-    id: 'texas', name: 'Texas', farm: 'Lone Star Ranch', theme: 'summer', money: 220, tune: 1, bring: 2, gifts: ['oven', 'bell', 'boots'],
+    id: 'texas', name: 'Texas', farm: 'Lone Star Ranch', theme: 'summer', money: 300, tune: 1, bring: 2, gifts: ['oven', 'bell', 'boots'],
     crops: { corn: { slot: 'A', grow: 5 }, chili: { grow: 7, cost: 190, info: 'Grows chili peppers', down: 'Needs someone to pick' } },
     prices: { corn: 4, tortilla: 9, milk: 9, cheese: 17, chili: 8 },
     order: ['corn', 'tortilla', 'milk', 'cheese', 'chili'],
@@ -495,10 +498,10 @@ const STATES = [
     ],
     first: { L1: 'tortillas' }, perks: ['billboard', 'windmill', 'bunkhouse', 'ponies'],
     levels: [
-      { name: 'A ranch without cows', goal: { k: 'sell', type: 'tortilla', n: 120 }, pay: [[2, 130]], extra: { k: 'days', n: 4 }, crowd: 1.05, want: { tortilla: 1.6 },
+      { name: 'A ranch without cows', goal: { k: 'sell', type: 'tortilla', n: 100 }, pay: [[2, 110]], extra: { k: 'days', n: 4 }, crowd: 1.05, want: { tortilla: 1.6 },
         before: [['rose', 'Texas! Here your workers get a wage every evening, so choose them well.'], ['penny', 'The first payment is a small one. They will grow.']],
         after: [['rose', 'The ranch is awake again. Now it needs more than one kitchen.']] },
-      { name: 'Empty plots', goal: { k: 'earn', n: 2200 }, bring: ['bus', 'crop'], pay: [[2, 200], [4, 300]], extra: { k: 'kids', n: 18 }, crowd: 1.15,
+      { name: 'Empty plots', goal: { k: 'earn', n: 2200 }, bring: ['bus', 'crop'], pay: [[2, 200], [4, 300]], extra: { k: 'kids', n: 15 }, crowd: 1.15,
         before: [['rose', 'There is room for a few buildings, but not for all of them. What kind of ranch will it be?']],
         after: [['grubb', 'I bought the land next door. You will never grow bigger than this.']] },
       { name: 'The big blue sign', goal: { k: 'serve', n: 200 }, pay: [[2, 480], [4, 620]], extra: { k: 'earn', n: 3700 }, crowd: 1.25,
@@ -534,10 +537,10 @@ const STATES = [
       { name: 'The old pier', goal: { k: 'sell', type: 'fish', n: 95 }, pay: [[2, 140]], extra: { k: 'days', n: 4 }, crowd: 1, want: { fish: 1.5 }, weather: ['calm', 'storm', 'wind', 'calm', 'storm', 'wind'],
         before: [['rose', 'Florida! My boat is old, but she still floats. Every day you decide how far she goes.']],
         after: [['grubb', 'Fresh fish? My fish has been frozen since spring.'], ['rose', 'And it tastes like it.']] },
-      { name: 'Storm watch', goal: { k: 'earn', n: 3300 }, bring: ['bus'], pay: [[2, 280], [4, 420]], extra: { k: 'kids', n: 20 }, crowd: 1.15,
+      { name: 'Storm watch', goal: { k: 'earn', n: 3300 }, bring: ['bus'], pay: [[2, 380], [4, 740]], extra: { k: 'kids', n: 20 }, crowd: 1.15,
         before: [['rose', 'The weather changes everything here. We always know it one day before.']],
         after: [['rose', 'You read the sky like a real sailor.']] },
-      { name: 'Hotel Rosa', goal: { k: 'contracts', n: 3 }, pay: [[2, 600], [4, 720]], extra: { k: 'earn', n: 4200 }, crowd: 1.2,
+      { name: 'Hotel Rosa', goal: { k: 'contracts', n: 3 }, pay: [[2, 880], [4, 1200]], extra: { k: 'earn', n: 6000 }, crowd: 1.2,
         before: [['grubb', 'The big hotels order from MegaMart. They always have.'], ['rose', 'Then make them a better offer. But promise only what you can bring.']],
         after: [['rose', 'Hotel Rosa has changed its menu. Your name is on it!']] },
       { name: 'Smoke over the beach', goal: { k: 'sell', type: 'grill', n: 115 }, pay: [[2, 800], [4, 980]], extra: { k: 'contracts', n: 1 }, crowd: 1.25, want: { grill: 1.6 },
@@ -613,6 +616,7 @@ const NEWS = [
 const HELP = [
   { id: 'controls', icon: 'hand', name: 'Controls', text: 'Drag anywhere to walk, or use the arrow keys or WASD. Tap a building or a worker to open its card. Space pauses.' },
   { id: 'goal', icon: 'trophy', name: 'Goals and stars', text: 'Every level has one goal. The first star is for the goal, the second for paying on time, the third for a small challenge. One star is enough to go on.' },
+  { id: 'fund', icon: 'coin', name: 'Travel fund', text: 'When a state is finished, all the money that is left goes into Rose\'s travel fund. New second and third stars add to it too. It pays for things that travel with you, but never for buildings, wages or loans.' },
   { id: 'bank', icon: 'bank', name: 'Payments', text: 'The payment is taken at sunset of the day shown. If you are short, Ms. Penny gives you one more day for a small fee.' },
   { id: 'upgrades', icon: 'board', name: 'Making things bigger', feature: 'upgrade', text: 'Tap a building to improve it. A red sign on a building means that people leave because something is missing. Tap the sign to fix it.' },
   { id: 'jobs', icon: 'farmer', name: 'Workers and jobs', feature: 'staff', text: 'Tap a worker, then "Give a job", then a place. The happier the face, the better they fit. When their job is done, they help elsewhere.' },
@@ -2841,6 +2845,9 @@ class Days extends Bank {
     this.day = 1;
     this.t = 0;                       // seconds into the day
     this.phase = 'day';               // day, night or done
+    this.won = 0;                     // the stars of this visit, once the goal is reached and paid
+    this.wonIn = 'day';
+    this.staying = false;             // the player stays a while after winning
     this.nightT = 0;
     this.paused = false;
     this.speed = 1;
@@ -2882,13 +2889,16 @@ class Days extends Bank {
   }
   get stars() { return 1 + (this.missed ? 0 : 1) + (this.extraOk ? 1 : 0); }
   checkGoal() {
-    if (this.phase === 'done' || !this.goalMet) return;
+    if (this.phase === 'done' || this.won || !this.goalMet) return;
     if (!this.reached) { this.reached = true; this.events.push({ type: 'reached' }); }
     // The last customer may drive off with the goods first. It is only for show, so sunset ends it.
     if (this.bill || (this.phase === 'day' && this.pickingUp)) return;
+    this.wonIn = this.phase; this.won = this.stars;
     this.phase = 'done';
-    this.events.push({ type: 'won', stars: this.stars });
+    this.events.push({ type: 'won', stars: this.won });
   }
+  /** The farm runs on without a goal and without payments. */
+  stay() { if (this.won && !this.staying) { this.staying = true; this.phase = this.wonIn; } }
 
   /* ------------------------------------------------------------------ staff */
 
@@ -4131,7 +4141,7 @@ class Moments extends Orders {
   /* ------------------------------------------------------------- surprises */
 
   maybeSurprise() {
-    if (!this.has('surprises') || this.guided || this.hushed || this.reached || this.surpriseDay === this.day || this.t < SURPRISE.at[0] || this.t > this.dayLen - SURPRISE.end) return;
+    if (!this.has('surprises') || this.guided || this.hushed || (this.reached && !this.staying) || this.surpriseDay === this.day || this.t < SURPRISE.at[0] || this.t > this.dayLen - SURPRISE.end) return;
     const kinds = this.promised.length ? this.promised : this.t >= this.surpriseAt && !this.eventOn ? SURPRISE.kinds.filter((k) => k !== this.lastSurprise) : [];
     for (const k of [...kinds].sort(() => (this.promised.length ? 0 : Math.random() - 0.5))) if (this.start(k)) { if (this.promised.includes(k)) { this.promised.splice(this.promised.indexOf(k), 1); this.surprise.promised = true; } return; }
     this.surpriseAt = this.t + 6;
@@ -5279,7 +5289,7 @@ class World extends Moments {
   get worth() { const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0); return this.money + sum(this.farm.base) + sum(this.farm.spentOn) + this.farm.workers.length * 60; }
   serialize() {
     return {
-      key: this.level.key, gifts: [...this.gifts], money: this.money, up: { ...this.up }, day: this.day, t: this.t, phase: this.phase, played: Math.floor(this.played), marks: [...this.marks],
+      key: this.level.key, gifts: [...this.gifts], money: this.money, up: { ...this.up }, day: this.day, t: this.t, phase: this.phase === 'done' ? this.wonIn : this.phase, won: this.won, played: Math.floor(this.played), marks: [...this.marks],
       bills: this.bills, lv: this.lv, reached: this.reached, history: this.history, report: this.report, pool: this.pool, posters: this.posters, ordered: this.ordered,
       skies: this.skies, news: this.news, trip: this.trip, tripDay: this.tripDay, sailed: this.sailed, trips: this.trips, offers: this.offers, contract: this.contract, nextId: this.nextId, first: this.first, tab: this.tab, fun: this.packMoments(), farm: this.farm.serialize(),
     };
@@ -5294,6 +5304,7 @@ class World extends Moments {
     arr(s.bills).slice(0, this.bills.length).forEach((b, i) => { if (b) Object.assign(this.bills[i], { day: num(b.day, 999), amount: num(b.amount), late: !!b.late, paid: !!b.paid, tries: num(b.tries, 9) }); });
     for (const k in this.lv) this.lv[k] = k === 'sold' ? numbers(s.lv?.sold) : num(s.lv?.[k]);
     this.reached = !!s.reached;
+    this.won = num(s.won, 3); this.staying = this.won > 0;
     this.history = arr(s.history).filter((h) => h && Number.isFinite(h.earned) && Number.isFinite(h.wages)).slice(-10);
     this.pool = arr(s.pool).map(readWorker).filter(Boolean).slice(0, 3);
     this.posters = num(s.posters); this.ordered = numbers(s.ordered);
@@ -5426,11 +5437,14 @@ M.journey = (() => {
 // that every level starts with. This is everything a save holds.
 
 const { LEVELS, STATES, levelAt } = M.levels;
-const { GIFTS } = M.rules;
+const { GIFTS, STAR_FUND } = M.rules;
 const { World, readWorker } = M.world;
 const { Chest } = M.chest;
 
 const GAME = 'sunny-acres-3', SAVE_VERSION = 1;
+const amount = (v) => (Number.isFinite(v) ? Math.min(1e9, Math.max(0, Math.floor(v))) : 0);
+/** What going from `best` to `stars` stars in a level is worth for the travel fund. */
+const starMoney = (l, best, stars) => STAR_FUND[l.state].reduce((a, n, i) => a + (stars >= i + 2 && best < i + 2 ? n : 0), 0);
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 
 class Journey {
@@ -5448,14 +5462,22 @@ class Journey {
     }
     this.seen = new Set(Array.isArray(s.seen) ? s.seen.filter((x) => typeof x === 'string') : []);
     this.at = levelAt(s.at) ? s.at : 'iowa1';          // where the truck stands
+    this.banked = {};                // farm money that already came out of each finished state
+    this.used = {};                  // farm money that each level already spent on things for the journey
+    for (const st of STATES) if (obj(s.banked)[st.id]) this.banked[st.id] = amount(s.banked[st.id]);
+    for (const l of LEVELS) if (obj(s.used)[l.key]) this.used[l.key] = amount(s.used[l.key]);
     this.run = obj(s.run).key && levelAt(s.run.key) ? s.run : null;
     this.started = !!s.started;
     this.chest = new Chest(s.chest);
     // Version 3.0 sold bigger nets as part of the dock. Whoever had them gets the first net for free.
+    // It had no travel fund either, so the stars that were already won pay into it now.
+    this.welcome = 0;
+    if (!s.chest) for (const l of LEVELS) this.welcome += starMoney(l, 0, this.stars[l.key] || 0);
+    this.chest.fund += this.welcome;
     if (!s.chest && [this.run, ...Object.values(this.starts)].some((x) => x?.farm?.ups?.dock?.includes?.('nets'))) this.chest.own.nets = 1;
   }
   serialize(world) {
-    return { game: GAME, v: SAVE_VERSION, stars: this.stars, starts: this.starts, gifts: this.gifts, crew: this.crew, teams: this.teams, seen: [...this.seen], at: this.at, started: this.started, chest: this.chest.pack(), run: world ? world.serialize() : this.run };
+    return { game: GAME, v: SAVE_VERSION, stars: this.stars, starts: this.starts, gifts: this.gifts, crew: this.crew, teams: this.teams, seen: [...this.seen], at: this.at, started: this.started, banked: this.banked, used: this.used, chest: this.chest.pack(), run: world ? world.serialize() : this.run };
   }
 
   open(key) { const i = LEVELS.findIndex((l) => l.key === key); return i === 0 || !!this.stars[LEVELS[i - 1].key]; }
@@ -5472,7 +5494,8 @@ class Journey {
     const l = levelAt(key), s = STATES[l.state], o = { gifts: this.giftsFor(l), chest: this.chest };
     this.at = key; this.started = true;
     let w = null;
-    if (this.run && (again || this.run.key !== key)) this.giveUp(this.run);
+    this.paid = null;
+    if (this.run && (again || this.run.key !== key)) { if (this.run.won) this.paid = this.settle(); else this.giveUp(this.run); }
     if (!again && this.run?.key === key) { try { w = new World(key, { ...o, save: this.run }); } catch { w = null; } }
     w ||= new World(key, { ...o, from: this.starts[key] || null, workers: l.n === 1 ? this.crew[s.id] || [] : [] });
     if (!w.resumed) w.first = !this.stars[key];
@@ -5482,16 +5505,40 @@ class Journey {
   /** A farm that is left before its goal. What it bought for the journey goes back with its money. */
   giveUp(run) { this.chest.undo(Array.isArray(run.tab) ? run.tab : []); this.run = null; }
   firstDay(state) { return new World(`${state.id}1`).farm; }
-  /** Writes down the result. A better farm than last time goes on to the next level. */
+  /** The level after this one. */
+  after(key) { return LEVELS[LEVELS.findIndex((l) => l.key === key) + 1]; }
+  /** Writes down the stars as soon as a level is won. The farm itself stays open until the player leaves. */
   finish(world) {
-    const l = world.level, i = LEVELS.indexOf(l), next = LEVELS[i + 1], stars = world.stars, best = this.stars[l.key] || 0, worth = world.worth;
+    const l = world.level, stars = world.won || world.stars, best = this.stars[l.key] || 0, gift = starMoney(l, best, stars), last = l.n === world.state.levels.length;
     this.stars[l.key] = Math.max(best, stars);
-    const snap = { ...world.snapshot(), worth };
-    if (next && next.state === l.state) { if (!this.starts[next.key] || (this.starts[next.key].worth || 0) < worth) this.starts[next.key] = snap; }
-    else if (!this.teams[world.state.id]) this.teams[world.state.id] = world.farm.workers.map((x) => x.pack());
-    this.run = null;
-    return { stars, best, next, card: l.n === world.state.levels.length && !best ? world.state : null };
+    this.chest.fund += gift;
+    if (last && !this.teams[world.state.id]) this.teams[world.state.id] = world.farm.workers.map((x) => x.pack());
+    return { stars, best, next: this.after(l.key), gift, end: last, banked: this.banked[world.state.id] || 0, card: last && !best ? world.state : null };
   }
+  /** The player leaves a farm that was won. It goes on to the next level if it is better than the one from
+      last time. After the last level of a state, all the money that is left goes into Rose's travel fund.
+      A second visit only adds what is more than before, so no dollar is ever paid twice. */
+  settle() {
+    const run = this.run, l = levelAt(run.key), s = STATES[l.state], next = this.after(l.key);
+    this.run = null;
+    const w = new World(l.key, { gifts: this.giftsFor(l), chest: this.chest, save: run }), worth = w.worth, snap = { ...w.snapshot(), worth };
+    const first = run.first !== false, money = amount(snap.money);
+    if (first) this.used[l.key] = w.tab.reduce((a, x) => a + (x.from === 'farm' ? x.cost : 0), 0);
+    const used = this.used[l.key] || 0;
+    if (l.n < s.levels.length) {
+      // What this level already paid for a machine cannot be spent a second time.
+      const less = first ? 0 : Math.min(used, money);
+      snap.money = money - less; snap.worth = worth - less;
+      if (!this.starts[next.key] || (this.starts[next.key].worth || 0) < snap.worth) this.starts[next.key] = snap;
+      return { state: null, money, gain: 0 };
+    }
+    const was = this.banked[s.id] || 0, all = money + (first ? used : 0), gain = Math.max(0, all - was) - (first ? used : 0);
+    this.banked[s.id] = Math.max(was, all);
+    this.chest.fund += Math.max(0, gain);
+    return { state: s, money, gain: Math.max(0, gain) };
+  }
+  /** Leaves the farm in `world`: with a won level the money is settled, otherwise the farm waits. */
+  leave(world) { this.run = world.serialize(); return this.run.won ? this.settle() : null; }
 }
 
 return { Journey };
@@ -5963,12 +6010,14 @@ function createUI(app) {
           <div class="row">${btn('close', 'Not yet')}${btn('setupGo', 'Drive on', { disabled: !gift || crew.length < Math.min(s.bring, list.length) || undefined }, 'go')}</div>`,
       };
     },
-    win({ stars, best, last, state, level, paid, extra, extraText }) {
+    win({ stars, best, last, state, level, paid, extra, extraText, gift, end, banked }) {
+      const left = Math.floor(W().money + F().cash.value), more = Math.max(0, left - banked);
+      const money = `${gift ? `<p class="fundplus">${ico('star', 24)}<span>New stars: <b>+${usd(gift)}</b> for Rose's travel fund</span></p>` : ''}${end ? `<p class="fundplus">${ico('coin', 24)}<span>${banked ? `This farm already gave ${usd(banked)}. Now it adds <b>${usd(more)}</b>.` : `All <b>${usd(left)}</b> goes into Rose's travel fund.`}</span></p>` : ''}`;
       return {
         title: state ? `${state.name} is finished!` : 'Level done!', icon: 'trophy', fixed: true, cls: 'win',
         html: `<div class="winstars">${[1, 2, 3].map((i) => `<i class="${i <= stars ? 'on' : ''}" style="--i:${i}">${ico(i <= stars ? 'star' : 'starOff', 62)}</i>`).join('')}</div>${state ? '<div class="newcard" data-photos="1"></div>' : ''}
           <ul class="checks"><li class="ok">${ico('star', 22)}${goalText(level.goal, level)[0]}</li><li class="${paid ? 'ok' : ''}">${ico(paid ? 'star' : 'starOff', 22)}Every payment on time</li><li class="${extra ? 'ok' : ''}">${ico(extra ? 'star' : 'starOff', 22)}${extraText}</li></ul>${best > stars ? `<p class="soft">Your best is still ${best} stars.</p>` : ''}
-          <div class="row">${btn('again', 'Play again')}${btn('onward', last ? 'To the map' : 'Next stop', {}, 'go')}</div>`,
+          ${money}<div class="row">${btn('again', 'Play again', {}, 'small')}${btn('stay', 'Stay a while')}${btn('onward', last ? 'To the map' : 'Next stop', {}, 'go')}</div>`,
       };
     },
     album() { return { title: 'Rose\'s postcard album', icon: 'card', wide: true, html: `<div class="album">${STATES.map((s) => `<div data-card="${s.id}" aria-label="${s.name}"></div>`).join('')}</div><p class="soft">Finish a state to win its postcard.</p>` }; },
@@ -5997,7 +6046,7 @@ function createUI(app) {
       return { title: h.name, html: `<div class="helppic">${ico(h.icon, 92)}</div><p class="big">${h.text}</p><div class="row">${btn('helpAll', 'All topics')}</div>` };
     },
     menu() {
-      return { title: 'Menu', icon: 'deed', badge: `Version ${VERSION}`, html: `<div class="menu">${W() ? btn('toMap', 'To the map', {}, 'go') + btn('restartAsk', 'Start this level again') : ''}${btn('mute', audio.muted ? 'Turn sound and music on' : 'Turn sound and music off')}${btn('album', 'Postcard album')}${btn('help', 'How to play')}${btn('feedback', 'Send feedback')}${btn('resetAsk', 'Erase the whole journey', {}, 'danger')}</div><p class="soft">Your game saves itself.</p>` };
+      return { title: 'Menu', icon: 'deed', badge: `Version ${VERSION}`, html: `<div class="menu">${W() ? (W().staying ? btn('onward', 'Next stop', {}, 'go') : '') + btn('toMap', 'To the map', {}, W().staying ? '' : 'go') + btn('restartAsk', 'Start this level again') : ''}${btn('mute', audio.muted ? 'Turn sound and music on' : 'Turn sound and music off')}${btn('album', 'Postcard album')}${btn('help', 'How to play')}${btn('feedback', 'Send feedback')}${btn('resetAsk', 'Erase the whole journey', {}, 'danger')}</div><p class="soft">Your game saves itself.</p>` };
     },
     restartAsk() { return { title: 'Start this level again?', icon: 'clock', html: `<p>The farm goes back to how it was at the start of this level.</p><div class="row">${btn('back', 'Keep playing')}${btn('restart', 'Start again', {}, 'go')}</div>` }; },
     resetAsk() { return { title: 'Erase everything?', icon: 'sad', html: `<p>This erases all levels, stars and postcards of version 3. It cannot be undone. Versions 1 and 2 are not touched.</p><div class="row">${btn('back', 'Keep playing')}${btn('reset', 'Erase', {}, 'danger')}</div>` }; },
@@ -6058,6 +6107,7 @@ function createUI(app) {
     personal: (d) => { if (W().buyPersonal(d.id)) { good(); render(); } },
     gift: (d) => { stack.at(-1).args.gift = d.id; audio.click(); render(); },
     crew: (d) => { const a = stack.at(-1).args, id = +d.id, max = STATES[levelAt(a.key).state].bring; a.crew = a.crew.includes(id) ? a.crew.filter((x) => x !== id) : [...a.crew, id].slice(-max); audio.click(); render(); },
+    stay: () => { close(true); app.stay(); },
     setupGo: () => app.setup(stack.at(-1).args), onward: () => { close(true); app.onward(); }, again: () => { close(true); app.restart(); },
     help: (d) => push('help', { id: d.id }), helpAll: () => swap('help', {}), album: () => push('album'),
     mute: () => { app.toggleMute(); render(); }, feedback: () => push('feedback'),
@@ -6173,7 +6223,7 @@ function loadJourney() { try { return new Journey(JSON.parse(store.get(SAVE_KEY)
 let journey = loadJourney();
 /** The level being played, or null while the map is open. */
 let world = null;
-const save = () => { if (journey.started) store.set(SAVE_KEY, JSON.stringify(journey.serialize(world?.phase === 'done' ? null : world))); };
+const save = () => { if (journey.started) store.set(SAVE_KEY, JSON.stringify(journey.serialize(world))); };
 /** People who ask their device for less motion get no shaking, gliding or flying confetti. */
 const calmer = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -6390,7 +6440,12 @@ const app = {
   },
   /** The farm as it looked on the very first day in this state, for the postcard. */
   firstDay: () => journey.firstDay(world.state),
-  onward() { const next = result?.next; showMap(next && journey.open(next.key) ? next.key : world.level.key); },
+  onward() {
+    const key = world.level.key, next = journey.after(key), paid = journey.leave(world);
+    showMap(next && journey.open(next.key) ? next.key : key, true);
+    payFund(paid);
+  },
+  stay() { world.stay(); starsWere = null; toast('No goal and no payments. Leave when you like!'); save(); },
   restart() { startLevel(world.level.key, true); },
   toMap() { showMap(world.level.key); },
   reset() { store.del(SAVE_KEY); journey = new Journey(null); world = null; showMap('iowa1'); },
@@ -6401,7 +6456,7 @@ const ui = createUI(app);
 
 let result = null, cardDay = 0, cardT = 0, doneT = 0;
 function startLevel(key, again) {
-  if (world && world.phase !== 'done') journey.run = world.serialize();
+  if (world) journey.run = world.serialize();
   const l = levelAt(key), going = !again && journey.run?.key === key;
   world = journey.begin(key, again);
   world.calm = calmer.matches;
@@ -6415,6 +6470,7 @@ function startLevel(key, again) {
   closeProgress(); tripsOpen = false; starsWere = null; peekT = 2.7; glided = '';
   banner(`${world.state.name} ${l.n}`, l.name);
   if (!going) story(l.before);
+  if (journey.paid?.gain) toast(`+${usd(journey.paid.gain)} for Rose's travel fund!`);
   resize(true);
   save();
 }
@@ -6484,7 +6540,7 @@ press('btnShop', () => ui.open('shop'));
 press('btnRide', () => { const t = world?.farm.tractor; if (!t || !world.running) return; if (t.rider) { t.dismount(world.farm); audio.click(); } else t.mount(world.farm); });
 press('btnHelp', () => ui.open('help'));
 press('btnMenu', () => ui.open('menu'));
-press('goalPay', () => { if (world.payNow()) { audio.upgrade(); save(); } });
+press('goalPay', () => { if (world.staying) app.onward(); else if (world.payNow()) { audio.upgrade(); save(); } });
 press('night', () => { if (world?.phase === 'night') { world.morning(); audio.click(); } });
 for (const s of document.querySelectorAll('[data-dock]')) s.append(iconCanvas(s.dataset.dock, 32));
 $('version').textContent = `Version ${VERSION}`;
@@ -6515,14 +6571,14 @@ $('progress').addEventListener('click', (e) => {
   if (go === 'speed') { $('btnSpeed').click(); return; }
   if (go === 'mute') { toggleMute(); return; }
   closeProgress();
-  if (go === 'pay') $('goalPay').click(); else ui.open(go);
+  if (go === 'next') app.onward(); else if (go === 'pay') $('goalPay').click(); else ui.open(go);
 });
-const row = (icon, text, go, word = 'Open', cls = '') => `<div class="prog-row ${cls}"><i data-ic="${icon}" data-sz="26"></i><p>${text}</p>${go ? `<button type="button" class="btn small ${go === 'pay' ? 'go' : ''}" data-go="${go}">${word}</button>` : ''}</div>`;
+const row = (icon, text, go, word = 'Open', cls = '') => `<div class="prog-row ${cls}"><i data-ic="${icon}" data-sz="26"></i><p>${text}</p>${go ? `<button type="button" class="btn small ${go === 'pay' || go === 'next' ? 'go' : ''}" data-go="${go}">${word}</button>` : ''}</div>`;
 /** Everything the bar only hints at: the goal, the stars, the payment, the weather and the orders. */
 function updateProgress(dt) {
   const w = world, l = w.level, stars = `${w.reached}|${!w.missed}|${w.extraOk}`;
   bannerT -= dt;
-  if (starsWere !== null && starsWere !== stars) openProgress(3);
+  if (starsWere !== null && starsWere !== stars && !w.staying) openProgress(3);
   starsWere = stars;
   if (peekT > 0 && bannerT <= 0 && !ui.isOpen && (peekT -= dt) <= 0) openProgress(3);
   if (ui.isOpen || assigning || w.phase !== 'day') progressT = Math.min(progressT, 0);
@@ -6534,7 +6590,7 @@ function updateProgress(dt) {
   const [n, of] = w.progress(l.goal), money = (v) => (l.goal.k === 'earn' ? usd(v) : v), bill = w.guided ? null : w.bill, c = w.contract, today = w.notice(w.day), next = w.notice(w.day + 1), x = l.extra, xn = x.k === 'days' ? '' : `: ${Math.floor(x.k === 'lost' ? w.lv.lost : Math.min(x.n, w.progress(x)[0]))}`;
   const star = (cls, text) => `<li class="${cls}"><i>★</i>${text}</li>`, bad = x.k === 'days' || x.k === 'lost';
   const html = `<div class="prog-top"><b>${esc(w.eventOn ? l.event.name : `Day ${w.day}`)}</b><span class="sky"><i style="left:${Math.round(clamp(w.t / w.dayLen, 0, 1) * 50) * 2}%"></i></span><button type="button" class="mini-btn ${w.speed > 1 ? 'fast' : ''}" data-go="speed" aria-label="Speed">${w.speed}x</button><button type="button" class="mini-btn" data-go="help" aria-label="How to play">?</button><button type="button" class="mini-btn" data-go="menu" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>
-    <ul class="prog-stars">${star(w.reached ? 'on' : '', `${goalText(l.goal, l)[0]}: ${money(Math.min(n, of))}`)}${star(w.missed ? 'off' : w.reached && !w.bill ? 'on' : 'maybe', 'Every payment on time')}${star(w.extraOk ? (bad && !w.reached ? 'maybe' : 'on') : bad ? 'off' : '', goalText(x, l)[0] + xn)}</ul>
+    ${w.staying ? row('truck', 'The level is done.<small>Stay as long as you like.</small>', 'next', 'Next stop') : `<ul class="prog-stars">${star(w.reached ? 'on' : '', `${goalText(l.goal, l)[0]}: ${money(Math.min(n, of))}`)}${star(w.missed ? 'off' : w.reached && !w.bill ? 'on' : 'maybe', 'Every payment on time')}${star(w.extraOk ? (bad && !w.reached ? 'maybe' : 'on') : bad ? 'off' : '', goalText(x, l)[0] + xn)}</ul>`}
     ${bill ? row('bank', `<b>${usd(bill.amount)}</b> ${w.daysLeft ? `at sunset of day ${bill.day}` : 'at sunset today'}<small>${{ ok: 'You are on track', tight: 'It will be close', short: 'Not enough yet' }[w.track]}</small>`, w.reached ? (w.money >= bill.amount ? 'pay' : 'bank') : 'bank', w.reached && w.money >= bill.amount ? 'Pay now' : 'Open', w.track === 'short' ? 'bad' : '') : ''}
     ${next ? row(next.sky.icon, `Tomorrow: <b>${esc(next.text)}</b><small>Today: ${esc(today.text)}</small>`, 'plan') : ''}
     ${c ? row(c.type, `<b>${esc(c.who)}</b>: ${c.got} of ${c.n}<small>${c.until === w.day ? 'Ready by tonight' : `Ready by day ${c.until}`}</small>`, 'order') : w.offers.length ? row('deed', `<b>${w.offers.length} orders</b> to choose from`, 'order') : ''}`;
@@ -6630,7 +6686,7 @@ function readEvents() {
     else if (e.type === 'contract') { toast(e.ok ? `${e.who}: thank you! +${usd(e.pay)}` : `${e.who} is sad. -${usd(e.pay)}`); if (e.ok) { audio.fanfare(); world.coins(p.x, p.y - 40, 18); } }
     else if (e.type === 'won') {
       result = journey.finish(world);
-      const w = world, x = goalText(w.level.extra, w.level)[0], won = { stars: result.stars, best: result.best, last: !result.next, state: result.card, level: w.level, paid: !w.missed, extra: w.extraOk, extraText: x };
+      const w = world, x = goalText(w.level.extra, w.level)[0], won = { stars: result.stars, best: result.best, last: !result.next, state: result.card, level: w.level, paid: !w.missed, extra: w.extraOk, extraText: x, gift: result.gift, end: result.end, banked: result.banked };
       ui.close(true); if (assigning) endAssign();
       speech = null; talk.length = 0;
       audio.fanfare(); doneT = 0; save();
@@ -6729,16 +6785,16 @@ function updateHud(dt) {
 
   // The goal and the three stars.
   const [n, of] = w.progress(l.goal), [text, icon] = goalText(l.goal, l), pay = w.reached && bill;
-  set('goal', pay ? 'Goal reached! Only the payment is left.' : text, (v) => { $('goalText').textContent = v; });
+  set('goal', w.staying ? 'Level done! Stay as long as you like.' : pay ? 'Goal reached! Only the payment is left.' : text, (v) => { $('goalText').textContent = v; });
   set('goalIcon', icon, (v) => { $('goalIcon').replaceChildren(iconCanvas(v, 28)); $('barIcon').replaceChildren(iconCanvas(v, 26)); });
-  set('goalN', pay ? '' : l.goal.k === 'event' && !w.eventOn ? `starts on day ${l.event.from}` : `${l.goal.k === 'earn' ? `${usd(Math.min(n, of))} / ${usd(of)}` : `${Math.min(n, of)} / ${of}`}`, (v) => { $('goalN').textContent = v; });
-  set('barN', pay ? 'Pay!' : l.goal.k === 'event' && !w.eventOn ? `day ${l.event.from}` : l.goal.k === 'earn' ? `$${short(Math.min(n, of))}/${short(of)}` : `${Math.min(n, of)}/${of}`, (v) => { $('barN').textContent = v; });
+  set('goalN', pay || w.staying ? '' : l.goal.k === 'event' && !w.eventOn ? `starts on day ${l.event.from}` : `${l.goal.k === 'earn' ? `${usd(Math.min(n, of))} / ${usd(of)}` : `${Math.min(n, of)} / ${of}`}`, (v) => { $('goalN').textContent = v; });
+  set('barN', w.staying ? 'Next stop' : pay ? 'Pay!' : l.goal.k === 'event' && !w.eventOn ? `day ${l.event.from}` : l.goal.k === 'earn' ? `$${short(Math.min(n, of))}/${short(of)}` : `${Math.min(n, of)}/${of}`, (v) => { $('barN').textContent = v; });
   set('goalBar', Math.round(clamp(n / of, 0, 1) * 100), (v) => { $('goalFill').style.width = $('barFill').style.width = `${v}%`; });
   set('star1', w.reached, (v) => { $('star1').className = v ? 'on' : ''; });
   const safe = w.reached ? 'on' : 'maybe';                  // still possible, but not yet won
-  set('star2', w.missed ? 'off' : safe, (v) => { $('star2').className = v; });
-  set('star3', ['days', 'lost'].includes(l.extra.k) ? (w.extraOk ? safe : 'off') : w.extraOk ? 'on' : '', (v) => { $('star3').className = v; });
-  set('goalPay', pay ? `${w.money >= bill.amount ? 1 : 0}|${bill.amount}` : '', (v) => { $('goalPay').hidden = !v; $('goalPay').disabled = v[0] !== '1'; $('goalPay').textContent = `Pay ${usd(+v.split('|')[1] || 0)} and finish`; });
+  set('star2', w.staying ? (w.won > 1 && !w.missed ? 'on' : 'off') : w.missed ? 'off' : safe, (v) => { $('star2').className = v; });
+  set('star3', w.staying ? (w.won > 2 || (w.won > 1 && w.missed) ? 'on' : 'off') : ['days', 'lost'].includes(l.extra.k) ? (w.extraOk ? safe : 'off') : w.extraOk ? 'on' : '', (v) => { $('star3').className = v; });
+  set('goalPay', w.staying ? 'next' : pay ? `${w.money >= bill.amount ? 1 : 0}|${bill.amount}` : '', (v) => { $('goalPay').hidden = !v; $('goalPay').disabled = v !== 'next' && v[0] !== '1'; $('goalPay').textContent = v === 'next' ? 'Next stop' : `Pay ${usd(+v.split('|')[1] || 0)} and finish`; });
 
   // Buttons appear when their part of the game does.
   for (const [id, k] of [['btnStaff', 'staff'], ['btnBoard', 'board'], ['btnMe', 'upgrade'], ['btnPrices', 'prices'], ['btnShop', 'gear']]) set(id, w.has(k), (v) => { $(id).hidden = !v; });
@@ -6797,8 +6853,8 @@ let picked = journey.at, mapAt = 0, mapTo = 0, mapT = 0, mapPainted = '';
 const mapPos = { x: 0, y: 0, s: 1, drag: null };
 const dotIndex = (key) => DOTS.findIndex((d) => d.key === key);
 /** Leaves the farm. The truck drives to the level `key`. */
-function showMap(key) {
-  if (world && world.phase !== 'done') journey.run = world.serialize();
+function showMap(key, settled) {
+  if (world && !settled) journey.run = world.serialize();
   if (world) { mapAt = dotIndex(world.level.key); journey.at = world.level.key; }
   ui.close(true); if (assigning) endAssign();
   world = null; speech = null; talk.length = 0; dropInput();
@@ -6808,6 +6864,7 @@ function showMap(key) {
   layoutMap();
   pickLevel(key);
   if (calmer.matches) mapAt = mapTo;
+  if (journey.welcome) { const n = $('fundNote'); n.textContent = `+${usd(journey.welcome)} for your stars`; n.hidden = false; journey.welcome = 0; setTimeout(() => { n.hidden = true; }, 6000); }
   save();
 }
 function pickLevel(key) {
@@ -6819,7 +6876,30 @@ function pickLevel(key) {
   for (const b of $('dots').children) b.classList.toggle('here', b.dataset.key === key);
   glideMap();
 }
+/** The money from a finished state flies into the travel fund, coin by coin. */
+let fundT = null;
+function payFund(paid) {
+  const to = journey.chest.fund, gain = paid?.gain || 0, pill = $('fundSum').parentNode;
+  cancelAnimationFrame(fundT);
+  $('fundSum').textContent = usd(to);
+  if (!gain) return;
+  audio.cash(5);
+  const note = $('fundNote');
+  note.textContent = `+${usd(gain)} from ${paid.state.name}`; note.hidden = false;
+  setTimeout(() => { note.hidden = true; }, 5000);
+  if (calmer.matches) return;
+  const r = pill.getBoundingClientRect(), t0 = performance.now(), n = Math.min(24, 8 + Math.ceil(gain / 80));
+  for (let i = 0; i < n; i++) {
+    const c = iconCanvas('coin', 30); c.className = 'fundcoin';
+    c.style.left = `${vw / 2 + (Math.random() - 0.5) * 120}px`; c.style.top = `${vh * 0.62 + (Math.random() - 0.5) * 60}px`;
+    $('map').append(c);
+    c.animate([{ transform: 'scale(.4)', opacity: 0 }, { transform: 'translateY(-46px) scale(1.15)', opacity: 1, offset: 0.35 }, { transform: `translate(${r.left + 20 - parseFloat(c.style.left)}px,${r.top + 10 - parseFloat(c.style.top)}px) scale(.7)`, opacity: 1 }], { duration: 1000, delay: i * 60, easing: 'ease-in-out', fill: 'backwards' }).onfinish = () => { c.remove(); audio.pop(i % 12); };
+  }
+  const run = (now) => { const k = clamp((now - t0 - 800) / (n * 60 + 300), 0, 1); $('fundSum').textContent = usd(Math.round(to - gain * (1 - k))); if (k < 1) fundT = requestAnimationFrame(run); else again(pill, 'pop'); };
+  run(t0);
+}
 function drawDots() {
+  $('fundSum').textContent = usd(journey.chest.fund); if (!$('fundIcon').firstChild) $('fundIcon').append(iconCanvas('coin', 26));
   $('starSum').textContent = `${journey.total} / ${LEVELS.length * 3}`;
   const el = (cls, x, y, html, tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.style.left = `${x}px`; e.style.top = `${y}px`; e.innerHTML = html; return e; };
   $('dots').replaceChildren(

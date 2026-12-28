@@ -266,12 +266,14 @@ export function createUI(app) {
           <div class="row">${btn('close', 'Not yet')}${btn('setupGo', 'Drive on', { disabled: !gift || crew.length < Math.min(s.bring, list.length) || undefined }, 'go')}</div>`,
       };
     },
-    win({ stars, best, last, state, level, paid, extra, extraText }) {
+    win({ stars, best, last, state, level, paid, extra, extraText, gift, end, banked }) {
+      const left = Math.floor(W().money + F().cash.value), more = Math.max(0, left - banked);
+      const money = `${gift ? `<p class="fundplus">${ico('star', 24)}<span>New stars: <b>+${usd(gift)}</b> for Rose's travel fund</span></p>` : ''}${end ? `<p class="fundplus">${ico('coin', 24)}<span>${banked ? `This farm already gave ${usd(banked)}. Now it adds <b>${usd(more)}</b>.` : `All <b>${usd(left)}</b> goes into Rose's travel fund.`}</span></p>` : ''}`;
       return {
         title: state ? `${state.name} is finished!` : 'Level done!', icon: 'trophy', fixed: true, cls: 'win',
         html: `<div class="winstars">${[1, 2, 3].map((i) => `<i class="${i <= stars ? 'on' : ''}" style="--i:${i}">${ico(i <= stars ? 'star' : 'starOff', 62)}</i>`).join('')}</div>${state ? '<div class="newcard" data-photos="1"></div>' : ''}
           <ul class="checks"><li class="ok">${ico('star', 22)}${goalText(level.goal, level)[0]}</li><li class="${paid ? 'ok' : ''}">${ico(paid ? 'star' : 'starOff', 22)}Every payment on time</li><li class="${extra ? 'ok' : ''}">${ico(extra ? 'star' : 'starOff', 22)}${extraText}</li></ul>${best > stars ? `<p class="soft">Your best is still ${best} stars.</p>` : ''}
-          <div class="row">${btn('again', 'Play again')}${btn('onward', last ? 'To the map' : 'Next stop', {}, 'go')}</div>`,
+          ${money}<div class="row">${btn('again', 'Play again', {}, 'small')}${btn('stay', 'Stay a while')}${btn('onward', last ? 'To the map' : 'Next stop', {}, 'go')}</div>`,
       };
     },
     album() { return { title: 'Rose\'s postcard album', icon: 'card', wide: true, html: `<div class="album">${STATES.map((s) => `<div data-card="${s.id}" aria-label="${s.name}"></div>`).join('')}</div><p class="soft">Finish a state to win its postcard.</p>` }; },
@@ -300,7 +302,7 @@ export function createUI(app) {
       return { title: h.name, html: `<div class="helppic">${ico(h.icon, 92)}</div><p class="big">${h.text}</p><div class="row">${btn('helpAll', 'All topics')}</div>` };
     },
     menu() {
-      return { title: 'Menu', icon: 'deed', badge: `Version ${VERSION}`, html: `<div class="menu">${W() ? btn('toMap', 'To the map', {}, 'go') + btn('restartAsk', 'Start this level again') : ''}${btn('mute', audio.muted ? 'Turn sound and music on' : 'Turn sound and music off')}${btn('album', 'Postcard album')}${btn('help', 'How to play')}${btn('feedback', 'Send feedback')}${btn('resetAsk', 'Erase the whole journey', {}, 'danger')}</div><p class="soft">Your game saves itself.</p>` };
+      return { title: 'Menu', icon: 'deed', badge: `Version ${VERSION}`, html: `<div class="menu">${W() ? (W().staying ? btn('onward', 'Next stop', {}, 'go') : '') + btn('toMap', 'To the map', {}, W().staying ? '' : 'go') + btn('restartAsk', 'Start this level again') : ''}${btn('mute', audio.muted ? 'Turn sound and music on' : 'Turn sound and music off')}${btn('album', 'Postcard album')}${btn('help', 'How to play')}${btn('feedback', 'Send feedback')}${btn('resetAsk', 'Erase the whole journey', {}, 'danger')}</div><p class="soft">Your game saves itself.</p>` };
     },
     restartAsk() { return { title: 'Start this level again?', icon: 'clock', html: `<p>The farm goes back to how it was at the start of this level.</p><div class="row">${btn('back', 'Keep playing')}${btn('restart', 'Start again', {}, 'go')}</div>` }; },
     resetAsk() { return { title: 'Erase everything?', icon: 'sad', html: `<p>This erases all levels, stars and postcards of version 3. It cannot be undone. Versions 1 and 2 are not touched.</p><div class="row">${btn('back', 'Keep playing')}${btn('reset', 'Erase', {}, 'danger')}</div>` }; },
@@ -361,6 +363,7 @@ export function createUI(app) {
     personal: (d) => { if (W().buyPersonal(d.id)) { good(); render(); } },
     gift: (d) => { stack.at(-1).args.gift = d.id; audio.click(); render(); },
     crew: (d) => { const a = stack.at(-1).args, id = +d.id, max = STATES[levelAt(a.key).state].bring; a.crew = a.crew.includes(id) ? a.crew.filter((x) => x !== id) : [...a.crew, id].slice(-max); audio.click(); render(); },
+    stay: () => { close(true); app.stay(); },
     setupGo: () => app.setup(stack.at(-1).args), onward: () => { close(true); app.onward(); }, again: () => { close(true); app.restart(); },
     help: (d) => push('help', { id: d.id }), helpAll: () => swap('help', {}), album: () => push('album'),
     mute: () => { app.toggleMute(); render(); }, feedback: () => push('feedback'),

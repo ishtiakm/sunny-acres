@@ -158,7 +158,10 @@ export const PRIZE = [15, 45, 70];
 
 /* ------------------------------------------------------------------- bank */
 
-export const BANK = { share: [0.42, 0.6], fee: 0.1, keep: 30, tries: 3 };
+export const BANK = { share: [0.3, 0.42], fee: 0.1, keep: 30, tries: 3 };
+
+/** What a second and a third star put into Rose's travel fund, for each state. */
+export const STAR_FUND = [[30, 50], [60, 90], [90, 140]];
 
 /* ---------------------------------------------------------- Texas: the land */
 

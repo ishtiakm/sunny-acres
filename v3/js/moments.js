@@ -155,7 +155,7 @@ export class Moments extends Orders {
   /* ------------------------------------------------------------- surprises */
 
   maybeSurprise() {
-    if (!this.has('surprises') || this.guided || this.hushed || this.reached || this.surpriseDay === this.day || this.t < SURPRISE.at[0] || this.t > this.dayLen - SURPRISE.end) return;
+    if (!this.has('surprises') || this.guided || this.hushed || (this.reached && !this.staying) || this.surpriseDay === this.day || this.t < SURPRISE.at[0] || this.t > this.dayLen - SURPRISE.end) return;
     const kinds = this.promised.length ? this.promised : this.t >= this.surpriseAt && !this.eventOn ? SURPRISE.kinds.filter((k) => k !== this.lastSurprise) : [];
     for (const k of [...kinds].sort(() => (this.promised.length ? 0 : Math.random() - 0.5))) if (this.start(k)) { if (this.promised.includes(k)) { this.promised.splice(this.promised.indexOf(k), 1); this.surprise.promised = true; } return; }
     this.surpriseAt = this.t + 6;

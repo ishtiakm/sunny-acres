@@ -11,6 +11,9 @@ export class Days extends Bank {
     this.day = 1;
     this.t = 0;                       // seconds into the day
     this.phase = 'day';               // day, night or done
+    this.won = 0;                     // the stars of this visit, once the goal is reached and paid
+    this.wonIn = 'day';
+    this.staying = false;             // the player stays a while after winning
     this.nightT = 0;
     this.paused = false;
     this.speed = 1;
@@ -52,13 +55,16 @@ export class Days extends Bank {
   }
   get stars() { return 1 + (this.missed ? 0 : 1) + (this.extraOk ? 1 : 0); }
   checkGoal() {
-    if (this.phase === 'done' || !this.goalMet) return;
+    if (this.phase === 'done' || this.won || !this.goalMet) return;
     if (!this.reached) { this.reached = true; this.events.push({ type: 'reached' }); }
     // The last customer may drive off with the goods first. It is only for show, so sunset ends it.
     if (this.bill || (this.phase === 'day' && this.pickingUp)) return;
+    this.wonIn = this.phase; this.won = this.stars;
     this.phase = 'done';
-    this.events.push({ type: 'won', stars: this.stars });
+    this.events.push({ type: 'won', stars: this.won });
   }
+  /** The farm runs on without a goal and without payments. */
+  stay() { if (this.won && !this.staying) { this.staying = true; this.phase = this.wonIn; } }
 
   /* ------------------------------------------------------------------ staff */
 
