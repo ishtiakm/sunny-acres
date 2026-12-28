@@ -38,7 +38,7 @@ export class Market {
   perk(id) { return this.unlocked.has(id); }
   patience() {
     const w = this.world, chatty = w.has('skills') && this.workers.some((h) => h.trait === 'chatty' && !h.dayOff && (h.atTill || h.job?.k === 'stock'));
-    return (w.surprise?.k === 'bus' ? 2.5 : 1) * (w.has('patience') ? MARKET.patience : MARKET.hidden) * w.gift('bell') * (chatty ? 1.3 : 1) * (this.perk('ponies') ? PERKS.ponies.patience : 1);
+    return (w.surprise?.k === 'bus' ? 2.5 : 1) * (w.has('patience') ? MARKET.patience : MARKET.hidden) * w.gift('bell') * (chatty ? 1.3 : 1) * (this.perk('ponies') ? PERKS.ponies.patience : 1) * (1 + this.charm('patience'));
   }
   weight(type) {
     return PRICES[this.priceLevel(type)].want * (1 + EFFECT.sign * this.count(`shelf:${type}`, 'sign')) * (this.craved(type) ? CRAVE.boost : 1) * (type === 'fish' || type === 'grill' ? 1 + (this.today.landed || 0) * LANDING.want : 1) * (this.world.level.want?.[type] || 1);
@@ -66,7 +66,7 @@ export class Market {
   /** Shoppers per second right now. */
   arrival() {
     const w = this.world, n = MARKET.base + MARKET.perShelf * Object.keys(this.shelves).length;
-    return n * (w.level.crowd || 1) * w.gift('horn') * (this.perk('sign') ? 1.15 : 1) * (this.perk('billboard') ? PERKS.billboard.crowd : 1) * (w.posters === w.day ? POSTERS.crowd : 1) * w.sky.crowd * (w.wanted(w.day).length ? CRAVE.crowd : 1) * (1 + Math.min(LANDING.most, (this.today.landed || 0) * LANDING.crowd)) * (w.eventOn ? w.level.event.crowd : 1) / (DAY - LAST_CALL);
+    return n * (1 + this.charm('crowd')) * (w.level.crowd || 1) * w.gift('horn') * (this.perk('sign') ? 1.15 : 1) * (this.perk('billboard') ? PERKS.billboard.crowd : 1) * (w.posters === w.day ? POSTERS.crowd : 1) * w.sky.crowd * (w.wanted(w.day).length ? CRAVE.crowd : 1) * (1 + Math.min(LANDING.most, (this.today.landed || 0) * LANDING.crowd)) * (w.eventOn ? w.level.event.crowd : 1) / (DAY - LAST_CALL);
   }
 
   /* --------------------------------------------------------------- bookkeeping */
@@ -85,13 +85,13 @@ export class Market {
     this.today.lost[why]++; this.world.lv.lost++;
   }
   checkout(c) {
-    const pay = Math.round(c.total * (1 + this.register.tips)) + (this.perk('ponies') ? PERKS.ponies.tip : 0), w = this.world;
+    const pay = Math.round(c.total * (1 + this.register.tips + this.charm('tip'))) + (this.perk('ponies') ? PERKS.ponies.tip : 0), w = this.world;
     this.stats.served++; this.today.served++;
     this.today.earned += pay;
     w.lv.earned += pay; w.lv.served++;
     if (w.eventOn) w.lv.event++;
     if (c.kid) { w.lv.kids++; if (w.surprise?.k === 'bus') w.surprise.served++; }
-    w.charged();
+    w.charged(); this.toys.sold();
     for (const o of c.wants) if (o.got) { add(this.today.sold, o.type, o.got); add(w.lv.sold, o.type, o.got); }
     this.cash.pay(this, pay, c.x, c.y - 24);
   }

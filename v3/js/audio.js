@@ -188,6 +188,12 @@ class AudioEngine {
     for (const at of [0, 0.2]) for (const f of [349, 440]) this.tone({ f, at, dur: 0.16, vol: 0.06, type: 'square', attack: 0.01 });
   }
 
+  /** The tunes of the truck: [note, start, length]. */
+  tune(id) {
+    if (!this.ready('tune', 1.2)) return;
+    const N = { toot: [[349, 0, 0.16], [440, 0.22, 0.3]], polka: [[523, 0, 0.12], [392, 0.16, 0.08], [392, 0.26, 0.08], [440, 0.38, 0.12], [392, 0.54, 0.14], [494, 0.78, 0.12], [523, 0.94, 0.24]], bells: [[1047, 0, 0.4], [1319, 0.2, 0.4], [1568, 0.4, 0.4], [2093, 0.62, 0.7]], march: [[392, 0, 0.14], [523, 0.18, 0.14], [659, 0.36, 0.14], [784, 0.54, 0.3], [659, 0.88, 0.12], [784, 1.04, 0.4]] }[id];
+    if (N) for (const [f, at, dur] of N) this.tone({ f, at, dur, vol: id === 'bells' ? 0.1 : 0.06, type: id === 'bells' ? 'sine' : 'square', attack: 0.01 }); else { this.tone({ f: 150, to: 205, dur: 0.35, vol: 0.09, type: 'sawtooth', attack: 0.08 }); this.tone({ f: 205, to: 120, at: 0.35, dur: 0.75, vol: 0.09, type: 'sawtooth', attack: 0.01 }); }
+  }
   full() {
     if (!this.ready('full', 0.8)) return;
     this.tone({ f: 300, to: 210, dur: 0.16, vol: 0.18, type: 'triangle' });

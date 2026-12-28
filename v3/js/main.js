@@ -15,7 +15,8 @@ import { Journey } from './journey.js';
 import { currentLesson } from './lessons.js';
 import { DOTS, FARMS, MAP_H, MAP_W, NAMES, SOON, paintMap, paintTruck, road } from './map.js';
 import { createUI, esc, faceCanvas, goalText, iconCanvas, toyCanvas, usd } from './ui.js';
-import { PLACES, freePlaces, truckTint } from './toys.js';
+import { PLACES, isStyle, placesFor, truckTint } from './toys.js';
+import { HOUSE_AT, TOWN_AT, townOf } from './meadow.js';
 
 /* All versions live at the same web address, so every key here has its own name. */
 const SAVE_KEY = 'sunny-acres-3-save';
@@ -92,8 +93,9 @@ function resize(force) {
   }
   if (shoot) { const v = world.area; Object.assign(overview, { x: v.x + v.w / 2, y: v.y + v.h / 2, scale: Math.min(vw / v.w, vh / v.h) }); cam.scale = overview.scale; setPixelScale(cam.scale * dpr); return; }
   // Show roughly 1180 x 730 world units, or one whole farm while choosing a job.
-  if (assigning) {
-    const js = assigning.toy ? freePlaces(world.toys, assigning.toy).map((at) => PLACES[at]) : world.farm.jobs(), xs = js.map((j) => j.x), ys = js.map((j) => j.y), [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  if (assigning?.deco) { overview.scale = clamp(Math.min(vw / world.width, (vh - 170) / 1880), phone ? 0.36 : 0.3, 1); panDeco(0, 0); }
+  else if (assigning) {
+    const js = world.farm.jobs(), xs = js.map((j) => j.x), ys = js.map((j) => j.y), [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     overview.x = (l + r) / 2; overview.y = (t + b) / 2;
     overview.scale = Math.min((vw - 84) / Math.max(300, r - l), (vh - (vh > 500 ? 330 : 235)) / Math.max(200, b - t), 1);
   }
@@ -136,7 +138,7 @@ canvas.addEventListener('pointerdown', (e) => {
   audio.unlock();
   if (e.button !== 0 || stick.id !== null || !world) return;
   // A tap ends a look at something far away.
-  if (focus?.look) { focus = null; return; }
+  if (focus?.look && !assigning) { focus = null; return; }
   // The float dips only for a moment, so fishing answers at once.
   if (world.running && world.farm.rod?.pull(world.farm)) return;
   Object.assign(stick, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, at: performance.now() });
@@ -150,6 +152,7 @@ canvas.addEventListener('pointermove', (e) => {
   const px = stick.x, py = stick.y;
   stick.x = e.clientX; stick.y = e.clientY;
   if (!stick.moved && Math.hypot(stick.x - stick.x0, stick.y - stick.y0) > TAP) { stick.moved = true; canvas.classList.add('dragging'); }
+  if (stick.moved && assigning?.deco) { panDeco(stick.x - px, stick.y - py); return; }
   // While time stands still, dragging looks around instead of walking.
   if (stick.moved && world.paused) { cam.x -= (stick.x - px) / cam.scale; cam.y -= (stick.y - py) / cam.scale; focus = null; free = true; return; }
   // The base trails a long drag, so reversing direction is always immediate.
@@ -199,7 +202,8 @@ function hit(sx, sy, touch) {
   if (inside(f.register, -68, -60, 68, 32)) return ['building', { key: 'till' }];
   for (const m of f.machines) if (m.kind === 'house' ? inside(m, -92, -150, 92, 14) : m.kind === 'dock' ? inside(m, -240, -95, 20, 60) : inside(m, -122, -90, 122, 95)) return ['building', { key: m.id }];
   if (f.tractor.lv && f.tractor.state === 'park' && !f.tractor.rider && dist(x, y, f.tractor.x, f.tractor.y - 30) < 46) return ['shop', {}];
-  if (world.has('gear') && dist(x, y, 480, 1022) < 62) return ['shop', {}];
+  if (world.has('gear') && dist(x, y, 480, 1022) < 62) { if (touch !== undefined && world.toys.horn) audio.tune(world.toys.horn); return ['shop', {}]; }
+  if (f.meadow.house && Math.abs(x - HOUSE_AT.x) < 110 && y > HOUSE_AT.y - 190 && y < HOUSE_AT.y + 34) return ['album', {}];
   if (world.yard && inside(YARD, -96, -120, 96, 44)) return ['order', {}];
   for (const p of f.perks) if (inside(p, -100, -140, 100, 40)) return ['building', { key: p.id }];
   for (const t in f.plots) { const p = f.plots[t]; if (inside(p, -p.w / 2, -p.h / 2 - 15, p.w / 2, p.h / 2)) return ['building', { key: t }]; }
@@ -243,35 +247,52 @@ function pickSpot(key) {
   toast(key === 'auto' ? `${worker.name} helps anywhere` : `${worker.name}: ${ui.jobName(farm, farm.findJob(key))}`);
   save();
 }
-/** The player picks a free place for something from the catalog. */
+/** Decorating: time stands still, every place is on the screen, and the tray holds what the player owns. */
 function startPlace(id) {
-  const own = world.toys;
   ui.close(true);
-  assigning = { toy: id };
   dropInput();
-  $('assignWho').replaceChildren(toyCanvas(id, own[id], 44, 44));
-  $('assignText').textContent = `${TOYS[id].name}: pick a place`;
-  $('assignBar').hidden = false; $('assignAuto').hidden = true; $('assignCancel').textContent = 'Keep it here';
-  document.body.classList.add('assigning');
-  $('spots').replaceChildren(...freePlaces(own, id).map((at) => {
-    const p = PLACES[at], b = Object.assign(document.createElement('button'), { type: 'button', className: `spot place ${own[id] === at ? 'now' : ''}` });
-    b.dataset.key = at; b.dataset.x = p.x; b.dataset.y = p.y;
-    b.setAttribute('aria-label', p.name);
-    b.append(toyCanvas(id, at, 40, 40));
-    b.addEventListener('click', () => { world.moveToy(id, at); endAssign(); audio.upgrade(); lookAt({ x: p.x, y: p.y }, 2, true); save(); });
-    return b;
-  }));
+  const own = Object.keys(world.chest.toys).filter((k) => TOYS[k] && !isStyle(k) && TOYS[k].where !== 'lights');
+  assigning = { deco: true, toy: id && own.includes(id) ? id : own.find((k) => !world.toys[k]) || own[0] || null };
+  const at = PLACES[world.toys[assigning.toy]];
+  Object.assign(overview, at ? { x: at.x, y: at.y } : { x: world.player.x, y: world.player.y });
+  $('assignBar').hidden = false; $('assignAuto').textContent = 'Put away'; $('assignCancel').textContent = 'Done';
+  $('tray').hidden = false;
+  document.body.classList.add('assigning', 'deco');
+  showDeco();
   resize(true);
 }
+function showDeco() {
+  const id = assigning.toy, own = world.toys, all = Object.keys(world.chest.toys).filter((k) => TOYS[k] && !isStyle(k) && TOYS[k].where !== 'lights');
+  $('assignWho').replaceChildren(...(id ? [toyCanvas(id, own[id], 40, 40)] : []));
+  $('assignText').textContent = id ? `${TOYS[id].name}: tap a place` : 'Nothing to place yet';
+  $('assignAuto').hidden = !id || !own[id];
+  const button = (cls, name) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: cls }); b.setAttribute('aria-label', name); return b; };
+  $('spots').replaceChildren(...(id ? placesFor(id) : []).map((at) => {
+    const p = PLACES[at], who = Object.keys(own).find((o) => own[o] === at), b = button(`spot place ${who === id ? 'now' : who ? 'taken' : 'free'}`, who ? `${p.name}: ${TOYS[who].name}` : p.name);
+    b.dataset.key = at; b.dataset.x = p.x; b.dataset.y = p.y;
+    if (who) b.append(toyCanvas(who, at, 40, 40)); else b.textContent = '+';
+    b.addEventListener('click', () => { if (who === id) return; world.moveToy(id, at); audio.upgrade(); save(); showDeco(); });
+    return b;
+  }));
+  const x = $('tray').scrollLeft;
+  $('tray').replaceChildren(...all.map((k) => { const b = button(`${k === id ? 'on' : ''} ${own[k] ? '' : 'away'}`, TOYS[k].name); b.append(toyCanvas(k, own[k], 50, 46)); b.addEventListener('click', () => { assigning.toy = k; const p = PLACES[own[k]]; if (p) Object.assign(overview, { x: p.x, y: p.y }); audio.click(); showDeco(); resize(true); }); return b; }),
+    Object.assign(button('more', 'Rose\'s catalog'), { textContent: 'Buy more', onclick: () => { endAssign(); ui.open('catalog', {}); } }));
+  $('tray').scrollLeft = x;
+}
+/** While decorating, a drag moves the view over the land. */
+function panDeco(dx, dy) {
+  const { scale } = overview, W = world.farm.width || world.width, H = 1880, w = vw / scale, h = vh / scale, pad = 60 / scale;
+  overview.x = w > W ? W / 2 : clamp(overview.x - dx / scale, w / 2 - pad, W - w / 2 + pad); overview.y = h > H + 2 * pad ? H / 2 : clamp(overview.y - dy / scale, h / 2 - pad * 2, H - h / 2 + pad * 2);
+}
 function endAssign() {
-  assigning = null;
-  $('assignAuto').hidden = false; $('assignCancel').textContent = 'Cancel';
+  assigning = null; $('tray').hidden = true; document.body.classList.remove('deco');
+  $('assignAuto').hidden = false; $('assignAuto').textContent = 'Help anywhere'; $('assignCancel').textContent = 'Cancel';
   $('assignBar').hidden = true;
   $('spots').replaceChildren();
   document.body.classList.remove('assigning');
   resize(true);
 }
-$('assignAuto').addEventListener('click', () => pickSpot('auto'));
+$('assignAuto').addEventListener('click', () => { if (!assigning?.deco) { pickSpot('auto'); return; } world.moveToy(assigning.toy, ''); audio.click(); save(); showDeco(); });
 $('assignCancel').addEventListener('click', endAssign);
 
 /* ------------------------------------------------------------------ photos */
@@ -295,6 +316,8 @@ const app = {
   get journey() { return journey; },
   save, toggleMute, feedbackInfo, copyFeedback, shareFeedback, toast,
   assign: startAssign, place: startPlace,
+  /** Shows what was just built across the road. */
+  look: (id) => { const p = id === 'house' ? HOUSE_AT : TOWN_AT[townOf(world.state.id).indexOf(id)]; world.confetti(p.x, p.y - 90, 50); lookAt({ x: p.x, y: p.y - 70 }, 3.2, true); },
   onOpen() { dropInput(); document.body.classList.add('modal-open'); $('tip').hidden = true; },
   onClose() { document.body.classList.remove('modal-open'); if (!world && pickedFarm) pickFarm(pickedFarm); save(); },
   /** Everybody who could come along to the next state. */
@@ -546,7 +569,7 @@ function readEvents() {
     else if (e.type === 'late') penny('late', { n: usd(e.fee) });
     else if (e.type === 'part' || e.type === 'forgive') penny(e.type);
     else if (e.type === 'night') { dropInput(); showNight(); save(); }
-    else if (e.type === 'morning') { cardT = 0; free = false; save(); if (world.eventOn && world.day === world.level.event.from) { banner('Today', world.level.event.name); audio.fanfare(); } }
+    else if (e.type === 'morning') { cardT = 0; if (world.toys.horn) audio.tune(world.toys.horn); free = false; save(); if (world.eventOn && world.day === world.level.event.from) { banner('Today', world.level.event.name); audio.fanfare(); } }
     else if (e.type === 'gear') { const x = e.kind === 'tractor' && world.farm.workers.find((h) => h.job?.k === 'tractor'); toast(e.kind === 'nets' ? `${e.name}: watch the boat!` : x ? `${x.name} drives the ${e.name.toLowerCase()}!` : world.farm.workers.length ? 'Whoever is free drives it!' : 'Hire a driver, or ride it yourself!'); lookAt(e.kind === 'nets' ? BOAT_AT : { x: world.farm.tractor.x, y: world.farm.tractor.y }, 2, true); }
     else if (e.type === 'road') scene = { ...e, key: `road${world.day}|${Math.round(world.t)}` };
     else if (e.type === 'toy') { audio.fanfare(); toast(`${TOYS[e.id].name} is yours!`); save(); }
@@ -949,7 +972,7 @@ function render(dt) {
     const party = world.show ? { x: STAGE.x, y: STAGE.y + 20 } : world.phase === 'done' ? { x: 1240, y: 600 } : null, on = world.show ? party : focus || party;
     if (on) { cam.x = lerp(cam.x, on.x, k * 0.6); cam.y = lerp(cam.y, on.y, k * 0.6); }
     else if (!free) { cam.x = lerp(cam.x, p.x + p.vx * 0.16, k); cam.y = lerp(cam.y, p.y - 30 + p.vy * 0.12, k); }
-    cam.x = clamp(cam.x, w / 2, Math.max(w / 2, FARM_W - w / 2)); cam.y = clamp(cam.y, h / 2 - headroom, Math.max(h / 2 - headroom, FARM_H + footroom - h / 2 + (roadT > 0 ? (phone ? 190 : 60) * Math.min(1, roadT) / cam.scale : 0)));
+    cam.x = clamp(cam.x, w / 2, Math.max(w / 2, FARM_W - w / 2)); cam.y = clamp(cam.y, h / 2 - headroom, Math.max(h / 2 - headroom, world.bottom + footroom - h / 2 + (roadT > 0 ? (phone ? 190 : 60) * Math.min(1, roadT) / cam.scale : 0)));
     roadT = focus?.road ? Math.min(1, roadT + dt * 2) : Math.max(0, roadT - dt * 1.5);
     x = cam.x - w / 2; y = cam.y - h / 2;
     if (world.shake > 0) { x += Math.sin(world.time * 71) * 5 * world.shake; y += Math.cos(world.time * 83) * 5 * world.shake; }

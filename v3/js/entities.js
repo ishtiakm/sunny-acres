@@ -180,25 +180,28 @@ function paintTree(ctx, x, y, s, v) {
   disc(ctx, b, x - 3 * s + w, y - 63 * s, 31 * s, 27 * s);
   disc(ctx, c, x - 11 * s + w, y - 72 * s, 14 * s, 11 * s);
 }
+let RAIL = ['#c48b51', '#b0763f', '#e0ab6d'];
+/** The colors of the fence: rails, the dark and the light side of a post. */
+export function fenceColors(c) { RAIL = c || ['#c48b51', '#b0763f', '#e0ab6d']; }
 export function drawFenceH(ctx, x0, x1, y) {
   const w = x1 - x0;
-  sprite(ctx, `fh|${w}`, x0, y, -8, -34, w + 16, 42, (c) => paintFenceH(c, 0, w, 0));
+  sprite(ctx, `fh|${w}|${RAIL[0]}`, x0, y, -8, -34, w + 16, 42, (c) => paintFenceH(c, 0, w, 0));
 }
 export function drawFenceV(ctx, x, y0, y1) {
   const h = y1 - y0;
-  sprite(ctx, `fv|${h}`, x, y0, -8, -34, 20, h + 40, (c) => paintFenceV(c, 0, 0, h));
+  sprite(ctx, `fv|${h}|${RAIL[0]}`, x, y0, -8, -34, 20, h + 40, (c) => paintFenceV(c, 0, 0, h));
 }
 export function paintFenceH(ctx, x0, x1, y) {
   ctx.fillStyle = 'rgba(58,48,16,.16)'; ctx.fillRect(x0, y - 1, x1 - x0, 5);
-  box(ctx, '#c48b51', x0, y - 24, x1 - x0, 7, 3); box(ctx, '#c48b51', x0, y - 11, x1 - x0, 7, 3);
+  box(ctx, RAIL[0], x0, y - 24, x1 - x0, 7, 3); box(ctx, RAIL[0], x0, y - 11, x1 - x0, 7, 3);
   const n = Math.max(1, Math.round((x1 - x0) / 46));
-  for (let i = 0; i <= n; i++) { const x = lerp(x0, x1, i / n); box(ctx, '#b0763f', x - 5.5, y - 32, 11, 35, 5); box(ctx, '#e0ab6d', x - 5.5, y - 32, 11, 31, 5); }
+  for (let i = 0; i <= n; i++) { const x = lerp(x0, x1, i / n); box(ctx, RAIL[1], x - 5.5, y - 32, 11, 35, 5); box(ctx, RAIL[2], x - 5.5, y - 32, 11, 31, 5); }
 }
 export function paintFenceV(ctx, x, y0, y1) {
   ctx.fillStyle = 'rgba(58,48,16,.16)'; ctx.fillRect(x + 3, y0, 7, y1 - y0);
-  box(ctx, '#c48b51', x - 3, y0 - 22, 6, y1 - y0, 3);
+  box(ctx, RAIL[0], x - 3, y0 - 22, 6, y1 - y0, 3);
   const n = Math.max(1, Math.round((y1 - y0) / 46));
-  for (let i = 0; i < n; i++) { const y = lerp(y0, y1, i / n); box(ctx, '#b0763f', x - 5.5, y - 32, 11, 35, 5); box(ctx, '#e0ab6d', x - 5.5, y - 32, 11, 31, 5); }
+  for (let i = 0; i < n; i++) { const y = lerp(y0, y1, i / n); box(ctx, RAIL[1], x - 5.5, y - 32, 11, 35, 5); box(ctx, RAIL[2], x - 5.5, y - 32, 11, 31, 5); }
 }
 
 /* ================================================================== people */
@@ -430,7 +433,7 @@ export class Player extends Actor {
       if (!this.full && m.output > 0 && dist(this.x, this.y, m.outX, m.outY) < 54) { m.give(w, this); this.xfer = step; return; }
     }
   }
-  draw(ctx, w) { if (this.riding) return; const hat = w?.world.toys.hats; drawPerson(ctx, this, hat ? { ...this.look, hat } : this.look, this.stack.length > 0); this.drawStack(ctx); }
+  draw(ctx, w) { if (this.riding) return; drawPerson(ctx, this, w?.teamLook ? w.teamLook(this.look) : this.look, this.stack.length > 0); this.drawStack(ctx); }
   drawOverlay(ctx) {
     this.drawRing(ctx);
     if (this.maxT) {
@@ -478,7 +481,7 @@ export class Customer extends Actor {
   clap(at, t = 1.7) { this.clapT = t + rand(0, 0.4); const d = Math.max(1, dist(this.x, this.y, at.x, at.y)); this.clapX = (at.x - this.x) / d; this.clapY = Math.max(-0.45, (at.y - this.y) / d); }
 
   enter(dt, w) {
-    if (this.walkTo(dt, this.path[0].x, this.path[0].y, this.speed)) { this.path.shift(); if (!this.path.length) this.startShelf(w); }
+    if (this.walkTo(dt, this.path[0].x, this.path[0].y, this.speed * (this.y > 1290 ? 2 : 1))) { this.path.shift(); if (!this.path.length) this.startShelf(w); }
   }
 
   startShelf(w) {
@@ -549,7 +552,7 @@ export class Customer extends Actor {
   leave(dt) {
     this.moodT += dt;
     if (this.stopT > 0) { this.stopT -= dt; return; }       // looks at something nice
-    if (this.walkTo(dt, this.path[0].x, this.path[0].y, this.speed * 1.08)) { this.path.shift(); if (!this.path.length) this.gone = true; }
+    if (this.walkTo(dt, this.path[0].x, this.path[0].y, this.speed * (this.y > 1290 ? 1.6 : 1.08))) { this.path.shift(); if (!this.path.length) this.gone = true; }
   }
 
   draw(ctx) {

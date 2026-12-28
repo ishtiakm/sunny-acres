@@ -300,7 +300,7 @@ export class Worker extends Actor {
 
   draw(ctx, w) {
     if (this.away || this.driving) return;
-    const cheer = this.happyT > 0 && !this.stack.length, hat = w.world.toys.hats, mine = rankLook(this), pose = this.five?.hit ? { five: -this.five.side } : this.waveT > 0 && !this.stack.length ? { wave: Math.sin(this.waveT * 18) } : null, own = hat || pose ? { ...mine, ...(hat ? { hat } : {}), ...pose } : mine, look = this.mood < 25 ? { ...own, sad: true } : own;
+    const cheer = this.happyT > 0 && !this.stack.length, mine = w.teamLook(rankLook(this)), pose = this.five?.hit ? { five: -this.five.side } : this.waveT > 0 && !this.stack.length ? { wave: Math.sin(this.waveT * 18) } : null, own = pose ? { ...mine, ...pose } : mine, look = this.mood < 25 ? { ...own, sad: true } : own;
     ctx.save();
     if (cheer) ctx.translate(0, -Math.abs(Math.sin(this.happyT * 9)) * 13);       // jumps for joy
     drawPerson(ctx, this, look, cheer || this.stack.length > 0);

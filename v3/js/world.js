@@ -3,13 +3,13 @@
 
 import { audio } from './audio.js';
 import {
-  FONT, LOOKS, TAU, clamp, dist, rand, pick, rr, drawIcon, drawTree, drawFenceH, paintFenceH, paintFenceV, sprite,
+  FONT, LOOKS, TAU, clamp, disc, dist, fenceColors, rand, pick, rr, drawIcon, drawTree, drawFenceH, paintFenceH, paintFenceV, sprite,
   Player, Customer, CropPlot, House, Pen, Shelf, Register, CashPile, Compost, Pad, FlyItem, FloatText, Particle,
 } from './entities.js';
 import './goods.js';
 import { GROWN, drawWorks, dress } from './looks.js';
 import { STATES, levelAt } from './levels.js';
-import { DAY, GEAR, GIFTS, MAX_STAFF, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TOYS, TRAITS, TRIPS, UPGRADES } from './rules.js';
+import { CHARM, DAY, GEAR, GIFTS, HOMES, MAX_STAFF, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TOWN, TOYS, TRAITS, TRIPS, UPGRADES } from './rules.js';
 import { newDay } from './market.js';
 import { Worker } from './staff.js';
 import { Builds } from './upgrades.js';
@@ -20,17 +20,21 @@ import { Moments } from './moments.js';
 import { Tractor } from './gear.js';
 import { Opening } from './opening.js';
 import { veil } from './life.js';
-import { Toys, freePlaces, truckTint } from './toys.js';
+import { PATHS, SIGNS, FENCES, ROOFS, Toys, freePlaces, isStyle, paintWay, placesFor, teamHat, truckTint } from './toys.js';
+import { MEADOW, Meadow } from './meadow.js';
+import { Helpers } from './helpers.js';
 import { problems } from './advice.js';
 
 /* ------------------------------------------------------------------ layout */
 
 export const FARM_W = 1900;
 export const FARM_H = 1320;
+const WAY_Y = 1640;                                   // the path through the meadow
 /** Where the player's feet may go. */
 const EDGE = 62, TOP = 92, BOTTOM = 1074;
 const MARKET = { x: 870, y: 300, w: 890, h: 730 };
 const DOOR_IN = 1580, DOOR_OUT = 1150, FENCE_Y = 1096, ROAD_Y = 1200;
+const FRONT = [[40, DOOR_OUT - 62], [DOOR_OUT + 62, DOOR_IN - 62], [DOOR_IN + 62, FARM_W - 40]].map(([a, b]) => ({ x: a, y: FENCE_Y - 8, w: b - a, h: 10 }));
 /** Farmhands cross between the fields, the back of the shelves and the market floor here. */
 const NORTH = { x: 858, y: 352 }, SOUTH = { x: 858, y: 588 };
 
@@ -75,6 +79,7 @@ const decor = (() => {
   }
   for (let x = 30; x < FARM_W; x += 88 + r() * 40) trees.push({ x, y: 48 + r() * 16, s: 0.85 + r() * 0.35, v: (r() * 3) | 0 });
   for (let x = 40; x < FARM_W; x += 120 + r() * 90) if (Math.abs(x - DOOR_IN) > 75 && Math.abs(x - DOOR_OUT) > 75) trees.push({ x, y: 1308 + r() * 10, s: 0.8 + r() * 0.3, v: (r() * 3) | 0 });
+  for (let i = 0; i < 150; i++) { const x = r() * FARM_W, y = 1330 + r() * (MEADOW.bottom - 1330); if (Math.abs(x - DOOR_IN) > 66 && Math.abs(x - DOOR_OUT) > 66 && Math.abs(y - WAY_Y) > 32) tufts.push({ x, y, k: r() < 0.4 ? 1 : 0, c: ['#fff', '#ffe27a', '#ffb3c8'][(r() * 3) | 0] }); }
   for (let y = 190; y < 1060; y += 105 + r() * 60) {
     trees.push({ x: 6 + r() * 10, y, s: 0.85 + r() * 0.3, v: (r() * 3) | 0 });
   }
@@ -82,6 +87,8 @@ const decor = (() => {
   return { tufts, trees, bushes };
 })();
 const ground = { px: 0, tiles: new Map() };
+/** The ground is painted again, because something flat has changed. */
+export function repaint() { ground.tiles.clear(); }
 /* -------------------------------------------------------------------- farm */
 
 export class Farm extends Builds {
@@ -118,6 +125,8 @@ export class Farm extends Builds {
     this.pier = this.bay ? new Pier() : null;
     this.tractor = new Tractor();
     this.toys = new Toys(this);
+    this.meadow = new Meadow(this);
+    this.helpers = new Helpers(this);
 
     const first = this.def.order[0];
     this.addPlot(first, SLOTS[this.def.crops[first].slot], true, 1);
@@ -133,6 +142,12 @@ export class Farm extends Builds {
 
   get time() { return this.world.time; }
   get player() { return this.world.player; }
+  /** What people wear when the whole team wears the same. */
+  teamLook(look) { return teamHat(this.world, look); }
+  /** What the catalog and the gifts to the town add to 'crowd', 'patience' or 'tip'. */
+  charm(kind) { return this.toys.charm(kind) + (kind === 'crowd' ? TOWN.crowd * this.meadow.gifts.length * Math.min(1, Object.keys(this.shelves).length / CHARM.shelves) : 0); }
+  /** The colors that the player picked for roofs. */
+  tintRoofs() { const c = ROOFS[this.world.toys.roofs]; for (const m of this.machines) if (m.kind === 'house') { m.look0 ||= m.look; m.look = c ? [m.look0[0], c[0], c[1]] : m.look0; m.tint = c ? c[0] : ''; } }
   get input() { return this.world.input; }
   get up() { return this.world.up; }
   get money() { return this.world.money; }
@@ -356,7 +371,8 @@ export class Farm extends Builds {
     this.compost.update(dt, this);
     this.rod?.update(dt, this);
     this.tractor.update(dt, this);
-    this.toys.update(dt);
+    this.toys.update(dt); this.meadow.update(dt); this.helpers.update(dt);
+    if (this.meadow.open !== this.wide) { this.wide = this.meadow.open; repaint(); }
     for (const k in this.signs) this.signs[k].age += dt;
     this.afterRush(dt);
     for (const pad of [...this.pads]) pad.update(dt, this);
@@ -402,7 +418,7 @@ export class Farm extends Builds {
       if (W.guided) this.spawnT = this.customers.length < 3 ? 1.6 : 1;
       if (W.t < W.dayLen - 8 && this.customers.reduce((n, c) => n + !c.kid, 0) < (W.guided ? 4 : 40)) {
         const wants = this.makeOrder();
-        if (wants) this.customers.push(new Customer(this, DOOR_IN + rand(-24, 24), W.guided && this.stats.served < 3 ? 1040 : 1372, wants));
+        if (wants) this.customers.push(new Customer(this, DOOR_IN + rand(-24, 24), W.guided && this.stats.served < 3 ? 1040 : this.meadow.open ? MEADOW.bottom - 20 : 1372, wants));
         else { this.today.lost.empty++; W.lv.lost++; }
       }
     }
@@ -413,7 +429,7 @@ export class Farm extends Builds {
   close() {
     for (const c of this.queue.splice(0)) this.checkout(c);
     this.customers = [];
-    this.tractor.park(this);
+    this.tractor.park(this); this.helpers.close();
     for (const t in this.shelves) this.shelves[t].back = 0;
     this.register.prog = 0;
     for (const w of this.workers) { w.away = false; w.drop(this); w.x = w.homeX(this); w.y = w.homeY(this); w.idleT = 0; w.atTill = false; }
@@ -423,7 +439,7 @@ export class Farm extends Builds {
 
   pathOut(x) {
     const j = DOOR_OUT + rand(-22, 22);
-    return [{ x: j, y: Math.min(990, 850 + Math.abs(x - j) * 0.2) }, { x: j, y: 1376 }];
+    return [{ x: j, y: Math.min(990, 850 + Math.abs(x - j) * 0.2) }, { x: j, y: this.meadow.open ? MEADOW.bottom - 16 : 1376 }];
   }
   /** The queue snakes back and forth in rows of eight. */
   queueSpot(i) {
@@ -454,7 +470,7 @@ export class Farm extends Builds {
   serialize() {
     const paid = {}, shelves = {}, crops = {}, machines = {};
     for (const p of this.pads) if (p.paid) paid[p.id] = p.paid;
-    for (const k in this.shelves) shelves[k] = [this.shelves[k].count, this.shelves[k].back + (this.shelves[k].coming || 0) + (this.tractor.cargo[k] || 0) + this.world.coming(k)];
+    for (const k in this.shelves) shelves[k] = [this.shelves[k].count, this.shelves[k].back + (this.shelves[k].coming || 0) + (this.tractor.cargo[k] || 0) + this.helpers.cargo(k) + this.world.coming(k)];
     for (const k in this.plots) crops[k] = this.plots[k].crops.map((c) => Math.round(c.g * 100) / 100);
     for (const m of this.machines) machines[m.id] = [m.output, ...m.ports.map((p) => p.count)];
     return {
@@ -497,6 +513,7 @@ export class Farm extends Builds {
 
   draw(ctx, view) {
     const { time } = this, th = THEMES[this.def.theme], party = this.world.eventOn;
+    fenceColors(FENCES[this.world.toys.fences]); this.tintRoofs();
     const vis = (x, y, m) => x > view.x - m && x < view.x + view.w + m && y > view.y - m && y < view.y + view.h + m;
 
     if (this.bay) drawWater(ctx, this); else this.drawPond(ctx);
@@ -518,7 +535,7 @@ export class Farm extends Builds {
     for (const o of this.props) if (vis(o.x, o.y, 110)) add(o.y, () => sprite(ctx, `prop|${o.kind}|${o.fill}`, o.x, o.y, -56, -96, 116, 108, (c) => PROP_ART[o.kind](c, o.fill)));
     add(BARN.y, () => sprite(ctx, `barn|${this.def.id}`, BARN.x, BARN.y, -112, -150, 234, 172, (c) => drawBarn(c, 0, 0, this.def.order[0], ...th.barn)));
     add(PARKED.y, () => drawTruck(ctx, PARKED.x, PARKED.y, 1, 0, 1, truckTint(this.world)));
-    this.toys.collect(add, ctx);
+    this.toys.collect(add, ctx, vis); this.meadow.collect(add, ctx, vis); this.helpers.collect(add, ctx);
     add(FENCE_Y, () => this.drawFrontFence(ctx, th));
     if (party) add(SHOW.y, () => ATTRACTION[this.def.id](ctx, SHOW.x, SHOW.y, time));
     this.greens.forEach((g) => { if (vis(g.x, g.y, 90)) add(g.y, () => sprite(ctx, `green|${g.k}|${g.v}|${g.gold}`, g.x, g.y, -24, -82, 48, 90, (c) => LOOKS.green(c, g))); });
@@ -567,19 +584,22 @@ export class Farm extends Builds {
     drawFenceH(ctx, DOOR_OUT + 62, DOOR_IN - 62, FENCE_Y);
     drawFenceH(ctx, DOOR_IN + 62, FARM_W - 40, FENCE_Y);
     const x = (DOOR_IN + DOOR_OUT) / 2;
-    sprite(ctx, `sign|${this.def.id}`, x, FENCE_Y, -W / 2 - 4, -88, W + 8, 94, (c) => {
+    const tint = SIGNS[this.world.toys.signs];
+    sprite(ctx, `sign|${this.def.id}|${tint}`, x, FENCE_Y, -W / 2 - 4, -88, W + 8, 94, (c) => {
       const post = (px) => { c.fillStyle = '#a86f3b'; rr(c, px, -62, 11, 64, 4); c.fill(); };
       post(-W / 2 + 20); post(W / 2 - 31);
       c.fillStyle = '#8c5a2d'; rr(c, -W / 2, -84, W, 48, 14); c.fill();
-      c.fillStyle = th.sign; rr(c, -W / 2 + 5, -84, W - 10, 42, 12); c.fill();
+      c.fillStyle = tint || th.sign; rr(c, -W / 2 + 5, -84, W - 10, 42, 12); c.fill();
       c.fillStyle = '#fff6e0'; c.font = `800 22px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillText(name, 0, -62);
     });
+    if (tint) for (let i = 0, n = Math.round(W / 13); i <= n; i++) for (const y of [-84, -40]) disc(ctx, (i + Math.floor(this.time * 4)) % 3 ? '#ffb01f' : '#fff8c8', x - W / 2 + 4 + (W - 8) * i / n, FENCE_Y + y, (i + Math.floor(this.time * 4)) % 3 ? 2.6 : 4);
   }
 
   /** Paints this farm's ground in its own coordinates (used for the cached tiles). */
   paintGround(ctx, v) {
-    const T = 76, th = THEMES[this.def.theme];
+    const T = 76, th = THEMES[this.def.theme], way = PATHS[this.world.toys.paths] && this.world.toys.paths;
+    fenceColors(FENCES[this.world.toys.fences]);
     ctx.fillStyle = th.grass; ctx.fillRect(v.x, v.y, v.w, v.h);
     ctx.fillStyle = th.check;
     for (let j = Math.floor(v.y / T); j * T < v.y + v.h; j++) for (let i = Math.floor(v.x / T); i * T < v.x + v.w; i++) if ((i + j) & 1) ctx.fillRect(i * T, j * T, T, T);
@@ -617,7 +637,8 @@ export class Farm extends Builds {
 
     // Paths to the road, the road, and a crossing at each door.
     ctx.fillStyle = '#efdfb4';
-    for (const x of [DOOR_IN, DOOR_OUT]) ctx.fillRect(x - 56, m.y + m.h + 8, 112, FARM_H + 500 - m.y - m.h);
+    for (const x of [DOOR_IN, DOOR_OUT]) { const y = m.y + m.h + 8, h = MEADOW.bottom + 1400 - y; if (way && x + 56 > v.x && x - 56 < v.x + v.w) paintWay(ctx, x - 56, y, 112, h, way); else ctx.fillRect(x - 56, y, 112, h); }
+    if (this.meadow.open) { if (way && v.y + v.h > WAY_Y - 30) paintWay(ctx, 40, WAY_Y - 26, FARM_W - 80, 52, way); else { rr(ctx, 40, WAY_Y - 24, FARM_W - 80, 48, 20); ctx.fill(); } }
     ctx.fillStyle = '#ddd2bb'; ctx.fillRect(v.x, ROAD_Y - 82, v.w, 40);
     ctx.fillStyle = '#c8bca2'; ctx.fillRect(v.x, ROAD_Y - 45, v.w, 6);
     ctx.fillStyle = '#7d8590'; ctx.fillRect(v.x, ROAD_Y - 39, v.w, 90);
@@ -692,7 +713,7 @@ export function paintFarm(ctx, farm, w, h) {
 }
 /** A photo of the part `v` of the farm, w x h pixels, with everything that moves. */
 export function paintPhoto(ctx, world, v, w, h) {
-  const s = w / v.w; v = { ...v, px: s };
+  const s = Math.min(w / v.w, h / v.h); v = { x: v.x - (w / s - v.w) / 2, y: v.y - (h / s - v.h) / 2, w: w / s, h: h / s, px: s };
   ctx.fillStyle = THEMES[world.farm.def.theme].grass; ctx.fillRect(0, 0, w, h);
   ctx.save(); ctx.scale(s, s); ctx.translate(-v.x, -v.y);
   world.farm.paintGround(ctx, v); world.farm.draw(ctx, v);
@@ -768,23 +789,48 @@ export class World extends Moments {
   /* ------------------------------------------------------------- machines */
 
   /** Machines that are useful in this state. */
-  get gearHere() { return Object.keys(GEAR).filter((k) => GEAR[k].needs !== 'boat' || this.sea); }
+  get gearHere() { const kinds = Object.values(this.state.machines || {}).map((m) => m.kind), ok = { fields: true, boat: this.sea, cow: kinds.includes('cow'), house: kinds.includes('house'), pen: kinds.includes('cow') || kinds.includes('dock') }; return Object.keys(GEAR).filter((k) => ok[GEAR[k].needs]); }
   /** Pays for something that belongs to the whole journey: from the fund, or from this farm the first
       time a level is played. On a second visit the farm's money was counted before. */
   affords(cost, from) { return from === 'fund' ? this.chest.fund >= cost : (this.first || this.kept) && this.money >= cost; }
   pay(cost, from) { if (!this.affords(cost, from)) return false; if (from === 'fund') this.chest.fund -= cost; else this.spend(cost); return true; }
   /** Which money can pay for something that belongs to the journey: the fund first, then the farm. */
   purse(cost) { return ['fund', 'farm'].find((from) => this.affords(cost, from)) || null; }
+  /** Whether something from the catalog was bought. It may be put away. */
+  owns(id) { return this.chest.toys[id] !== undefined; }
   buyToy(id, from) {
-    if (!TOYS[id] || this.chest.toys[id] || !this.pay(TOYS[id].cost, from)) return false;
+    if (!TOYS[id] || this.owns(id) || !this.pay(TOYS[id].cost, from)) return false;
     // Bought once, it is there for every farm. On a kept farm it takes a place of its own.
-    this.chest.toys[id] = freePlaces(this.chest.toys, id)[0];
-    if (this.kept) this.toys[id] = freePlaces(this.toys, id)[0];
+    this.chest.toys[id] = freePlaces(this.chest.toys, id)[0] || '';
+    if (this.kept) this.toys[id] = freePlaces(this.toys, id)[0] || '';
+    if (isStyle(id)) repaint();
     this.tab.push({ kind: 'toy', id, level: 1, cost: TOYS[id].cost, from });
     this.farm.toys.pop(id);
     return true;
   }
-  moveToy(id, at) { if (!this.chest.toys[id] || !freePlaces(this.toys, id).includes(at)) return false; this.toys[id] = at; this.farm.toys.pop(id); return true; }
+  /** Puts a thing on a place, or away when `at` is ''. If something else that also fits stands there, the two change places. */
+  moveToy(id, at) {
+    if (!this.owns(id) || (at && !placesFor(id).includes(at))) return false;
+    const old = this.toys[id] || '', other = at && !isStyle(id) && Object.keys(this.toys).find((o) => o !== id && this.toys[o] === at);
+    if (other) this.toys[other] = old && placesFor(other).includes(old) ? old : '';
+    this.toys[id] = at; this.farm.toys.pop(id);
+    if (isStyle(id)) repaint();
+    return true;
+  }
+  /** The next step of Rose's farmhouse. */
+  buyHouse(from) {
+    const { own } = this.chest, next = HOMES[own.house];
+    if (!next || !this.pay(next.cost, from)) return false;
+    own.house++; this.tab.push({ kind: 'house', level: own.house, cost: next.cost, from }); this.farm.meadow.pop('house'); this.farm.sfx('fanfare');
+    return true;
+  }
+  /** A gift to the town of this state. */
+  buyTown(id, from) {
+    const p = TOWN[this.state.id][id];
+    if (!p || this.chest.town[id] || !this.pay(p.cost, from)) return false;
+    this.chest.town[id] = true; this.tab.push({ kind: 'town', id, level: 1, cost: p.cost, from }); this.farm.meadow.pop(id); this.farm.sfx('fanfare');
+    return true;
+  }
   buyGear(kind, from) {
     const { own } = this.chest, f = this.farm, next = GEAR[kind]?.levels[own[kind]];
     if (!next || !this.pay(next.cost, from)) return false;
@@ -805,7 +851,9 @@ export class World extends Moments {
   /* ----------------------------------------------------------------- update */
 
   /** The part of the land that belongs on a photo of the whole farm. */
-  get area() { return { x: 0, y: 0, w: FARM_W, h: FARM_H }; }
+  get area() { return { x: 0, y: 0, w: FARM_W, h: this.bottom }; }
+  /** The south end of the land. The meadow across the road opens when something stands there. */
+  get bottom() { return this.farm?.meadow.open ? MEADOW.bottom : FARM_H; }
   /** Rose cuts a ribbon. `look` is what she looks like. */
   open(look) { this.landAll(); this.show = new Opening(this, look); }
   /** Every site and plot is used, and every building is as good as it can be. */
@@ -836,7 +884,8 @@ export class World extends Moments {
 
   /** Circle vs. rectangles, plus the outer edge. */
   collide(c, dt) {
-    for (const s of this.farm.solids) {
+    const wide = this.farm.meadow.open;
+    for (const s of wide ? [...this.farm.solids, ...FRONT, ...this.farm.meadow.solids] : this.farm.solids) {
       const nx = clamp(c.x, s.x, s.x + s.w), ny = clamp(c.y, s.y, s.y + s.h);
       const dx = c.x - nx, dy = c.y - ny, d2 = dx * dx + dy * dy;
       if (d2 >= c.r * c.r) continue;
@@ -848,7 +897,7 @@ export class World extends Moments {
       c.y += uy * 620 * dt;
     }
     c.x = clamp(c.x, EDGE, FARM_W - EDGE);
-    c.y = clamp(c.y, TOP, BOTTOM);
+    c.y = clamp(c.y, TOP, wide ? MEADOW.bottom - 40 : BOTTOM);
   }
 
   /* ---------------------------------------------------------------- effects */
@@ -900,7 +949,7 @@ export class World extends Moments {
   load(s) {
     this.day = Math.max(1, num(s.day, 999));
     this.resumed = true; this.first = s.first !== false;
-    this.tab = arr(s.tab).filter((x) => x && (this.chest.own[x.kind] !== undefined || (x.kind === 'toy' && TOYS[x.id])) && Number.isFinite(x.level) && Number.isFinite(x.cost)).slice(0, 60);
+    this.tab = arr(s.tab).filter((x) => x && (this.chest.own[x.kind] !== undefined || (x.kind === 'toy' && TOYS[x.id]) || (x.kind === 'town' && TOWN[this.state.id][x.id])) && Number.isFinite(x.level) && Number.isFinite(x.cost)).slice(0, 60);
     this.t = Number.isFinite(s.t) ? clamp(s.t, 0, this.dayLen) : 0;
     this.played = num(s.played);
     this.marks = new Set(arr(s.marks).filter((x) => typeof x === 'string'));

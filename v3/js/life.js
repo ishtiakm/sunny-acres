@@ -109,7 +109,7 @@ export class Life {
     for (const g of f.greens) if (g.k === 'lamp') on.push([g.x, g.y - 62, 78]);
     for (const m of f.machines) if (m.kind === 'house') on.push([m.x - 38, m.y - 62, 40], [m.x + 38, m.y - 62, 40]); else if (m.kind === 'cow') on.push([m.x - 60, m.y - 70, 44]);
     on.push([330, 214, 62], [f.register.x, f.register.y - 40, 84], [540, 1034, 40], [1150, 1006, 58], [1580, 1006, 58], [890, 420, 60], [1735, 420, 60], [1312, 340, 84]);
-    for (const s of f.world.lamps?.() || []) on.push(s);
+    on.push(...f.toys.lamps(), ...f.meadow.lamps());
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     on.forEach(([x, y, r], i) => { const k = ramp(h, LIGHT.lamps + i * 0.18 / on.length, LIGHT.lamps + i * 0.18 / on.length + 0.012); if (k) glow(ctx, x, y, r * (0.7 + 0.3 * k), (h > 1 ? 0.75 : 0.42) * k); });
     for (const c of this.cars) glow(ctx, c.x + 82, LANE - 18, 44, 0.6);

@@ -127,6 +127,26 @@ export const GEAR = {
     { name: 'Wide net',  cost: 1600, fish: 0.6, info: 'Catches 16 fish instead of 13' },
     { name: 'Giant net', cost: 3400, fish: 1,   info: 'Catches 20 fish instead of 16' },
   ] },
+  sprinkler: { needs: 'fields', name: 'Sprinkler', icon: 'drop', levels: [
+    { name: 'Garden sprinkler', cost: 380,  grow: 0.08, info: 'All plants grow 8% faster' },
+    { name: 'Rainbow sprinkler', cost: 1200, grow: 0.16, info: 'All plants grow 16% faster instead of 8%' },
+  ] },
+  milker: { needs: 'cow', name: 'Milking machine', icon: 'milk', levels: [
+    { name: 'Milking machine', cost: 520,  speed: 0.15, info: 'Cows give milk 15% faster' },
+    { name: 'Milking parlor',  cost: 1500, speed: 0.3,  info: 'Cows give milk 30% faster instead of 15%' },
+  ] },
+  belt: { needs: 'house', name: 'Conveyor belt', icon: 'crate', levels: [
+    { name: 'Conveyor belt', cost: 900,  kitchens: 1, every: 2.4, info: 'Brings the food of one kitchen to its shelf' },
+    { name: 'Long belts',    cost: 2600, kitchens: 9, every: 1.7, info: 'Every kitchen gets a belt, and all run faster' },
+  ] },
+  donkey: { needs: 'pen', name: 'Donkey cart', icon: 'cart', levels: [
+    { name: 'Donkey cart', cost: 640,  load: 6,  info: 'A donkey brings milk and fish to where they are needed, 6 at a time' },
+    { name: 'Big cart',    cost: 1700, load: 12, info: 'Carries 12 at a time instead of 6' },
+  ] },
+  skiff: { needs: 'boat', name: 'Second boat', icon: 'boat', levels: [
+    { name: 'Second boat', cost: 2200, fish: 6, info: 'Captain Pepe sails it alone and brings 6 fish each trip' },
+    { name: 'Big nets',    cost: 3000, fish: 10, info: 'Captain Pepe brings 10 fish each trip instead of 6' },
+  ] },
 };
 
 /* ----------------------------------------------------------------- market */
@@ -175,16 +195,60 @@ export const BANK = { share: [0.3, 0.42], fee: 0.1, keep: 30, tries: 3 };
 /** Rose's catalog. Pure fun, nobody needs any of it. `where` says which places a thing can have.
     A rare one is not in the catalog: only Barnaby the merchant sells it, for `cost`. */
 export const TOYS = {
-  dog:       { name: 'A dog',            cost: 250,  where: 'floor',  info: 'Runs to the shoppers and says hello' },
-  cat:       { name: 'A sleepy cat',     cost: 180,  where: 'cat',    info: 'Sleeps all day. Nobody may wake it' },
-  hats:      { name: 'Hats for all',     cost: 160,  where: 'hats',   info: 'You and your team wear the same hat' },
-  paint:     { name: 'Truck paint',      cost: 200,  where: 'paint',  info: 'A new color for Rose\'s truck' },
-  lights:    { name: 'String lights',    cost: 420,  where: 'lights', info: 'They glow brighter in the evening' },
-  fountain:  { name: 'A fountain',       cost: 750,  where: 'floor',  info: 'Shoppers love to stop here' },
-  fireworks: { name: 'Fireworks',        cost: 950,  where: 'sky',    info: 'Rockets every day at closing time' },
-  balloon:   { name: 'Hot air balloon',  cost: 1400, where: 'sky',    info: 'Floats high above the farm' },
-  pinwheels: { name: 'Pinwheels',        cost: 120,  where: 'sky',    info: 'They spin in every wind', rare: true },
-  goose:     { name: 'The golden goose', cost: 480,  where: 'floor',  info: 'It shines, but it lays no eggs', rare: true },
+  // Animals
+  dog:       { name: 'A dog',            cost: 250,  where: 'floor',  group: 'Animals', patience: 0.03, info: 'Plays all over the farm and greets every shopper' },
+  cat:       { name: 'A sleepy cat',     cost: 180,  where: 'cat',    group: 'Animals', patience: 0.02, info: 'Naps, stretches and goes for a little walk' },
+  parrot:    { name: 'A parrot',         cost: 340,  where: 'cat',    group: 'Animals', patience: 0.02, info: 'Says "Hello!" to people and flies a round' },
+  pony:      { name: 'A pony',           cost: 680,  where: 'floor',  group: 'Animals', patience: 0.03, info: 'Trots around and gives children a ride' },
+  goose:     { name: 'The golden goose', cost: 480,  where: 'floor',  group: 'Animals', tip: 0.01, info: 'Leaves its stand to waddle around and honk', rare: true },
+  pond:      { name: 'A pond with ducks', cost: 1300, where: 'big',   group: 'Animals', patience: 0.03, info: 'A family of ducks swims and dives' },
+  beehive:   { name: 'A beehive',        cost: 160,  where: 'small',  group: 'Animals', tip: 0.01, info: 'The bees fly to your flowers and back' },
+  butterfly: { name: 'Butterfly garden', cost: 260,  where: 'small',  group: 'Animals', patience: 0.02, info: 'A cloud of butterflies dances over it' },
+  // Rides and shows
+  ferris:    { name: 'A Ferris wheel',   cost: 4200, where: 'big',    group: 'Rides and shows', crowd: 0.04, info: 'It turns all day and glows at night' },
+  carousel:  { name: 'A carousel',       cost: 3000, where: 'big',    group: 'Rides and shows', crowd: 0.03, info: 'Painted ponies go round and round' },
+  train:     { name: 'A little train',   cost: 3600, where: 'big',    group: 'Rides and shows', crowd: 0.03, info: 'Puffs around in a circle, full of children' },
+  stage:     { name: 'A stage with a band', cost: 2400, where: 'big', group: 'Rides and shows', patience: 0.04, info: 'Three musicians play all day' },
+  balloon:   { name: 'Hot air balloon',  cost: 1400, where: 'sky',    group: 'Rides and shows', crowd: 0.03, info: 'Takes off and flies across the whole farm' },
+  fireworks: { name: 'Fireworks',        cost: 950,  where: 'sky',    group: 'Rides and shows', crowd: 0.03, info: 'Rockets every day at closing time' },
+  trampoline: { name: 'A trampoline',    cost: 520,  where: 'small',  group: 'Rides and shows', crowd: 0.02, info: 'Two children jump higher and higher' },
+  bubbles:   { name: 'Bubble machine',   cost: 240,  where: 'any',    group: 'Rides and shows', patience: 0.02, info: 'Bubbles drift over the farm' },
+  popcorn:   { name: 'Popcorn cart',     cost: 380,  where: 'any',    group: 'Rides and shows', patience: 0.02, info: 'Pop! Something to nibble while waiting' },
+  kite:      { name: 'A kite',           cost: 140,  where: 'small',  group: 'Rides and shows', crowd: 0.01, info: 'People see it from far away' },
+  // Garden
+  fountain:  { name: 'A fountain',       cost: 750,  where: 'floor',  group: 'Garden', patience: 0.03, info: 'Every sale makes it splash higher' },
+  bench:     { name: 'Benches',          cost: 90,   where: 'any',    group: 'Garden', patience: 0.01, info: 'Somebody is always having a rest here' },
+  picnic:    { name: 'Picnic tables',    cost: 130,  where: 'small',  group: 'Garden', tip: 0.01, info: 'A family has lunch from your shop' },
+  tree:      { name: 'A cherry tree',    cost: 110,  where: 'small',  group: 'Garden', patience: 0.01, info: 'Pink petals fall all day' },
+  sunflower: { name: 'Sunflowers',       cost: 100,  where: 'small',  group: 'Garden', patience: 0.01, info: 'They turn their heads to look at you' },
+  scarecrow: { name: 'Dancing scarecrow', cost: 170, where: 'small',  group: 'Garden', crowd: 0.01, info: 'Dances when nobody expects it' },
+  pinwheels: { name: 'Pinwheels',        cost: 120,  where: 'sky',    group: 'Garden', crowd: 0.01, info: 'They spin in every wind', rare: true },
+  lights:    { name: 'String lights',    cost: 420,  where: 'lights', group: 'Garden', tip: 0.01, info: 'They glow brighter in the evening' },
+  // Colors and styles: they change what is already there.
+  hats:      { name: 'Hats for all',     cost: 160,  where: 'hats',   group: 'Colors and styles', tip: 0.01, info: 'You and your team wear the same hat' },
+  outfits:   { name: 'Team outfits',     cost: 220,  where: 'outfits', group: 'Colors and styles', tip: 0.01, info: 'Everybody in the same shirt and apron' },
+  paint:     { name: 'Truck paint',      cost: 200,  where: 'paint',  group: 'Colors and styles', crowd: 0.01, info: 'A new color for Rose\'s truck' },
+  horn:      { name: 'Truck horn',       cost: 150,  where: 'horn',   group: 'Colors and styles', crowd: 0.01, info: 'Plays a tune every morning and when you tap the truck' },
+  roofs:     { name: 'Roof tiles',       cost: 460,  where: 'roofs',  group: 'Colors and styles', crowd: 0.01, info: 'A new color for the roofs of your kitchens' },
+  signs:     { name: 'Farm sign',        cost: 280,  where: 'signs',  group: 'Colors and styles', crowd: 0.02, info: 'A bright sign with running lights at the road' },
+  fences:    { name: 'Fences',           cost: 320,  where: 'fences', group: 'Colors and styles', crowd: 0.01, info: 'A new color for the fence around your farm' },
+  paths:     { name: 'Paths',            cost: 360,  where: 'paths',  group: 'Colors and styles', patience: 0.01, info: 'Paved ways for your shoppers' },
+};
+/** All things from the catalog together never help more than this. A small market gets only a part of it. */
+export const CHARM = { crowd: 0.15, patience: 0.2, tip: 0.05, shelves: 4 };
+/** Rose's farmhouse grows in four steps. */
+export const HOMES = [
+  { name: 'Cottage',      cost: 700,  info: 'A small home across the road, with your first photo on the wall' },
+  { name: 'Family house', cost: 1800, info: 'A second room, a porch and a chimney' },
+  { name: 'Farmhouse',    cost: 3800, info: 'Two floors and a white fence' },
+  { name: 'Big house',    cost: 7000, info: 'A tower, a garden and roses everywhere' },
+];
+/** Gifts to the town, three in every state. They stand along the road and bring happy visitors: `crowd` each. */
+export const TOWN = {
+  crowd: 0.03,
+  iowa: { school: { name: 'New school roof', cost: 1600, info: 'No more buckets in the classroom' }, playground: { name: 'Playground', cost: 2200, info: 'A slide and a swing for every child' }, park: { name: 'Village park', cost: 3000, info: 'A bandstand under old trees' } },
+  texas: { tower: { name: 'Water tower', cost: 2000, info: 'Fresh water for the whole town' }, library: { name: 'Library', cost: 2600, info: 'Books, and a cool place to read' }, arena: { name: 'Pony club', cost: 3400, info: 'Children learn to ride' } },
+  florida: { lighthouse: { name: 'Lighthouse', cost: 2600, info: 'It shows the boats the way home' }, turtles: { name: 'Turtle rescue', cost: 3200, info: 'Turtles get well here' }, golf: { name: 'Mini golf', cost: 3800, info: 'Nine holes and a windmill' } },
 };
 
 /** A finished farm sends a small part of its usual day to the travel fund while the player is somewhere else.
