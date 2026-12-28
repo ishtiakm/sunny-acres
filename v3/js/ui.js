@@ -3,12 +3,13 @@
 // ACTIONS says what each one does. main.js passes in `app`, the few things cards may ask for.
 
 import { audio } from './audio.js';
-import { ICONS, clamp, drawPerson } from './entities.js';
+import { ICONS, LOOKS, clamp, drawPerson } from './entities.js';
 import { GOODS, STATES, levelAt, single } from './levels.js';
 import { CRATES, CRAVE, GIFTS, PERKS, PERSONAL, POSTERS, PRICES, SKILLS, TRAITS, TRIPS, VERSION } from './rules.js';
 import { HELP, PEOPLE } from './texts.js';
 import { answers, reason } from './advice.js';
-import { paintCard } from './map.js';
+import { paintCard, paintPhotos } from './map.js';
+import { paintFarm } from './world.js';
 
 const $ = (id) => document.getElementById(id);
 export const usd = (n) => `${n < 0 ? '-' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
@@ -33,6 +34,24 @@ export function faceCanvas(look, size, sad = false) {
   const g = c.getContext('2d');
   g.setTransform(z, 0, 0, z, size * k / 2, size * k * 1.27);
   drawPerson(g, { x: 0, y: 0, vx: 0, vy: 0, fx: 0, fy: 0.4, walk: 0, moveAmt: 0, squash: 0, age: 9, phase: 1 }, { ...look, sad }, false);
+  return c;
+}
+/** A building as it is now, or as it would be with the upgrades in `list`. */
+export function lookCanvas(farm, key, list, w, h) {
+  const c = document.createElement('canvas'), k = Math.max(2, devicePixelRatio || 1);
+  c.width = w * k; c.height = h * k; c.style.width = `${w}px`; c.style.height = `${h}px`; c.className = 'look';
+  const g = c.getContext('2d');
+  g.scale(k, k);
+  LOOKS.preview(g, farm.building(key), farm.kindOf(key), list, w, h);
+  return c;
+}
+/** The postcard of a finished state with two photos: the farm on the first day and today. */
+export function photoCanvas(state, before, after, width) {
+  const c = document.createElement('canvas'), k = Math.max(2, devicePixelRatio || 1);
+  c.width = width * k; c.height = width * k * 0.7; c.className = 'postcard';
+  const g = c.getContext('2d');
+  g.scale(width * k / 320, width * k / 320);
+  paintPhotos(g, state, (q, w, h) => paintFarm(q, before, w, h), (q, w, h) => paintFarm(q, after, w, h));
   return c;
 }
 export function cardCanvas(state, got, width) {
@@ -137,7 +156,7 @@ export function createUI(app) {
       const type = f.typeOf(key), shelf = key.startsWith('shelf:'), make = !shelf && key !== 'till', dock = key === 'dock', day = f.today;
       const here = f.workers.filter((x) => f.jobKey(x.job) === f.jobKey(f.jobFor(key))), lv = f.upLevel(key), opts = w.has('upgrade') ? f.options(key)[lv] : null;
       const stat = dock ? `${day.landed || 0} caught today` : make ? `Makes up to <b>${f.capacity(type)}</b> a day. ${day.made[type] || 0} made today.` : shelf ? `<b>${day.sold[type] || 0}</b> sold today. Holds ${b.cap}.` : `<b>${day.served}</b> shoppers paid today.`;
-      const box = (o) => { const cost = f.upCost(key, o.id), poor = w.money < cost; return `<button type="button" class="opt" data-act="upgrade" data-key="${key}" data-id="${o.id}"${poor ? ' disabled' : ''}><b>${o.name}</b><small>${f.effect(key, o.id)}</small><span>${usd(cost)}${poor ? `<em> ${usd(cost - w.money)} more to earn</em>` : ''}</span></button>`; };
+      const box = (o) => { const cost = f.upCost(key, o.id), poor = w.money < cost; return `<button type="button" class="opt" data-act="upgrade" data-key="${key}" data-id="${o.id}"${poor ? ' disabled' : ''}><span class="nowafter" aria-hidden="true"><i data-look="${key}"></i><em>→</em><i data-look="${key}" data-next="${o.id}"></i></span><b>${o.name}</b><small>${f.effect(key, o.id)}</small><span>${usd(cost)}${poor ? `<em> ${usd(cost - w.money)} more to earn</em>` : ''}</span></button>`; };
       return {
         title: keyName(f, key), icon: type || 'cash', topic: 'upgrades', cls: 'buildcard',
         html: `<p>${stat}</p>${opts ? `<div class="grid2">${opts.map(box).join('')}</div>` : w.has('upgrade') ? `<div class="line glad">${ico('trophy')}<p>This is as good as it gets!</p></div>` : ''}
@@ -234,7 +253,7 @@ export function createUI(app) {
     win({ stars, best, last, state, level, paid, extra, extraText }) {
       return {
         title: state ? `${state.name} is finished!` : 'Level done!', icon: 'trophy', fixed: true, cls: 'win',
-        html: `<div class="winstars">${[1, 2, 3].map((i) => `<i class="${i <= stars ? 'on' : ''}" style="--i:${i}">${ico(i <= stars ? 'star' : 'starOff', 62)}</i>`).join('')}</div>${state ? `<div class="newcard" data-card="${state.id}"></div>` : ''}
+        html: `<div class="winstars">${[1, 2, 3].map((i) => `<i class="${i <= stars ? 'on' : ''}" style="--i:${i}">${ico(i <= stars ? 'star' : 'starOff', 62)}</i>`).join('')}</div>${state ? '<div class="newcard" data-photos="1"></div>' : ''}
           <ul class="checks"><li class="ok">${ico('star', 22)}${goalText(level.goal, level)[0]}</li><li class="${paid ? 'ok' : ''}">${ico(paid ? 'star' : 'starOff', 22)}Every payment on time</li><li class="${extra ? 'ok' : ''}">${ico(extra ? 'star' : 'starOff', 22)}${extraText}</li></ul>${best > stars ? `<p class="soft">Your best is still ${best} stars.</p>` : ''}
           <div class="row">${btn('again', 'Play again')}${btn('onward', last ? 'To the map' : 'Next stop', {}, 'go')}</div>`,
       };
@@ -319,6 +338,8 @@ export function createUI(app) {
     for (const i of root.querySelectorAll('[data-ic]')) i.replaceWith(iconCanvas(i.dataset.ic, +i.dataset.sz));
     for (const i of root.querySelectorAll('[data-face]')) { const x = person(i.dataset.face); i.replaceWith(faceCanvas(x.look, +i.dataset.sz, x.mood < 25)); }
     for (const i of root.querySelectorAll('[data-who]')) i.replaceWith(faceCanvas(PEOPLE[i.dataset.who].look, +i.dataset.sz));
+    for (const i of root.querySelectorAll('[data-look]')) { const f = F(), key = i.dataset.look, next = i.dataset.next, now = f.ups[key] || []; i.replaceWith(lookCanvas(f, key, next ? [...now, next] : now, next ? 82 : 56, next ? 70 : 48)); }
+    for (const i of root.querySelectorAll('[data-photos]')) i.append(photoCanvas(W().state, app.firstDay(), F(), 320));
     for (const i of root.querySelectorAll('[data-card]')) { const s = STATES.find((x) => x.id === i.dataset.card); i.append(cardCanvas(s, app.journey.finished(s), 300)); }
   }
   const PLAIN = new Set(['win', 'setup', 'album', 'help', 'feedback', 'menu', 'resetAsk', 'restartAsk']);

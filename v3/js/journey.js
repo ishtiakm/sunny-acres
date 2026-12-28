@@ -49,6 +49,7 @@ export class Journey {
     this.run = null;
     return w;
   }
+  firstDay(state) { return new World(`${state.id}1`).farm; }
   /** Writes down the result. A better farm than last time goes on to the next level. */
   finish(world) {
     const l = world.level, i = LEVELS.indexOf(l), next = LEVELS[i + 1], stars = world.stars, best = this.stars[l.key] || 0, worth = world.worth;

@@ -3,10 +3,11 @@
 
 import { audio } from './audio.js';
 import {
-  FONT, TAU, clamp, dist, rand, pick, rr, drawIcon, drawTree, drawFenceH, paintFenceH, paintFenceV, sprite,
+  FONT, LOOKS, TAU, clamp, dist, rand, pick, rr, drawIcon, drawTree, drawFenceH, paintFenceH, paintFenceV, sprite,
   Player, Customer, CropPlot, House, Pen, Shelf, Register, CashPile, Compost, Pad, FlyItem, FloatText, Particle,
 } from './entities.js';
 import './goods.js';
+import { GROWN, drawWorks, dress } from './looks.js';
 import { STATES, levelAt } from './levels.js';
 import { GIFTS, MAX_STAFF, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TRAITS, TRIPS, UPGRADES } from './rules.js';
 import { newDay } from './market.js';
@@ -92,6 +93,7 @@ export class Farm extends Builds {
     this.setupBuilds();
     Object.assign(this, { plots: {}, shelves: {}, machines: [], perks: [], workers: [], customers: [], queue: [], pads: [], lots: [], signs: {} });
     this.shorts = new Set();
+    this.works = [];
     this.lookT = 0;
 
     this.register = new Register(1010, 740);
@@ -113,6 +115,7 @@ export class Farm extends Builds {
     this.addShelf(first, true);
     for (const id of this.def.start || []) this.build(id, true);
     if (save) this.restore(save);
+    this.regrow(true);
     this.refreshPads(true);
     this.spawnT = 1.2;
   }
@@ -222,6 +225,7 @@ export class Farm extends Builds {
     }
     delete this.ups[id]; delete this.spentOn[id]; delete this.base[id]; delete this.placed[id];
     this.unlocked.delete(id);
+    this.regrow(true);
     this.world.money += cash;
     this.refreshPads(false);
     return true;
@@ -245,12 +249,43 @@ export class Farm extends Builds {
     for (const w of this.workers) w.happyT = 2;
     this.events.push({ type: 'unlock', label: name, id, at });
   }
-  cheerAt(key) {
+  /** An upgrade: a puff of dust and two seconds of hammering. The farm goes on meanwhile. */
+  startWork(key) {
     const b = this.building(key);
-    b.age = Math.min(b.age, 0.12);          // pops up again
     this.world.dust(b.x, b.y + 6, 9);
-    this.world.confetti(b.x, b.y - 40, 16);
-    for (const w of this.workers) if (this.jobKey(w.job) === this.jobKey(this.jobFor(key))) w.happyT = 2;
+    this.sfx('hammer');
+    this.works.push({ key, b, t: 0, hit: 0.3 });
+  }
+  /** The new building pops up. */
+  cheerAt(key) {
+    const b = this.building(key), W = this.world;
+    b.work = 0;
+    dress(b, this.ups[key]);
+    b.age = Math.min(b.age, 0.12);
+    W.dust(b.x, b.y + 6, 14);
+    W.confetti(b.x, b.y - 50, 30);
+    W.ring(b.x, b.y - 10);
+    this.sfx('fanfare', true);
+    this.regrow();
+    for (const c of this.customers) if (dist(c.x, c.y, b.x, b.y) < 700 && c.state !== 'enter') c.clap(b);
+    for (const w of this.workers) if (this.jobKey(w.job) === this.jobKey(this.jobFor(key)) || dist(w.x, w.y, b.x, b.y) < 260) w.happyT = 2;
+  }
+  updateWorks(dt) {
+    for (const o of this.works) {
+      o.t += dt; o.hit -= dt;
+      if (o.hit <= 0 && o.t < 1.2) { o.hit = 0.3; this.sfx('hammer'); this.puff(o.b.x + rand(-60, 60), o.b.y - rand(0, 40), 4, '#efe0bd'); }
+      if (o.t >= 1.25 && o.b.work && this.building(o.key) === o.b) this.cheerAt(o.key);
+    }
+    this.works = this.works.filter((o) => o.t < 1.25);
+  }
+  /** The land around grows nicer with the number of upgrades. */
+  regrow(quiet) {
+    const n = Object.values(this.ups).reduce((a, l) => a + l.length, 0), was = this.grown || 0;
+    this.grown = GROWN.filter((x) => n >= x).length;
+    this.greens = LOOKS.greens(this.grown);
+    if (this.grown === was) return;
+    ground.tiles.clear();
+    if (!quiet && this.grown > was) { this.events.push({ type: 'grown', n: this.grown }); for (const g of this.greens) this.puff(g.x, g.y - 20, 6, '#fff3b0'); }
   }
   /** Pays for a pad from its card. */
   buyPad(id) {
@@ -304,6 +339,7 @@ export class Farm extends Builds {
     for (const k in this.shelves) this.shelves[k].update(dt, this);
     for (const h of this.workers) h.update(dt, this);
     this.updateCustomers(dt);
+    this.updateWorks(dt);
     this.register.update(dt, this);
     this.cash.update(dt, this);
     this.compost.update(dt, this);
@@ -450,6 +486,8 @@ export class Farm extends Builds {
     add(PARKED.y, () => drawTruck(ctx, PARKED.x, PARKED.y));
     add(FENCE_Y, () => this.drawFrontFence(ctx, th));
     if (party) add(SHOW.y, () => ATTRACTION[this.def.id](ctx, SHOW.x, SHOW.y, time));
+    this.greens.forEach((g) => { if (vis(g.x, g.y, 90)) add(g.y, () => sprite(ctx, `green|${g.k}|${g.v}|${g.gold}`, g.x, g.y, -24, -82, 48, 90, (c) => LOOKS.green(c, g))); });
+    for (const o of this.works) { const f = o.b.w && o.b.h; add(o.b.y + (f ? o.b.h / 2 : o.b.kind === 'cow' ? 88 : 28), () => drawWorks(ctx, o.b.x, o.b.y + (f ? o.b.h / 2 : o.b.kind === 'cow' ? 80 : 4), f ? o.b.w : o.b.kind === 'cow' ? 230 : 150, o.t)); }
     for (const k in this.plots) this.plots[k].collect(add, ctx, this);
     for (const m of this.machines) m.collect(add, ctx, this);
     for (const p of this.perks) p.collect(add, ctx, this);
@@ -511,12 +549,7 @@ export class Farm extends Builds {
     for (let j = Math.floor(v.y / T); j * T < v.y + v.h; j++) for (let i = Math.floor(v.x / T); i * T < v.x + v.w; i++) if ((i + j) & 1) ctx.fillRect(i * T, j * T, T, T);
 
     // Worn dirt paths linking the fields, the market and the neighbouring farms.
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(880, 555); ctx.lineTo(515, 555); ctx.lineTo(515, 818); ctx.lineTo(880, 818);
-    ctx.moveTo(515, 555); ctx.lineTo(515, 300); ctx.lineTo(890, 300);
-    ctx.strokeStyle = '#e3cf94'; ctx.lineWidth = 54; ctx.stroke();
-    ctx.strokeStyle = '#ecdba8'; ctx.lineWidth = 40; ctx.stroke();
+    LOOKS.paths(ctx, this.grown);
 
     const near = (t) => t.x > v.x - 10 && t.x < v.x + v.w + 10 && t.y > v.y - 10 && t.y < v.y + v.h + 10;
     ctx.lineWidth = 2.2; ctx.strokeStyle = th.blade;
@@ -610,6 +643,15 @@ function readDay(d) {
 }
 
 /* ------------------------------------------------------------------- world */
+
+/** The whole farm as a small picture, painted straight away. */
+export function paintFarm(ctx, farm, w, h) {
+  const s = Math.max(w / FARM_W, h / FARM_H) * 1.12;
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip(); ctx.translate((w - FARM_W * s) / 2, (h - FARM_H * s) * 0.4); ctx.scale(s, s);
+  const v = { x: 0, y: 0, w: FARM_W, h: FARM_H, px: 1 };
+  farm.paintGround(ctx, v); farm.draw(ctx, v);
+  ctx.restore();
+}
 
 export class World extends Plans {
   /** Plays the level `key`. `from` is the farm as it was at its start, `gifts` are Rose's gifts,

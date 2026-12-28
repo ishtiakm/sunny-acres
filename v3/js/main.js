@@ -237,6 +237,8 @@ const app = {
     ui.close(true);
     startLevel(key);
   },
+  /** The farm as it looked on the very first day in this state, for the postcard. */
+  firstDay: () => journey.firstDay(world.state),
   onward() { const next = result?.next; showMap(next && journey.open(next.key) ? next.key : world.level.key); },
   restart() { startLevel(world.level.key, true); },
   toMap() { showMap(world.level.key); },
@@ -451,6 +453,7 @@ function readEvents() {
     else if (e.type === 'part' || e.type === 'forgive') penny(e.type);
     else if (e.type === 'night') { dropInput(); showNight(); save(); }
     else if (e.type === 'morning') { cardT = 0; free = false; save(); if (world.eventOn && world.day === world.level.event.from) { banner('Today', world.level.event.name); audio.fanfare(); } }
+    else if (e.type === 'grown') toast(['', 'The farm has stone paths now!', 'Flowers grow along the paths!', 'New lamps light the farm!', 'The whole farm is in bloom!'][e.n]);
     else if (e.type === 'boat') lookAt(BOAT_AT, 2, false, `boat${world.day}|${e.trip}`);
     else if (e.type === 'catch') { toast(e.storm ? `A storm! Only ${e.n} fish` : `${e.name} is back with ${e.n} fish`); if (!e.storm) audio.upgrade(); else audio.full(); }
     else if (e.type === 'contract') { toast(e.ok ? `${e.who}: thank you! +${usd(e.pay)}` : `${e.who} is sad. -${usd(e.pay)}`); if (e.ok) { audio.fanfare(); world.coins(p.x, p.y - 40, 18); } }

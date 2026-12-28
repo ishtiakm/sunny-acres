@@ -98,6 +98,19 @@ const SCENE = {
 const sky = (c, a, b) => { const g = c.createLinearGradient(0, 0, 0, 160); g.addColorStop(0, a); g.addColorStop(1, b); c.fillStyle = g; c.fillRect(0, 0, 320, 200); };
 /** A blue ribbon. */
 const P = (c, col, x, y) => { c.fillStyle = col; c.beginPath(); c.moveTo(x - 12, y); c.lineTo(x - 18, y + 34); c.lineTo(x, y + 22); c.lineTo(x + 18, y + 34); c.lineTo(x + 12, y); c.fill(); disc(c, col, x, y, 19); disc(c, '#fff', x, y, 13); label(c, '1', x, y + 1, 18, col); };
+/** A postcard with two photos, 320 x 224 units. `before` and `after` paint the farm into a box of w x h. */
+export function paintPhotos(c, state, before, after) {
+  c.save(); rr(c, 0, 0, 320, 224, 12); c.clip();
+  c.save(); c.scale(1, 1.12); SCENE[state.id](c); c.restore();
+  const photo = (x, y, w, h, a, text, paint) => {
+    c.save(); c.translate(x, y); c.rotate(a); box(c, 'rgba(58,48,16,.25)', -w / 2 - 3, -h / 2 - 2, w + 10, h + 26, 3); box(c, '#fffdf6', -w / 2 - 6, -h / 2 - 6, w + 12, h + 28, 3);
+    c.save(); c.translate(-w / 2, -h / 2); paint(c, w, h); c.restore();
+    label(c, text, 0, h / 2 + 11, 13, '#6b4a30'); box(c, 'rgba(255,214,110,.85)', -19, -h / 2 - 13, 38, 12, 2); c.restore();
+  };
+  photo(82, 108, 126, 88, -0.06, 'The first day', before); photo(222, 124, 160, 111, 0.035, 'Today', after);
+  label(c, state.card.title, 160, 24, 23, '#fff', '#c9543f', 7);
+  c.lineWidth = 12; c.strokeStyle = '#fffaf0'; rr(c, 0, 0, 320, 224, 12); c.stroke(); c.restore();
+}
 /** Draws a postcard, 320 x 200 units. Without `got` only an empty place in the album. */
 export function paintCard(c, state, got) {
   c.save(); rr(c, 0, 0, 320, 200, 12); c.clip();

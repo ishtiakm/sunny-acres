@@ -4,6 +4,7 @@
 import { Market } from './market.js';
 import { DAY, EFFECT, LEVEL_COST, UPGRADES } from './rules.js';
 import { GOODS } from './levels.js';
+import { dress } from './looks.js';
 
 export class Builds extends Market {
   setupBuilds() { this.ups = {}; this.spentOn = {}; }
@@ -34,19 +35,22 @@ export class Builds extends Market {
     if (!cost || this.world.money < cost) return false;
     this.world.spend(cost);
     this.spentOn[key] = (this.spentOn[key] || 0) + cost;
+    const b = this.building(key);
+    b.work ||= 0.001;               // the crew hammers for a moment before the new look pops up
     (this.ups[key] ||= []).push(id);
     this.applyUps(key);
     this.world.lv.up++;
     const type = this.typeOf(key);
     if (type) this.miss[type] = 0;
     this.world.mark('upgraded');
-    this.cheerAt(key);
+    this.startWork(key);
     return true;
   }
   typeOf(key) { return key === 'till' ? null : key.startsWith('shelf:') ? key.slice(6) : this.plots[key] ? key : this.building(key)?.makes; }
   applyUps(key) {
     const b = this.building(key), kind = this.kindOf(key), n = (id) => this.count(key, id);
     if (!b) return;
+    if (!b.work) dress(b, this.ups[key]);
     if (kind === 'field') { b.crops.length = Math.min(b.crops.length, [6, 9, 12][Math.min(2, n('more'))]); b.resize(n('more')); }
     else if (kind === 'shelf') { b.cap = EFFECT.shelf + n('space') * EFFECT.space; b.count = Math.min(b.count, b.cap); b.waits = 1 + n('display') * 0.4; }
     else if (kind === 'till') { b.speed = 1 / EFFECT.scan ** n('scan'); b.waits = 1 + n('sweets') * 0.4; b.tips = n('tips') * EFFECT.tips; }

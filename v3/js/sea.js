@@ -1,7 +1,7 @@
 // Florida: weather, news, the fishing boat, fishing by hand, and orders from hotels.
 // Sea is the boat of one farm. Plans adds weather, news and orders to the World.
 
-import { Machine, TAU, box, clamp, disc, dist, drawIcon, label, rand, sprite } from './entities.js';
+import { LOOKS, Machine, TAU, box, clamp, disc, dist, drawIcon, label, rand, sprite } from './entities.js';
 import { CATCH_SKILL, CONTRACT, EFFECT, HAND_FISH, LANDING, TRIPS, WEATHER, WEATHER_BAG } from './rules.js';
 import { CLIENTS, NEWS } from './texts.js';
 import { Days } from './days.js';
@@ -68,22 +68,17 @@ export class Dock extends Machine {
   get far() { return this.out ? clamp(Math.min(this.long - this.out, this.out) / 4.5, 0, 1) : 0; }
   drawFloor(ctx) { this.zone(ctx, this.outX, this.outY, 'FISH'); }
   collect(add, ctx, w) {
-    add(this.y - 20, () => { box(ctx, '#7a5636', this.x - 27, this.y - 74, 8, 56, 3); box(ctx, '#8c5a2d', this.x - 52, this.y - 92, 58, 40, 10); box(ctx, '#e6f6fb', this.x - 48, this.y - 89, 50, 33, 8); drawIcon(ctx, 'fish', this.x - 23, this.y - 72, 1.15); });
+    add(this.y - 20, () => sprite(ctx, `pier|${LOOKS.key(this)}`, this.x, this.y, -64, -108, 82, 96, (c) => LOOKS.pier(c, this)));
+    if (this.lv) for (const px of this.lv === 1 ? [96] : [40, 136, 232]) add(this.y + 20, () => sprite(ctx, `pierL|${this.lv}`, this.x - px - 10, this.y + 24, -20, -84, 40, 92, (c) => LOOKS.pierLamp(c, this)));
     add(this.outY, () => this.crate(ctx, this.outX, this.outY, 'fish', this.output, '#5b9fc0', 0));
     const k = this.far, e = k * k * (3 - 2 * k), x = w.ox + HOME.x - e * 420, y = HOME.y + e * 60 + Math.sin(w.time * 1.8) * 2.5;
-    if (k < 1) add(y, () => drawBoat(ctx, x, y, w.time, this.out > this.long / 2 ? -1 : 1));
+    if (k < 1) add(y, () => drawBoat(ctx, x, y, w.time, this.out > this.long / 2 ? -1 : 1, this));
   }
 }
 
-export function drawBoat(ctx, x, y, t, dir = 1) {
+export function drawBoat(ctx, x, y, t, dir = 1, b = {}) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 1.5) * 0.03); ctx.scale(dir, 1);
-  sprite(ctx, 'boat', 0, 0, -66, -78, 134, 104, (c) => {
-    disc(c, 'rgba(20,70,110,.25)', 0, 14, 62, 10);
-    c.fillStyle = '#c8452f'; c.beginPath(); c.moveTo(-58, -14); c.lineTo(62, -18); c.quadraticCurveTo(54, 16, 36, 16); c.lineTo(-40, 16); c.quadraticCurveTo(-56, 8, -58, -14); c.fill();
-    c.fillStyle = '#fff6e6'; c.beginPath(); c.moveTo(-59, -20); c.lineTo(64, -24); c.lineTo(61, -13); c.lineTo(-57, -9); c.closePath(); c.fill();
-    box(c, '#fffaf0', -28, -52, 42, 34, 6); box(c, '#3f8fb0', -32, -58, 50, 10, 5); box(c, '#9ed8ee', -20, -44, 14, 13, 3); box(c, '#9ed8ee', -2, -44, 12, 13, 3);
-    box(c, '#7a5636', 28, -74, 5, 54, 2); c.fillStyle = '#ffc93d'; c.beginPath(); c.moveTo(33, -73); c.lineTo(54, -66); c.lineTo(33, -59); c.fill();
-  }, false);
+  sprite(ctx, `boat|${LOOKS.key(b)}`, 0, 0, ...LOOKS.boatSize, (c) => LOOKS.boat(c, b), false);
   ctx.restore();
 }
 
