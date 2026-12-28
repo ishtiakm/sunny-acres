@@ -25,6 +25,8 @@ export const SURPRISES = {
 };
 
 /** What people order food for. */
+/** Notes in the bottles that swim to the pier. */
+export const BOTTLES = ['The best farm is the one with muddy boots.', 'I hid this in 1974. Did you find it, dear?', 'Fish early, sleep late, share your bread.', 'If you read this, eat an orange for me.', 'The sea gives back what you lose. Mostly boots.'];
 export const CLIENTS = ['Hotel Rosa', 'The sailing club', 'Sunset Cruises', 'The beach school', 'Cafe Flamingo', 'The lighthouse'];
 
 /** News: people suddenly want some goods. Only news about goods on your shelves is ever used. */
@@ -46,7 +48,8 @@ export const HELP = [
   { id: 'powers', icon: 'star', name: 'Special powers', feature: 'powers', text: 'Two round buttons fill up while you sell. Big Harvest picks a whole field. Express Checkout lets everybody in line pay at once, and a long line tips more.' },
   { id: 'pay', icon: 'coin', name: 'Skills and pay', feature: 'wages', text: 'Stars show what people are good at, and they grow with practice. Wages are paid every evening. You can raise the pay on every worker card.' },
   { id: 'lots', icon: 'plot', name: 'Empty plots', feature: 'lots', text: 'There are more buildings than plots, so choose what fits your ranch. You can sell a building and get half the money back.' },
-  { id: 'boat', icon: 'fish', name: 'The boat', feature: 'boat', text: 'Pick a trip every morning and look at the weather first. A better captain brings more fish. Fish must be sold the same day, unless you have an ice house.' },
+  { id: 'boat', icon: 'fish', name: 'The boat', feature: 'boat', text: 'With a captain, the boat sails three or four times a day. Set the plan with the boat button; it stays until you change it. Far away the fish are bigger and sell for more, but storms are dangerous. An angler on the pier catches fish all day. Fish must be sold the same day, unless you have an ice house.' },
+  { id: 'finds', icon: 'bottle', name: 'Fishing by hand', feature: 'boat', text: 'Stand at the end of the pier and tap when the float dips. It is just for fun, but there are six rare things in the sea. Find them all for a prize.' },
   { id: 'prices', icon: 'tag', name: 'Prices and news', feature: 'prices', text: 'High prices scare some people away. When the news says that something is wanted, people pay more for it.' },
-  { id: 'contracts', icon: 'deed', name: 'Orders', feature: 'contracts', text: 'Hotels pay well for a big order, but you pay a fine if you are late. The goods come from the same shelves as for your shoppers.' },
+  { id: 'contracts', icon: 'deed', name: 'Orders', feature: 'contracts', text: 'Hotels pay well for a big order, but you pay a fine if you are late. Watch the pile grow in the loading bay. When it is full, the customer comes and picks it up.' },
 ];

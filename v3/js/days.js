@@ -54,7 +54,8 @@ export class Days extends Bank {
   checkGoal() {
     if (this.phase === 'done' || !this.goalMet) return;
     if (!this.reached) { this.reached = true; this.events.push({ type: 'reached' }); }
-    if (this.bill) return;
+    // The last customer may drive off with the goods first. It is only for show, so sunset ends it.
+    if (this.bill || (this.phase === 'day' && this.pickingUp)) return;
     this.phase = 'done';
     this.events.push({ type: 'won', stars: this.stars });
   }
@@ -108,7 +109,7 @@ export class Days extends Bank {
     this.t = this.dayLen;
     const f = this.farm, d = f.today;
     this.endSurprise();
-    this.landAll(); f.close(); this.landAll();
+    this.landAll(); this.clearRoad(); f.close(); this.landAll();
     f.cash.bank(f);
     d.wages = this.wageBill();
     const unpaid = Math.max(0, d.wages - this.money);
@@ -151,7 +152,9 @@ export class Days extends Bank {
     this.phase = 'day'; this.day++; this.t = 0;
     this.surpriseAt = rand(...SURPRISE.at);
     f.yesterday = f.today; f.today = newDay();
-    for (const t in this.ordered) if (this.ordered[t] === this.day && f.shelves[t]) { f.shelves[t].back += CRATES.news; delete this.ordered[t]; }
+    const van = {};
+    for (const t in this.ordered) if (this.ordered[t] === this.day && f.shelves[t]) { van[t] = CRATES.news; delete this.ordered[t]; }
+    if (Object.keys(van).length) this.deliver(van);
     this.refreshPool();
     this.newSky();
     this.newOffers();

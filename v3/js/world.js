@@ -14,7 +14,7 @@ import { newDay } from './market.js';
 import { Worker } from './staff.js';
 import { Builds } from './upgrades.js';
 import { ATTRACTION, Lot, Perk, drawFlags, drawSign, drawTruck } from './places.js';
-import { BAY, Dock, Rod } from './sea.js';
+import { BAY, Dock, Pier, Rod, coast, drawAir, drawWater } from './sea.js';
 import { Chest } from './chest.js';
 import { Moments } from './moments.js';
 import { Tractor } from './gear.js';
@@ -112,6 +112,7 @@ export class Farm extends Builds {
         : [{ x: POND.x - POND.rx + 14, y: POND.y - POND.ry + 6, w: POND.rx * 2 - 28, h: POND.ry * 2 - 12 }]),
     ];
     this.rod = this.bay ? new Rod() : null;
+    this.pier = this.bay ? new Pier() : null;
     this.tractor = new Tractor();
 
     const first = this.def.order[0];
@@ -308,20 +309,21 @@ export class Farm extends Builds {
     const out = [];
     for (const t in this.plots) out.push({ k: 'field', id: t, icon: t, x: this.plots[t].x, y: this.plots[t].y });
     for (const m of this.machines) out.push({ k: 'machine', id: m.id, icon: m.makes, x: m.kind === 'dock' ? m.x - 90 : m.x, y: m.y - (m.kind === 'house' ? 50 : 0) });
+    if (this.pier) out.push({ k: 'angler', id: '', icon: 'rod', x: 250, y: 735 });
     if (this.world.chest.own.tractor) out.push({ k: 'tractor', id: '', icon: 'tractor', x: 505, y: 545 });
     out.push({ k: 'stock', id: '', icon: 'basket', x: 1300, y: 440 }, { k: 'till', id: '', icon: 'cash', x: 1010, y: 720 });
     return out;
   }
   jobKey(j) { return j ? `${j.k}:${j.id || ''}` : 'auto'; }
-  jobFor(key) { return key === 'till' ? { k: 'till', id: '' } : key === 'tractor' ? { k: 'tractor', id: '' } : key.startsWith('shelf:') ? { k: 'stock', id: '' } : this.plots[key] ? { k: 'field', id: key } : { k: 'machine', id: key }; }
+  jobFor(key) { return key === 'till' ? { k: 'till', id: '' } : key === 'tractor' || key === 'angler' ? { k: key, id: '' } : key.startsWith('shelf:') ? { k: 'stock', id: '' } : this.plots[key] ? { k: 'field', id: key } : { k: 'machine', id: key }; }
   findJob(key) { return this.jobs().find((j) => this.jobKey(j) === key); }
   jobIcon(w) { return this.jobs().find((j) => this.jobKey(j) === this.jobKey(w.job))?.icon || 'auto'; }
   /** Gives a worker a job. An empty job means that they decide. */
   assign(w, key) {
     const j = key === 'auto' ? null : this.findJob(key), job = j && { k: j.k, id: j.id };
     if (!j && key !== 'auto') return false;
-    // There is room for one person at the register, one on the tractor, and for one captain.
-    if (job?.k === 'till' || job?.k === 'tractor' || job?.id === 'dock') for (const x of this.workers) if (x !== w && this.jobKey(x.job) === key) x.job = null;
+    // There is room for one person at the register, one on the tractor, one angler, and for one captain.
+    if (job?.k === 'till' || job?.k === 'tractor' || job?.k === 'angler' || job?.id === 'dock') for (const x of this.workers) if (x !== w && this.jobKey(x.job) === key) x.job = null;
     w.job = job;
     if (!w.load) w.task = null;
     w.release(); w.idleT = 0; w.think = 0;
@@ -416,7 +418,7 @@ export class Farm extends Builds {
     return a === 1 ? [N, S] : [S, N];
   }
   /** Everything that takes a delivery, apart from shelves. */
-  targets() { return this.machines.flatMap((m) => m.ports); }
+  targets() { const l = this.machines.flatMap((m) => m.ports); if (this.world.contract && this.world.yard) l.push(this.world.yard); return l; }
   /** Units of `type` that shoppers still want to pick up. */
   demand(type) {
     let n = 0;
@@ -431,11 +433,12 @@ export class Farm extends Builds {
   serialize() {
     const paid = {}, shelves = {}, crops = {}, machines = {};
     for (const p of this.pads) if (p.paid) paid[p.id] = p.paid;
-    for (const k in this.shelves) shelves[k] = [this.shelves[k].count, this.shelves[k].back + (this.tractor.cargo[k] || 0)];
+    for (const k in this.shelves) shelves[k] = [this.shelves[k].count, this.shelves[k].back + (this.shelves[k].coming || 0) + (this.tractor.cargo[k] || 0) + this.world.coming(k)];
     for (const k in this.plots) crops[k] = this.plots[k].crops.map((c) => Math.round(c.g * 100) / 100);
-    for (const m of this.machines) machines[m.id] = [m.output + (m.load || 0), ...m.ports.map((p) => p.count)];
+    for (const m of this.machines) machines[m.id] = [m.output, ...m.ports.map((p) => p.count)];
     return {
       unlocked: [...this.unlocked], placed: { ...this.placed }, base: { ...this.base }, spentOn: { ...this.spentOn }, served: this.stats.served, paid, shelves, crops, machines,
+      boat: this.machines.find((m) => m.kind === 'dock')?.pack() || null,
       floor: this.cash.value,            // cash on the floor or in the air is kept as well
       ups: JSON.parse(JSON.stringify(this.ups)), level: { ...this.level }, miss: { ...this.miss },
       workers: this.workers.map((w) => w.pack()), today: this.today, yesterday: this.yesterday,
@@ -462,6 +465,7 @@ export class Farm extends Builds {
     for (const k in this.plots) this.plots[k].crops.forEach((c, i) => { const g = arr(s.crops?.[k])[i]; if (Number.isFinite(g)) c.g = clamp(g, 0, 1); });
     for (const m of this.machines) { const [o, ...p] = arr(s.machines?.[m.id]); m.output = num(o, m.outCap); m.ports.forEach((q, i) => { q.count = num(p[i], m.inCap); }); }
     for (const d of arr(s.workers).map(readWorker).filter(Boolean).slice(0, MAX_STAFF + 2)) { const w = this.join(d); if (w.job && !this.findJob(this.jobKey(w.job))) w.job = null; }
+    this.machines.find((m) => m.kind === 'dock')?.unpack(s.boat, this);
     this.today = readDay(s.today) || this.today;
     this.yesterday = readDay(s.yesterday);
     const floor = num(s.floor);
@@ -474,14 +478,16 @@ export class Farm extends Builds {
     const { time } = this, th = THEMES[this.def.theme], party = this.world.eventOn;
     const vis = (x, y, m) => x > view.x - m && x < view.x + view.w + m && y > view.y - m && y < view.y + view.h + m;
 
-    if (this.bay) this.drawSea(ctx); else this.drawPond(ctx);
+    if (this.bay) drawWater(ctx, this); else this.drawPond(ctx);
     for (const k in this.plots) this.plots[k].drawSoil(ctx);
     for (const m of this.machines) m.drawFloor(ctx, this);
     this.register.drawFloor(ctx, this);
     this.cash.drawFloor(ctx);
+    this.world.yard?.drawFloor(ctx);
     for (const l of this.lots) l.draw(ctx, this);
     for (const pad of this.pads) pad.draw(ctx, this);
     this.rod?.draw(ctx, this);
+    this.pier?.draw(ctx, this);
 
     // Painter's algorithm: anything standing up is sorted by the y of its feet.
     const list = [];
@@ -500,6 +506,7 @@ export class Farm extends Builds {
     for (const p of this.perks) p.collect(add, ctx, this);
     for (const k in this.shelves) { const s = this.shelves[k]; add(s.y + 25, () => s.draw(ctx, this)); }
     add(this.register.y + 27, () => this.register.draw(ctx, this));
+    this.world.yard?.collect(add, ctx);
     this.cash.collect(add, ctx);
     this.tractor.collect(add, ctx, this);
     add(this.compost.y, () => this.compost.draw(ctx));
@@ -511,19 +518,12 @@ export class Farm extends Builds {
   }
 
   drawOver(ctx) {
+    if (this.bay) drawAir(ctx, this);
     for (const c of this.customers) c.drawBubble(ctx, this);
     this.register.drawProgress(ctx, this);
     this.player.drawOverlay(ctx, this);
     for (const h of this.workers) h.drawOverlay(ctx, this);
     for (const k in this.signs) drawSign(ctx, this.signs[k], this.time);
-  }
-  drawSea(ctx) {
-    ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-    for (let i = 0; i < 13; i++) {
-      const wx = 22 + (i * 83) % 300 + Math.sin(this.time * 0.8 + i) * 9, wy = BAY.y + 46 + (i * 61) % 370;
-      if (Math.abs(wy - BAY.pier) < 44 && wx > 130) continue;
-      ctx.beginPath(); ctx.moveTo(wx, wy); ctx.quadraticCurveTo(wx + 9, wy - 6, wx + 18, wy); ctx.quadraticCurveTo(wx + 27, wy - 6, wx + 36, wy); ctx.stroke();
-    }
   }
 
   drawPond(ctx) {
@@ -618,7 +618,7 @@ export class Farm extends Builds {
   /** Sand, sea and the pier. */
   paintBay(ctx) {
     const { x, y, w, h, pier, end } = BAY;
-    const shore = (d) => { ctx.beginPath(); ctx.moveTo(x - 90, y - d); ctx.bezierCurveTo(x + w * 0.4, y - 26 - d, x + w + d, y - 20 - d, x + w + d, y + 110); ctx.bezierCurveTo(x + w - 34 + d, y + h * 0.55, x + w + 14 + d, y + h - 60, x + w * 0.72, y + h + d); ctx.lineTo(x - 90, y + h + d); ctx.closePath(); ctx.fill(); };
+    const shore = (d) => { coast(ctx, d); ctx.fill(); };
     ctx.fillStyle = '#efd9a0'; shore(34); ctx.fillStyle = '#e2c98a'; shore(12); ctx.fillStyle = '#fff'; shore(2); ctx.fillStyle = '#6fcbe6'; shore(-5); ctx.fillStyle = '#52b8dc'; shore(-26); ctx.fillStyle = '#3fa6cf'; shore(-64);
     ctx.fillStyle = 'rgba(20,70,110,.25)'; ctx.fillRect(end, pier + 26, w + 40 - end, 12);
     for (let i = end; i < w + 34; i += 24) { ctx.fillStyle = (i / 24) & 1 ? '#c99a63' : '#d4a771'; ctx.fillRect(i, pier - 30, 23, 58); ctx.fillStyle = '#a5753f'; ctx.fillRect(i, pier + 24, 23, 6); }
@@ -827,7 +827,7 @@ export class World extends Moments {
     return {
       key: this.level.key, gifts: [...this.gifts], money: this.money, up: { ...this.up }, day: this.day, t: this.t, phase: this.phase, played: Math.floor(this.played), marks: [...this.marks],
       bills: this.bills, lv: this.lv, reached: this.reached, history: this.history, report: this.report, pool: this.pool, posters: this.posters, ordered: this.ordered,
-      skies: this.skies, news: this.news, trip: this.trip, tripDay: this.tripDay, sailed: this.sailed, offers: this.offers, contract: this.contract, nextId: this.nextId, first: this.first, tab: this.tab, fun: this.packMoments(), farm: this.farm.serialize(),
+      skies: this.skies, news: this.news, trip: this.trip, tripDay: this.tripDay, sailed: this.sailed, trips: this.trips, offers: this.offers, contract: this.contract, nextId: this.nextId, first: this.first, tab: this.tab, fun: this.packMoments(), farm: this.farm.serialize(),
     };
   }
   load(s) {
@@ -845,7 +845,7 @@ export class World extends Moments {
     this.posters = num(s.posters); this.ordered = numbers(s.ordered);
     for (const d in s.skies || {}) if (typeof s.skies[d] === 'string') this.skies[+d] = s.skies[d];
     for (const d in s.news || {}) if (typeof s.news[d] === 'string') this.news[+d] = s.news[d];
-    this.trip = TRIPS[s.trip] ? s.trip : 'near'; this.tripDay = num(s.tripDay); this.sailed = num(s.sailed);
+    this.trip = TRIPS[s.trip] ? s.trip : 'near'; this.tripDay = num(s.tripDay); this.sailed = num(s.sailed); this.trips = num(s.trips ?? 1, 9);
     const order = (c) => c && typeof c.who === 'string' && this.farm.shelves[c.type] && Number.isFinite(c.n) && Number.isFinite(c.pay);
     this.offers = arr(s.offers).filter(order).slice(0, 3);
     this.contract = order(s.contract) ? s.contract : null;

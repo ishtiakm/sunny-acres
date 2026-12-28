@@ -3,10 +3,11 @@
 import { audio } from './audio.js';
 import { FARM_H, FARM_W } from './world.js';
 import { clamp, dist, lerp, setPixelScale } from './entities.js';
-import { LAST_CALL, POWERS, TRIPS, VERSION } from './rules.js';
+import { FINDS, LAST_CALL, POWERS, TRIPS, VERSION } from './rules.js';
 import { GOODS } from './levels.js';
 import { PEOPLE, PENNY, SURPRISES } from './texts.js';
 import { MERCHANT } from './vehicles.js';
+import { YARD } from './bay.js';
 import { LEVELS, STATES, levelAt } from './levels.js';
 import { Journey } from './journey.js';
 import { currentLesson } from './lessons.js';
@@ -173,6 +174,7 @@ function hit(sx, sy, touch) {
   for (const m of f.machines) if (m.kind === 'house' ? inside(m, -92, -150, 92, 14) : m.kind === 'dock' ? inside(m, -240, -95, 20, 60) : inside(m, -122, -90, 122, 95)) return ['building', { key: m.id }];
   if (f.tractor.lv && f.tractor.state === 'park' && !f.tractor.rider && dist(x, y, f.tractor.x, f.tractor.y - 30) < 46) return ['shop', {}];
   if (world.has('gear') && dist(x, y, 480, 1022) < 62) return ['shop', {}];
+  if (world.yard && inside(YARD, -96, -120, 96, 44)) return ['order', {}];
   for (const p of f.perks) if (inside(p, -100, -140, 100, 40)) return ['building', { key: p.id }];
   for (const t in f.plots) { const p = f.plots[t]; if (inside(p, -p.w / 2, -p.h / 2 - 15, p.w / 2, p.h / 2)) return ['building', { key: t }]; }
   return null;
@@ -400,12 +402,20 @@ function updateProgress(dt) {
 
 const BOAT_AT = { x: 250, y: 850 };
 let glided = '';                      // the last trip or pickup the camera has shown
+let scene = null;                     // a customer or a van that the player should see
+/** Looks at the road as soon as the player stands still, while the vehicle is there. */
+function updateScene() {
+  const r = scene?.ride;
+  if (!r) return;
+  if (r.state === 'out' || r.gone) { scene = null; return; }
+  if ((r.stopped || Math.abs(r.x - r.stop) < 130) && lookAt(scene.at, 2.7, false, scene.key)) scene = null;
+}
 const dockOf = () => world?.farm.machines.find((m) => m.kind === 'dock');
 const still = () => Math.hypot(world.input.x, world.input.y) < 0.1 && Math.hypot(world.player.vx, world.player.vy) < 25;
 /** Glides to a place for a moment and comes back. Without `asked` it is polite: once per `key`,
     never while the player moves or a card is open, and never for people who want less motion. */
 function lookAt(at, seconds = 2, asked = false, key = '') {
-  if (!asked && (glided === key || !still() || ui.isOpen || assigning || focus || speech || world.calm || world.paused || inView(at, 40))) return false;
+  if (!asked && (glided === key || !still() || ui.isOpen || assigning || focus || speech || world.calm || world.paused || inView(at, at.road ? 90 : 40))) return false;
   if (!asked) glided = key;
   focus = { ...at, glide: true, look: true, until: performance.now() + seconds * 1000 };
   return true;
@@ -463,6 +473,7 @@ function readEvents() {
     else if (e.type === 'night') { dropInput(); showNight(); save(); }
     else if (e.type === 'morning') { cardT = 0; free = false; save(); if (world.eventOn && world.day === world.level.event.from) { banner('Today', world.level.event.name); audio.fanfare(); } }
     else if (e.type === 'gear') { const x = e.kind === 'tractor' && world.farm.workers.find((h) => h.job?.k === 'tractor'); toast(e.kind === 'nets' ? `${e.name}: watch the boat!` : x ? `${x.name} drives the ${e.name.toLowerCase()}!` : world.farm.workers.length ? 'Whoever is free drives it!' : 'Hire a driver, or ride it yourself!'); lookAt(e.kind === 'nets' ? BOAT_AT : { x: world.farm.tractor.x, y: world.farm.tractor.y }, 2, true); }
+    else if (e.type === 'road') scene = { ...e, key: `road${world.day}|${Math.round(world.t)}` };
     else if (e.type === 'step') { again($('quest'), 'done'); again($('bar'), 'done'); audio.fanfare(); banner(e.i ? 'Almost there!' : 'A good start!', e.i ? 'Two steps done' : 'One step done'); }
     else if (e.type === 'surprise') { toast(SURPRISES[e.k]); lookAt(e.at, 2, false, `surprise${world.day}`); }
     else if (e.type === 'busOff') toast(e.pay ? `${e.n} of ${e.of} children served! +${usd(e.pay)}` : `The bus leaves. ${e.n} of ${e.of} children served`);
@@ -470,7 +481,9 @@ function readEvents() {
     else if (e.type === 'fund') { toast(`+${usd(e.n)} for Rose's travel fund!`); save(); }
     else if (e.type === 'grown') toast(['', 'The farm has stone paths now!', 'Flowers grow along the paths!', 'New lamps light the farm!', 'The whole farm is in bloom!'][e.n]);
     else if (e.type === 'boat') lookAt(BOAT_AT, 2, false, `boat${world.day}|${e.trip}`);
-    else if (e.type === 'catch') { toast(e.storm ? `A storm! Only ${e.n} fish` : `${e.name} is back with ${e.n} fish`); if (!e.storm) audio.upgrade(); else audio.full(); }
+    else if (e.type === 'catch') { if (e.storm || e.first) toast(e.storm ? `A storm! Only ${e.n} fish` : `${e.name} is back with ${e.n} fish`); world.float(`+${e.n} fish`, 330, 780, e.storm ? '#c94a38' : '#2f7f96', 24); if (e.storm) audio.full(); else if (e.first) audio.upgrade(); else audio.pop(4); }
+    else if (e.type === 'find') { audio.fanfare(); toast(e.text ? `Rose wrote: "${e.text}"` : `${e.first ? 'New: ' : ''}${FINDS[e.id].name}!`); save(); }
+    else if (e.type === 'collection') { toast(`The whole collection! +${usd(e.n)} for the travel fund`); save(); }
     else if (e.type === 'contract') { toast(e.ok ? `${e.who}: thank you! +${usd(e.pay)}` : `${e.who} is sad. -${usd(e.pay)}`); if (e.ok) { audio.fanfare(); world.coins(p.x, p.y - 40, 18); } }
     else if (e.type === 'won') {
       result = journey.finish(world);
@@ -604,6 +617,7 @@ function updateHud(dt) {
     if (v) $('btnOrder').replaceChildren(iconCanvas(i, 24), Object.assign(document.createElement('b'), { textContent: a }), Object.assign(document.createElement('small'), { textContent: b }));
   });
   updateTrips(dt);
+  updateScene();
   updatePowers();
   updateDeal();
   set('steps', w.guided ? '' : w.steps.map((s) => Math.round(s / l.goal.n * 100)).join('|'), (v) => { const [a, b] = v.split('|'); for (const e of [$('goalFill').parentNode, $('barFill').parentNode]) { e.classList.toggle('steps', !!v); e.style.setProperty('--a', `${a}%`); e.style.setProperty('--b', `${b}%`); } });
@@ -623,13 +637,13 @@ function updateTrips(dt) {
   if (dock && !w.tripDay && w.phase === 'day' && !speech && peekT <= 0 && $('progress').hidden && w.t < w.dayLen - LAST_CALL - 25) tripsOpen = true;
   if (tripsT > 0 && (tripsT -= dt) <= 0) tripsOpen = false;
   const on = tripsOpen && dock && w.phase === 'day' && !ui.isOpen && !assigning && !speech;
-  const key = !on ? '' : !cap ? 'none' : `${w.day}|${w.trip}|${w.tripDay === w.day}|${Object.keys(TRIPS).map((t) => { const g = dock.guess(w.farm, t, cap), sky = w.sky; return [t, g[sky.sea === 'calm' ? 'calm' : 'wind'], g.storm, Math.round(sky.chance * 100)].join(','); }).join('|')}`;
+  const key = !on ? '' : !cap ? 'none' : `${w.day}|${w.trip}|${w.tripDay > 0}|${Object.keys(TRIPS).map((t) => { const g = dock.guess(w.farm, t, cap), sky = w.sky, n = dock.runs(w.farm, t); return [t, g[sky.sea === 'calm' ? 'calm' : 'wind'], n, Math.round(sky.chance * 100)].join(','); }).join('|')}`;
   set('trips', key, (v) => {
     $('trips').hidden = !v;
     if (!v) return;
     if (v === 'none') { $('trips').innerHTML = '<b>The boat needs a captain.</b><button type="button" class="btn small go">Choose</button>'; return; }
     const [, , chosen, ...list] = v.split('|');
-    $('trips').innerHTML = `<b>Where should the boat go?</b><div>${list.map((q) => { const [t, n, bad, risk] = q.split(','), k = +risk; return `<button type="button" data-id="${t}" class="${chosen === 'true' && w.trip === t ? 'on' : ''}"><b>${TRIPS[t].name}</b><span><i data-ic="fish" data-sz="22"></i>${n}</span><small class="${t !== 'near' && k > 30 ? 'risk' : ''}">${t === 'near' ? 'Always safe' : `${k}% storm: ${bad} fish`}${TRIPS[t].fuel ? `, $${TRIPS[t].fuel} fuel` : ''}</small></button>`; }).join('')}</div>`;
+    $('trips').innerHTML = `<b>Where should the boat go today?</b><div>${list.map((q) => { const [t, n, runs, risk] = q.split(','), k = +risk; return `<button type="button" data-id="${t}" class="${chosen === 'true' && w.trip === t ? 'on' : ''}"><b>${TRIPS[t].name}</b><span>${runs} × ${n}<i data-ic="fish" data-sz="22"></i></span><small class="${t !== 'near' && k > 30 ? 'risk' : ''}">${t === 'near' ? 'Always safe' : `${k}% storm`}${TRIPS[t].fuel ? `, $${TRIPS[t].fuel} fuel` : ''}</small>${TRIPS[t].price ? `<small>Sells for ${Math.round(TRIPS[t].price * 100)}% more</small>` : ''}</button>`; }).join('')}</div>`;
     ui.hydrate($('trips'));
   });
 }

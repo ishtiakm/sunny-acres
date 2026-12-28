@@ -60,7 +60,7 @@ export class Ride {
   update(dt) {
     this.t += dt; this.bump = Math.max(0, this.bump - dt * 5);
     const x0 = this.x;
-    if (this.state === 'in') { this.x += clamp((this.stop - this.x) * 2.2, 26, 620) * dt; if (this.x >= this.stop - 1) { this.x = this.stop; this.state = 'stop'; this.t = 0; } }
+    if (this.state === 'in') { this.x += clamp((this.stop - this.x) * 2.2, 75, 620) * dt; if (this.x >= this.stop - 1) { this.x = this.stop; this.state = 'stop'; this.t = 0; } }
     else if (this.state === 'out') { this.v = Math.min(560, this.v + 260 * dt); this.x += this.v * dt; if (this.x > 2400) this.state = 'gone'; }
     this.wheel += (this.x - x0) / 13;
   }

@@ -187,6 +187,8 @@ class AudioEngine {
     this.tone({ f: 1318.5, dur: 0.35, vol: 0.045 });
   }
 
+  /** An empty van drives off. */
+  sad() { if (!this.ready('horn', 0.6)) return; this.tone({ f: 330, to: 294, dur: 0.4, type: 'square', vol: 0.06, attack: 0.02 }); this.tone({ f: 262, to: 175, at: 0.42, dur: 0.75, type: 'square', vol: 0.06, attack: 0.02 }); }
   /** The truck's friendly two-note horn. */
   horn() {
     if (!this.ready('horn', 1)) return;
@@ -236,7 +238,7 @@ const SKILLS = {
   shop:    { name: 'Shop',    info: 'Shelves and register', good: 'Good with shoppers', icon: 'basket' },
 };
 /** Which skill each kind of job uses. */
-const JOB_SKILL = { field: 'field', machine: 'kitchen', stock: 'shop', till: 'shop', boat: 'field', tractor: 'field' };
+const JOB_SKILL = { field: 'field', machine: 'kitchen', stock: 'shop', till: 'shop', boat: 'field', tractor: 'field', angler: 'field' };
 
 /** Every trait has a good side and a price. */
 const TRAITS = {
@@ -385,14 +387,18 @@ const PERKS = {
 
 /* ------------------------------------------------------- Florida: the sea */
 
-/** `calm`, `wind` and `storm` say what share of the catch comes home. */
+/** The boat sails again and again, so these are numbers for one trip. `calm`, `wind` and `storm` say
+    what share of the catch comes home. `price` is what bigger fish add to the price that day. */
 const TRIPS = {
-  near: { name: 'Near the shore', info: 'Few fish, always safe',      fish: 17, time: 16, fuel: 0,  calm: 1, wind: 1,    storm: 0.85 },
-  reef: { name: 'The reef',       info: 'More fish, some waves',      fish: 29, time: 18, fuel: 20, calm: 1, wind: 0.9,  storm: 0.35 },
-  deep: { name: 'The deep sea',   info: 'The best catch, if no storm comes', fish: 46, time: 20, fuel: 45, calm: 1, wind: 0.6, storm: 0.06 },
+  near: { name: 'Near the shore', info: 'Few fish, always safe',      fish: 9,  time: 14, fuel: 0,  calm: 1, wind: 1,   storm: 0.85, price: 0 },
+  reef: { name: 'The reef',       info: 'More fish, some waves',      fish: 14, time: 18, fuel: 8,  calm: 1, wind: 0.9, storm: 0.35, price: 0.12 },
+  deep: { name: 'The deep sea',   info: 'The best catch, if no storm comes', fish: 18, time: 20, fuel: 18, calm: 1, wind: 0.55, storm: 0.06, price: 0.3 },
 };
+const BOAT_REST = 3;        // seconds at the pier between two trips
+/** The angler on the pier: seconds between two bites, and how many fish go to the crate at once. */
+const ANGLER = { wait: [3.4, 5.4], bag: 4 };
 /** Fresh fish: the share the crew carries to the shelf (less when a grill needs it at the dock), and how many more shoppers and fish lovers each fish brings that day. */
-const LANDING = { crew: 0.8, grill: 0.3, crowd: 0.005, most: 0.25, want: 0.05 };
+const LANDING = { crew: 0.8, grill: 0.3, crowd: 0.004, most: 0.25, want: 0.03 };
 const CATCH_SKILL = [0.7, 0.11];     // share of the catch at no stars, and what each star adds
 /** `chance` is the chance of a storm at sea. */
 const WEATHER = {
@@ -403,13 +409,23 @@ const WEATHER = {
   storm: { name: 'Storm',          icon: 'storm', sea: 'storm', chance: 0.85, crowd: 0.65, types: ['grill'] },
 };
 const WEATHER_BAG = ['calm', 'hot', 'wind', 'calm', 'storm', 'hot', 'wind', 'rain', 'calm', 'storm'];
-const HAND_FISH = { wait: [1.1, 2.6], dip: 1.1, n: 2 };
+const HAND_FISH = { wait: [1.1, 2.6], dip: 1.1, n: 2, rare: 0.16 };
+/** Rare catches. The whole collection is worth a prize for the travel fund. */
+const FINDS = {
+  goldfish: { name: 'Golden fish', info: 'Lucky for the travel fund', prize: 40 },
+  bottle:   { name: 'Message in a bottle', info: 'A few words from Rose' },
+  boot:     { name: 'Old boot', info: 'Somebody walks home on one foot' },
+  starfish: { name: 'Starfish', info: 'A star that likes water' },
+  pearl:    { name: 'Pearl', info: 'It shines like the moon' },
+  key:      { name: 'Rusty key', info: 'What does it open?' },
+};
+const COLLECTION = 300;
 
 /* --------------------------------------------------------------- contracts */
 
 const CONTRACT = { offers: 3, fine: 0.25, pay: [1.4, 2], days: [1, 3], size: 0.55 };
 
-return { VERSION, DAY, LAST_CALL, NIGHT, FEATURES, MAX_STAFF, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, MOOD, UPGRADES, EFFECT, LEVEL_COST, PERSONAL, GIFTS, GEAR, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, POWERS, STEP_CHARGE, SURPRISE, BUS, MERCHANT_DEAL, PRIZE, BANK, PERKS, TRIPS, LANDING, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, CONTRACT };
+return { VERSION, DAY, LAST_CALL, NIGHT, FEATURES, MAX_STAFF, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, MOOD, UPGRADES, EFFECT, LEVEL_COST, PERSONAL, GIFTS, GEAR, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, POWERS, STEP_CHARGE, SURPRISE, BUS, MERCHANT_DEAL, PRIZE, BANK, PERKS, TRIPS, BOAT_REST, ANGLER, LANDING, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, FINDS, COLLECTION, CONTRACT };
 })();
 
 /* levels.js */
@@ -581,6 +597,8 @@ const SURPRISES = {
 };
 
 /** What people order food for. */
+/** Notes in the bottles that swim to the pier. */
+const BOTTLES = ['The best farm is the one with muddy boots.', 'I hid this in 1974. Did you find it, dear?', 'Fish early, sleep late, share your bread.', 'If you read this, eat an orange for me.', 'The sea gives back what you lose. Mostly boots.'];
 const CLIENTS = ['Hotel Rosa', 'The sailing club', 'Sunset Cruises', 'The beach school', 'Cafe Flamingo', 'The lighthouse'];
 
 /** News: people suddenly want some goods. Only news about goods on your shelves is ever used. */
@@ -602,12 +620,13 @@ const HELP = [
   { id: 'powers', icon: 'star', name: 'Special powers', feature: 'powers', text: 'Two round buttons fill up while you sell. Big Harvest picks a whole field. Express Checkout lets everybody in line pay at once, and a long line tips more.' },
   { id: 'pay', icon: 'coin', name: 'Skills and pay', feature: 'wages', text: 'Stars show what people are good at, and they grow with practice. Wages are paid every evening. You can raise the pay on every worker card.' },
   { id: 'lots', icon: 'plot', name: 'Empty plots', feature: 'lots', text: 'There are more buildings than plots, so choose what fits your ranch. You can sell a building and get half the money back.' },
-  { id: 'boat', icon: 'fish', name: 'The boat', feature: 'boat', text: 'Pick a trip every morning and look at the weather first. A better captain brings more fish. Fish must be sold the same day, unless you have an ice house.' },
+  { id: 'boat', icon: 'fish', name: 'The boat', feature: 'boat', text: 'With a captain, the boat sails three or four times a day. Set the plan with the boat button; it stays until you change it. Far away the fish are bigger and sell for more, but storms are dangerous. An angler on the pier catches fish all day. Fish must be sold the same day, unless you have an ice house.' },
+  { id: 'finds', icon: 'bottle', name: 'Fishing by hand', feature: 'boat', text: 'Stand at the end of the pier and tap when the float dips. It is just for fun, but there are six rare things in the sea. Find them all for a prize.' },
   { id: 'prices', icon: 'tag', name: 'Prices and news', feature: 'prices', text: 'High prices scare some people away. When the news says that something is wanted, people pay more for it.' },
-  { id: 'contracts', icon: 'deed', name: 'Orders', feature: 'contracts', text: 'Hotels pay well for a big order, but you pay a fine if you are late. The goods come from the same shelves as for your shoppers.' },
+  { id: 'contracts', icon: 'deed', name: 'Orders', feature: 'contracts', text: 'Hotels pay well for a big order, but you pay a fine if you are late. Watch the pile grow in the loading bay. When it is full, the customer comes and picks it up.' },
 ];
 
-return { PEOPLE, PENNY, SURPRISES, CLIENTS, NEWS, HELP };
+return { PEOPLE, PENNY, SURPRISES, BOTTLES, CLIENTS, NEWS, HELP };
 })();
 
 /* entities.js */
@@ -1782,6 +1801,12 @@ Object.assign(ICONS, {
   boat(c) { P(c, '#c8452f', [[-13, 2], [13, 1], [8, 10], [-9, 10]]); P(c, '#fff6e6', [[-13, 0], [13, -1], [12.4, 3], [-12.4, 4]]); R(c, '#3f8fb0', -7, -8, 10, 9, 2); R(c, '#d9f3ff', -5, -6, 6, 4, 1); R(c, '#7a5636', 5, -13, 2, 13, 1); P(c, '#ffc93d', [[7, -13], [13, -10], [7, -7]]); L(c, '#8fd0ea', 2, [[-13, 12.6], [13, 12.6]]); },
   truck(c) { R(c, '#a93a2b', -13, -3, 15, 9, 2); R(c, '#e8503f', 1, -8, 11, 14, 3); R(c, '#bfe6f5', 4.5, -5.5, 5.5, 5, 1.2); E(c, '#3b3f4a', -7, 7, 3.6); E(c, '#3b3f4a', 6.5, 7, 3.6); E(c, '#dfe3e8', -7, 7, 1.5); E(c, '#dfe3e8', 6.5, 7, 1.5); },
   bus(c) { R(c, '#cf8f0d', -13, -7, 26, 14, 3.5); R(c, '#ffc93d', -13, -8, 26, 12, 3.5); for (const x of [-10.5, -4, 2.5]) R(c, '#bfe6f5', x, -5.5, 5, 5, 1); R(c, '#bfe6f5', 9, -5.5, 3, 6, 1); R(c, '#e8503f', -13, 1.5, 26, 1.8, 0); E(c, '#3b3f4a', -7, 7, 3.2); E(c, '#3b3f4a', 7, 7, 3.2); E(c, '#dfe3e8', -7, 7, 1.4); E(c, '#dfe3e8', 7, 7, 1.4); },
+  goldfish(c) { c.save(); c.scale(-1, 1); E(c, '#d99a22', 1, 1, 10.5, 6.8); E(c, '#ffc93d', 1, 0, 10.5, 6.4); P(c, '#ffb02e', [[-8, 0], [-15, -7], [-15, 7]]); E(c, '#fff0b0', 3, -2.6, 5, 2); E(c, '#5b3a2a', 7, -1, 1.5); c.restore(); P(c, '#fff', [[8, -12], [9.4, -8.6], [13, -8], [9.4, -7], [8, -3.6], [6.8, -7], [3, -8], [6.8, -8.6]]); },
+  bottle(c) { c.save(); c.rotate(0.5); R(c, '#7cc7b0', -6, -5, 12, 18, 5); R(c, '#a9e0cf', -4, -3, 3, 13, 1.5); R(c, '#7cc7b0', -2.6, -12, 5.2, 9, 2); R(c, '#a5753f', -2.6, -15, 5.2, 5, 1.6); R(c, '#fff6e0', -2, -1, 6, 11, 1.5); L(c, '#c98a4c', 1, [[-0.4, 2], [2.6, 2]]); L(c, '#c98a4c', 1, [[-0.4, 5], [2.6, 5]]); c.restore(); },
+  boot(c) { R(c, '#5d4632', -7, -13, 11, 20, 3); R(c, '#5d4632', -7, 1, 19, 9, 4.5); R(c, '#7d6046', -7, -13, 11, 5, 2); R(c, '#3f2f22', -8, 8, 21, 4, 1.6); L(c, '#d9c4a0', 1.3, [[-1, -5], [4, -4]]); L(c, '#d9c4a0', 1.3, [[-1, -1], [4, 0]]); },
+  starfish(c) { c.fillStyle = '#ff8a5c'; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 5.6 : 13.5; c.lineTo(Math.cos(a) * r, Math.sin(a) * r + 1); } c.closePath(); c.fill(); for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * TAU / 5; E(c, '#ffd0b5', Math.cos(a) * 6.5, Math.sin(a) * 6.5 + 1, 1.5); } E(c, '#ffd0b5', 0, 1, 1.7); },
+  pearl(c) { E(c, '#d98ba0', 0, 7, 13, 6.5); E(c, '#f3b6c4', 0, 5, 12, 5.4); E(c, '#d9dfe8', 0, -1, 7.4); E(c, '#fff', -0.6, -2, 6.4); E(c, '#eef4ff', -2.6, -4, 2.2); },
+  key(c) { c.strokeStyle = '#a5753f'; c.lineWidth = 3.6; c.beginPath(); c.arc(-6, -5, 5, 0, TAU); c.stroke(); L(c, '#a5753f', 3.6, [[-2.5, -1.5], [10, 11]]); L(c, '#a5753f', 3, [[7, 8], [10.5, 4.5]]); L(c, '#a5753f', 3, [[3.6, 4.6], [6.6, 1.6]]); },
   tractor(c) { R(c, '#e8503f', -9, -4, 20, 8, 2.5); R(c, '#a93a2b', -9, 1, 20, 3, 1); R(c, '#e8503f', -9, -9, 9, 8, 2); L(c, '#3b3f4a', 1.8, [[-9, -13], [-9, -6]]); L(c, '#3b3f4a', 1.8, [[0, -13], [0, -6]]); R(c, '#a93a2b', -12, -14, 15, 3, 1.5); L(c, '#6d7583', 2.2, [[7, -10], [7, -4]]); E(c, '#3b3f4a', -5, 5, 7); E(c, '#ffd34d', -5, 5, 3.4); E(c, '#3b3f4a', 8, 7.5, 4.4); E(c, '#ffd34d', 8, 7.5, 2); },
   net(c) { c.strokeStyle = '#8c5a2d'; c.lineWidth = 2.6; c.beginPath(); c.ellipse(0, -5, 10, 4, 0, 0, TAU); c.stroke(); c.strokeStyle = '#4b7f96'; c.lineWidth = 1.5; c.beginPath(); for (const x of [-9, -4.5, 0, 4.5, 9]) { c.moveTo(x, -3); c.quadraticCurveTo(x * 0.9, 8, 0, 12); } for (const y of [1, 5, 9]) { c.moveTo(-10 + y * 0.6, y - 1); c.quadraticCurveTo(0, y + 3, 10 - y * 0.6, y - 1); } c.stroke(); E(c, '#5fb7cd', 0, 4, 4.6, 2.8); E(c, '#d9f1f5', -1, 4.6, 2.6, 1.3); },
   trophy(c) { c.strokeStyle = '#d6930f'; c.lineWidth = 2.6; c.beginPath(); c.arc(-7, -5, 4, 1.2, 5); c.stroke(); c.beginPath(); c.arc(7, -5, 4, -1.9, 1.9); c.stroke(); P(c, '#d6930f', [[-8, -11], [8, -11], [5, 1], [1.8, 4], [1.8, 8], [-1.8, 8], [-1.8, 4], [-5, 1]]); P(c, '#ffd042', [[-7, -10.5], [4, -10.5], [2, 0], [0, 2], [-4, 0]]); R(c, '#8f5a27', -6, 7.5, 12, 4, 1.5); },
@@ -2216,7 +2241,7 @@ M.market = (() => {
 const { clamp } = M.entities;
 const { CRATES, CRAVE, DAY, EFFECT, GIFTS, LANDING, LAST_CALL, MARKET, PERKS, POSTERS, PRICES } = M.rules;
 
-const newDay = () => ({ earned: 0, wages: 0, spent: 0, served: 0, dropped: 0, spoiled: 0, lost: { empty: 0, queue: 0, price: 0 }, want: {}, sold: {}, missed: {}, pricey: {}, made: {} });
+const newDay = () => ({ earned: 0, wages: 0, spent: 0, served: 0, dropped: 0, spoiled: 0, landed: 0, big: 0, angled: 0, lost: { empty: 0, queue: 0, price: 0 }, want: {}, sold: {}, missed: {}, pricey: {}, made: {} });
 const add = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
 
 class Market {
@@ -2235,9 +2260,11 @@ class Market {
   quality(type, extra = 0) {
     const src = this.source(type), own = 1 + EFFECT.quality * (this.count(this.keyOf(type), 'quality') + extra);
     const from = src?.ports ? src.ports.reduce((a, p) => a + this.count(this.keyOf(p.needs), 'quality') * EFFECT.recipe, 0) : 0;
-    return own + from + EFFECT.display * this.count(`shelf:${type}`, 'display');
+    return own + from + (type === 'fish' || type === 'grill' ? this.catchPrice : 0) + EFFECT.display * this.count(`shelf:${type}`, 'display');
   }
   price(type, lv = this.priceLevel(type), extra = 0) { return Math.max(1, Math.round((this.craved(type) ? CRAVE.pay : 1) * this.def.prices[type] * PRICES[lv].mult * this.quality(type, extra))); }
+  /** Fish from far away are bigger. What today's trips add to the price of fish. */
+  get catchPrice() { return this.today.landed ? (this.today.big || 0) / this.today.landed : 0; }
   /** Whether today's news or weather makes people want this. */
   craved(type, day = this.world.day) { return this.world.wanted(day).includes(type); }
   /** Chance that a shopper finds `type` too expensive. */
@@ -2313,9 +2340,9 @@ class Market {
   /** Buys goods from the neighbors: at once, or cheaper for tomorrow. */
   buyCrates(type, ahead) {
     const s = this.shelves[type], cost = this.crateCost(type, ahead), w = this.world;
-    if (!s || w.money < cost || (ahead ? w.ordered[type] === w.day + 1 : s.back > 0)) return false;
+    if (!s || w.money < cost || (ahead ? w.ordered[type] === w.day + 1 : s.back > 0 || w.coming(type))) return false;
     w.spend(cost);
-    if (ahead) w.ordered[type] = w.day + 1; else { s.back += CRATES.n; this.miss[type] = 0; }
+    if (ahead) w.ordered[type] = w.day + 1; else { w.deliver({ [type]: CRATES.n }); this.miss[type] = 0; }
     return true;
   }
 
@@ -2431,15 +2458,23 @@ class Worker extends Actor {
       for (const p of m.ports) if (p.space > 2) add(p.needs, p, 'kitchen', 1.5 + (1 - Math.min(1, (m.output + p.count) / 8)) * 1.6 + (w.short(m.makes) ? 1.8 : 0), m);
       this.offer(w, m.makes, 'kitchen', add, m);
     }
-    if (all || k === 'stock') for (const type in w.shelves) this.toShelf(w, type, 'shop', add, null);
+    if (all || k === 'stock') for (const type in w.shelves) { this.toShelf(w, type, 'shop', add, null); this.toYard(w, type, 'shop', add, null); }
   }
   toShelf(w, type, kind, add, m) {
     const s = w.shelves[type], heading = w.workers.reduce((a, h) => a + (h !== this && h.task?.to === s ? h.load : 0), 0), space = s.space - heading;
     if (space >= 2) add(type, s, kind, 1 + (space / s.cap) * 1.7 + (w.short(type) ? 1.7 : 0), m);
   }
+  /** A big order that waits in the loading bay. */
+  toYard(w, type, kind, add, m) {
+    const y = w.world.yard;
+    if (y?.needs !== type) return;
+    const heading = w.workers.reduce((a, h) => a + (h !== this && h.task?.to === y ? Math.max(h.load, h.cap || 0) : 0), 0);
+    if (y.space - heading > 0) add(type, y, kind, 2.6 + (y.order.first ? 0.8 : 0) + (y.order.until === w.world.day ? 0.8 : 0), m);
+  }
   /** Goods from one field or machine: to the shelf, or wherever else they are an ingredient. */
   offer(w, type, kind, add, m) {
     this.toShelf(w, type, kind, add, m);
+    this.toYard(w, type, kind, add, m);
     for (const o of w.machines) for (const p of o.ports) if (p.needs === type && p.space > 2) add(type, p, kind, 1.2 + (1 - Math.min(1, (o.output + p.count) / 8)) * 1.5 + (w.short(o.makes) ? 1.5 : 0), m);
   }
 
@@ -2480,6 +2515,7 @@ class Worker extends Actor {
     const wasTill = this.atTill;
     this.atTill = false;
     if (this.dayOff) this.goto(w, dt, this.homeX(w), this.homeY(w));
+    else if (this.job?.k === 'angler' && w.pier) { this.task = null; w.pier.work(this, w, dt); }
     else if (!this.load && w.tractor.calls(w, this)) { this.release(); this.task = null; if (this.goto(w, dt, w.tractor.x, w.tractor.y + 12)) w.tractor.start(w, this); }
     else if (!this.task && !this.load && this.wantsTill(w, wasTill)) this.runTill(w, dt);
     else if (!this.task && !this.load) {
@@ -2848,7 +2884,8 @@ class Days extends Bank {
   checkGoal() {
     if (this.phase === 'done' || !this.goalMet) return;
     if (!this.reached) { this.reached = true; this.events.push({ type: 'reached' }); }
-    if (this.bill) return;
+    // The last customer may drive off with the goods first. It is only for show, so sunset ends it.
+    if (this.bill || (this.phase === 'day' && this.pickingUp)) return;
     this.phase = 'done';
     this.events.push({ type: 'won', stars: this.stars });
   }
@@ -2902,7 +2939,7 @@ class Days extends Bank {
     this.t = this.dayLen;
     const f = this.farm, d = f.today;
     this.endSurprise();
-    this.landAll(); f.close(); this.landAll();
+    this.landAll(); this.clearRoad(); f.close(); this.landAll();
     f.cash.bank(f);
     d.wages = this.wageBill();
     const unpaid = Math.max(0, d.wages - this.money);
@@ -2945,7 +2982,9 @@ class Days extends Bank {
     this.phase = 'day'; this.day++; this.t = 0;
     this.surpriseAt = rand(...SURPRISE.at);
     f.yesterday = f.today; f.today = newDay();
-    for (const t in this.ordered) if (this.ordered[t] === this.day && f.shelves[t]) { f.shelves[t].back += CRATES.news; delete this.ordered[t]; }
+    const van = {};
+    for (const t in this.ordered) if (this.ordered[t] === this.day && f.shelves[t]) { van[t] = CRATES.news; delete this.ordered[t]; }
+    if (Object.keys(van).length) this.deliver(van);
     this.refreshPool();
     this.newSky();
     this.newOffers();
@@ -2971,8 +3010,8 @@ M.sea = (() => {
 // Sea is the boat of one farm. Plans adds weather, news and orders to the World.
 
 const { LOOKS, Machine, TAU, box, clamp, disc, dist, drawIcon, label, rand, sprite } = M.entities;
-const { CATCH_SKILL, CONTRACT, EFFECT, GEAR, HAND_FISH, LANDING, TRIPS, WEATHER, WEATHER_BAG } = M.rules;
-const { CLIENTS, NEWS } = M.texts;
+const { ANGLER, BOAT_REST, CATCH_SKILL, COLLECTION, CONTRACT, DAY, EFFECT, FINDS, GEAR, HAND_FISH, LANDING, TRIPS, WEATHER, WEATHER_BAG } = M.rules;
+const { BOTTLES, CLIENTS, NEWS } = M.texts;
 const { Days } = M.days;
 
 /** Where things are, measured on the farm. The sea fills the lower left corner. */
@@ -2980,11 +3019,15 @@ const BAY = { x: 0, y: 628, w: 420, h: 450, pier: 800, end: 178 };
 const SPOT = { x: 222, y: 802 };
 const HOME = { x: 262, y: 902 }, FLOAT = { x: 118, y: 792 };
 
+/** The outline of the sea, `d` pixels wider. */
+function coast(ctx, d) { const { x, y, w, h } = BAY; ctx.beginPath(); ctx.moveTo(x - 90, y - d); ctx.bezierCurveTo(x + w * 0.4, y - 26 - d, x + w + d, y - 20 - d, x + w + d, y + 110); ctx.bezierCurveTo(x + w - 34 + d, y + h * 0.55, x + w + 14 + d, y + h - 60, x + w * 0.72, y + h + d); ctx.lineTo(x - 90, y + h + d); ctx.closePath(); }
+
 class Dock extends Machine {
   constructor(id, def, x, y, instant) {
     super({ id, kind: 'dock', name: def.name, x, y, makes: 'fish', rate: 2, outX: x + 45, outY: y - 6, outCap: 200 }, instant);
     this.solid = { x: x - 44, y: y - 46, w: 40, h: 26 };
-    this.out = 0;                    // seconds left of today's trip
+    this.rest = 0;                   // seconds until the crew is ready again
+    this.out = 0;                    // seconds left of this trip
     this.long = 1;
     this.load = 0;
   }
@@ -2995,7 +3038,7 @@ class Dock extends Machine {
     if (this.out > 0) {
       const was = this.out;
       this.out -= dt;
-      if (was > 4 && this.out <= 4) W.events.push({ type: 'boat', way: 'home', trip: W.sailed });
+      if (was > 4 && this.out <= 4) W.events.push({ type: 'boat', way: 'home', trip: W.trips });
       if (this.out > 0) return;
       this.out = 0;
       const crew = w.shelves.fish ? Math.round(this.load * (w.shelves.grill ? LANDING.grill : LANDING.crew)) : 0;
@@ -3003,15 +3046,25 @@ class Dock extends Machine {
       this.output += this.load - crew; W.lv.fish = (W.lv.fish || 0) + this.load;
       for (let i = 0; i < this.load; i++) w.made('fish');
       w.today.landed = (w.today.landed || 0) + this.load;
+      w.today.big = (w.today.big || 0) + this.load * (TRIPS[this.where]?.price || 0);
+      this.rest = BOAT_REST;
       const c = w.workers.find((x) => x.away);
       if (c) { Object.assign(c, { away: false, x: w.ox + 300, y: BAY.pier }); c.happyT = 2; c.xp.field += this.long; }
       this.hop = 1;
-      W.events.push({ type: 'catch', n: this.load, storm: this.storm, name: c?.name || 'The boat' });
+      W.events.push({ type: 'catch', n: this.load, storm: this.storm, name: c?.name || 'The boat', first: W.trips === 1 });
       this.load = 0;
       return;
     }
-    if (W.sailed !== W.day && cap && !cap.load && !cap.dayOff && W.trip && (W.tripDay === W.day || W.t > 9)) this.sail(w, cap);
+    if (this.rest > 0) { this.rest -= dt; return; }
+    if (cap && !cap.load && !cap.incoming && !cap.dayOff && (W.tripDay || W.t > 9) && W.t + this.trip(w, this.plan(W)) < W.dayLen - 1) this.sail(w, cap);
   }
+  /** The place for the next trip. Without money for fuel it is the shore this time. */
+  plan(W) { return TRIPS[W.trip].fuel > W.money ? 'near' : W.trip; }
+  /** How long one trip takes. */
+  trip(w, id) { return TRIPS[id].time * EFFECT.engine ** w.count('dock', 'engine'); }
+  runs(w, id) { return Math.floor((DAY - 1 + BOAT_REST) / (this.trip(w, id) + BOAT_REST)); }
+  /** About how many fish a day the boat and the angler catch with this plan in good weather. */
+  daily(w, id = w.world.trip) { return this.guess(w, id).calm * this.runs(w, id) + (w.pier?.daily(w) || 0); }
   captain(w) { return w.workers.find((x) => x.job?.k === 'machine' && x.job.id === 'dock'); }
   /** What a trip brings home, without luck. */
   guess(w, id, cap = this.captain(w)) {
@@ -3020,16 +3073,23 @@ class Dock extends Machine {
     return { calm: Math.round(t.fish * t.calm * k), wind: Math.round(t.fish * t.wind * k), storm: Math.round(t.fish * bad * k) };
   }
   sail(w, cap) {
-    const W = w.world, t = TRIPS[W.trip], sky = W.sky, g = this.guess(w, W.trip, cap);
-    if (t.fuel > W.money) { W.trip = 'near'; return; }
+    const W = w.world, id = this.plan(W), t = TRIPS[id], sky = W.sky, g = this.guess(w, id, cap);
     if (t.fuel) W.spend(t.fuel);
-    W.sailed = W.day;
+    W.trips = W.sailed === W.day ? W.trips + 1 : 1; W.sailed = W.day;
     this.storm = Math.random() < sky.chance;
     this.load = Math.max(1, Math.round(g[this.storm ? 'storm' : sky.sea === 'wind' ? 'wind' : 'calm'] * rand(0.92, 1.08)));
-    this.out = this.long = t.time * EFFECT.engine ** w.count('dock', 'engine');
-    this.where = W.trip;
+    this.out = this.long = this.trip(w, id);
+    this.where = id;
     cap.release(); cap.task = null; cap.away = true;
-    W.events.push({ type: 'boat', way: 'out', trip: W.sailed });
+    W.events.push({ type: 'boat', way: 'out', trip: W.trips });
+  }
+  pack() { return this.out ? { out: Math.round(this.out * 10) / 10, long: this.long, load: this.load, where: this.where, storm: !!this.storm } : null; }
+  /** Goes on with a trip from a save. */
+  unpack(s, w) {
+    const cap = this.captain(w);
+    if (!s || !cap || !TRIPS[s.where] || !(s.out > 0 && s.out < 40 && s.long >= s.out && s.long < 40) || !Number.isInteger(s.load) || s.load < 0 || s.load > 400) return;
+    Object.assign(this, { out: s.out, long: s.long, load: s.load, where: s.where, storm: !!s.storm });
+    cap.away = true;
   }
 
   /* --------------------------------------------------------------- drawing */
@@ -3049,10 +3109,12 @@ class Dock extends Machine {
     if (this.lv) for (const px of this.lv === 1 ? [96] : [40, 136, 232]) add(this.y + 20, () => sprite(ctx, `pierL|${this.lv}`, this.x - px - 10, this.y + 24, -20, -84, 40, 92, (c) => LOOKS.pierLamp(c, this)));
     add(this.outY, () => this.crate(ctx, this.outX, this.outY, 'fish', this.output, '#5b9fc0', 0));
     const at = this.place, x = w.ox + at.x, y = at.y + Math.sin(w.time * 1.8) * 2.5, net = w.world.chest.own.nets;
+    const rough = w.world.sky.sea === 'storm' ? 3 : w.world.sky.sea === 'wind' ? 1.8 : 1;
     add(at.y, () => {
+      if (at.go > 0.03 && at.go < 1) drawWake(ctx, x, y, at, w.time);
       if (at.fish) this.drawCatch(ctx, x, y, at, net, w.time);
       ctx.save(); ctx.translate(x, y); ctx.scale(at.s, at.s);
-      drawBoat(ctx, 0, 0, w.time, this.out ? at.dir : 1, this);
+      drawBoat(ctx, 0, 0, w.time, this.out ? at.dir : 1, this, rough);
       ctx.restore();
     });
   }
@@ -3091,10 +3153,98 @@ function drawNet(ctx, x, y, lv, fill, t, s = 1) {
   ctx.restore();
 }
 
-function drawBoat(ctx, x, y, t, dir = 1, b = {}) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 1.5) * 0.03); ctx.scale(dir, 1);
+/** Foam that trails behind the boat. */
+function drawWake(ctx, x, y, at, t) {
+  ctx.save(); ctx.translate(x, y + 12 * at.s); ctx.scale(-at.dir * at.s, at.s); ctx.lineCap = 'round';
+  for (let i = 0; i < 5; i++) { const k = (t * 0.9 + i / 5) % 1; ctx.globalAlpha = 0.75 * (1 - k); ctx.strokeStyle = '#fff'; ctx.lineWidth = 4 - k * 2; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(44 + k * 66, s * (3 + k * 15)); ctx.lineTo(62 + k * 72, s * (6 + k * 21)); ctx.stroke(); } }
+  ctx.restore();
+}
+/** Everything that lives on the water: waves, dolphins, and rain. */
+function drawWater(ctx, w) {
+  const t = w.time, sea = w.world.sky.sea, big = sea === 'storm' ? 2 : sea === 'wind' ? 1.4 : 1, x0 = w.ox;
+  if (sea === 'storm') { ctx.fillStyle = 'rgba(30,50,90,.22)'; ctx.save(); ctx.translate(x0, 0); coast(ctx, -5); ctx.fill(); ctx.restore(); }
+  ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 2 + big; ctx.lineCap = 'round';
+  for (let i = 0; i < 9 + big * 4; i++) {
+    const wx = x0 + 22 + (i * 83 + (big > 1 ? t * 14 * big : 0)) % 300 + Math.sin(t * 0.8 * big + i) * 9, wy = BAY.y + 46 + (i * 61) % 370 + Math.sin(t * 1.6 + i) * 2 * big, h = 6 * big;
+    if (Math.abs(wy - BAY.pier) < 44 && wx > x0 + 130) continue;
+    ctx.beginPath(); ctx.moveTo(wx, wy); ctx.quadraticCurveTo(wx + 9, wy - h, wx + 18, wy); ctx.quadraticCurveTo(wx + 27, wy - h, wx + 36, wy); ctx.stroke();
+  }
+  if (sea !== 'calm') return;
+  // Two dolphins jump now and then on a calm day.
+  const n = Math.floor(t / 9), k = (t % 9) / 1.5, X = x0 + [70, 210, 120][n % 3], Y = BAY.y + [330, 300, 130][n % 3];
+  for (const d of [0, 0.28]) {
+    const p = k - d;
+    if (p <= 0 || p >= 1) continue;
+    const x = X + p * 84 - d * 60, y = Y - Math.sin(p * Math.PI) * 48 + d * 40;
+    ctx.save(); ctx.translate(x, y); ctx.rotate((p - 0.5) * 2); ctx.beginPath(); ctx.fillStyle = '#5d86a8'; ctx.ellipse(0, 0, 21, 8, 0, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.moveTo(-17, 0); ctx.lineTo(-31, -8); ctx.lineTo(-28, 5); ctx.fill(); ctx.beginPath(); ctx.moveTo(-5, -6); ctx.lineTo(-7, -17); ctx.lineTo(6, -6); ctx.fill(); ctx.beginPath(); ctx.ellipse(22, 1.5, 7, 3, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#d9ebf5'; ctx.beginPath(); ctx.ellipse(3, 4, 14, 3.4, 0, 0, TAU); ctx.fill(); disc(ctx, '#2b3a48', 14, -2, 1.7); ctx.restore();
+    if (p < 0.2 || p > 0.8) { ctx.fillStyle = 'rgba(255,255,255,.85)'; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(X - d * 60 + (p < 0.5 ? 0 : 84) + (i - 2) * 8, Y + d * 40 - (i % 2) * 8 - 3, 3.4, 0, TAU); ctx.fill(); } }
+  }
+}
+const gull = (ctx, x, y, s, t) => { const f = Math.sin(t * 9) * 6; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4.4 * s; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(x - 15 * s, y - f * s); ctx.quadraticCurveTo(x - 6 * s, y - 7 * s, x, y); ctx.quadraticCurveTo(x + 6 * s, y - 7 * s, x + 15 * s, y - f * s); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(x, y + 1, 5 * s, 3.6 * s, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffb02e'; ctx.beginPath(); ctx.arc(x + 5.6 * s, y + 1, 1.8 * s, 0, TAU); ctx.fill(); };
+/** Gulls over the bay, and the weather above it. */
+function drawAir(ctx, w) {
+  const t = w.time, W = w.world, storm = W.sky.sea === 'storm', d = w.machines.find((m) => m.kind === 'dock'), x0 = w.ox;
+  if (d?.out && d.out < d.long * 0.34) { const at = d.place; for (let i = 0; i < 5; i++) { const a = t * 1.3 + i * 1.26; gull(ctx, x0 + at.x - at.dir * 34 + Math.cos(a) * (44 + i * 5), at.y - 96 * at.s + Math.sin(a * 1.4) * 17 + (i % 2) * 12, 0.85, t + i); } }
+  else if (!storm) for (let i = 0; i < 2; i++) gull(ctx, x0 + 60 + ((t * 21 + i * 170) % 330), BAY.y + 40 + i * 70 + Math.sin(t + i) * 14, 0.8, t * 0.7 + i);
+  const rain = storm || W.sky.icon === 'rain';
+  if (!rain) return;
+  ctx.strokeStyle = 'rgba(214,236,255,.6)'; ctx.lineWidth = 2.2; ctx.beginPath();
+  for (let i = 0; i < (storm ? 46 : 26); i++) { const k = (t * 1.5 + i * 0.137) % 1, x = x0 + 14 + (i * 71) % 390 - k * 34, y = BAY.y - 30 + (i * 47) % 300 + k * 140; ctx.moveTo(x, y); ctx.lineTo(x - 5, y + 17); } ctx.stroke();
+  // Lightning far out: one soft flash, never a flicker, and none for people who want less motion.
+  const k = t % 8;
+  if (!storm || W.calm || k > 0.55) return;
+  const x = x0 + 50 + (Math.floor(t / 8) * 97) % 250, y = BAY.y - 60;
+  ctx.globalAlpha = 1 - k / 0.55; ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.save(); ctx.translate(x0, 0); coast(ctx, -5); ctx.fill(); ctx.restore();
+  ctx.fillStyle = '#fff3a8'; ctx.beginPath(); for (const [a, b] of [[0, 0], [22, 0], [8, 62], [28, 62], [-14, 158], [0, 84], [-18, 84]]) ctx.lineTo(x + a, y + b); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+}
+
+function drawBoat(ctx, x, y, t, dir = 1, b = {}, rough = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * (1.3 + rough * 0.2)) * 0.03 * rough); ctx.scale(dir, 1);
   sprite(ctx, `boat|${LOOKS.key(b)}`, 0, 0, ...LOOKS.boatSize, (c) => LOOKS.boat(c, b), false);
   ctx.restore();
+}
+
+/* ------------------------------------------------------------- the angler */
+
+/** The place on the pier where a worker fishes all day. */
+class Pier {
+  constructor() { Object.assign(this, { at: { x: 326, y: 786 }, float: { x: 296, y: 716 }, t: 0, next: 3, pull: 0, who: null, bring: false }); }
+  daily(w) { const x = w.workers.find((h) => h.job?.k === 'angler' && !h.dayOff); return x ? Math.round(DAY * 0.8 / ((ANGLER.wait[0] + ANGLER.wait[1]) / 2) * x.pace(w, 'field') * 1.1) : 0; }
+  work(x, w, dt) {
+    const d = w.machines.find((m) => m.kind === 'dock');
+    this.who = null;
+    if (!d) return;
+    if (x.incoming) return;
+    if (x.stack.length && x.stack.at(-1) !== 'fish') { x.drop(w); return; }
+    if (x.stack.length >= ANGLER.bag || (x.stack.length && w.world.t > w.world.dayLen - 7)) this.bring = true;
+    if (this.bring) {
+      if (!x.stack.length) { this.bring = false; return; }
+      if (x.goto(w, dt, d.outX - 26, d.outY + 8) && !x.xfer) { x.take(); d.output++; d.hop = 1; x.xfer = 0.16; w.sfx('pop', 3, 0.4); }
+      x.busyT += dt; x.xp.field += dt; x.idleT = 0;
+      return;
+    }
+    if (!x.goto(w, dt, w.ox + this.at.x, this.at.y)) return;
+    x.fx = -0.5; x.fy = -0.4; x.idleT = 0; x.busyT += dt * 0.8; x.xp.field += dt;
+    this.who = x;
+    if (this.pull > 0) {
+      this.pull -= dt;
+      if (this.pull <= 0) { x.receive(w, 'fish', w.ox + this.float.x, this.float.y, true); w.puff(w.ox + this.float.x, this.float.y, 7, '#d9f3ff'); w.made('fish'); w.world.lv.fish = (w.world.lv.fish || 0) + 1; w.today.angled = (w.today.angled || 0) + 1; this.t = 0; this.next = rand(...ANGLER.wait); }
+      return;
+    }
+    this.t += dt * x.rate * 1.1;
+    if (this.t > this.next) this.pull = 0.55;
+  }
+  draw(ctx, w) {
+    const X = w.ox + this.at.x, t = w.time, x = this.who;
+    if (!w.workers.some((h) => h.job?.k === 'angler')) return;
+    box(ctx, '#6d9db5', X + 22, this.at.y - 14, 20, 16, 4); box(ctx, '#8fc0d6', X + 20, this.at.y - 17, 24, 6, 3);
+    if (!x) return;
+    const bite = this.pull > 0, fx = w.ox + this.float.x, fy = this.float.y + (bite ? 5 + Math.sin(t * 30) * 2 : Math.sin(t * 2.2) * 2), tip = [x.x - 34, x.y - 74 + (bite ? 9 : 0)];
+    ctx.lineCap = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = '#7a5636'; ctx.beginPath(); ctx.moveTo(x.x - 7, x.y - 26); ctx.quadraticCurveTo(x.x - 16, x.y - 60, ...tip); ctx.stroke();
+    ctx.lineWidth = 1.4; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(...tip); ctx.lineTo(fx, fy - 5); ctx.stroke();
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.ellipse(fx, this.float.y + 5, bite ? 15 : 9, bite ? 6 : 3.6, 0, 0, TAU); ctx.stroke();
+    disc(ctx, '#fff', fx, fy, 5.6); ctx.fillStyle = '#f2b33d'; ctx.beginPath(); ctx.arc(fx, fy, 5.6, Math.PI, 0); ctx.fill();
+  }
 }
 
 /* ---------------------------------------------------------- fishing by hand */
@@ -3118,9 +3268,21 @@ class Rod {
       for (let i = 0; i < HAND_FISH.n && !w.player.full; i++) { w.player.receive(w, 'fish', x, FLOAT.y, false); w.made('fish'); }
       w.puff(x, FLOAT.y, 9, '#d9f3ff');
       w.world.mark('fished');
+      if (Math.random() < HAND_FISH.rare) this.find(w, x);
     } else w.float('Too early!', w.player.x, w.player.y - 86, '#c94a38', 18);
     this.dip = 0; this.t = 0; this.next = rand(...HAND_FISH.wait);
     return true;
+  }
+  /** Something rare on the hook. What is still missing comes more often. */
+  find(w, x) {
+    const W = w.world, { finds } = W.chest, all = Object.keys(FINDS), missing = all.filter((k) => !finds[k]), list = missing.length && Math.random() < 0.65 ? missing : all;
+    const id = list[Math.floor(Math.random() * list.length)], first = !finds[id];
+    finds[id] = (finds[id] || 0) + 1;
+    w.puff(x, FLOAT.y - 6, 26, '#e8f8ff'); W.ring(x, FLOAT.y); W.confetti(x, FLOAT.y - 60, 26);
+    W.send(id, x, FLOAT.y, { x: w.player.x, y: w.player.y - 70 }, () => {}, { dur: 0.95, h: 130, s: 1.9 });
+    if (FINDS[id].prize) W.toFund(FINDS[id].prize, { x, y: FLOAT.y - 30 }, 'fish');
+    W.events.push({ type: 'find', id, first, text: id === 'bottle' ? BOTTLES[(finds[id] - 1) % BOTTLES.length] : '' });
+    if (!W.chest.full && all.every((k) => finds[k])) { W.chest.full = true; W.chest.fund += COLLECTION; W.events.push({ type: 'collection', n: COLLECTION }); }
   }
   draw(ctx, w) {
     const X = w.ox + SPOT.x, t = w.time;
@@ -3146,6 +3308,7 @@ class Plans extends Days {
     this.trip = 'near';
     this.tripDay = 0;                // the day the player chose a trip
     this.sailed = 0;                 // the day the boat last went out
+    this.trips = 0;                  // how often it went out on that day
     this.offers = [];
     this.contract = null;
   }
@@ -3239,7 +3402,7 @@ const SEA = {
   },
 };
 
-return { BAY, SPOT, Dock, drawNet, drawBoat, Rod, Plans };
+return { BAY, SPOT, coast, Dock, drawNet, drawWater, drawAir, drawBoat, Pier, Rod, Plans };
 })();
 
 /* places.js */
@@ -3442,9 +3605,9 @@ function answers(f, type) {
   }
   const c = f.cause(type), now = f.options(c.key)[f.upLevel(c.key)] || [], up = now.find((o) => ['more', 'fast', 'engine'].includes(o.id)) || now.find((o) => o.id === 'thrift');
   const bigger = () => { if (up) out.push({ act: 'upgrade', key: c.key, id: up.id, label: up.name, info: f.effect(c.key, up.id), cost: f.upCost(c.key, up.id), down: f.source(f.typeOf(c.key)).ports?.length ? `Uses more ${GOODS[f.source(f.typeOf(c.key)).ports[0].needs]}` : 'Needs more carrying' }); };
-  if (c.why === 'carry' || c.why === 'feed') { if (w.has('staff')) crew(c.key, 'Give someone this job'); bigger(); } else { bigger(); if (c.why === 'boat' && w.trip !== 'deep') out.push({ act: 'trip', id: w.trip === 'near' ? 'reef' : 'deep', label: `Tomorrow: ${TRIPS[w.trip === 'near' ? 'reef' : 'deep'].name.toLowerCase()}`, info: 'A bigger catch', cost: 0, down: `${usd(TRIPS[w.trip === 'near' ? 'reef' : 'deep'].fuel)} fuel, and a storm hurts more` }); else if (!up && w.has('staff')) crew(c.key, 'Give someone this job'); }
+  if (c.why === 'carry' || c.why === 'feed') { if (w.has('staff')) crew(c.key, 'Give someone this job'); bigger(); } else { bigger(); if (c.why === 'boat' && w.trip !== 'deep') out.push({ act: 'trip', id: w.trip === 'near' ? 'reef' : 'deep', label: `Next trip: ${TRIPS[w.trip === 'near' ? 'reef' : 'deep'].name.toLowerCase()}`, info: 'A bigger catch', cost: 0, down: `${usd(TRIPS[w.trip === 'near' ? 'reef' : 'deep'].fuel)} fuel, and a storm hurts more` }); else if (!up && w.has('staff')) crew(c.key, 'Give someone this job'); }
   // Crates always work, so there is always an answer that can be paid for soon.
-  const crates = { act: 'crates', type, label: `Buy ${CRATES.n} from neighbors`, info: 'On the shelf at once', cost: f.crateCost(type), down: 'You earn little with them' };
+  const crates = { act: 'crates', type, label: `Buy ${CRATES.n} from neighbors`, info: 'A van brings them right away', cost: f.crateCost(type), down: 'You earn little with them' };
   const price = w.has('prices') && f.priceLevel(type) < PRICES.length - 1 && !f.craved(type) ? { act: 'price', type, label: 'Raise the price', info: `${usd(f.price(type))} → ${usd(f.price(type, f.priceLevel(type) + 1))}`, cost: 0, down: 'Some people walk away' } : null;
   const list = [...out.slice(0, price && out.length > 1 ? 1 : 2), crates];
   if (price && list.length < 3) list.push(price);
@@ -3518,7 +3681,7 @@ class Ride {
   update(dt) {
     this.t += dt; this.bump = Math.max(0, this.bump - dt * 5);
     const x0 = this.x;
-    if (this.state === 'in') { this.x += clamp((this.stop - this.x) * 2.2, 26, 620) * dt; if (this.x >= this.stop - 1) { this.x = this.stop; this.state = 'stop'; this.t = 0; } }
+    if (this.state === 'in') { this.x += clamp((this.stop - this.x) * 2.2, 75, 620) * dt; if (this.x >= this.stop - 1) { this.x = this.stop; this.state = 'stop'; this.t = 0; } }
     else if (this.state === 'out') { this.v = Math.min(560, this.v + 260 * dt); this.x += this.v * dt; if (this.x > 2400) this.state = 'gone'; }
     this.wheel += (this.x - x0) / 13;
   }
@@ -3577,9 +3740,12 @@ class Chest {
     this.fund = whole(s.fund);
     this.own = { tractor: whole(s.own?.tractor, 3), nets: whole(s.own?.nets, 3) };
     this.gold = {};                  // the last day in each level on which a prize went into the fund
+    this.finds = {};                 // rare things from the sea, and how many of each
+    for (const k in s.finds || {}) if (/^[a-z]{1,12}$/.test(k)) this.finds[k] = whole(s.finds[k], 999);
+    this.full = !!s.full;            // the collection was complete and paid for
     for (const k in s.gold || {}) this.gold[k] = whole(s.gold[k], 9999);
   }
-  pack() { return { fund: this.fund, own: this.own, gold: this.gold }; }
+  pack() { return { fund: this.fund, own: this.own, gold: this.gold, finds: this.finds, full: this.full }; }
 
   /** A prize for the fund. Each day of a level pays once, so starting again never pays twice. */
   prize(n, key, day) {
@@ -3593,6 +3759,219 @@ class Chest {
 return { Chest };
 })();
 
+/* bay.js */
+M.bay = (() => {
+// Big orders and deliveries, out in the open: the loading bay beside the road, the customers who
+// come to pick up what they ordered, and the van that brings extra crates. World inherits from Orders.
+// All of it is only for show: money and goods count at once, so nothing is lost on a reload.
+
+const { box, clamp, disc, drawIcon, drawPerson, label, shadow, sprite } = M.entities;
+const { Plans } = M.sea;
+const { LANE, Ride } = M.vehicles;
+
+const YARD = { x: 760, y: 1028 };
+const NEAR_LANE = LANE - 38, PIER = { x: 118, y: 872 };
+
+/** What each customer drives. Big orders need something bigger. */
+const DRIVES = {
+  'Hotel Rosa': { kind: 'van', tint: ['#b8476b', '#ef7fa0'], icon: 'heart' },
+  'The sailing club': { kind: 'boat', tint: ['#2f5f9c', '#fffaf0'], icon: 'star' },
+  'Sunset Cruises': { kind: 'van', tint: ['#c9641f', '#f59a35'], icon: 'sun' },
+  'The beach school': { kind: 'bus', tint: ['#cf8f0d', '#ffc93d'], icon: 'bus' },
+  'Cafe Flamingo': { kind: 'food', tint: ['#c2447c', '#ff8fb5'], icon: 'juice' },
+  'The lighthouse': { kind: 'van', tint: ['#a93a2b', '#e8503f'], icon: 'star' },
+};
+function driveFor(who, n) {
+  const d = DRIVES[who] || { kind: 'van', tint: ['#2f7f96', '#57b3bf'], icon: 'gift' }, size = n >= 32 ? 2 : n >= 18 ? 1 : 0;
+  return { ...d, size, kind: d.kind === 'boat' ? 'boat' : size === 2 ? 'trailer' : size && d.kind !== 'bus' ? 'lorry' : d.kind, sign: who.replace('The ', '').toUpperCase() };
+}
+
+/** A sailing boat that comes to the pier. It behaves like a Ride. */
+class Sailer {
+  constructor(o) { Object.assign(this, { kind: 'boat', o, x: -190, y: PIER.y + 74, state: 'in', t: 0, bump: 0, wave: 0, s: [1, 1.2, 1.45][o.size] }); }
+  get stopped() { return this.state === 'stop'; }
+  get gone() { return this.state === 'gone'; }
+  get stop() { return PIER.x; }
+  get door() { return { x: this.x, y: this.y - 26 }; }
+  leave(wave = 0) { this.wave = wave; this.state = 'out'; this.t = 0; }
+  update(dt) {
+    this.t += dt; this.bump = Math.max(0, this.bump - dt * 5);
+    if (this.state === 'in') { this.x += clamp((PIER.x - this.x) * 1.5, 55, 170) * dt; if (this.x >= PIER.x - 1) { this.state = 'stop'; this.t = 0; } }
+    else if (this.state === 'out') { this.x -= Math.min(170, 40 + this.t * 70) * dt; if (this.x < -260) this.state = 'gone'; }
+  }
+  draw(ctx, w) {
+    const { x, s, o } = this, t = w.time, y = this.y + Math.sin(t * 1.7) * 2.5, dir = this.state === 'out' ? -1 : 1;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 1.4) * 0.03); ctx.scale(dir * s, s * (1 - this.bump * 0.05));
+    sprite(ctx, `sailer|${o.tint[0]}`, 0, 0, -76, -132, 152, 152, (c) => {
+      disc(c, 'rgba(20,70,110,.25)', 0, 12, 64, 9);
+      c.fillStyle = o.tint[1]; c.beginPath(); c.moveTo(-62, -14); c.lineTo(66, -18); c.quadraticCurveTo(54, 15, 36, 15); c.lineTo(-40, 15); c.quadraticCurveTo(-58, 8, -62, -14); c.fill();
+      c.fillStyle = o.tint[0]; c.beginPath(); c.moveTo(-59, -3); c.lineTo(62, -7); c.lineTo(59, 1); c.lineTo(-56, 4); c.fill();
+      box(c, '#7a5636', -5, -126, 5, 112, 2); c.fillStyle = '#fffaf0'; c.beginPath(); c.moveTo(3, -122); c.quadraticCurveTo(58, -70, 50, -28); c.lineTo(3, -24); c.fill(); c.fillStyle = o.tint[0]; c.beginPath(); c.moveTo(-8, -112); c.quadraticCurveTo(-46, -64, -44, -28); c.lineTo(-8, -26); c.fill();
+      drawIcon(c, 'star', 22, -56, 1.1); box(c, '#ffc93d', -3, -131, 18, 9, 2);
+    }, false);
+    ctx.restore();
+    const px = x - 34 * dir * s;
+    ctx.save(); ctx.translate(px, y - 8 * s); ctx.scale(0.62, 0.62);
+    drawPerson(ctx, { x: 0, y: 0, vx: 0, vy: 0, fx: 0.4 * dir, fy: 0.4, walk: 0, moveAmt: 0, squash: 0, age: 9 + t, phase: 1 }, { skin: '#f3c398', hair: '#e0b04a', shirt: '#fff', apron: o.tint[0], shoes: '#4e3527', hat: 'cap', band: o.tint[0] }, this.wave > 0);
+    ctx.restore();
+  }
+}
+
+/** The place where a big order grows on a pallet. Workers and machines deliver here like to a kitchen. */
+class Yard {
+  constructor(world) { Object.assign(this, { world, inX: YARD.x - 8, inY: YARD.y - 86, incoming: 0, air: 0, bump: 0, show: null }); }
+  get order() { return this.world.contract; }
+  get needs() { return this.order?.type || null; }
+  get count() { return this.order?.got || 0; }
+  set count(v) { const c = this.order; if (!c) return; if (v > c.n) this.world.farm.putBack(c.type); c.got = Math.min(c.n, v); if (c.got >= c.n) this.world.fulfil(); }
+  get space() {
+    const c = this.order, s = c && this.world.farm.shelves[c.type];
+    return c && (c.first || !s || s.count >= s.cap * 0.5) ? Math.max(0, c.n - c.got - this.incoming) : 0;
+  }
+  accept(w, a, far) {
+    const type = this.needs, p = type && a.take(type);
+    if (!p) return;
+    const n = a.streak++;
+    this.incoming++;
+    w.send(type, p.x, p.y, { x: YARD.x, y: YARD.y - 40 }, () => { this.incoming--; if (this.needs === type) this.count++; else w.putBack(type); this.bump = 1; w.sfx('pop', n, far ? 0.18 : 1); });
+  }
+  /** Goods that were on their way to the shelf fly on to the pallet. */
+  hop(type, x, y, delay = 0) { this.air++; this.world.send(type, x, y, { x: YARD.x, y: YARD.y - 40 }, () => { this.air--; this.bump = 1; }, { dur: 0.85, h: 150, delay }); }
+  update(dt) { this.bump = Math.max(0, this.bump - dt * 6); }
+
+  /* What stands on the pallet: the order that is picked up right now, or the one that is being packed. */
+  get pile() {
+    const p = this.show, c = this.order;
+    if (p) return { who: p.who, type: p.type, n: p.n, got: p.left, done: true };
+    return c && { who: c.who, type: c.type, n: c.n, got: Math.max(0, c.got - this.air), late: c.until === this.world.day };
+  }
+  drawFloor(ctx) {
+    const { x, y } = YARD;
+    sprite(ctx, 'yard', x, y, -100, -66, 200, 112, (c) => {
+      box(c, '#b8ae98', -92, -56, 184, 94, 12); box(c, '#cfc6b2', -89, -53, 178, 88, 10);
+      c.setLineDash([12, 9]); c.lineWidth = 4; c.strokeStyle = '#f2b33d'; c.strokeRect(-78, -42, 156, 66); c.setLineDash([]);
+      label(c, 'LOADING BAY', 0, 30, 12, '#8a7f68');
+    });
+  }
+  collect(add, ctx) {
+    const { x, y } = YARD, o = this.pile;
+    add(y + 14, () => {
+      sprite(ctx, 'pallet', x, y, -76, -10, 152, 28, (c) => { shadow(c, 0, 12, 70, 6); box(c, '#a5753f', -70, 4, 140, 9, 2); for (let i = 0; i < 5; i++) box(c, '#c99a63', -70 + i * 29, -4, 24, 10, 2); });
+      if (!o) return;
+      const slots = Math.min(12, o.n), each = o.n / slots, cols = Math.min(4, slots), b = this.bump * 0.05;
+      ctx.save(); ctx.translate(x, y); ctx.scale(1 + b, 1 - b);
+      for (let i = 0; i < slots; i++) {
+        const cx = (i % cols - (cols - 1) / 2) * 33, cy = -Math.floor(i / cols) * 25, k = clamp((o.got - i * each) / each, 0, 1);
+        if (k >= 1) sprite(ctx, `crate|${o.type}`, cx, cy, -18, -28, 36, 32, (c) => { box(c, '#a86f3b', -15, -23, 30, 24, 4); box(c, '#d9a05f', -13, -21, 26, 20, 3); box(c, '#c48a4a', -13, -12, 26, 2, 0); drawIcon(c, o.type, 0, -13, 0.78); });
+        else {
+          ctx.setLineDash([5, 4]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(120,84,44,.6)'; ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.beginPath(); ctx.roundRect(cx - 14, cy - 22, 28, 22, 4); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+          if (k > 0) { box(ctx, '#a86f3b', cx - 15, cy - 1 - 22 * k, 30, 24 * k, 3); box(ctx, '#d9a05f', cx - 13, cy + 1 - 22 * k, 26, 20 * k, 2); }
+        }
+      }
+      ctx.restore();
+      // The customer's sign.
+      const name = o.who.replace(/^The (.)/, (m, a) => a.toUpperCase()), W = Math.max(92, name.length * 9.6 + 36), top = y - Math.ceil(slots / cols) * 25 - 44, tint = driveFor(o.who, 1).tint[0];
+      box(ctx, '#8c5a2d', x - 84, top + 10, 5, y - top - 4, 2);
+      box(ctx, '#fff', x - 92, top - 14, W, 28, 8); box(ctx, tint, x - 89, top - 11, W - 6, 22, 6); drawIcon(ctx, o.type, x - 76, top, 0.66); label(ctx, name, x - 92 + W / 2 + 10, top + 1, 14, '#fff');
+      if (!o.done) { box(ctx, o.late ? '#d9594a' : '#3d2b20', x + 36, y + 8, 56, 26, 13); label(ctx, `${Math.floor(o.got)}/${o.n}`, x + 64, y + 22, 15, '#fff'); }
+    });
+  }
+}
+
+class Orders extends Plans {
+  setupOrders() {
+    this.yard = this.has('contracts') ? new Yard(this) : null;
+    this.road = [];                  // what comes next on the near lane
+    this.visit = null;               // what is there right now
+  }
+  /** Extra crates of a type that a van still has on board. */
+  coming(type) { return [this.visit, ...this.road].reduce((a, v) => a + (v?.goods?.filter((t) => t === type).length || 0), 0); }
+  /** A van brings goods to the shelves: { fish: 10 }. */
+  deliver(list) { this.road.unshift({ goods: Object.entries(list).flatMap(([t, n]) => Array(n).fill(t)) }); }
+  /** Whether a customer is still on the way or loading. */
+  get pickingUp() { return !!this.visit?.who || this.road.some((v) => v.who); }
+
+  packs(type, shelf) {
+    if (!super.packs(type, shelf)) return false;
+    this.yard?.hop(type, shelf.x, shelf.y - 20);
+    return true;
+  }
+  packShelf() {
+    const c = this.contract, s = c && this.farm.shelves[c.type], n = c?.got;
+    super.packShelf();
+    if (s && this.yard) for (let i = 0; i < c.got - n; i++) this.yard.hop(c.type, s.x - 40 + (i % 5) * 20, s.y - 16, i * 0.05);
+  }
+  fulfil() {
+    const c = this.contract;
+    super.fulfil();
+    this.fetch(c, true);
+  }
+  contractNight() {
+    const c = this.contract;
+    super.contractNight();
+    if (!c || this.contract) return;
+    this.fetch(c, false);
+    const s = this.farm.shelves[c.type];     // what was packed goes back to the shelf
+    if (s && (c.type !== 'fish' || this.farm.perk('ice'))) s.back = Math.min(60, s.back + c.got);
+  }
+  /** The customer comes for an order, or leaves with an empty van. */
+  fetch(c, ok) {
+    if (!this.yard) return;
+    const v = { who: c.who, type: c.type, n: c.n, pay: c.pay, ok, left: ok ? c.n : 0 };
+    this.road.push(v);
+    if (ok && !this.yard.show) this.yard.show = v;
+  }
+  updateRoad(dt) {
+    this.yard?.update(dt);
+    const v = this.visit, f = this.farm;
+    if (!v) { if (this.road.length && this.t > 0.6 && !this.rides.some((r) => r.near && r.x < 1500)) this.arrive(this.road.shift()); return; }
+    const r = v.ride;
+    if (!r.stopped) return;
+    v.t = (v.t || 0) - dt;
+    if (v.t > 0) return;
+    if (v.goods) {
+      if (v.goods.length) { const t = v.goods.shift(), s = f.shelves[t]; v.t = v.pace; if (s) { r.bump = 1; s.coming = (s.coming || 0) + 1; this.send(t, r.door.x, r.door.y, { x: s.x + 77, y: s.y }, () => { s.coming--; s.back++; f.sfx('pop', s.back % 12, 0.5); }, { dur: 0.8, h: 150 }); } return; }
+    } else if (v.ok) {
+      if (!v.honk) { v.honk = true; f.sfx('horn'); v.t = 0.45; return; }
+      if (v.left > 0) {
+        const n = Math.min(v.left, Math.ceil(v.n / 12));
+        v.left -= n; v.t = 0.13;
+        this.send(v.type, YARD.x, YARD.y - 40, r.door, () => { r.bump = 1; f.sfx('pop', v.left % 12); }, { dur: 0.6, h: 110, s: 1.35 });
+        return;
+      }
+      if (!v.paid) { v.paid = true; v.t = 0.75; this.coins(r.door.x, r.door.y - 20, 22); f.sfx('cash', 5); this.float(`+$${v.pay}`, YARD.x, YARD.y - 130, '#2f9e55', 30); return; }
+      f.sfx('horn');
+    } else if (!v.sad) { v.sad = true; v.t = 1.3; f.sfx('sad'); this.float(':(', r.x, r.y - 110, '#c94a38', 30); return; }
+    r.leave(v.goods || v.ok ? 1 : 0);
+    this.visit = null;
+    if (this.yard?.show === v) this.yard.show = this.road.find((x) => x.ok) || null;
+  }
+  arrive(v) {
+    const f = this.farm;
+    if (v.goods) {
+      const types = [...new Set(v.goods)], x = types.reduce((a, t) => a + (f.shelves[t]?.x || 1300), 0) / types.length;
+      v.pace = Math.min(0.11, 1.8 / v.goods.length);
+      v.ride = new Ride('van', Math.min(1500, x + 40), NEAR_LANE, { tint: ['#3f8a4d', '#7cc77f'], icon: 'basket' });
+    } else {
+      const d = driveFor(v.who, v.n);
+      v.ride = d.kind === 'boat' && f.bay ? new Sailer(d) : new Ride(d.kind, YARD.x + (d.kind === 'bus' ? 30 : 60), NEAR_LANE, d);
+    }
+    v.ride.near = v.ride.kind !== 'boat';
+    this.visit = v;
+    this.rides.push(v.ride);
+    const boat = v.ride.kind === 'boat';
+    this.events.push({ type: 'road', ride: v.ride, at: boat ? { x: PIER.x + 90, y: PIER.y } : { x: v.goods ? v.ride.stop : YARD.x + 20, y: 1120, road: true } });
+  }
+  /** Closing time: whatever is still on board is put on the shelves. */
+  clearRoad() {
+    for (const v of [this.visit, ...this.road]) for (const t of v?.goods?.splice(0) || []) { const s = this.farm.shelves[t]; if (s && s.count < s.cap) s.count++; }
+    this.road = this.road.filter((v) => v.who);
+  }
+}
+
+return { YARD, driveFor, Yard, Orders };
+})();
+
 /* moments.js */
 M.moments = (() => {
 // Short, happy moments for when the team runs the farm: two special powers and three surprises.
@@ -3600,10 +3979,10 @@ M.moments = (() => {
 
 const { Customer, TREES, clamp, disc, dist, label, pick, rand } = M.entities;
 const { BUS, MERCHANT_DEAL, POWERS, PRIZE, STEP_CHARGE, SURPRISE } = M.rules;
-const { Plans } = M.sea;
+const { Orders } = M.bay;
 const { Ride } = M.vehicles;
 
-const BUS_X = 1365, WAGON_X = 760;
+const BUS_X = 1365, WAGON_X = 480;
 
 /** A child from the bus: small, quick, and never a lost shopper. */
 class Kid extends Customer {
@@ -3627,8 +4006,9 @@ class Kid extends Customer {
   drawBubble(ctx, w) { if (this.wait > 0) return; this.small(ctx, 0.84, () => super.drawBubble(ctx, w)); }
 }
 
-class Moments extends Plans {
+class Moments extends Orders {
   setupMoments() {
+    this.setupOrders();
     this.charge = { harvest: 0.3, express: 0.3 };
     this.wave = null;                // Big Harvest while it rolls
     this.express = null;             // Express Checkout while it lasts
@@ -3654,14 +4034,15 @@ class Moments extends Plans {
   /** Extra money that no shopper paid. */
   bonus(n) { this.money += n; this.farm.today.earned += n; this.lv.earned += n; }
   /** Money for Rose's travel fund, which lasts for the whole journey. */
-  toFund(n, at) {
-    if (this.chest.prize(n, this.level.key, this.day)) this.events.push({ type: 'fund', n, at });
+  toFund(n, at, what = '') {
+    if (this.chest.prize(n, this.level.key + what, this.day)) this.events.push({ type: 'fund', n, at });
     else { this.bonus(n); this.events.push({ type: 'toast', text: `A golden prize: +$${n}!` }); }
   }
 
   updateMoments(dt) {
     for (const r of this.rides) r.update(dt);
     if (this.rides.some((r) => r.gone)) this.rides = this.rides.filter((r) => !r.gone);
+    this.updateRoad(dt);
     if (this.wave) this.rollWave(dt);
     if (this.express) this.runExpress(dt);
     this.checkSteps();
@@ -4087,7 +4468,7 @@ const { newDay } = M.market;
 const { Worker } = M.staff;
 const { Builds } = M.upgrades;
 const { ATTRACTION, Lot, Perk, drawFlags, drawSign, drawTruck } = M.places;
-const { BAY, Dock, Rod } = M.sea;
+const { BAY, Dock, Pier, Rod, coast, drawAir, drawWater } = M.sea;
 const { Chest } = M.chest;
 const { Moments } = M.moments;
 const { Tractor } = M.gear;
@@ -4185,6 +4566,7 @@ class Farm extends Builds {
         : [{ x: POND.x - POND.rx + 14, y: POND.y - POND.ry + 6, w: POND.rx * 2 - 28, h: POND.ry * 2 - 12 }]),
     ];
     this.rod = this.bay ? new Rod() : null;
+    this.pier = this.bay ? new Pier() : null;
     this.tractor = new Tractor();
 
     const first = this.def.order[0];
@@ -4381,20 +4763,21 @@ class Farm extends Builds {
     const out = [];
     for (const t in this.plots) out.push({ k: 'field', id: t, icon: t, x: this.plots[t].x, y: this.plots[t].y });
     for (const m of this.machines) out.push({ k: 'machine', id: m.id, icon: m.makes, x: m.kind === 'dock' ? m.x - 90 : m.x, y: m.y - (m.kind === 'house' ? 50 : 0) });
+    if (this.pier) out.push({ k: 'angler', id: '', icon: 'rod', x: 250, y: 735 });
     if (this.world.chest.own.tractor) out.push({ k: 'tractor', id: '', icon: 'tractor', x: 505, y: 545 });
     out.push({ k: 'stock', id: '', icon: 'basket', x: 1300, y: 440 }, { k: 'till', id: '', icon: 'cash', x: 1010, y: 720 });
     return out;
   }
   jobKey(j) { return j ? `${j.k}:${j.id || ''}` : 'auto'; }
-  jobFor(key) { return key === 'till' ? { k: 'till', id: '' } : key === 'tractor' ? { k: 'tractor', id: '' } : key.startsWith('shelf:') ? { k: 'stock', id: '' } : this.plots[key] ? { k: 'field', id: key } : { k: 'machine', id: key }; }
+  jobFor(key) { return key === 'till' ? { k: 'till', id: '' } : key === 'tractor' || key === 'angler' ? { k: key, id: '' } : key.startsWith('shelf:') ? { k: 'stock', id: '' } : this.plots[key] ? { k: 'field', id: key } : { k: 'machine', id: key }; }
   findJob(key) { return this.jobs().find((j) => this.jobKey(j) === key); }
   jobIcon(w) { return this.jobs().find((j) => this.jobKey(j) === this.jobKey(w.job))?.icon || 'auto'; }
   /** Gives a worker a job. An empty job means that they decide. */
   assign(w, key) {
     const j = key === 'auto' ? null : this.findJob(key), job = j && { k: j.k, id: j.id };
     if (!j && key !== 'auto') return false;
-    // There is room for one person at the register, one on the tractor, and for one captain.
-    if (job?.k === 'till' || job?.k === 'tractor' || job?.id === 'dock') for (const x of this.workers) if (x !== w && this.jobKey(x.job) === key) x.job = null;
+    // There is room for one person at the register, one on the tractor, one angler, and for one captain.
+    if (job?.k === 'till' || job?.k === 'tractor' || job?.k === 'angler' || job?.id === 'dock') for (const x of this.workers) if (x !== w && this.jobKey(x.job) === key) x.job = null;
     w.job = job;
     if (!w.load) w.task = null;
     w.release(); w.idleT = 0; w.think = 0;
@@ -4489,7 +4872,7 @@ class Farm extends Builds {
     return a === 1 ? [N, S] : [S, N];
   }
   /** Everything that takes a delivery, apart from shelves. */
-  targets() { return this.machines.flatMap((m) => m.ports); }
+  targets() { const l = this.machines.flatMap((m) => m.ports); if (this.world.contract && this.world.yard) l.push(this.world.yard); return l; }
   /** Units of `type` that shoppers still want to pick up. */
   demand(type) {
     let n = 0;
@@ -4504,11 +4887,12 @@ class Farm extends Builds {
   serialize() {
     const paid = {}, shelves = {}, crops = {}, machines = {};
     for (const p of this.pads) if (p.paid) paid[p.id] = p.paid;
-    for (const k in this.shelves) shelves[k] = [this.shelves[k].count, this.shelves[k].back + (this.tractor.cargo[k] || 0)];
+    for (const k in this.shelves) shelves[k] = [this.shelves[k].count, this.shelves[k].back + (this.shelves[k].coming || 0) + (this.tractor.cargo[k] || 0) + this.world.coming(k)];
     for (const k in this.plots) crops[k] = this.plots[k].crops.map((c) => Math.round(c.g * 100) / 100);
-    for (const m of this.machines) machines[m.id] = [m.output + (m.load || 0), ...m.ports.map((p) => p.count)];
+    for (const m of this.machines) machines[m.id] = [m.output, ...m.ports.map((p) => p.count)];
     return {
       unlocked: [...this.unlocked], placed: { ...this.placed }, base: { ...this.base }, spentOn: { ...this.spentOn }, served: this.stats.served, paid, shelves, crops, machines,
+      boat: this.machines.find((m) => m.kind === 'dock')?.pack() || null,
       floor: this.cash.value,            // cash on the floor or in the air is kept as well
       ups: JSON.parse(JSON.stringify(this.ups)), level: { ...this.level }, miss: { ...this.miss },
       workers: this.workers.map((w) => w.pack()), today: this.today, yesterday: this.yesterday,
@@ -4535,6 +4919,7 @@ class Farm extends Builds {
     for (const k in this.plots) this.plots[k].crops.forEach((c, i) => { const g = arr(s.crops?.[k])[i]; if (Number.isFinite(g)) c.g = clamp(g, 0, 1); });
     for (const m of this.machines) { const [o, ...p] = arr(s.machines?.[m.id]); m.output = num(o, m.outCap); m.ports.forEach((q, i) => { q.count = num(p[i], m.inCap); }); }
     for (const d of arr(s.workers).map(readWorker).filter(Boolean).slice(0, MAX_STAFF + 2)) { const w = this.join(d); if (w.job && !this.findJob(this.jobKey(w.job))) w.job = null; }
+    this.machines.find((m) => m.kind === 'dock')?.unpack(s.boat, this);
     this.today = readDay(s.today) || this.today;
     this.yesterday = readDay(s.yesterday);
     const floor = num(s.floor);
@@ -4547,14 +4932,16 @@ class Farm extends Builds {
     const { time } = this, th = THEMES[this.def.theme], party = this.world.eventOn;
     const vis = (x, y, m) => x > view.x - m && x < view.x + view.w + m && y > view.y - m && y < view.y + view.h + m;
 
-    if (this.bay) this.drawSea(ctx); else this.drawPond(ctx);
+    if (this.bay) drawWater(ctx, this); else this.drawPond(ctx);
     for (const k in this.plots) this.plots[k].drawSoil(ctx);
     for (const m of this.machines) m.drawFloor(ctx, this);
     this.register.drawFloor(ctx, this);
     this.cash.drawFloor(ctx);
+    this.world.yard?.drawFloor(ctx);
     for (const l of this.lots) l.draw(ctx, this);
     for (const pad of this.pads) pad.draw(ctx, this);
     this.rod?.draw(ctx, this);
+    this.pier?.draw(ctx, this);
 
     // Painter's algorithm: anything standing up is sorted by the y of its feet.
     const list = [];
@@ -4573,6 +4960,7 @@ class Farm extends Builds {
     for (const p of this.perks) p.collect(add, ctx, this);
     for (const k in this.shelves) { const s = this.shelves[k]; add(s.y + 25, () => s.draw(ctx, this)); }
     add(this.register.y + 27, () => this.register.draw(ctx, this));
+    this.world.yard?.collect(add, ctx);
     this.cash.collect(add, ctx);
     this.tractor.collect(add, ctx, this);
     add(this.compost.y, () => this.compost.draw(ctx));
@@ -4584,19 +4972,12 @@ class Farm extends Builds {
   }
 
   drawOver(ctx) {
+    if (this.bay) drawAir(ctx, this);
     for (const c of this.customers) c.drawBubble(ctx, this);
     this.register.drawProgress(ctx, this);
     this.player.drawOverlay(ctx, this);
     for (const h of this.workers) h.drawOverlay(ctx, this);
     for (const k in this.signs) drawSign(ctx, this.signs[k], this.time);
-  }
-  drawSea(ctx) {
-    ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-    for (let i = 0; i < 13; i++) {
-      const wx = 22 + (i * 83) % 300 + Math.sin(this.time * 0.8 + i) * 9, wy = BAY.y + 46 + (i * 61) % 370;
-      if (Math.abs(wy - BAY.pier) < 44 && wx > 130) continue;
-      ctx.beginPath(); ctx.moveTo(wx, wy); ctx.quadraticCurveTo(wx + 9, wy - 6, wx + 18, wy); ctx.quadraticCurveTo(wx + 27, wy - 6, wx + 36, wy); ctx.stroke();
-    }
   }
 
   drawPond(ctx) {
@@ -4691,7 +5072,7 @@ class Farm extends Builds {
   /** Sand, sea and the pier. */
   paintBay(ctx) {
     const { x, y, w, h, pier, end } = BAY;
-    const shore = (d) => { ctx.beginPath(); ctx.moveTo(x - 90, y - d); ctx.bezierCurveTo(x + w * 0.4, y - 26 - d, x + w + d, y - 20 - d, x + w + d, y + 110); ctx.bezierCurveTo(x + w - 34 + d, y + h * 0.55, x + w + 14 + d, y + h - 60, x + w * 0.72, y + h + d); ctx.lineTo(x - 90, y + h + d); ctx.closePath(); ctx.fill(); };
+    const shore = (d) => { coast(ctx, d); ctx.fill(); };
     ctx.fillStyle = '#efd9a0'; shore(34); ctx.fillStyle = '#e2c98a'; shore(12); ctx.fillStyle = '#fff'; shore(2); ctx.fillStyle = '#6fcbe6'; shore(-5); ctx.fillStyle = '#52b8dc'; shore(-26); ctx.fillStyle = '#3fa6cf'; shore(-64);
     ctx.fillStyle = 'rgba(20,70,110,.25)'; ctx.fillRect(end, pier + 26, w + 40 - end, 12);
     for (let i = end; i < w + 34; i += 24) { ctx.fillStyle = (i / 24) & 1 ? '#c99a63' : '#d4a771'; ctx.fillRect(i, pier - 30, 23, 58); ctx.fillStyle = '#a5753f'; ctx.fillRect(i, pier + 24, 23, 6); }
@@ -4900,7 +5281,7 @@ class World extends Moments {
     return {
       key: this.level.key, gifts: [...this.gifts], money: this.money, up: { ...this.up }, day: this.day, t: this.t, phase: this.phase, played: Math.floor(this.played), marks: [...this.marks],
       bills: this.bills, lv: this.lv, reached: this.reached, history: this.history, report: this.report, pool: this.pool, posters: this.posters, ordered: this.ordered,
-      skies: this.skies, news: this.news, trip: this.trip, tripDay: this.tripDay, sailed: this.sailed, offers: this.offers, contract: this.contract, nextId: this.nextId, first: this.first, tab: this.tab, fun: this.packMoments(), farm: this.farm.serialize(),
+      skies: this.skies, news: this.news, trip: this.trip, tripDay: this.tripDay, sailed: this.sailed, trips: this.trips, offers: this.offers, contract: this.contract, nextId: this.nextId, first: this.first, tab: this.tab, fun: this.packMoments(), farm: this.farm.serialize(),
     };
   }
   load(s) {
@@ -4918,7 +5299,7 @@ class World extends Moments {
     this.posters = num(s.posters); this.ordered = numbers(s.ordered);
     for (const d in s.skies || {}) if (typeof s.skies[d] === 'string') this.skies[+d] = s.skies[d];
     for (const d in s.news || {}) if (typeof s.news[d] === 'string') this.news[+d] = s.news[d];
-    this.trip = TRIPS[s.trip] ? s.trip : 'near'; this.tripDay = num(s.tripDay); this.sailed = num(s.sailed);
+    this.trip = TRIPS[s.trip] ? s.trip : 'near'; this.tripDay = num(s.tripDay); this.sailed = num(s.sailed); this.trips = num(s.trips ?? 1, 9);
     const order = (c) => c && typeof c.who === 'string' && this.farm.shelves[c.type] && Number.isFinite(c.n) && Number.isFinite(c.pay);
     this.offers = arr(s.offers).filter(order).slice(0, 3);
     this.contract = order(s.contract) ? s.contract : null;
@@ -5122,6 +5503,7 @@ M.lessons = (() => {
 // `say` is one bubble, `at` is what the arrow points at, `done` ends it early. No lesson needs a tap.
 
 const { SPOT } = M.sea;
+const { YARD } = M.bay;
 
 const plot = (w, t) => { const p = w.farm.plots[t]; return p && { x: p.x, y: p.y, h: 85 }; };
 const made = (w, id) => { const m = w.farm.machines.find((x) => x.id === id); return m && { x: m.x, y: m.y, h: 150 }; };
@@ -5158,11 +5540,13 @@ const LESSONS = [
   { id: 'patience', level: 6, say: 'Look at the bar over the shoppers. When it is empty, they leave.', when: (w) => w.farm.customers.some((c) => c.pat < 0.75), done: () => false },
   { id: 'lots', level: 7, say: 'Choose a building for each empty plot. You can sell it again for half.', at: (w) => { const l = w.farm.lots[0]; return l && { x: l.x, y: l.y, h: 70 }; }, done: (w) => w.farm.unlocked.size > 1 },
   { id: 'mood', level: 8, say: 'Workers have moods. A fitting job, a day off or more pay helps.', when: (w) => w.day > 1, at: () => ui('#btnStaff'), done: () => false },
-  { id: 'boat', level: 11, say: 'Pick a trip for the boat. Look at the weather first!', when: (w) => !w.talking, at: () => ui('#trips'), done: (w) => w.tripDay > 0 },
-  { id: 'rod', level: 11, say: 'You can fish too! Stand on the pier and tap when the float dips.', when: (w) => w.sailed > 0 && w.t > 14, at: (w) => ({ x: w.farm.ox + SPOT.x, y: SPOT.y, h: 70 }), done: (w) => w.marks.has('fished') },
+  { id: 'boat', level: 11, say: 'Pick a plan for the boat. She sails all day, and you can change it any time.', when: (w) => !w.talking, at: () => ui('#trips'), done: (w) => w.tripDay > 0 },
+  { id: 'angler', level: 11, say: 'Give somebody the job "Angler". They fish from the pier all day.', when: (w) => w.sailed > 0 && w.t > 14 && w.farm.workers.length > 1 && !w.farm.workers.some((x) => x.job?.k === 'angler'), at: () => ui('#btnStaff'), done: (w) => w.farm.workers.some((x) => x.job?.k === 'angler') },
+  { id: 'rod', level: 11, say: 'Fishing for fun: stand on the pier and tap when the float dips. Rare things swim here!', when: (w) => w.day > 1 && w.t > 14, at: (w) => ({ x: w.farm.ox + SPOT.x, y: SPOT.y, h: 70 }), done: (w) => w.marks.has('fished') },
   { id: 'spoil', level: 11, say: 'Fish does not keep overnight. Sell it today, or build an ice house later.', when: (w) => w.day > 1 && w.farm.yesterday?.spoiled > 0, done: () => false },
   { id: 'news', level: 12, say: 'Tomorrow is shown at the top. People pay more for what they crave.', when: (w) => w.t > 6, at: () => ui('#btnSky', '#barSky'), done: (w) => w.marks.has('openPlan') },
   { id: 'prices', level: 12, say: 'You set the prices now. Try a higher price for what sells out.', when: (w) => w.day > 1, at: () => ui('#btnPrices'), done: (w) => w.marks.has('priced') },
+  { id: 'yard', level: 13, say: 'The order grows here in the loading bay. When it is full, the customer picks it up.', when: (w) => !!w.contract && w.contract.got > 0, at: () => ({ x: YARD.x, y: YARD.y, h: 120 }), done: (w) => w.lv.contracts > 0 },
   { id: 'orders', level: 13, who: 'penny', say: 'Hotels want to order from you. Promise only what you can bring!', when: (w) => w.offers.length > 0 && w.t > 2, at: () => ui('#btnOrder', '#barOrder'), done: (w) => w.marks.has('signed') },
 ];
 
@@ -5318,7 +5702,7 @@ M.ui = (() => {
 const { audio } = M.audio;
 const { ICONS, LOOKS, clamp, drawPerson } = M.entities;
 const { GOODS, STATES, levelAt, single } = M.levels;
-const { CRATES, CRAVE, GEAR, GIFTS, PERKS, PERSONAL, POSTERS, PRICES, SKILLS, TRAITS, TRIPS, VERSION } = M.rules;
+const { COLLECTION, CRATES, CRAVE, FINDS, GEAR, GIFTS, PERKS, PERSONAL, POSTERS, PRICES, SKILLS, TRAITS, TRIPS, VERSION } = M.rules;
 const { HELP, PEOPLE } = M.texts;
 const { answers, reason } = M.advice;
 const { paintCard, paintPhotos } = M.map;
@@ -5409,7 +5793,7 @@ function createUI(app) {
 
   /* -------------------------------------------------------------- small parts */
 
-  const jobName = (f, j) => (!j ? 'Helps anywhere' : j.k === 'field' ? `${single(j.id)} field` : j.k === 'machine' ? (j.id === 'dock' ? 'Boat captain' : f.machines.find((m) => m.id === j.id)?.name || 'Kitchen') : { stock: 'Shelves', till: 'Register', tractor: 'Tractor' }[j.k]);
+  const jobName = (f, j) => (!j ? 'Helps anywhere' : j.k === 'field' ? `${single(j.id)} field` : j.k === 'machine' ? (j.id === 'dock' ? 'Boat captain' : f.machines.find((m) => m.id === j.id)?.name || 'Kitchen') : { stock: 'Shelves', till: 'Register', tractor: 'Tractor driver', angler: 'Angler' }[j.k]);
   const keyName = (f, key) => (key === 'till' ? 'Register' : key.startsWith('shelf:') ? `${single(key.slice(6))} shelf` : f.plots[key] ? `${single(key)} field` : f.building(key)?.name || f.perks.find((p) => p.id === key)?.name);
   const keyIcon = (f, key) => (key === 'till' ? 'cash' : f.typeOf(key) || f.perks.find((p) => p.id === key)?.icon);
   const skillKeys = Object.keys(SKILLS);
@@ -5463,7 +5847,7 @@ function createUI(app) {
     },
     letGo({ id }) { const x = person(id), pay = W().wageOf(x); return { title: `Let ${esc(x.name)} go?`, pic: face(x), html: `<p>${esc(x.name)} ${pay ? `gets one last day of pay (${usd(pay)}) and ` : ''}leaves the farm.</p><div class="row">${btn('back', 'Keep')}${btn('letGoYes', 'Let go', { id }, 'danger')}</div>` }; },
     addWorker({ key }) {
-      const f = F(), j = f.findJob(/^(field|machine|till|stock):/.test(key) ? key : f.jobKey(f.jobFor(key))), k = f.jobKey(j), list = [...f.workers].sort((a, b) => b.fit(f, j) - a.fit(f, j));
+      const f = F(), j = f.findJob(/^(field|machine|till|stock|tractor|angler):/.test(key) ? key : f.jobKey(f.jobFor(key))), k = f.jobKey(j), list = [...f.workers].sort((a, b) => b.fit(f, j) - a.fit(f, j));
       return {
         title: 'Who works here?', icon: j.icon, topic: 'jobs',
         html: `<p><b>${jobName(f, j)}.</b> The best fits come first.</p><div class="people">${list.map((x) => { const v = x.fit(f, j); return `<button type="button" class="person" data-act="pickWorker" data-id="${x.id}" data-key="${k}">${face(x)}<span class="who"><b>${esc(x.name)}</b><small>Now: ${esc(jobName(f, x.job))}</small></span><span class="jobchip">${ico(fitIcon(v), 26)}<span>${f.jobKey(x.job) === k ? 'Works here' : fitWord(v)}</span></span></button>`; }).join('')}</div>${list.length ? '' : '<p>Nobody works for you yet.</p>'}<div class="row">${btn('hire', 'Hire someone new')}</div>`,
@@ -5479,14 +5863,19 @@ function createUI(app) {
       if (!b) return VIEWS.board();
       const type = f.typeOf(key), shelf = key.startsWith('shelf:'), make = !shelf && key !== 'till', dock = key === 'dock', day = f.today;
       const here = f.workers.filter((x) => f.jobKey(x.job) === f.jobKey(f.jobFor(key))), lv = f.upLevel(key), opts = w.has('upgrade') ? f.options(key)[lv] : null;
-      const stat = dock ? `${day.landed || 0} caught today` : make ? `Makes up to <b>${f.capacity(type)}</b> a day. ${day.made[type] || 0} made today.` : shelf ? `<b>${day.sold[type] || 0}</b> sold today. Holds ${b.cap}.` : `<b>${day.served}</b> shoppers paid today.`;
+      const stat = dock ? `The boat went out ${w.sailed === w.day ? w.trips : 0} times today and caught <b>${day.landed || 0}</b> fish.${day.angled ? ` The angler caught ${day.angled}.` : ''}` : make ? `Makes up to <b>${f.capacity(type)}</b> a day. ${day.made[type] || 0} made today.` : shelf ? `<b>${day.sold[type] || 0}</b> sold today. Holds ${b.cap}.` : `<b>${day.served}</b> shoppers paid today.`;
       const box = (o) => { const cost = f.upCost(key, o.id), poor = w.money < cost; return `<button type="button" class="opt" data-act="upgrade" data-key="${key}" data-id="${o.id}"${poor ? ' disabled' : ''}><span class="nowafter" aria-hidden="true"><i data-look="${key}"></i><em>→</em><i data-look="${key}" data-next="${o.id}"></i></span><b>${o.name}</b><small>${f.effect(key, o.id)}</small><span>${usd(cost)}${poor ? `<em> ${usd(cost - w.money)} more to earn</em>` : ''}</span></button>`; };
       return {
         title: keyName(f, key), icon: type || 'cash', topic: 'upgrades', cls: 'buildcard',
         html: `<p>${stat}</p>${opts ? `<div class="grid2">${opts.map(box).join('')}</div>` : w.has('upgrade') ? `<div class="line glad">${ico('trophy')}<p>This is as good as it gets!</p></div>` : ''}
           ${lv ? `<p class="soft got">${f.ups[key].map((id, i) => `✓ ${f.options(key)[i].find((o) => o.id === id).name}`).join('  ')}</p>` : ''}
-          ${w.has('staff') ? `<div class="line">${here.length ? here.map((x) => `<button type="button" class="mini" data-act="worker" data-id="${x.id}" aria-label="${esc(x.name)}">${face(x, 36)}</button>`).join('') + `<p>${here.map((x) => esc(x.name)).join(', ')}</p>` : `${ico('farmer')}<p>Nobody works here all day.</p>`}${btn('addWorker', here.length ? 'Change' : 'Add worker', { key }, 'small')}</div>` : ''}${sellRow(f, key)}`,
+          ${w.has('staff') ? `<div class="line">${here.length ? here.map((x) => `<button type="button" class="mini" data-act="worker" data-id="${x.id}" aria-label="${esc(x.name)}">${face(x, 36)}</button>`).join('') + `<p>${here.map((x) => esc(x.name)).join(', ')}</p>` : `${ico('farmer')}<p>Nobody works here all day.</p>`}${btn('addWorker', here.length ? 'Change' : 'Add worker', { key }, 'small')}</div>` : ''}${dock ? `<div class="line">${ico('bottle')}<p>Rare things from the sea: ${Object.keys(FINDS).filter((k) => w.chest.finds[k]).length} of ${Object.keys(FINDS).length}</p>${btn('finds', 'Look', {}, 'small')}</div>` : ''}${sellRow(f, key)}`,
       };
+    },
+    /** The rare things from the sea. */
+    finds() {
+      const { finds, full } = W().chest, all = Object.keys(FINDS), n = all.filter((k) => finds[k]).length;
+      return { title: `From the sea: ${n} of ${all.length}`, icon: 'bottle', topic: 'finds', html: `<div class="finds">${all.map((k) => `<div class="${finds[k] ? '' : 'no'}">${finds[k] ? ico(k, 46) : '<i class="q">?</i>'}<b>${finds[k] ? FINDS[k].name : 'Not found yet'}</b><small>${finds[k] ? FINDS[k].info : ''}</small></div>`).join('')}</div><p class="soft">${full ? 'The collection is complete!' : `Find all ${all.length} for ${usd(COLLECTION)} in the travel fund.`}</p>` };
     },
     sellAsk({ key }) { const f = F(); return { title: `Sell the ${keyName(f, key).toLowerCase()}?`, icon: 'plot', html: `<p>You get <b>${usd(f.worth(key))}</b>, and the plot is free for something else.</p><div class="row">${btn('back', 'Keep it')}${btn('sellYes', `Sell ${usd(f.worth(key))}`, { key }, 'danger')}</div>` }; },
     lot({ id }) {
@@ -5543,13 +5932,13 @@ function createUI(app) {
       const w = W(), f = F(), c = w.contract;
       if (c) return {
         title: esc(c.who), icon: 'deed', topic: 'contracts',
-        html: `<div class="sums"><div><small>Packed</small><b>${c.got}/${c.n}</b></div><div><small>Until</small><b>${c.until === w.day ? 'tonight' : `day ${c.until}`}</b></div><div class="total"><small>Reward</small><b>${usd(c.pay)}</b></div></div><p>Every ${single(c.type).toLowerCase()} that comes to the shelf can go into the box. If it is not full in time, you pay ${usd(c.fine)}.</p>
+        html: `<div class="sums"><div><small>Packed</small><b>${c.got}/${c.n}</b></div><div><small>Until</small><b>${c.until === w.day ? 'tonight' : `day ${c.until}`}</b></div><div class="total"><small>Reward</small><b>${usd(c.pay)}</b></div></div><p>Your team carries ${GOODS[c.type]} to the loading bay beside the road. If the order is not full in time, you pay ${usd(c.fine)}.</p>
           <div class="tabs">${[['1', 'Order first'], ['', 'Shoppers first']].map(([v, name]) => `<button type="button" data-act="first" data-v="${v}" class="${!!v === !!c.first ? 'on' : ''}">${name}</button>`).join('')}</div>
           <div class="row">${btn('packShelf', `Take ${Math.min(f.shelves[c.type].count, c.n - c.got)} from the shelf now`, { disabled: !f.shelves[c.type].count || undefined }, 'go')}</div>`,
       };
       return {
         title: 'Who gets your word?', icon: 'deed', topic: 'contracts', wide: true, cls: 'orders',
-        html: w.offers.length ? `<div class="cands">${w.offers.map((o, i) => `<div class="cand offer">${ico(o.type, 40)}<b>${esc(o.who)}</b><p>Wants <b>${o.n} ${GOODS[o.type]}</b> by ${o.days === 1 ? 'tonight' : o.days === 2 ? 'tomorrow night' : `day ${w.day + o.days - 1}`} and pays <b class="plus">${usd(o.pay)}</b>${o.times ? `, ${o.times} times the price` : ''}.</p><small class="down">Late? You pay ${usd(o.fine)}.</small><small>You make about ${f.source(o.type)?.kind === 'dock' ? f.source(o.type).guess(f, w.trip).calm : f.capacity(o.type)} a day.</small>${btn('sign', 'Promise it', { i }, 'go')}</div>`).join('')}</div><div class="row">${btn('close', 'Not today')}</div>` : '<p>No offers right now. New ones come in the morning.</p>',
+        html: w.offers.length ? `<div class="cands">${w.offers.map((o, i) => `<div class="cand offer">${ico(o.type, 40)}<b>${esc(o.who)}</b><p>Wants <b>${o.n} ${GOODS[o.type]}</b> by ${o.days === 1 ? 'tonight' : o.days === 2 ? 'tomorrow night' : `day ${w.day + o.days - 1}`} and pays <b class="plus">${usd(o.pay)}</b>${o.times ? `, ${o.times} times the price` : ''}.</p><small class="down">Late? You pay ${usd(o.fine)}.</small><small>You make about ${f.source(o.type)?.kind === 'dock' ? f.source(o.type).daily(f) : f.capacity(o.type)} a day.</small>${btn('sign', 'Promise it', { i }, 'go')}</div>`).join('')}</div><div class="row">${btn('close', 'Not today')}</div>` : '<p>No offers right now. New ones come in the morning.</p>',
       };
     },
 
@@ -5655,7 +6044,7 @@ function createUI(app) {
       if (d.do === 'hire') { push('hire'); return; }
       if (d.do === 'crates' && !f.buyCrates(d.type)) return;
       if (d.do === 'price') { f.level[d.type] = Math.min(PRICES.length - 1, f.priceLevel(d.type) + 1); f.miss[d.type] = 0; w.mark('priced'); }
-      if (d.do === 'trip') { w.trip = d.id; f.miss.fish = 0; app.toast(`Tomorrow: ${TRIPS[d.id].name.toLowerCase()}`); }
+      if (d.do === 'trip') { w.chooseTrip(d.id); f.miss.fish = 0; app.toast(`Next trip: ${TRIPS[d.id].name.toLowerCase()}`); }
       if (d.do === 'upgrade' && !f.upgrade(d.key, d.id)) return;
       good(); close(true);
     },
@@ -5664,6 +6053,7 @@ function createUI(app) {
     posters: () => { if (W().hangPosters()) { good(); render(); } },
     sign: (d) => { if (W().sign(+d.i)) { good(); close(true); } }, first: (d) => { W().contract.first = !!d.v; done(); }, packShelf: () => { W().packShelf(); good(); if (W().contract) render(); else close(true); },
     payNow: () => { if (W().payNow()) { good(); close(true); } },
+    finds: () => push('finds'),
     gear: (d) => { if (W().buyGear(d.id, d.from)) { app.save(); close(true); } },
     personal: (d) => { if (W().buyPersonal(d.id)) { good(); render(); } },
     gift: (d) => { stack.at(-1).args.gift = d.id; audio.click(); render(); },
@@ -5756,10 +6146,11 @@ M.main = (() => {
 const { audio } = M.audio;
 const { FARM_H, FARM_W } = M.world;
 const { clamp, dist, lerp, setPixelScale } = M.entities;
-const { LAST_CALL, POWERS, TRIPS, VERSION } = M.rules;
+const { FINDS, LAST_CALL, POWERS, TRIPS, VERSION } = M.rules;
 const { GOODS } = M.levels;
 const { PEOPLE, PENNY, SURPRISES } = M.texts;
 const { MERCHANT } = M.vehicles;
+const { YARD } = M.bay;
 const { LEVELS, STATES, levelAt } = M.levels;
 const { Journey } = M.journey;
 const { currentLesson } = M.lessons;
@@ -5926,6 +6317,7 @@ function hit(sx, sy, touch) {
   for (const m of f.machines) if (m.kind === 'house' ? inside(m, -92, -150, 92, 14) : m.kind === 'dock' ? inside(m, -240, -95, 20, 60) : inside(m, -122, -90, 122, 95)) return ['building', { key: m.id }];
   if (f.tractor.lv && f.tractor.state === 'park' && !f.tractor.rider && dist(x, y, f.tractor.x, f.tractor.y - 30) < 46) return ['shop', {}];
   if (world.has('gear') && dist(x, y, 480, 1022) < 62) return ['shop', {}];
+  if (world.yard && inside(YARD, -96, -120, 96, 44)) return ['order', {}];
   for (const p of f.perks) if (inside(p, -100, -140, 100, 40)) return ['building', { key: p.id }];
   for (const t in f.plots) { const p = f.plots[t]; if (inside(p, -p.w / 2, -p.h / 2 - 15, p.w / 2, p.h / 2)) return ['building', { key: t }]; }
   return null;
@@ -6153,12 +6545,20 @@ function updateProgress(dt) {
 
 const BOAT_AT = { x: 250, y: 850 };
 let glided = '';                      // the last trip or pickup the camera has shown
+let scene = null;                     // a customer or a van that the player should see
+/** Looks at the road as soon as the player stands still, while the vehicle is there. */
+function updateScene() {
+  const r = scene?.ride;
+  if (!r) return;
+  if (r.state === 'out' || r.gone) { scene = null; return; }
+  if ((r.stopped || Math.abs(r.x - r.stop) < 130) && lookAt(scene.at, 2.7, false, scene.key)) scene = null;
+}
 const dockOf = () => world?.farm.machines.find((m) => m.kind === 'dock');
 const still = () => Math.hypot(world.input.x, world.input.y) < 0.1 && Math.hypot(world.player.vx, world.player.vy) < 25;
 /** Glides to a place for a moment and comes back. Without `asked` it is polite: once per `key`,
     never while the player moves or a card is open, and never for people who want less motion. */
 function lookAt(at, seconds = 2, asked = false, key = '') {
-  if (!asked && (glided === key || !still() || ui.isOpen || assigning || focus || speech || world.calm || world.paused || inView(at, 40))) return false;
+  if (!asked && (glided === key || !still() || ui.isOpen || assigning || focus || speech || world.calm || world.paused || inView(at, at.road ? 90 : 40))) return false;
   if (!asked) glided = key;
   focus = { ...at, glide: true, look: true, until: performance.now() + seconds * 1000 };
   return true;
@@ -6216,6 +6616,7 @@ function readEvents() {
     else if (e.type === 'night') { dropInput(); showNight(); save(); }
     else if (e.type === 'morning') { cardT = 0; free = false; save(); if (world.eventOn && world.day === world.level.event.from) { banner('Today', world.level.event.name); audio.fanfare(); } }
     else if (e.type === 'gear') { const x = e.kind === 'tractor' && world.farm.workers.find((h) => h.job?.k === 'tractor'); toast(e.kind === 'nets' ? `${e.name}: watch the boat!` : x ? `${x.name} drives the ${e.name.toLowerCase()}!` : world.farm.workers.length ? 'Whoever is free drives it!' : 'Hire a driver, or ride it yourself!'); lookAt(e.kind === 'nets' ? BOAT_AT : { x: world.farm.tractor.x, y: world.farm.tractor.y }, 2, true); }
+    else if (e.type === 'road') scene = { ...e, key: `road${world.day}|${Math.round(world.t)}` };
     else if (e.type === 'step') { again($('quest'), 'done'); again($('bar'), 'done'); audio.fanfare(); banner(e.i ? 'Almost there!' : 'A good start!', e.i ? 'Two steps done' : 'One step done'); }
     else if (e.type === 'surprise') { toast(SURPRISES[e.k]); lookAt(e.at, 2, false, `surprise${world.day}`); }
     else if (e.type === 'busOff') toast(e.pay ? `${e.n} of ${e.of} children served! +${usd(e.pay)}` : `The bus leaves. ${e.n} of ${e.of} children served`);
@@ -6223,7 +6624,9 @@ function readEvents() {
     else if (e.type === 'fund') { toast(`+${usd(e.n)} for Rose's travel fund!`); save(); }
     else if (e.type === 'grown') toast(['', 'The farm has stone paths now!', 'Flowers grow along the paths!', 'New lamps light the farm!', 'The whole farm is in bloom!'][e.n]);
     else if (e.type === 'boat') lookAt(BOAT_AT, 2, false, `boat${world.day}|${e.trip}`);
-    else if (e.type === 'catch') { toast(e.storm ? `A storm! Only ${e.n} fish` : `${e.name} is back with ${e.n} fish`); if (!e.storm) audio.upgrade(); else audio.full(); }
+    else if (e.type === 'catch') { if (e.storm || e.first) toast(e.storm ? `A storm! Only ${e.n} fish` : `${e.name} is back with ${e.n} fish`); world.float(`+${e.n} fish`, 330, 780, e.storm ? '#c94a38' : '#2f7f96', 24); if (e.storm) audio.full(); else if (e.first) audio.upgrade(); else audio.pop(4); }
+    else if (e.type === 'find') { audio.fanfare(); toast(e.text ? `Rose wrote: "${e.text}"` : `${e.first ? 'New: ' : ''}${FINDS[e.id].name}!`); save(); }
+    else if (e.type === 'collection') { toast(`The whole collection! +${usd(e.n)} for the travel fund`); save(); }
     else if (e.type === 'contract') { toast(e.ok ? `${e.who}: thank you! +${usd(e.pay)}` : `${e.who} is sad. -${usd(e.pay)}`); if (e.ok) { audio.fanfare(); world.coins(p.x, p.y - 40, 18); } }
     else if (e.type === 'won') {
       result = journey.finish(world);
@@ -6357,6 +6760,7 @@ function updateHud(dt) {
     if (v) $('btnOrder').replaceChildren(iconCanvas(i, 24), Object.assign(document.createElement('b'), { textContent: a }), Object.assign(document.createElement('small'), { textContent: b }));
   });
   updateTrips(dt);
+  updateScene();
   updatePowers();
   updateDeal();
   set('steps', w.guided ? '' : w.steps.map((s) => Math.round(s / l.goal.n * 100)).join('|'), (v) => { const [a, b] = v.split('|'); for (const e of [$('goalFill').parentNode, $('barFill').parentNode]) { e.classList.toggle('steps', !!v); e.style.setProperty('--a', `${a}%`); e.style.setProperty('--b', `${b}%`); } });
@@ -6376,13 +6780,13 @@ function updateTrips(dt) {
   if (dock && !w.tripDay && w.phase === 'day' && !speech && peekT <= 0 && $('progress').hidden && w.t < w.dayLen - LAST_CALL - 25) tripsOpen = true;
   if (tripsT > 0 && (tripsT -= dt) <= 0) tripsOpen = false;
   const on = tripsOpen && dock && w.phase === 'day' && !ui.isOpen && !assigning && !speech;
-  const key = !on ? '' : !cap ? 'none' : `${w.day}|${w.trip}|${w.tripDay === w.day}|${Object.keys(TRIPS).map((t) => { const g = dock.guess(w.farm, t, cap), sky = w.sky; return [t, g[sky.sea === 'calm' ? 'calm' : 'wind'], g.storm, Math.round(sky.chance * 100)].join(','); }).join('|')}`;
+  const key = !on ? '' : !cap ? 'none' : `${w.day}|${w.trip}|${w.tripDay > 0}|${Object.keys(TRIPS).map((t) => { const g = dock.guess(w.farm, t, cap), sky = w.sky, n = dock.runs(w.farm, t); return [t, g[sky.sea === 'calm' ? 'calm' : 'wind'], n, Math.round(sky.chance * 100)].join(','); }).join('|')}`;
   set('trips', key, (v) => {
     $('trips').hidden = !v;
     if (!v) return;
     if (v === 'none') { $('trips').innerHTML = '<b>The boat needs a captain.</b><button type="button" class="btn small go">Choose</button>'; return; }
     const [, , chosen, ...list] = v.split('|');
-    $('trips').innerHTML = `<b>Where should the boat go?</b><div>${list.map((q) => { const [t, n, bad, risk] = q.split(','), k = +risk; return `<button type="button" data-id="${t}" class="${chosen === 'true' && w.trip === t ? 'on' : ''}"><b>${TRIPS[t].name}</b><span><i data-ic="fish" data-sz="22"></i>${n}</span><small class="${t !== 'near' && k > 30 ? 'risk' : ''}">${t === 'near' ? 'Always safe' : `${k}% storm: ${bad} fish`}${TRIPS[t].fuel ? `, $${TRIPS[t].fuel} fuel` : ''}</small></button>`; }).join('')}</div>`;
+    $('trips').innerHTML = `<b>Where should the boat go today?</b><div>${list.map((q) => { const [t, n, runs, risk] = q.split(','), k = +risk; return `<button type="button" data-id="${t}" class="${chosen === 'true' && w.trip === t ? 'on' : ''}"><b>${TRIPS[t].name}</b><span>${runs} × ${n}<i data-ic="fish" data-sz="22"></i></span><small class="${t !== 'near' && k > 30 ? 'risk' : ''}">${t === 'near' ? 'Always safe' : `${k}% storm`}${TRIPS[t].fuel ? `, $${TRIPS[t].fuel} fuel` : ''}</small>${TRIPS[t].price ? `<small>Sells for ${Math.round(TRIPS[t].price * 100)}% more</small>` : ''}</button>`; }).join('')}</div>`;
     ui.hydrate($('trips'));
   });
 }

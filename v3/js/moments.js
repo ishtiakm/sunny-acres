@@ -3,10 +3,10 @@
 
 import { Customer, TREES, clamp, disc, dist, label, pick, rand } from './entities.js';
 import { BUS, MERCHANT_DEAL, POWERS, PRIZE, STEP_CHARGE, SURPRISE } from './rules.js';
-import { Plans } from './sea.js';
+import { Orders } from './bay.js';
 import { Ride } from './vehicles.js';
 
-const BUS_X = 1365, WAGON_X = 760;
+const BUS_X = 1365, WAGON_X = 480;
 
 /** A child from the bus: small, quick, and never a lost shopper. */
 class Kid extends Customer {
@@ -30,8 +30,9 @@ class Kid extends Customer {
   drawBubble(ctx, w) { if (this.wait > 0) return; this.small(ctx, 0.84, () => super.drawBubble(ctx, w)); }
 }
 
-export class Moments extends Plans {
+export class Moments extends Orders {
   setupMoments() {
+    this.setupOrders();
     this.charge = { harvest: 0.3, express: 0.3 };
     this.wave = null;                // Big Harvest while it rolls
     this.express = null;             // Express Checkout while it lasts
@@ -57,14 +58,15 @@ export class Moments extends Plans {
   /** Extra money that no shopper paid. */
   bonus(n) { this.money += n; this.farm.today.earned += n; this.lv.earned += n; }
   /** Money for Rose's travel fund, which lasts for the whole journey. */
-  toFund(n, at) {
-    if (this.chest.prize(n, this.level.key, this.day)) this.events.push({ type: 'fund', n, at });
+  toFund(n, at, what = '') {
+    if (this.chest.prize(n, this.level.key + what, this.day)) this.events.push({ type: 'fund', n, at });
     else { this.bonus(n); this.events.push({ type: 'toast', text: `A golden prize: +$${n}!` }); }
   }
 
   updateMoments(dt) {
     for (const r of this.rides) r.update(dt);
     if (this.rides.some((r) => r.gone)) this.rides = this.rides.filter((r) => !r.gone);
+    this.updateRoad(dt);
     if (this.wave) this.rollWave(dt);
     if (this.express) this.runExpress(dt);
     this.checkSteps();

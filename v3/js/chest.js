@@ -19,9 +19,12 @@ export class Chest {
     this.fund = whole(s.fund);
     this.own = { tractor: whole(s.own?.tractor, 3), nets: whole(s.own?.nets, 3) };
     this.gold = {};                  // the last day in each level on which a prize went into the fund
+    this.finds = {};                 // rare things from the sea, and how many of each
+    for (const k in s.finds || {}) if (/^[a-z]{1,12}$/.test(k)) this.finds[k] = whole(s.finds[k], 999);
+    this.full = !!s.full;            // the collection was complete and paid for
     for (const k in s.gold || {}) this.gold[k] = whole(s.gold[k], 9999);
   }
-  pack() { return { fund: this.fund, own: this.own, gold: this.gold }; }
+  pack() { return { fund: this.fund, own: this.own, gold: this.gold, finds: this.finds, full: this.full }; }
 
   /** A prize for the fund. Each day of a level pays once, so starting again never pays twice. */
   prize(n, key, day) {

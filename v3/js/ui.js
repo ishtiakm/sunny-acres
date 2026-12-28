@@ -5,7 +5,7 @@
 import { audio } from './audio.js';
 import { ICONS, LOOKS, clamp, drawPerson } from './entities.js';
 import { GOODS, STATES, levelAt, single } from './levels.js';
-import { CRATES, CRAVE, GEAR, GIFTS, PERKS, PERSONAL, POSTERS, PRICES, SKILLS, TRAITS, TRIPS, VERSION } from './rules.js';
+import { COLLECTION, CRATES, CRAVE, FINDS, GEAR, GIFTS, PERKS, PERSONAL, POSTERS, PRICES, SKILLS, TRAITS, TRIPS, VERSION } from './rules.js';
 import { HELP, PEOPLE } from './texts.js';
 import { answers, reason } from './advice.js';
 import { paintCard, paintPhotos } from './map.js';
@@ -96,7 +96,7 @@ export function createUI(app) {
 
   /* -------------------------------------------------------------- small parts */
 
-  const jobName = (f, j) => (!j ? 'Helps anywhere' : j.k === 'field' ? `${single(j.id)} field` : j.k === 'machine' ? (j.id === 'dock' ? 'Boat captain' : f.machines.find((m) => m.id === j.id)?.name || 'Kitchen') : { stock: 'Shelves', till: 'Register', tractor: 'Tractor' }[j.k]);
+  const jobName = (f, j) => (!j ? 'Helps anywhere' : j.k === 'field' ? `${single(j.id)} field` : j.k === 'machine' ? (j.id === 'dock' ? 'Boat captain' : f.machines.find((m) => m.id === j.id)?.name || 'Kitchen') : { stock: 'Shelves', till: 'Register', tractor: 'Tractor driver', angler: 'Angler' }[j.k]);
   const keyName = (f, key) => (key === 'till' ? 'Register' : key.startsWith('shelf:') ? `${single(key.slice(6))} shelf` : f.plots[key] ? `${single(key)} field` : f.building(key)?.name || f.perks.find((p) => p.id === key)?.name);
   const keyIcon = (f, key) => (key === 'till' ? 'cash' : f.typeOf(key) || f.perks.find((p) => p.id === key)?.icon);
   const skillKeys = Object.keys(SKILLS);
@@ -150,7 +150,7 @@ export function createUI(app) {
     },
     letGo({ id }) { const x = person(id), pay = W().wageOf(x); return { title: `Let ${esc(x.name)} go?`, pic: face(x), html: `<p>${esc(x.name)} ${pay ? `gets one last day of pay (${usd(pay)}) and ` : ''}leaves the farm.</p><div class="row">${btn('back', 'Keep')}${btn('letGoYes', 'Let go', { id }, 'danger')}</div>` }; },
     addWorker({ key }) {
-      const f = F(), j = f.findJob(/^(field|machine|till|stock):/.test(key) ? key : f.jobKey(f.jobFor(key))), k = f.jobKey(j), list = [...f.workers].sort((a, b) => b.fit(f, j) - a.fit(f, j));
+      const f = F(), j = f.findJob(/^(field|machine|till|stock|tractor|angler):/.test(key) ? key : f.jobKey(f.jobFor(key))), k = f.jobKey(j), list = [...f.workers].sort((a, b) => b.fit(f, j) - a.fit(f, j));
       return {
         title: 'Who works here?', icon: j.icon, topic: 'jobs',
         html: `<p><b>${jobName(f, j)}.</b> The best fits come first.</p><div class="people">${list.map((x) => { const v = x.fit(f, j); return `<button type="button" class="person" data-act="pickWorker" data-id="${x.id}" data-key="${k}">${face(x)}<span class="who"><b>${esc(x.name)}</b><small>Now: ${esc(jobName(f, x.job))}</small></span><span class="jobchip">${ico(fitIcon(v), 26)}<span>${f.jobKey(x.job) === k ? 'Works here' : fitWord(v)}</span></span></button>`; }).join('')}</div>${list.length ? '' : '<p>Nobody works for you yet.</p>'}<div class="row">${btn('hire', 'Hire someone new')}</div>`,
@@ -166,14 +166,19 @@ export function createUI(app) {
       if (!b) return VIEWS.board();
       const type = f.typeOf(key), shelf = key.startsWith('shelf:'), make = !shelf && key !== 'till', dock = key === 'dock', day = f.today;
       const here = f.workers.filter((x) => f.jobKey(x.job) === f.jobKey(f.jobFor(key))), lv = f.upLevel(key), opts = w.has('upgrade') ? f.options(key)[lv] : null;
-      const stat = dock ? `${day.landed || 0} caught today` : make ? `Makes up to <b>${f.capacity(type)}</b> a day. ${day.made[type] || 0} made today.` : shelf ? `<b>${day.sold[type] || 0}</b> sold today. Holds ${b.cap}.` : `<b>${day.served}</b> shoppers paid today.`;
+      const stat = dock ? `The boat went out ${w.sailed === w.day ? w.trips : 0} times today and caught <b>${day.landed || 0}</b> fish.${day.angled ? ` The angler caught ${day.angled}.` : ''}` : make ? `Makes up to <b>${f.capacity(type)}</b> a day. ${day.made[type] || 0} made today.` : shelf ? `<b>${day.sold[type] || 0}</b> sold today. Holds ${b.cap}.` : `<b>${day.served}</b> shoppers paid today.`;
       const box = (o) => { const cost = f.upCost(key, o.id), poor = w.money < cost; return `<button type="button" class="opt" data-act="upgrade" data-key="${key}" data-id="${o.id}"${poor ? ' disabled' : ''}><span class="nowafter" aria-hidden="true"><i data-look="${key}"></i><em>→</em><i data-look="${key}" data-next="${o.id}"></i></span><b>${o.name}</b><small>${f.effect(key, o.id)}</small><span>${usd(cost)}${poor ? `<em> ${usd(cost - w.money)} more to earn</em>` : ''}</span></button>`; };
       return {
         title: keyName(f, key), icon: type || 'cash', topic: 'upgrades', cls: 'buildcard',
         html: `<p>${stat}</p>${opts ? `<div class="grid2">${opts.map(box).join('')}</div>` : w.has('upgrade') ? `<div class="line glad">${ico('trophy')}<p>This is as good as it gets!</p></div>` : ''}
           ${lv ? `<p class="soft got">${f.ups[key].map((id, i) => `✓ ${f.options(key)[i].find((o) => o.id === id).name}`).join('  ')}</p>` : ''}
-          ${w.has('staff') ? `<div class="line">${here.length ? here.map((x) => `<button type="button" class="mini" data-act="worker" data-id="${x.id}" aria-label="${esc(x.name)}">${face(x, 36)}</button>`).join('') + `<p>${here.map((x) => esc(x.name)).join(', ')}</p>` : `${ico('farmer')}<p>Nobody works here all day.</p>`}${btn('addWorker', here.length ? 'Change' : 'Add worker', { key }, 'small')}</div>` : ''}${sellRow(f, key)}`,
+          ${w.has('staff') ? `<div class="line">${here.length ? here.map((x) => `<button type="button" class="mini" data-act="worker" data-id="${x.id}" aria-label="${esc(x.name)}">${face(x, 36)}</button>`).join('') + `<p>${here.map((x) => esc(x.name)).join(', ')}</p>` : `${ico('farmer')}<p>Nobody works here all day.</p>`}${btn('addWorker', here.length ? 'Change' : 'Add worker', { key }, 'small')}</div>` : ''}${dock ? `<div class="line">${ico('bottle')}<p>Rare things from the sea: ${Object.keys(FINDS).filter((k) => w.chest.finds[k]).length} of ${Object.keys(FINDS).length}</p>${btn('finds', 'Look', {}, 'small')}</div>` : ''}${sellRow(f, key)}`,
       };
+    },
+    /** The rare things from the sea. */
+    finds() {
+      const { finds, full } = W().chest, all = Object.keys(FINDS), n = all.filter((k) => finds[k]).length;
+      return { title: `From the sea: ${n} of ${all.length}`, icon: 'bottle', topic: 'finds', html: `<div class="finds">${all.map((k) => `<div class="${finds[k] ? '' : 'no'}">${finds[k] ? ico(k, 46) : '<i class="q">?</i>'}<b>${finds[k] ? FINDS[k].name : 'Not found yet'}</b><small>${finds[k] ? FINDS[k].info : ''}</small></div>`).join('')}</div><p class="soft">${full ? 'The collection is complete!' : `Find all ${all.length} for ${usd(COLLECTION)} in the travel fund.`}</p>` };
     },
     sellAsk({ key }) { const f = F(); return { title: `Sell the ${keyName(f, key).toLowerCase()}?`, icon: 'plot', html: `<p>You get <b>${usd(f.worth(key))}</b>, and the plot is free for something else.</p><div class="row">${btn('back', 'Keep it')}${btn('sellYes', `Sell ${usd(f.worth(key))}`, { key }, 'danger')}</div>` }; },
     lot({ id }) {
@@ -230,13 +235,13 @@ export function createUI(app) {
       const w = W(), f = F(), c = w.contract;
       if (c) return {
         title: esc(c.who), icon: 'deed', topic: 'contracts',
-        html: `<div class="sums"><div><small>Packed</small><b>${c.got}/${c.n}</b></div><div><small>Until</small><b>${c.until === w.day ? 'tonight' : `day ${c.until}`}</b></div><div class="total"><small>Reward</small><b>${usd(c.pay)}</b></div></div><p>Every ${single(c.type).toLowerCase()} that comes to the shelf can go into the box. If it is not full in time, you pay ${usd(c.fine)}.</p>
+        html: `<div class="sums"><div><small>Packed</small><b>${c.got}/${c.n}</b></div><div><small>Until</small><b>${c.until === w.day ? 'tonight' : `day ${c.until}`}</b></div><div class="total"><small>Reward</small><b>${usd(c.pay)}</b></div></div><p>Your team carries ${GOODS[c.type]} to the loading bay beside the road. If the order is not full in time, you pay ${usd(c.fine)}.</p>
           <div class="tabs">${[['1', 'Order first'], ['', 'Shoppers first']].map(([v, name]) => `<button type="button" data-act="first" data-v="${v}" class="${!!v === !!c.first ? 'on' : ''}">${name}</button>`).join('')}</div>
           <div class="row">${btn('packShelf', `Take ${Math.min(f.shelves[c.type].count, c.n - c.got)} from the shelf now`, { disabled: !f.shelves[c.type].count || undefined }, 'go')}</div>`,
       };
       return {
         title: 'Who gets your word?', icon: 'deed', topic: 'contracts', wide: true, cls: 'orders',
-        html: w.offers.length ? `<div class="cands">${w.offers.map((o, i) => `<div class="cand offer">${ico(o.type, 40)}<b>${esc(o.who)}</b><p>Wants <b>${o.n} ${GOODS[o.type]}</b> by ${o.days === 1 ? 'tonight' : o.days === 2 ? 'tomorrow night' : `day ${w.day + o.days - 1}`} and pays <b class="plus">${usd(o.pay)}</b>${o.times ? `, ${o.times} times the price` : ''}.</p><small class="down">Late? You pay ${usd(o.fine)}.</small><small>You make about ${f.source(o.type)?.kind === 'dock' ? f.source(o.type).guess(f, w.trip).calm : f.capacity(o.type)} a day.</small>${btn('sign', 'Promise it', { i }, 'go')}</div>`).join('')}</div><div class="row">${btn('close', 'Not today')}</div>` : '<p>No offers right now. New ones come in the morning.</p>',
+        html: w.offers.length ? `<div class="cands">${w.offers.map((o, i) => `<div class="cand offer">${ico(o.type, 40)}<b>${esc(o.who)}</b><p>Wants <b>${o.n} ${GOODS[o.type]}</b> by ${o.days === 1 ? 'tonight' : o.days === 2 ? 'tomorrow night' : `day ${w.day + o.days - 1}`} and pays <b class="plus">${usd(o.pay)}</b>${o.times ? `, ${o.times} times the price` : ''}.</p><small class="down">Late? You pay ${usd(o.fine)}.</small><small>You make about ${f.source(o.type)?.kind === 'dock' ? f.source(o.type).daily(f) : f.capacity(o.type)} a day.</small>${btn('sign', 'Promise it', { i }, 'go')}</div>`).join('')}</div><div class="row">${btn('close', 'Not today')}</div>` : '<p>No offers right now. New ones come in the morning.</p>',
       };
     },
 
@@ -342,7 +347,7 @@ export function createUI(app) {
       if (d.do === 'hire') { push('hire'); return; }
       if (d.do === 'crates' && !f.buyCrates(d.type)) return;
       if (d.do === 'price') { f.level[d.type] = Math.min(PRICES.length - 1, f.priceLevel(d.type) + 1); f.miss[d.type] = 0; w.mark('priced'); }
-      if (d.do === 'trip') { w.trip = d.id; f.miss.fish = 0; app.toast(`Tomorrow: ${TRIPS[d.id].name.toLowerCase()}`); }
+      if (d.do === 'trip') { w.chooseTrip(d.id); f.miss.fish = 0; app.toast(`Next trip: ${TRIPS[d.id].name.toLowerCase()}`); }
       if (d.do === 'upgrade' && !f.upgrade(d.key, d.id)) return;
       good(); close(true);
     },
@@ -351,6 +356,7 @@ export function createUI(app) {
     posters: () => { if (W().hangPosters()) { good(); render(); } },
     sign: (d) => { if (W().sign(+d.i)) { good(); close(true); } }, first: (d) => { W().contract.first = !!d.v; done(); }, packShelf: () => { W().packShelf(); good(); if (W().contract) render(); else close(true); },
     payNow: () => { if (W().payNow()) { good(); close(true); } },
+    finds: () => push('finds'),
     gear: (d) => { if (W().buyGear(d.id, d.from)) { app.save(); close(true); } },
     personal: (d) => { if (W().buyPersonal(d.id)) { good(); render(); } },
     gift: (d) => { stack.at(-1).args.gift = d.id; audio.click(); render(); },

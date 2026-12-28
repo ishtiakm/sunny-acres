@@ -23,7 +23,7 @@ export const SKILLS = {
   shop:    { name: 'Shop',    info: 'Shelves and register', good: 'Good with shoppers', icon: 'basket' },
 };
 /** Which skill each kind of job uses. */
-export const JOB_SKILL = { field: 'field', machine: 'kitchen', stock: 'shop', till: 'shop', boat: 'field', tractor: 'field' };
+export const JOB_SKILL = { field: 'field', machine: 'kitchen', stock: 'shop', till: 'shop', boat: 'field', tractor: 'field', angler: 'field' };
 
 /** Every trait has a good side and a price. */
 export const TRAITS = {
@@ -172,14 +172,18 @@ export const PERKS = {
 
 /* ------------------------------------------------------- Florida: the sea */
 
-/** `calm`, `wind` and `storm` say what share of the catch comes home. */
+/** The boat sails again and again, so these are numbers for one trip. `calm`, `wind` and `storm` say
+    what share of the catch comes home. `price` is what bigger fish add to the price that day. */
 export const TRIPS = {
-  near: { name: 'Near the shore', info: 'Few fish, always safe',      fish: 17, time: 16, fuel: 0,  calm: 1, wind: 1,    storm: 0.85 },
-  reef: { name: 'The reef',       info: 'More fish, some waves',      fish: 29, time: 18, fuel: 20, calm: 1, wind: 0.9,  storm: 0.35 },
-  deep: { name: 'The deep sea',   info: 'The best catch, if no storm comes', fish: 46, time: 20, fuel: 45, calm: 1, wind: 0.6, storm: 0.06 },
+  near: { name: 'Near the shore', info: 'Few fish, always safe',      fish: 9,  time: 14, fuel: 0,  calm: 1, wind: 1,   storm: 0.85, price: 0 },
+  reef: { name: 'The reef',       info: 'More fish, some waves',      fish: 14, time: 18, fuel: 8,  calm: 1, wind: 0.9, storm: 0.35, price: 0.12 },
+  deep: { name: 'The deep sea',   info: 'The best catch, if no storm comes', fish: 18, time: 20, fuel: 18, calm: 1, wind: 0.55, storm: 0.06, price: 0.3 },
 };
+export const BOAT_REST = 3;        // seconds at the pier between two trips
+/** The angler on the pier: seconds between two bites, and how many fish go to the crate at once. */
+export const ANGLER = { wait: [3.4, 5.4], bag: 4 };
 /** Fresh fish: the share the crew carries to the shelf (less when a grill needs it at the dock), and how many more shoppers and fish lovers each fish brings that day. */
-export const LANDING = { crew: 0.8, grill: 0.3, crowd: 0.005, most: 0.25, want: 0.05 };
+export const LANDING = { crew: 0.8, grill: 0.3, crowd: 0.004, most: 0.25, want: 0.03 };
 export const CATCH_SKILL = [0.7, 0.11];     // share of the catch at no stars, and what each star adds
 /** `chance` is the chance of a storm at sea. */
 export const WEATHER = {
@@ -190,7 +194,17 @@ export const WEATHER = {
   storm: { name: 'Storm',          icon: 'storm', sea: 'storm', chance: 0.85, crowd: 0.65, types: ['grill'] },
 };
 export const WEATHER_BAG = ['calm', 'hot', 'wind', 'calm', 'storm', 'hot', 'wind', 'rain', 'calm', 'storm'];
-export const HAND_FISH = { wait: [1.1, 2.6], dip: 1.1, n: 2 };
+export const HAND_FISH = { wait: [1.1, 2.6], dip: 1.1, n: 2, rare: 0.16 };
+/** Rare catches. The whole collection is worth a prize for the travel fund. */
+export const FINDS = {
+  goldfish: { name: 'Golden fish', info: 'Lucky for the travel fund', prize: 40 },
+  bottle:   { name: 'Message in a bottle', info: 'A few words from Rose' },
+  boot:     { name: 'Old boot', info: 'Somebody walks home on one foot' },
+  starfish: { name: 'Starfish', info: 'A star that likes water' },
+  pearl:    { name: 'Pearl', info: 'It shines like the moon' },
+  key:      { name: 'Rusty key', info: 'What does it open?' },
+};
+export const COLLECTION = 300;
 
 /* --------------------------------------------------------------- contracts */
 

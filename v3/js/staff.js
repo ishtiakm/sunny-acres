@@ -75,15 +75,23 @@ export class Worker extends Actor {
       for (const p of m.ports) if (p.space > 2) add(p.needs, p, 'kitchen', 1.5 + (1 - Math.min(1, (m.output + p.count) / 8)) * 1.6 + (w.short(m.makes) ? 1.8 : 0), m);
       this.offer(w, m.makes, 'kitchen', add, m);
     }
-    if (all || k === 'stock') for (const type in w.shelves) this.toShelf(w, type, 'shop', add, null);
+    if (all || k === 'stock') for (const type in w.shelves) { this.toShelf(w, type, 'shop', add, null); this.toYard(w, type, 'shop', add, null); }
   }
   toShelf(w, type, kind, add, m) {
     const s = w.shelves[type], heading = w.workers.reduce((a, h) => a + (h !== this && h.task?.to === s ? h.load : 0), 0), space = s.space - heading;
     if (space >= 2) add(type, s, kind, 1 + (space / s.cap) * 1.7 + (w.short(type) ? 1.7 : 0), m);
   }
+  /** A big order that waits in the loading bay. */
+  toYard(w, type, kind, add, m) {
+    const y = w.world.yard;
+    if (y?.needs !== type) return;
+    const heading = w.workers.reduce((a, h) => a + (h !== this && h.task?.to === y ? Math.max(h.load, h.cap || 0) : 0), 0);
+    if (y.space - heading > 0) add(type, y, kind, 2.6 + (y.order.first ? 0.8 : 0) + (y.order.until === w.world.day ? 0.8 : 0), m);
+  }
   /** Goods from one field or machine: to the shelf, or wherever else they are an ingredient. */
   offer(w, type, kind, add, m) {
     this.toShelf(w, type, kind, add, m);
+    this.toYard(w, type, kind, add, m);
     for (const o of w.machines) for (const p of o.ports) if (p.needs === type && p.space > 2) add(type, p, kind, 1.2 + (1 - Math.min(1, (o.output + p.count) / 8)) * 1.5 + (w.short(o.makes) ? 1.5 : 0), m);
   }
 
@@ -124,6 +132,7 @@ export class Worker extends Actor {
     const wasTill = this.atTill;
     this.atTill = false;
     if (this.dayOff) this.goto(w, dt, this.homeX(w), this.homeY(w));
+    else if (this.job?.k === 'angler' && w.pier) { this.task = null; w.pier.work(this, w, dt); }
     else if (!this.load && w.tractor.calls(w, this)) { this.release(); this.task = null; if (this.goto(w, dt, w.tractor.x, w.tractor.y + 12)) w.tractor.start(w, this); }
     else if (!this.task && !this.load && this.wantsTill(w, wasTill)) this.runTill(w, dt);
     else if (!this.task && !this.load) {

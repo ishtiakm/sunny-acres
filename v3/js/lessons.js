@@ -2,6 +2,7 @@
 // `say` is one bubble, `at` is what the arrow points at, `done` ends it early. No lesson needs a tap.
 
 import { SPOT } from './sea.js';
+import { YARD } from './bay.js';
 
 const plot = (w, t) => { const p = w.farm.plots[t]; return p && { x: p.x, y: p.y, h: 85 }; };
 const made = (w, id) => { const m = w.farm.machines.find((x) => x.id === id); return m && { x: m.x, y: m.y, h: 150 }; };
@@ -38,11 +39,13 @@ export const LESSONS = [
   { id: 'patience', level: 6, say: 'Look at the bar over the shoppers. When it is empty, they leave.', when: (w) => w.farm.customers.some((c) => c.pat < 0.75), done: () => false },
   { id: 'lots', level: 7, say: 'Choose a building for each empty plot. You can sell it again for half.', at: (w) => { const l = w.farm.lots[0]; return l && { x: l.x, y: l.y, h: 70 }; }, done: (w) => w.farm.unlocked.size > 1 },
   { id: 'mood', level: 8, say: 'Workers have moods. A fitting job, a day off or more pay helps.', when: (w) => w.day > 1, at: () => ui('#btnStaff'), done: () => false },
-  { id: 'boat', level: 11, say: 'Pick a trip for the boat. Look at the weather first!', when: (w) => !w.talking, at: () => ui('#trips'), done: (w) => w.tripDay > 0 },
-  { id: 'rod', level: 11, say: 'You can fish too! Stand on the pier and tap when the float dips.', when: (w) => w.sailed > 0 && w.t > 14, at: (w) => ({ x: w.farm.ox + SPOT.x, y: SPOT.y, h: 70 }), done: (w) => w.marks.has('fished') },
+  { id: 'boat', level: 11, say: 'Pick a plan for the boat. She sails all day, and you can change it any time.', when: (w) => !w.talking, at: () => ui('#trips'), done: (w) => w.tripDay > 0 },
+  { id: 'angler', level: 11, say: 'Give somebody the job "Angler". They fish from the pier all day.', when: (w) => w.sailed > 0 && w.t > 14 && w.farm.workers.length > 1 && !w.farm.workers.some((x) => x.job?.k === 'angler'), at: () => ui('#btnStaff'), done: (w) => w.farm.workers.some((x) => x.job?.k === 'angler') },
+  { id: 'rod', level: 11, say: 'Fishing for fun: stand on the pier and tap when the float dips. Rare things swim here!', when: (w) => w.day > 1 && w.t > 14, at: (w) => ({ x: w.farm.ox + SPOT.x, y: SPOT.y, h: 70 }), done: (w) => w.marks.has('fished') },
   { id: 'spoil', level: 11, say: 'Fish does not keep overnight. Sell it today, or build an ice house later.', when: (w) => w.day > 1 && w.farm.yesterday?.spoiled > 0, done: () => false },
   { id: 'news', level: 12, say: 'Tomorrow is shown at the top. People pay more for what they crave.', when: (w) => w.t > 6, at: () => ui('#btnSky', '#barSky'), done: (w) => w.marks.has('openPlan') },
   { id: 'prices', level: 12, say: 'You set the prices now. Try a higher price for what sells out.', when: (w) => w.day > 1, at: () => ui('#btnPrices'), done: (w) => w.marks.has('priced') },
+  { id: 'yard', level: 13, say: 'The order grows here in the loading bay. When it is full, the customer picks it up.', when: (w) => !!w.contract && w.contract.got > 0, at: () => ({ x: YARD.x, y: YARD.y, h: 120 }), done: (w) => w.lv.contracts > 0 },
   { id: 'orders', level: 13, who: 'penny', say: 'Hotels want to order from you. Promise only what you can bring!', when: (w) => w.offers.length > 0 && w.t > 2, at: () => ui('#btnOrder', '#barOrder'), done: (w) => w.marks.has('signed') },
 ];
 

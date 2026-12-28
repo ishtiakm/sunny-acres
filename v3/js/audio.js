@@ -180,6 +180,8 @@ class AudioEngine {
     this.tone({ f: 1318.5, dur: 0.35, vol: 0.045 });
   }
 
+  /** An empty van drives off. */
+  sad() { if (!this.ready('horn', 0.6)) return; this.tone({ f: 330, to: 294, dur: 0.4, type: 'square', vol: 0.06, attack: 0.02 }); this.tone({ f: 262, to: 175, at: 0.42, dur: 0.75, type: 'square', vol: 0.06, attack: 0.02 }); }
   /** The truck's friendly two-note horn. */
   horn() {
     if (!this.ready('horn', 1)) return;
