@@ -1,5 +1,11 @@
 // People, lessons in words, help and short lines. Everything here is short on purpose.
 
+/** What Rose says at the grand opening of each state. */
+export const OPENING = {
+  iowa: ['My little stand! Look what you made of it.', 'Closer together, everybody. And smile!'],
+  texas: ['The biggest ranch party since my wedding!', 'Hats off, chins up. Say cheese!'],
+  florida: ['The sun, the sea and all of you. I am so proud!', 'Everybody ready? Say fish!'],
+};
 export const PEOPLE = {
   rose:  { name: 'Grandma Rose', look: { skin: '#f8cda4', hair: '#d9d9e0', shirt: '#c06a9a', apron: '#fff6e0', shoes: '#5a4636', bun: true } },
   penny: { name: 'Ms. Penny', look: { skin: '#a86f48', hair: '#3a2a20', shirt: '#4c5f95', shoes: '#3f4757', long: true } },

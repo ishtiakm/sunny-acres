@@ -9,7 +9,7 @@ import {
 import './goods.js';
 import { GROWN, drawWorks, dress } from './looks.js';
 import { STATES, levelAt } from './levels.js';
-import { GEAR, GIFTS, MAX_STAFF, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TOYS, TRAITS, TRIPS, UPGRADES } from './rules.js';
+import { DAY, GEAR, GIFTS, MAX_STAFF, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TOYS, TRAITS, TRIPS, UPGRADES } from './rules.js';
 import { newDay } from './market.js';
 import { Worker } from './staff.js';
 import { Builds } from './upgrades.js';
@@ -18,6 +18,7 @@ import { BAY, Dock, Pier, Rod, coast, drawAir, drawWater } from './sea.js';
 import { Chest } from './chest.js';
 import { Moments } from './moments.js';
 import { Tractor } from './gear.js';
+import { Opening } from './opening.js';
 import { Toys, freePlaces, truckTint } from './toys.js';
 import { problems } from './advice.js';
 
@@ -499,7 +500,7 @@ export class Farm extends Builds {
     for (const b of decor.bushes) if (vis(b.x, b.y, 60)) add(b.y, () => sprite(ctx, 'planter', b.x, b.y, -22, -52, 44, 62, (c) => drawPlanter(c, 0, 0)));
     for (const o of this.props) if (vis(o.x, o.y, 110)) add(o.y, () => sprite(ctx, `prop|${o.kind}|${o.fill}`, o.x, o.y, -56, -96, 116, 108, (c) => PROP_ART[o.kind](c, o.fill)));
     add(BARN.y, () => sprite(ctx, `barn|${this.def.id}`, BARN.x, BARN.y, -112, -150, 234, 172, (c) => drawBarn(c, 0, 0, this.def.order[0], ...th.barn)));
-    add(PARKED.y, () => drawTruck(ctx, PARKED.x, PARKED.y, 1, 0, 1, truckTint(this.world.chest)));
+    add(PARKED.y, () => drawTruck(ctx, PARKED.x, PARKED.y, 1, 0, 1, truckTint(this.world)));
     this.toys.collect(add, ctx);
     add(FENCE_Y, () => this.drawFrontFence(ctx, th));
     if (party) add(SHOW.y, () => ATTRACTION[this.def.id](ctx, SHOW.x, SHOW.y, time));
@@ -515,7 +516,8 @@ export class Farm extends Builds {
     this.tractor.collect(add, ctx, this);
     add(this.compost.y, () => this.compost.draw(ctx));
     for (const r of this.world.rides) if (vis(r.x, r.y, 330)) add(r.y, () => r.draw(ctx, this));
-    for (const a of [this.player, ...this.workers, ...this.customers]) if (vis(a.x, a.y, 320)) add(a.y, () => a.draw(ctx, this));
+    if (this.world.show) this.world.show.collect(add, ctx);
+    else for (const a of [this.player, ...this.workers, ...this.customers]) if (vis(a.x, a.y, 320)) add(a.y, () => a.draw(ctx, this));
     list.sort((a, b) => a.y - b.y);
     for (const e of list) e.fn();
     if (party) { drawFlags(ctx, 880, 560, 1320, 540, time); drawFlags(ctx, 1320, 540, 1750, 560, time + 1); drawFlags(ctx, 890, 1016, 1150, 1004, time); drawFlags(ctx, 1580, 1004, 1750, 1016, time); }
@@ -524,6 +526,7 @@ export class Farm extends Builds {
   drawOver(ctx) {
     if (this.bay) drawAir(ctx, this);
     this.toys.drawOver(ctx);
+    if (this.world.show) return;
     for (const c of this.customers) c.drawBubble(ctx, this);
     this.register.drawProgress(ctx, this);
     this.player.drawOverlay(ctx, this);
@@ -644,6 +647,8 @@ export function readWorker(d) {
     id: num(d.id), name: d.name.slice(0, 14).replace(/[^\p{L} .'-]/gu, ''), skill, trait: d.trait, wage: Math.max(1, num(d.wage, 5000)), mood: Number.isFinite(d.mood) ? clamp(d.mood, 0, 100) : 60,
     look: { skin: color(l.skin, '#f3c398'), hair: color(l.hair, '#6b4226'), shirt: color(l.shirt, '#5aa7e8'), band: color(l.band, '#5aa7e8'), apron: color(l.apron, '#7a5638'), shoes: '#4e3527', bun: !!l.bun, long: !!l.long, hat: l.hat === 'straw' ? 'straw' : '' },
     job: j && typeof j.k === 'string' ? { k: j.k, id: typeof j.id === 'string' ? j.id : '' } : null, asks: num(d.asks, 5000), denied: num(d.denied, 5000), warned: !!d.warned, dayOff: !!d.dayOff, days: num(d.days),
+    // Saves from before 3.2 know no ranks: whoever is good at something has worked for a while.
+    exp: Number.isFinite(d.exp) ? clamp(d.exp, 0, 1e5) : Math.max(0, Math.max(...Object.values(skill)) - 3) * 2.6 * DAY,
   };
 }
 const numbers = (a) => Object.fromEntries(Object.entries(a || {}).filter(([, v]) => Number.isFinite(v)));
@@ -666,13 +671,27 @@ export function paintFarm(ctx, farm, w, h) {
   farm.paintGround(ctx, v); farm.draw(ctx, v);
   ctx.restore();
 }
+/** A photo of the part `v` of the farm, w x h pixels, with everything that moves. */
+export function paintPhoto(ctx, world, v, w, h) {
+  const s = w / v.w; v = { ...v, px: s };
+  ctx.save(); ctx.scale(s, s); ctx.translate(-v.x, -v.y);
+  world.farm.paintGround(ctx, v); world.farm.draw(ctx, v);
+  for (const q of world.particles) q.draw(ctx);
+  world.farm.toys.drawOver(ctx); world.show?.drawOver(ctx);
+  ctx.restore();
+}
 
 export class World extends Moments {
   /** Plays the level `key`. `from` is the farm as it was at its start, `gifts` are Rose's gifts,
       `save` is a level somebody left in the middle. */
-  constructor(key, { from = null, gifts = [], workers = [], save = null, chest = null } = {}) {
+  constructor(key, { from = null, gifts = [], workers = [], save = null, chest = null, kept = null, post = null, canOpen = null } = {}) {
     super();
     this.chest = chest || new Chest();
+    this.kept = !!kept;         // a finished farm that the player came back to
+    this.post = post;           // asks the journey for postcards from the other farms
+    this.canOpen = canOpen;     // whether this state still waits for its grand opening
+    this.show = null;           // the grand opening, while it runs
+    this.toys = kept ? kept.toys : this.chest.toys;    // where the things from the catalog stand here
     this.first = true;          // the goal of this level was never reached before
     this.tab = [];              // machines bought in this level, in case it is given up
     this.level = levelAt(key);
@@ -730,18 +749,20 @@ export class World extends Moments {
   get gearHere() { return Object.keys(GEAR).filter((k) => GEAR[k].needs !== 'boat' || this.sea); }
   /** Pays for something that belongs to the whole journey: from the fund, or from this farm the first
       time a level is played. On a second visit the farm's money was counted before. */
-  affords(cost, from) { return from === 'fund' ? this.chest.fund >= cost : this.first && this.money >= cost; }
+  affords(cost, from) { return from === 'fund' ? this.chest.fund >= cost : (this.first || this.kept) && this.money >= cost; }
   pay(cost, from) { if (!this.affords(cost, from)) return false; if (from === 'fund') this.chest.fund -= cost; else this.spend(cost); return true; }
   /** Which money can pay for something that belongs to the journey: the fund first, then the farm. */
   purse(cost) { return ['fund', 'farm'].find((from) => this.affords(cost, from)) || null; }
   buyToy(id, from) {
     if (!TOYS[id] || this.chest.toys[id] || !this.pay(TOYS[id].cost, from)) return false;
+    // Bought once, it is there for every farm. On a kept farm it takes a place of its own.
     this.chest.toys[id] = freePlaces(this.chest.toys, id)[0];
+    if (this.kept) this.toys[id] = freePlaces(this.toys, id)[0];
     this.tab.push({ kind: 'toy', id, level: 1, cost: TOYS[id].cost, from });
     this.farm.toys.pop(id);
     return true;
   }
-  moveToy(id, at) { if (!this.chest.toys[id] || !freePlaces(this.chest.toys, id).includes(at)) return false; this.chest.toys[id] = at; this.farm.toys.pop(id); return true; }
+  moveToy(id, at) { if (!this.chest.toys[id] || !freePlaces(this.toys, id).includes(at)) return false; this.toys[id] = at; this.farm.toys.pop(id); return true; }
   buyGear(kind, from) {
     const { own } = this.chest, f = this.farm, next = GEAR[kind]?.levels[own[kind]];
     if (!next || !this.pay(next.cost, from)) return false;
@@ -761,8 +782,15 @@ export class World extends Moments {
 
   /* ----------------------------------------------------------------- update */
 
+  /** Rose cuts a ribbon. `look` is what she looks like. */
+  open(look) { this.landAll(); this.show = new Opening(this, look); }
+  /** Every site and plot is used, and every building is as good as it can be. */
+  get full() { const f = this.farm; return !f.pads.length && !f.lots.length && f.keys().every((k) => k.startsWith('shelf') || f.upLevel(k) >= 3); }
+
   update(dt) {
     this.time += dt;
+    if (this.show && !this.show.update(dt, this)) { this.show = null; this.events.push({ type: 'showEnd' }); }
+    if (this.running && this.staying && (this.fullT = (this.fullT || 0) - dt) <= 0) { this.fullT = 1; if (!this.farm.works.length && this.canOpen?.() && this.full) this.events.push({ type: 'opening' }); }
     this.shake = this.calm ? 0 : Math.max(0, this.shake - dt * 3);
     if (this.running) {
       this.played += dt;
@@ -883,7 +911,7 @@ export class World extends Moments {
     for (const f of this.fly) if (vis(f)) f.draw(ctx);
     for (const q of this.particles) if (vis(q)) q.draw(ctx);
     this.farm.drawOver(ctx);
-    this.drawMoments(ctx);
+    if (this.show) this.show.drawOver(ctx); else this.drawMoments(ctx);
     for (const f of this.floats) if (vis(f)) f.draw(ctx);
   }
 

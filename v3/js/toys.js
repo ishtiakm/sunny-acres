@@ -24,9 +24,9 @@ export function placesFor(id) {
 export const freePlaces = (toys, id) => placesFor(id).filter((p) => !PLACES[p] || p === toys[id] || !Object.keys(toys).some((o) => o !== id && toys[o] === p));
 /** A place for everything that is owned; an unknown one from a save gets a free one. */
 export function tidyToys(toys) { for (const id in toys) { if (!TOYS[id]) delete toys[id]; else if (!placesFor(id).includes(toys[id])) toys[id] = freePlaces(toys, id)[0]; } return toys; }
-export const truckTint = (chest) => PAINTS[chest.toys.paint] || PAINTS.red;
+export const truckTint = (at) => PAINTS[at.toys.paint] || PAINTS.red;
 /** The hat that the whole team wears. */
-export const teamHat = (chest, look) => (chest.toys.hats ? { ...look, hat: chest.toys.hats, band: '#d8503f' } : look);
+export const teamHat = (at, look) => (at.toys.hats ? { ...look, hat: at.toys.hats, band: '#d8503f' } : look);
 
 /* ----------------------------------------------------------------- pictures */
 
@@ -101,8 +101,8 @@ export function paintToy(c, id, at, w, h) {
 /* ------------------------------------------------------------- on the farm */
 
 export class Toys {
-  constructor(w) { Object.assign(this, { w, dog: null, bursts: [], burstT: 0, pops: {} }); tidyToys(w.world.chest.toys); }
-  get own() { return this.w.world.chest.toys; }
+  constructor(w) { Object.assign(this, { w, dog: null, bursts: [], burstT: 0, pops: {} }); tidyToys(w.world.toys); }
+  get own() { return this.w.world.toys; }
   spot(id) { return PLACES[this.own[id]]; }
   pop(id) { this.pops[id] = 0; }
   update(dt) {

@@ -1,10 +1,13 @@
 // Workers: people with a face, three skills, a trait, a wage, a mood and a job.
 
 import { Actor, SKINS, HAIR, SHIRTS, clamp, lerp, rand, pick, dist, drawPerson, drawIcon, disc, Shelf } from './entities.js';
-import { DAY, JOB_SKILL, MOOD, NAMES, SKILLS, STAFF, TRAITS } from './rules.js';
+import { DAY, JOB_SKILL, MOOD, NAMES, RANKS, SKILLS, STAFF, TRAITS } from './rules.js';
 
 const KINDS = Object.keys(SKILLS);
 export const sameJob = (a, b) => (!a && !b) || (!!a && !!b && a.k === b.k && a.id === b.id);
+
+/** 0 Beginner, 1 Trained, 2 Expert, 3 Master: how many whole days somebody has really worked. */
+export function rankOf(w) { let r = 0; while (RANKS[r + 1] && (w.exp || 0) >= RANKS[r + 1].days * DAY) r++; return r; }
 
 /* ------------------------------------------------------------- candidates */
 
@@ -22,17 +25,17 @@ export function candidate(world, level, want) {
   for (const k of KINDS) skill[k] = k === best ? clamp(Math.round(level + rand(-0.6, 1.1)), world.has('skills') ? 1 : 3, 5) : clamp(Math.round(rand(0.6, level * 0.75)), 1, 4);
   const trait = pick(world.has('skills') ? Object.keys(TRAITS) : ['learner', 'steady', 'strong']), free = NAMES.filter((n) => !used.has(n));
   const wage = Math.max(5, Math.round(fairWage(skill, trait) * rand(0.94, 1.06)));
-  return { id: world.nextId++, name: pick(free.length ? free : NAMES), look: newLook(), skill, trait, wage, mood: 70 };
+  return { id: world.nextId++, name: pick(free.length ? free : NAMES), look: newLook(), skill, trait, wage, mood: 70, exp: 0 };
 }
 
 /* ----------------------------------------------------------------- worker */
 
-const SAVED = ['id', 'name', 'look', 'skill', 'trait', 'wage', 'mood', 'job', 'asks', 'denied', 'warned', 'dayOff', 'days'];
+const SAVED = ['id', 'name', 'look', 'skill', 'trait', 'wage', 'mood', 'job', 'asks', 'denied', 'warned', 'dayOff', 'days', 'exp'];
 
 export class Worker extends Actor {
   constructor(d, x, y) {
     super(x, y);
-    Object.assign(this, { job: null, asks: 0, denied: 0, warned: false, dayOff: false, days: 0, mood: 70 }, d);
+    Object.assign(this, { job: null, asks: 0, denied: 0, warned: false, dayOff: false, days: 0, mood: 70, exp: 0 }, d);
     Object.assign(this, { task: null, wait: 0, think: rand(0, 0.4), route: null, idleT: 0, busyT: 0, workT: 0, xp: { field: 0, kitchen: 0, shop: 0 }, picked: 0, atTill: false, happyT: 0, away: false });
   }
   pack() { const o = {}; for (const k of SAVED) o[k] = this[k]; return o; }
@@ -264,7 +267,7 @@ export class Worker extends Actor {
 
   draw(ctx, w) {
     if (this.away || this.driving) return;
-    const cheer = this.happyT > 0 && !this.stack.length, hat = w.world.chest.toys.hats, own = hat ? { ...this.look, hat } : this.look, look = this.mood < 25 ? { ...own, sad: true } : own;
+    const cheer = this.happyT > 0 && !this.stack.length, hat = w.world.toys.hats, own = hat ? { ...this.look, hat } : this.look, look = this.mood < 25 ? { ...own, sad: true } : own;
     ctx.save();
     if (cheer) ctx.translate(0, -Math.abs(Math.sin(this.happyT * 9)) * 13);       // jumps for joy
     drawPerson(ctx, this, look, cheer || this.stack.length > 0);

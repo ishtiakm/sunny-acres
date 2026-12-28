@@ -425,7 +425,7 @@ export class Player extends Actor {
       if (!this.full && m.output > 0 && dist(this.x, this.y, m.outX, m.outY) < 54) { m.give(w, this); this.xfer = step; return; }
     }
   }
-  draw(ctx, w) { if (this.riding) return; const hat = w?.world.chest.toys.hats; drawPerson(ctx, this, hat ? { ...this.look, hat } : this.look, this.stack.length > 0); this.drawStack(ctx); }
+  draw(ctx, w) { if (this.riding) return; const hat = w?.world.toys.hats; drawPerson(ctx, this, hat ? { ...this.look, hat } : this.look, this.stack.length > 0); this.drawStack(ctx); }
   drawOverlay(ctx) {
     this.drawRing(ctx);
     if (this.maxT) {

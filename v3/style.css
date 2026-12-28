@@ -294,7 +294,13 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 #deal { display: flex; align-items: center; gap: 10px; max-width: 420px; padding: 9px 14px 11px 9px; border-radius: 22px; background: var(--cream); box-shadow: 0 4px 0 var(--edge), 0 8px 18px rgba(60, 50, 20, .25); } #deal p { margin: 0 0 7px; font-size: 16px; line-height: 1.25; } #deal .row { display: flex; gap: 8px; margin: 0; justify-content: flex-start; } #deal .who { flex: none; }
 .bar.steps { position: relative; } .bar.steps::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#fff, #fff) var(--a) 0 / 2.5px 100% no-repeat, linear-gradient(#fff, #fff) var(--b) 0 / 2.5px 100% no-repeat; }
 #bar.done { animation: ready .5s 2; }
-@media (prefers-reduced-motion: reduce) { .power.full, .power.fired, #bar.done { animation: none; } }
+/* ------------------------------------------------------------- version 3.2 */
+#flash { position: fixed; inset: 0; z-index: 30; background: #fff; opacity: 0; pointer-events: none; } #flash.on { animation: flash .7s ease-out; } @keyframes flash { from { opacity: .95; } }
+.farm-btn { position: absolute; padding: 5px 5px 0; border: 0; border-radius: 6px; background: #fffdf6; color: #6a4424; font: 700 13px/1 var(--font); transform: translate(-50%, -50%) rotate(-3deg); box-shadow: 0 5px 14px rgba(60, 40, 10, .35); cursor: pointer; } .farm-btn canvas { display: block; border-radius: 3px; } .farm-btn span { display: block; padding: 5px 0 6px; } .farm-btn.here { box-shadow: 0 0 0 4px #ff9d2e, 0 5px 14px rgba(60, 40, 10, .35); } .farm-btn:focus-visible { outline: 3px solid #2b7de0; outline-offset: 2px; }
+#farmRow { display: none; } .phone #farmRow { position: absolute; z-index: 4; top: 62px; left: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; }
+.photo-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; } .photo-wall button { display: block; width: 100%; padding: 6px 6px 8px; border: 0; border-radius: 6px; background: #fffdf6; color: #6a4424; font: 700 13px/1.2 var(--font); box-shadow: 0 3px 10px rgba(60, 40, 10, .25); cursor: pointer; } .photo-wall img, .bigphoto { display: block; width: 100%; border-radius: 3px; margin-bottom: 6px; }
+.showtime #bar, .showtime #hud, .showtime #legend, .showtime #dock, .showtime #quick, .showtime #trips, .showtime #deal, .showtime #btnBoat, .showtime #progress { display: none !important; }
+@media (prefers-reduced-motion: reduce) { #flash.on { animation: none; } } @media (prefers-reduced-motion: reduce) { .power.full, .power.fired, #bar.done { animation: none; } }
 .assigning #bar, .assigning #quick, .on-map #bar, .on-map #progress { display: none !important; }
 
 /* One slim bar on a phone. */

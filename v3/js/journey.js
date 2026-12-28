@@ -2,8 +2,9 @@
 // that every level starts with. This is everything a save holds.
 
 import { LEVELS, STATES, levelAt } from './levels.js';
-import { GIFTS, STAR_FUND } from './rules.js';
+import { GIFTS, KEEP, STAR_FUND } from './rules.js';
 import { World, readWorker } from './world.js';
+import { rankOf } from './staff.js';
 import { Chest } from './chest.js';
 
 const GAME = 'sunny-acres-3', SAVE_VERSION = 1;
@@ -11,6 +12,9 @@ const amount = (v) => (Number.isFinite(v) ? Math.min(1e9, Math.max(0, Math.floor
 /** What going from `best` to `stars` stars in a level is worth for the travel fund. */
 const starMoney = (l, best, stars) => STAR_FUND[l.state].reduce((a, n, i) => a + (stars >= i + 2 && best < i + 2 ? n : 0), 0);
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+const mean = (a) => a.reduce((x, y) => x + y, 0) / (a.length || 1);
+/** The last level of a state. */
+const lastKey = (s) => `${s.id}${s.levels.length}`;
 
 export class Journey {
   constructor(s) {
@@ -40,9 +44,68 @@ export class Journey {
     if (!s.chest) for (const l of LEVELS) this.welcome += starMoney(l, 0, this.stars[l.key] || 0);
     this.chest.fund += this.welcome;
     if (!s.chest && [this.run, ...Object.values(this.starts)].some((x) => x?.farm?.ups?.dock?.includes?.('nets'))) this.chest.own.nets = 1;
+    // The farms of finished states. Each one is kept as it was left: { run, toys, manager, usual }.
+    this.farms = {};
+    this.opened = {};                // states that had their grand opening
+    for (const st of STATES) {
+      if (st.soon) continue;
+      if (obj(s.opened)[st.id]) this.opened[st.id] = true;
+      const k = obj(obj(s.farms)[st.id]);
+      if (k.run?.farm) this.farms[st.id] = { run: k.run, toys: readToys(k.toys), manager: amount(k.manager), usual: amount(k.usual) };
+      else if (this.finished(st) && !(this.run?.won && this.run.key === lastKey(st))) this.recall(st);
+    }
   }
+  /** Versions before 3.2 did not keep a finished farm. It is built again from the last thing the save knows about it. */
+  recall(s) {
+    const from = this.starts[lastKey(s)];
+    if (!from) return;
+    try {
+      const w = new World(lastKey(s), { gifts: this.giftsFor(levelAt(lastKey(s))), chest: this.chest, from });
+      if (this.teams[s.id]?.length) { w.farm.workers = []; for (const d of this.teams[s.id]) w.farm.join({ ...d, id: w.nextId++, job: d.job && w.farm.findJob(w.farm.jobKey(d.job)) ? d.job : null }); }
+      const gone = (this.crew[STATES[STATES.indexOf(s) + 1]?.id] || []).map((x) => x.name);
+      w.farm.workers = w.farm.workers.filter((x) => !gone.includes(x.name));
+      w.won = Math.min(3, this.stars[lastKey(s)]);
+      this.keep(s, w, amount(from.pace) * 1.15);
+    } catch { /* the save knows too little about this farm */ }
+  }
+  /** Puts the farm in `w` away as the one that the player keeps in this state. */
+  keep(s, w, usual) {
+    w.history = w.history.filter((d) => !w.isEvent(d.day));
+    w.money = 0; w.reached = true; w.staying = true; if (w.phase === 'done') w.phase = w.wonIn;
+    for (const b of w.bills) b.paid = true;
+    this.farms[s.id] = { run: w.serialize(), toys: { ...this.chest.toys }, manager: 0, usual: Math.round(usual ?? 0) };
+    this.measure(s.id);
+  }
+  /** What a usual day on a kept farm brings, and who looks after it. */
+  measure(id) {
+    const k = this.farms[id], team = k.run.farm.workers || [], days = (k.run.history || []).slice(-KEEP.days);
+    if (days.length) k.usual = Math.round(mean(days.map((d) => d.earned)));
+    if (!team.some((x) => x.id === k.manager)) k.manager = [...team].sort((a, b) => (b.exp || 0) - (a.exp || 0) || b.skill.shop - a.skill.shop)[0]?.id || 0;
+  }
+  /** The team of a kept farm, checked. */
+  team(id) { return (this.farms[id]?.run.farm.workers || []).map(readWorker).filter(Boolean); }
+  /** Who writes the postcards from this state. Without any worker Rose looks after it herself. */
+  manager(id) { return this.team(id).find((x) => x.id === this.farms[id].manager) || null; }
+  setManager(id, worker) { if (this.team(id).some((x) => x.id === worker)) this.farms[id].manager = worker; }
+  income(id) { const k = this.farms[id], m = this.manager(id); return k ? Math.min(KEEP.most, Math.round(k.usual * (KEEP.share + KEEP.rank * (m ? rankOf(m) : 0)))) : 0; }
+  /** The postcards that arrive while a day is played somewhere else. */
+  posts(here) { return STATES.filter((s) => this.farms[s.id] && s.id !== here).map((s) => ({ state: s.name, name: this.manager(s.id)?.name || 'Rose', n: this.income(s.id) })).filter((p) => p.n > 0); }
+
   serialize(world) {
-    return { game: GAME, v: SAVE_VERSION, stars: this.stars, starts: this.starts, gifts: this.gifts, crew: this.crew, teams: this.teams, seen: [...this.seen], at: this.at, started: this.started, banked: this.banked, used: this.used, chest: this.chest.pack(), run: world ? world.serialize() : this.run };
+    this.hold(world, true);
+    return { game: GAME, v: SAVE_VERSION, stars: this.stars, starts: this.starts, gifts: this.gifts, crew: this.crew, teams: this.teams, seen: [...this.seen], at: this.at, started: this.started, banked: this.banked, used: this.used, chest: this.chest.pack(), farms: this.farms, opened: this.opened, run: world && !world.kept ? world.serialize() : this.run };
+  }
+  /** Remembers the farm in `world`: a kept farm in its own place, any other one as the level in the middle. */
+  hold(world, quick) {
+    if (world?.kept) { this.farms[world.state.id].run = world.serialize(); if (!quick) this.measure(world.state.id); }
+    else if (world && !quick) this.run = world.serialize();
+  }
+  /** What every world of this journey knows. */
+  common(l) { return { gifts: this.giftsFor(l), chest: this.chest, post: () => this.posts(STATES[l.state].id), canOpen: () => l.n === STATES[l.state].levels.length && !this.opened[STATES[l.state].id] }; }
+  /** Goes back to a farm that is kept. A level that waits in the middle is not touched. */
+  visit(id) {
+    const k = this.farms[id], s = STATES.find((x) => x.id === id);
+    return new World(lastKey(s), { ...this.common(levelAt(lastKey(s))), save: k.run, kept: k });
   }
 
   open(key) { const i = LEVELS.findIndex((l) => l.key === key); return i === 0 || !!this.stars[LEVELS[i - 1].key]; }
@@ -56,7 +119,7 @@ export class Journey {
 
   /** Starts a level from its saved farm, or goes on with the one left in the middle. */
   begin(key, again) {
-    const l = levelAt(key), s = STATES[l.state], o = { gifts: this.giftsFor(l), chest: this.chest };
+    const l = levelAt(key), s = STATES[l.state], o = this.common(l);
     this.at = key; this.started = true;
     let w = null;
     this.paid = null;
@@ -66,6 +129,18 @@ export class Journey {
     if (!w.resumed) w.first = !this.stars[key];
     this.run = null;
     return w;
+  }
+  /** A state that was won but not left yet is settled now, so that its team can be asked who comes along. */
+  closeRun() { if (this.run?.won) this.paid = this.settle(); return this.paid; }
+  /** The people in `crew` drive on to the state of level `key`. They do not stay behind. */
+  moveOn(key, crew, gift, manager) {
+    const s = STATES[levelAt(key).state], from = STATES[levelAt(key).state - 1], k = this.farms[from?.id];
+    this.gifts[s.id] = gift;
+    this.crew[s.id] = (k ? this.team(from.id) : this.teams[from?.id] || []).filter((x) => crew.includes(x.id));
+    if (!k) return;
+    k.run.farm.workers = k.run.farm.workers.filter((x) => !crew.includes(x.id));
+    if (manager) k.manager = manager;
+    this.measure(from.id);
   }
   /** A farm that is left before its goal. What it bought for the journey goes back with its money. */
   giveUp(run) { this.chest.undo(Array.isArray(run.tab) ? run.tab : []); this.run = null; }
@@ -81,7 +156,8 @@ export class Journey {
     return { stars, best, next: this.after(l.key), gift, end: last, banked: this.banked[world.state.id] || 0, card: last && !best ? world.state : null };
   }
   /** The player leaves a farm that was won. It goes on to the next level if it is better than the one from
-      last time. After the last level of a state, all the money that is left goes into Rose's travel fund.
+      last time. After the last level of a state, all the money that is left goes into Rose's travel fund, and the
+      first farm that was finished there is kept for good. Playing the level again never changes it.
       A second visit only adds what is more than before, so no dollar is ever paid twice. */
   settle() {
     const run = this.run, l = levelAt(run.key), s = STATES[l.state], next = this.after(l.key);
@@ -98,10 +174,13 @@ export class Journey {
       return { state: null, money, gain: 0 };
     }
     const was = this.banked[s.id] || 0, all = money + (first ? used : 0), gain = Math.max(0, all - was) - (first ? used : 0);
+    if (!this.farms[s.id]) this.keep(s, w, snap.pace * 1.15);
     this.banked[s.id] = Math.max(was, all);
     this.chest.fund += Math.max(0, gain);
     return { state: s, money, gain: Math.max(0, gain) };
   }
   /** Leaves the farm in `world`: with a won level the money is settled, otherwise the farm waits. */
-  leave(world) { this.run = world.serialize(); return this.run.won ? this.settle() : null; }
+  leave(world) { this.hold(world); return !world.kept && this.run.won ? this.settle() : null; }
 }
+/** Where the things from the catalog stand on a kept farm. The farm itself puts unknown places right. */
+function readToys(t) { const out = {}; for (const k in obj(t)) if (/^[a-z]{1,12}$/.test(k) && typeof t[k] === 'string') out[k] = t[k].slice(0, 12); return out; }

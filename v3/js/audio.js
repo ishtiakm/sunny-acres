@@ -193,6 +193,12 @@ class AudioEngine {
     this.tone({ f: 300, to: 210, dur: 0.16, vol: 0.18, type: 'triangle' });
   }
 
+  /** A camera. */
+  shutter() {
+    if (!this.ready('shutter', 0.3)) return;
+    this.tone({ f: 1500, to: 500, dur: 0.05, vol: 0.12, type: 'square' });
+    this.tone({ f: 700, to: 1700, at: 0.09, dur: 0.05, vol: 0.09, type: 'square' });
+  }
   click() {
     if (!this.ready('click', 0.03)) return;
     this.tone({ f: 620, to: 820, dur: 0.07, vol: 0.14 });

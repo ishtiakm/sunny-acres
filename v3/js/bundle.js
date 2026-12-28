@@ -200,6 +200,12 @@ class AudioEngine {
     this.tone({ f: 300, to: 210, dur: 0.16, vol: 0.18, type: 'triangle' });
   }
 
+  /** A camera. */
+  shutter() {
+    if (!this.ready('shutter', 0.3)) return;
+    this.tone({ f: 1500, to: 500, dur: 0.05, vol: 0.12, type: 'square' });
+    this.tone({ f: 700, to: 1700, at: 0.09, dur: 0.05, vol: 0.09, type: 'square' });
+  }
   click() {
     if (!this.ready('click', 0.03)) return;
     this.tone({ f: 620, to: 820, dur: 0.07, vol: 0.14 });
@@ -264,6 +270,14 @@ const STAFF = {
   raiseAt: 1.12,          // asks once worth this much more than the wage
   talent: [2.1, 0.06],    // skill of applicants at first, and what each level adds
 };
+/** Four ranks for everybody, reached by working. `days` counts whole days of real work. Each rank keeps the bonuses before it. */
+const RANKS = [
+  { name: 'Beginner', days: 0,    info: 'Still learning the job' },
+  { name: 'Trained',  days: 1.6,  info: 'Carries 1 more' },
+  { name: 'Expert',   days: 5,    info: 'Now and then brings one extra' },
+  { name: 'Master',   days: 11,   info: 'Works 6% faster' },
+];
+const RANK = { carry: 1, extra: 0.1, pace: 1.06 };
 /** Mood changes, out of 100. */
 const MOOD = { yes: 16, no: -7, later: 7, goodJob: 5, badJob: -5, dayOff: 26, tired: -6, unpaid: -14, leaves: 14 };
 
@@ -390,6 +404,9 @@ const TOYS = {
   goose:     { name: 'The golden goose', cost: 480,  where: 'floor',  info: 'It shines, but it lays no eggs', rare: true },
 };
 
+/** A finished farm sends a small part of its usual day to the travel fund while the player is somewhere else.
+    `rank` is what each rank of the manager adds, `days` how many of the last days count, `most` the largest postcard. */
+const KEEP = { share: 0.1, rank: 0.03, days: 3, most: 160 };
 /** What a second and a third star put into Rose's travel fund, for each state. */
 const STAR_FUND = [[30, 50], [60, 90], [90, 140]];
 
@@ -443,7 +460,7 @@ const COLLECTION = 300;
 
 const CONTRACT = { offers: 3, fine: 0.25, pay: [1.4, 2], days: [1, 3], size: 0.55 };
 
-return { VERSION, DAY, LAST_CALL, NIGHT, FEATURES, MAX_STAFF, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, MOOD, UPGRADES, EFFECT, LEVEL_COST, PERSONAL, GIFTS, GEAR, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, POWERS, STEP_CHARGE, SURPRISE, BUS, MERCHANT_DEAL, PRIZE, BANK, TOYS, STAR_FUND, PERKS, TRIPS, BOAT_REST, ANGLER, LANDING, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, FINDS, COLLECTION, CONTRACT };
+return { VERSION, DAY, LAST_CALL, NIGHT, FEATURES, MAX_STAFF, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, RANKS, RANK, MOOD, UPGRADES, EFFECT, LEVEL_COST, PERSONAL, GIFTS, GEAR, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, POWERS, STEP_CHARGE, SURPRISE, BUS, MERCHANT_DEAL, PRIZE, BANK, TOYS, KEEP, STAR_FUND, PERKS, TRIPS, BOAT_REST, ANGLER, LANDING, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, FINDS, COLLECTION, CONTRACT };
 })();
 
 /* levels.js */
@@ -590,6 +607,12 @@ return { STATES, LEVELS, levelAt, GOODS, single };
 M.texts = (() => {
 // People, lessons in words, help and short lines. Everything here is short on purpose.
 
+/** What Rose says at the grand opening of each state. */
+const OPENING = {
+  iowa: ['My little stand! Look what you made of it.', 'Closer together, everybody. And smile!'],
+  texas: ['The biggest ranch party since my wedding!', 'Hats off, chins up. Say cheese!'],
+  florida: ['The sun, the sea and all of you. I am so proud!', 'Everybody ready? Say fish!'],
+};
 const PEOPLE = {
   rose:  { name: 'Grandma Rose', look: { skin: '#f8cda4', hair: '#d9d9e0', shirt: '#c06a9a', apron: '#fff6e0', shoes: '#5a4636', bun: true } },
   penny: { name: 'Ms. Penny', look: { skin: '#a86f48', hair: '#3a2a20', shirt: '#4c5f95', shoes: '#3f4757', long: true } },
@@ -646,7 +669,7 @@ const HELP = [
   { id: 'contracts', icon: 'deed', name: 'Orders', feature: 'contracts', text: 'Hotels pay well for a big order, but you pay a fine if you are late. Watch the pile grow in the loading bay. When it is full, the customer comes and picks it up.' },
 ];
 
-return { PEOPLE, PENNY, SURPRISES, BOTTLES, CLIENTS, NEWS, HELP };
+return { OPENING, PEOPLE, PENNY, SURPRISES, BOTTLES, CLIENTS, NEWS, HELP };
 })();
 
 /* entities.js */
@@ -1078,7 +1101,7 @@ class Player extends Actor {
       if (!this.full && m.output > 0 && dist(this.x, this.y, m.outX, m.outY) < 54) { m.give(w, this); this.xfer = step; return; }
     }
   }
-  draw(ctx, w) { if (this.riding) return; const hat = w?.world.chest.toys.hats; drawPerson(ctx, this, hat ? { ...this.look, hat } : this.look, this.stack.length > 0); this.drawStack(ctx); }
+  draw(ctx, w) { if (this.riding) return; const hat = w?.world.toys.hats; drawPerson(ctx, this, hat ? { ...this.look, hat } : this.look, this.stack.length > 0); this.drawStack(ctx); }
   drawOverlay(ctx) {
     this.drawRing(ctx);
     if (this.maxT) {
@@ -2415,10 +2438,13 @@ M.staff = (() => {
 // Workers: people with a face, three skills, a trait, a wage, a mood and a job.
 
 const { Actor, SKINS, HAIR, SHIRTS, clamp, lerp, rand, pick, dist, drawPerson, drawIcon, disc, Shelf } = M.entities;
-const { DAY, JOB_SKILL, MOOD, NAMES, SKILLS, STAFF, TRAITS } = M.rules;
+const { DAY, JOB_SKILL, MOOD, NAMES, RANKS, SKILLS, STAFF, TRAITS } = M.rules;
 
 const KINDS = Object.keys(SKILLS);
 const sameJob = (a, b) => (!a && !b) || (!!a && !!b && a.k === b.k && a.id === b.id);
+
+/** 0 Beginner, 1 Trained, 2 Expert, 3 Master: how many whole days somebody has really worked. */
+function rankOf(w) { let r = 0; while (RANKS[r + 1] && (w.exp || 0) >= RANKS[r + 1].days * DAY) r++; return r; }
 
 /* ------------------------------------------------------------- candidates */
 
@@ -2436,17 +2462,17 @@ function candidate(world, level, want) {
   for (const k of KINDS) skill[k] = k === best ? clamp(Math.round(level + rand(-0.6, 1.1)), world.has('skills') ? 1 : 3, 5) : clamp(Math.round(rand(0.6, level * 0.75)), 1, 4);
   const trait = pick(world.has('skills') ? Object.keys(TRAITS) : ['learner', 'steady', 'strong']), free = NAMES.filter((n) => !used.has(n));
   const wage = Math.max(5, Math.round(fairWage(skill, trait) * rand(0.94, 1.06)));
-  return { id: world.nextId++, name: pick(free.length ? free : NAMES), look: newLook(), skill, trait, wage, mood: 70 };
+  return { id: world.nextId++, name: pick(free.length ? free : NAMES), look: newLook(), skill, trait, wage, mood: 70, exp: 0 };
 }
 
 /* ----------------------------------------------------------------- worker */
 
-const SAVED = ['id', 'name', 'look', 'skill', 'trait', 'wage', 'mood', 'job', 'asks', 'denied', 'warned', 'dayOff', 'days'];
+const SAVED = ['id', 'name', 'look', 'skill', 'trait', 'wage', 'mood', 'job', 'asks', 'denied', 'warned', 'dayOff', 'days', 'exp'];
 
 class Worker extends Actor {
   constructor(d, x, y) {
     super(x, y);
-    Object.assign(this, { job: null, asks: 0, denied: 0, warned: false, dayOff: false, days: 0, mood: 70 }, d);
+    Object.assign(this, { job: null, asks: 0, denied: 0, warned: false, dayOff: false, days: 0, mood: 70, exp: 0 }, d);
     Object.assign(this, { task: null, wait: 0, think: rand(0, 0.4), route: null, idleT: 0, busyT: 0, workT: 0, xp: { field: 0, kitchen: 0, shop: 0 }, picked: 0, atTill: false, happyT: 0, away: false });
   }
   pack() { const o = {}; for (const k of SAVED) o[k] = this[k]; return o; }
@@ -2678,7 +2704,7 @@ class Worker extends Actor {
 
   draw(ctx, w) {
     if (this.away || this.driving) return;
-    const cheer = this.happyT > 0 && !this.stack.length, hat = w.world.chest.toys.hats, own = hat ? { ...this.look, hat } : this.look, look = this.mood < 25 ? { ...own, sad: true } : own;
+    const cheer = this.happyT > 0 && !this.stack.length, hat = w.world.toys.hats, own = hat ? { ...this.look, hat } : this.look, look = this.mood < 25 ? { ...own, sad: true } : own;
     ctx.save();
     if (cheer) ctx.translate(0, -Math.abs(Math.sin(this.happyT * 9)) * 13);       // jumps for joy
     drawPerson(ctx, this, look, cheer || this.stack.length > 0);
@@ -2696,7 +2722,7 @@ class Worker extends Actor {
   }
 }
 
-return { sameJob, fairWage, candidate, Worker };
+return { sameJob, rankOf, fairWage, candidate, Worker };
 })();
 
 /* upgrades.js */
@@ -2888,12 +2914,12 @@ class Days extends Bank {
     this.lv = { earned: 0, served: 0, lost: 0, event: 0, contracts: 0, failed: 0, up: 0, kids: 0, sold: {} };
   }
   has(feature) { return this.level.abs >= (FEATURES[feature] || 1); }
-  get running() { return this.phase === 'day' && !this.paused; }
+  get running() { return this.phase === 'day' && !this.paused && !this.show; }
   get guided() { return !!this.level.guided && !this.farm.unlocked.has('bakery'); }
 
   /* ------------------------------------------------------------ the big event */
 
-  isEvent(day) { const e = this.level.event; return !!e && day >= e.from && (day < e.from + e.days || !this.goalMet); }
+  isEvent(day) { const e = this.level.event; return !!e && !this.kept && day >= e.from && (day < e.from + e.days || !this.goalMet); }
   get eventOn() { return this.isEvent(this.day); }
   get dayLen() { return this.eventOn ? DAY * this.level.event.length : DAY; }
 
@@ -2985,10 +3011,11 @@ class Days extends Bank {
     this.history.push({ day: this.day, earned: d.earned, wages: d.wages, spent: d.spent, served: d.served });
     this.history = this.history.slice(-10);
     this.phase = 'night'; this.nightT = 0;
-    const pay = this.settle();
+    const pay = this.settle(), posts = this.post?.() || [];
+    for (const p of posts) this.chest.fund += p.n;
     this.sea?.night(this, d);
     this.contractNight();
-    this.report = { day: this.day, earned: d.earned, wages: d.wages, unpaid, served: d.served, lost: d.lost.empty + d.lost.queue + d.lost.price, spoiled: d.spoiled, pay, money: this.money, notes: [] };
+    this.report = { day: this.day, earned: d.earned, wages: d.wages, unpaid, served: d.served, lost: d.lost.empty + d.lost.queue + d.lost.price, spoiled: d.spoiled, pay, money: this.money, notes: [], posts };
     this.sleep();
     this.events.push({ type: 'night' });
     this.checkGoal();
@@ -3628,9 +3655,9 @@ function placesFor(id) {
 const freePlaces = (toys, id) => placesFor(id).filter((p) => !PLACES[p] || p === toys[id] || !Object.keys(toys).some((o) => o !== id && toys[o] === p));
 /** A place for everything that is owned; an unknown one from a save gets a free one. */
 function tidyToys(toys) { for (const id in toys) { if (!TOYS[id]) delete toys[id]; else if (!placesFor(id).includes(toys[id])) toys[id] = freePlaces(toys, id)[0]; } return toys; }
-const truckTint = (chest) => PAINTS[chest.toys.paint] || PAINTS.red;
+const truckTint = (at) => PAINTS[at.toys.paint] || PAINTS.red;
 /** The hat that the whole team wears. */
-const teamHat = (chest, look) => (chest.toys.hats ? { ...look, hat: chest.toys.hats, band: '#d8503f' } : look);
+const teamHat = (at, look) => (at.toys.hats ? { ...look, hat: at.toys.hats, band: '#d8503f' } : look);
 
 /* ----------------------------------------------------------------- pictures */
 
@@ -3705,8 +3732,8 @@ function paintToy(c, id, at, w, h) {
 /* ------------------------------------------------------------- on the farm */
 
 class Toys {
-  constructor(w) { Object.assign(this, { w, dog: null, bursts: [], burstT: 0, pops: {} }); tidyToys(w.world.chest.toys); }
-  get own() { return this.w.world.chest.toys; }
+  constructor(w) { Object.assign(this, { w, dog: null, bursts: [], burstT: 0, pops: {} }); tidyToys(w.world.toys); }
+  get own() { return this.w.world.toys; }
   spot(id) { return PLACES[this.own[id]]; }
   pop(id) { this.pops[id] = 0; }
   update(dt) {
@@ -4668,6 +4695,83 @@ class Tractor {
 return { drawTractor, paintGear, Tractor };
 })();
 
+/* opening.js */
+M.opening = (() => {
+// The grand opening: Rose cuts a ribbon, the whole team and the town stand together, and somebody takes a photo.
+// It is only for show. The farm waits meanwhile.
+
+const { audio } = M.audio;
+const { HAIR, SHIRTS, SKINS, TAU, box, clamp, disc, drawPerson, pick, rand } = M.entities;
+
+/** Where it happens: the open floor in the middle of the market. */
+const STAGE = { x: 1312, y: 640, w: 640, h: 430 };
+const CUT = 3.4, FLASH = 6.6, END = 8.8;
+const COLORS = ['#e8503f', '#ffc93d', '#4fa3e0', '#7ac46f', '#ff8fb5', '#9d7be0'];
+const body = (x, y, look, o = {}) => ({ x, y, vx: 0, vy: 0, fx: 0, fy: 0.5, walk: rand(0, 6), moveAmt: 0, squash: 0, age: 9, phase: rand(0, 6), look, ...o });
+
+class Opening {
+  constructor(world, rose) {
+    const f = world.farm, team = [world.player, ...f.workers];
+    this.t = 0; this.cut = false; this.shot = false;
+    this.rose = body(STAGE.x, 610, { ...rose }, { to: { x: STAGE.x, y: 676 } });
+    // The team stands in front, the town behind it. Everybody walks to their place.
+    const place = (i, n, y, gap) => ({ x: STAGE.x + (i - (n - 1) / 2) * gap, y });
+    this.people = [this.rose];
+    team.forEach((p, i) => { const side = i % 2 ? 1 : -1, k = Math.floor(i / 2) + 1; this.people.push(body(p.x, p.y, p.look, { to: { x: STAGE.x + side * k * 52, y: 676 } })); });
+    for (let r = 0; r < 2; r++) { const n = 8 - r; for (let i = 0; i < n; i++) { const c = pick(SHIRTS), at = place(i, n, 622 - r * 46, 62), left = i < n / 2; this.people.push(body(left ? 930 : 1720, 560 + rand(-40, 220), { skin: pick(SKINS), hair: pick(HAIR), shirt: c, band: c, shoes: '#4e3527', bun: Math.random() < 0.3, long: Math.random() < 0.4, hat: Math.random() < 0.3 ? 'cap' : '' }, { to: at })); } }
+    this.balloons = Array.from({ length: world.calm ? 6 : 16 }, (_, i) => ({ x: STAGE.x + rand(-330, 330), y: 760 + rand(0, 120), v: rand(38, 70), wait: rand(0, 5), c: COLORS[i % 6], p: rand(0, 6) }));
+  }
+  /** Ends the show at once, for whoever taps. The photo is taken all the same. */
+  skip() { if (this.t > 0.6) this.t = Math.max(this.t, this.shot ? END : FLASH); }
+  update(dt, world) {
+    this.t += dt;
+    for (const p of this.people) {
+      const dx = p.to.x - p.x, dy = p.to.y - p.y, d = Math.hypot(dx, dy), v = Math.min(d, 260 * dt);
+      p.age += dt;
+      p.moveAmt = clamp(d / 12, 0, 1);
+      if (d > 1) { p.x += dx / d * v; p.y += dy / d * v; p.walk += dt * 13; p.fx = dx / d * p.moveAmt; }
+      else p.fx *= 0.9;
+    }
+    for (const b of this.balloons) if (this.t > b.wait) b.y -= b.v * dt;
+    if (!this.cut && this.t >= CUT) { this.cut = true; audio.fanfare(); world.confetti(STAGE.x - 120, 640, 40); world.confetti(STAGE.x + 120, 640, 40); }
+    if (!this.shot && this.t >= FLASH) { this.shot = true; world.events.push({ type: 'flash' }); }
+    return this.t < END;
+  }
+  /** Everybody is drawn together with the farm, sorted by their feet. */
+  collect(add, ctx) {
+    const joy = this.cut;
+    for (const p of this.people) {
+      add(p.y, () => {
+        const hop = joy && this.t < FLASH - 0.7 ? Math.abs(Math.sin(this.t * 8 + p.phase)) * 9 : 0;
+        ctx.save(); ctx.translate(0, -hop);
+        drawPerson(ctx, p, p.look, joy || p === this.rose && this.t > CUT - 0.8);
+        ctx.restore();
+      });
+    }
+    add(714, () => this.ribbon(ctx));
+  }
+  ribbon(c) {
+    const y = 700, a = STAGE.x - 236, b = STAGE.x + 236, k = clamp((this.t - CUT) * 1.6, 0, 1);
+    for (const x of [a, b]) {
+      disc(c, 'rgba(60,50,20,.2)', x, y + 12, 24, 7); box(c, '#a86f3b', x - 5, y - 62, 10, 74, 4); disc(c, '#ffc93d', x, y - 66, 8);
+      [[-13, -92, 0], [12, -98, 2], [0, -114, 4]].forEach(([dx, dy, i]) => { c.strokeStyle = 'rgba(90,80,60,.6)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, y - 62); c.lineTo(x + dx, y + dy + 14); c.stroke(); balloon(c, x + dx + Math.sin(this.t * 1.5 + i) * 2, y + dy, COLORS[i], 1); });
+    }
+    c.strokeStyle = '#e8503f'; c.lineWidth = 11; c.lineCap = 'round';
+    if (k < 1) {
+      const m = STAGE.x, gap = k * 150;
+      c.beginPath(); c.moveTo(a, y - 48); c.quadraticCurveTo((a + m) / 2 - gap / 2, y - 34 + k * 60, m - gap, y - 34 + k * 46); c.stroke();
+      c.beginPath(); c.moveTo(b, y - 48); c.quadraticCurveTo((b + m) / 2 + gap / 2, y - 34 + k * 60, m + gap, y - 34 + k * 46); c.stroke();
+      if (!k) for (const s of [-1, 1]) { c.fillStyle = '#c93b2c'; c.beginPath(); c.ellipse(m + s * 17, y - 38, 17, 10, s * 0.4, 0, TAU); c.fill(); }
+      if (!k) disc(c, '#ffc93d', m, y - 36, 8);
+    }
+  }
+  drawOver(c) { for (const b of this.balloons) if (this.t > b.wait) { const x = b.x + Math.sin(this.t * 1.2 + b.p) * 10; c.strokeStyle = 'rgba(90,80,60,.5)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, b.y + 18); c.quadraticCurveTo(x + 6, b.y + 34, x, b.y + 48); c.stroke(); balloon(c, x, b.y, b.c, 1.25); } }
+}
+function balloon(c, x, y, col, s) { disc(c, col, x, y, 12 * s, 15 * s); disc(c, 'rgba(255,255,255,.45)', x - 4 * s, y - 6 * s, 3 * s, 4.5 * s); c.fillStyle = col; c.beginPath(); c.moveTo(x, y + 14 * s); c.lineTo(x - 4 * s, y + 20 * s); c.lineTo(x + 4 * s, y + 20 * s); c.fill(); }
+
+return { STAGE, Opening };
+})();
+
 /* world.js */
 M.world = (() => {
 // One farm in one state, its player and its wallet. A Farm holds everything that lives on the land
@@ -4681,7 +4785,7 @@ const {
 
 const { GROWN, drawWorks, dress } = M.looks;
 const { STATES, levelAt } = M.levels;
-const { GEAR, GIFTS, MAX_STAFF, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TOYS, TRAITS, TRIPS, UPGRADES } = M.rules;
+const { DAY, GEAR, GIFTS, MAX_STAFF, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TOYS, TRAITS, TRIPS, UPGRADES } = M.rules;
 const { newDay } = M.market;
 const { Worker } = M.staff;
 const { Builds } = M.upgrades;
@@ -4690,6 +4794,7 @@ const { BAY, Dock, Pier, Rod, coast, drawAir, drawWater } = M.sea;
 const { Chest } = M.chest;
 const { Moments } = M.moments;
 const { Tractor } = M.gear;
+const { Opening } = M.opening;
 const { Toys, freePlaces, truckTint } = M.toys;
 const { problems } = M.advice;
 
@@ -5171,7 +5276,7 @@ class Farm extends Builds {
     for (const b of decor.bushes) if (vis(b.x, b.y, 60)) add(b.y, () => sprite(ctx, 'planter', b.x, b.y, -22, -52, 44, 62, (c) => drawPlanter(c, 0, 0)));
     for (const o of this.props) if (vis(o.x, o.y, 110)) add(o.y, () => sprite(ctx, `prop|${o.kind}|${o.fill}`, o.x, o.y, -56, -96, 116, 108, (c) => PROP_ART[o.kind](c, o.fill)));
     add(BARN.y, () => sprite(ctx, `barn|${this.def.id}`, BARN.x, BARN.y, -112, -150, 234, 172, (c) => drawBarn(c, 0, 0, this.def.order[0], ...th.barn)));
-    add(PARKED.y, () => drawTruck(ctx, PARKED.x, PARKED.y, 1, 0, 1, truckTint(this.world.chest)));
+    add(PARKED.y, () => drawTruck(ctx, PARKED.x, PARKED.y, 1, 0, 1, truckTint(this.world)));
     this.toys.collect(add, ctx);
     add(FENCE_Y, () => this.drawFrontFence(ctx, th));
     if (party) add(SHOW.y, () => ATTRACTION[this.def.id](ctx, SHOW.x, SHOW.y, time));
@@ -5187,7 +5292,8 @@ class Farm extends Builds {
     this.tractor.collect(add, ctx, this);
     add(this.compost.y, () => this.compost.draw(ctx));
     for (const r of this.world.rides) if (vis(r.x, r.y, 330)) add(r.y, () => r.draw(ctx, this));
-    for (const a of [this.player, ...this.workers, ...this.customers]) if (vis(a.x, a.y, 320)) add(a.y, () => a.draw(ctx, this));
+    if (this.world.show) this.world.show.collect(add, ctx);
+    else for (const a of [this.player, ...this.workers, ...this.customers]) if (vis(a.x, a.y, 320)) add(a.y, () => a.draw(ctx, this));
     list.sort((a, b) => a.y - b.y);
     for (const e of list) e.fn();
     if (party) { drawFlags(ctx, 880, 560, 1320, 540, time); drawFlags(ctx, 1320, 540, 1750, 560, time + 1); drawFlags(ctx, 890, 1016, 1150, 1004, time); drawFlags(ctx, 1580, 1004, 1750, 1016, time); }
@@ -5196,6 +5302,7 @@ class Farm extends Builds {
   drawOver(ctx) {
     if (this.bay) drawAir(ctx, this);
     this.toys.drawOver(ctx);
+    if (this.world.show) return;
     for (const c of this.customers) c.drawBubble(ctx, this);
     this.register.drawProgress(ctx, this);
     this.player.drawOverlay(ctx, this);
@@ -5316,6 +5423,8 @@ function readWorker(d) {
     id: num(d.id), name: d.name.slice(0, 14).replace(/[^\p{L} .'-]/gu, ''), skill, trait: d.trait, wage: Math.max(1, num(d.wage, 5000)), mood: Number.isFinite(d.mood) ? clamp(d.mood, 0, 100) : 60,
     look: { skin: color(l.skin, '#f3c398'), hair: color(l.hair, '#6b4226'), shirt: color(l.shirt, '#5aa7e8'), band: color(l.band, '#5aa7e8'), apron: color(l.apron, '#7a5638'), shoes: '#4e3527', bun: !!l.bun, long: !!l.long, hat: l.hat === 'straw' ? 'straw' : '' },
     job: j && typeof j.k === 'string' ? { k: j.k, id: typeof j.id === 'string' ? j.id : '' } : null, asks: num(d.asks, 5000), denied: num(d.denied, 5000), warned: !!d.warned, dayOff: !!d.dayOff, days: num(d.days),
+    // Saves from before 3.2 know no ranks: whoever is good at something has worked for a while.
+    exp: Number.isFinite(d.exp) ? clamp(d.exp, 0, 1e5) : Math.max(0, Math.max(...Object.values(skill)) - 3) * 2.6 * DAY,
   };
 }
 const numbers = (a) => Object.fromEntries(Object.entries(a || {}).filter(([, v]) => Number.isFinite(v)));
@@ -5338,13 +5447,27 @@ function paintFarm(ctx, farm, w, h) {
   farm.paintGround(ctx, v); farm.draw(ctx, v);
   ctx.restore();
 }
+/** A photo of the part `v` of the farm, w x h pixels, with everything that moves. */
+function paintPhoto(ctx, world, v, w, h) {
+  const s = w / v.w; v = { ...v, px: s };
+  ctx.save(); ctx.scale(s, s); ctx.translate(-v.x, -v.y);
+  world.farm.paintGround(ctx, v); world.farm.draw(ctx, v);
+  for (const q of world.particles) q.draw(ctx);
+  world.farm.toys.drawOver(ctx); world.show?.drawOver(ctx);
+  ctx.restore();
+}
 
 class World extends Moments {
   /** Plays the level `key`. `from` is the farm as it was at its start, `gifts` are Rose's gifts,
       `save` is a level somebody left in the middle. */
-  constructor(key, { from = null, gifts = [], workers = [], save = null, chest = null } = {}) {
+  constructor(key, { from = null, gifts = [], workers = [], save = null, chest = null, kept = null, post = null, canOpen = null } = {}) {
     super();
     this.chest = chest || new Chest();
+    this.kept = !!kept;         // a finished farm that the player came back to
+    this.post = post;           // asks the journey for postcards from the other farms
+    this.canOpen = canOpen;     // whether this state still waits for its grand opening
+    this.show = null;           // the grand opening, while it runs
+    this.toys = kept ? kept.toys : this.chest.toys;    // where the things from the catalog stand here
     this.first = true;          // the goal of this level was never reached before
     this.tab = [];              // machines bought in this level, in case it is given up
     this.level = levelAt(key);
@@ -5402,18 +5525,20 @@ class World extends Moments {
   get gearHere() { return Object.keys(GEAR).filter((k) => GEAR[k].needs !== 'boat' || this.sea); }
   /** Pays for something that belongs to the whole journey: from the fund, or from this farm the first
       time a level is played. On a second visit the farm's money was counted before. */
-  affords(cost, from) { return from === 'fund' ? this.chest.fund >= cost : this.first && this.money >= cost; }
+  affords(cost, from) { return from === 'fund' ? this.chest.fund >= cost : (this.first || this.kept) && this.money >= cost; }
   pay(cost, from) { if (!this.affords(cost, from)) return false; if (from === 'fund') this.chest.fund -= cost; else this.spend(cost); return true; }
   /** Which money can pay for something that belongs to the journey: the fund first, then the farm. */
   purse(cost) { return ['fund', 'farm'].find((from) => this.affords(cost, from)) || null; }
   buyToy(id, from) {
     if (!TOYS[id] || this.chest.toys[id] || !this.pay(TOYS[id].cost, from)) return false;
+    // Bought once, it is there for every farm. On a kept farm it takes a place of its own.
     this.chest.toys[id] = freePlaces(this.chest.toys, id)[0];
+    if (this.kept) this.toys[id] = freePlaces(this.toys, id)[0];
     this.tab.push({ kind: 'toy', id, level: 1, cost: TOYS[id].cost, from });
     this.farm.toys.pop(id);
     return true;
   }
-  moveToy(id, at) { if (!this.chest.toys[id] || !freePlaces(this.chest.toys, id).includes(at)) return false; this.chest.toys[id] = at; this.farm.toys.pop(id); return true; }
+  moveToy(id, at) { if (!this.chest.toys[id] || !freePlaces(this.toys, id).includes(at)) return false; this.toys[id] = at; this.farm.toys.pop(id); return true; }
   buyGear(kind, from) {
     const { own } = this.chest, f = this.farm, next = GEAR[kind]?.levels[own[kind]];
     if (!next || !this.pay(next.cost, from)) return false;
@@ -5433,8 +5558,15 @@ class World extends Moments {
 
   /* ----------------------------------------------------------------- update */
 
+  /** Rose cuts a ribbon. `look` is what she looks like. */
+  open(look) { this.landAll(); this.show = new Opening(this, look); }
+  /** Every site and plot is used, and every building is as good as it can be. */
+  get full() { const f = this.farm; return !f.pads.length && !f.lots.length && f.keys().every((k) => k.startsWith('shelf') || f.upLevel(k) >= 3); }
+
   update(dt) {
     this.time += dt;
+    if (this.show && !this.show.update(dt, this)) { this.show = null; this.events.push({ type: 'showEnd' }); }
+    if (this.running && this.staying && (this.fullT = (this.fullT || 0) - dt) <= 0) { this.fullT = 1; if (!this.farm.works.length && this.canOpen?.() && this.full) this.events.push({ type: 'opening' }); }
     this.shake = this.calm ? 0 : Math.max(0, this.shake - dt * 3);
     if (this.running) {
       this.played += dt;
@@ -5555,7 +5687,7 @@ class World extends Moments {
     for (const f of this.fly) if (vis(f)) f.draw(ctx);
     for (const q of this.particles) if (vis(q)) q.draw(ctx);
     this.farm.drawOver(ctx);
-    this.drawMoments(ctx);
+    if (this.show) this.show.drawOver(ctx); else this.drawMoments(ctx);
     for (const f of this.floats) if (vis(f)) f.draw(ctx);
   }
 
@@ -5651,7 +5783,7 @@ const PROP_ART = {
   },
 };
 
-return { FARM_W, FARM_H, Farm, readWorker, paintFarm, World };
+return { FARM_W, FARM_H, Farm, readWorker, paintFarm, paintPhoto, World };
 })();
 
 /* journey.js */
@@ -5660,8 +5792,9 @@ M.journey = (() => {
 // that every level starts with. This is everything a save holds.
 
 const { LEVELS, STATES, levelAt } = M.levels;
-const { GIFTS, STAR_FUND } = M.rules;
+const { GIFTS, KEEP, STAR_FUND } = M.rules;
 const { World, readWorker } = M.world;
+const { rankOf } = M.staff;
 const { Chest } = M.chest;
 
 const GAME = 'sunny-acres-3', SAVE_VERSION = 1;
@@ -5669,6 +5802,9 @@ const amount = (v) => (Number.isFinite(v) ? Math.min(1e9, Math.max(0, Math.floor
 /** What going from `best` to `stars` stars in a level is worth for the travel fund. */
 const starMoney = (l, best, stars) => STAR_FUND[l.state].reduce((a, n, i) => a + (stars >= i + 2 && best < i + 2 ? n : 0), 0);
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+const mean = (a) => a.reduce((x, y) => x + y, 0) / (a.length || 1);
+/** The last level of a state. */
+const lastKey = (s) => `${s.id}${s.levels.length}`;
 
 class Journey {
   constructor(s) {
@@ -5698,9 +5834,68 @@ class Journey {
     if (!s.chest) for (const l of LEVELS) this.welcome += starMoney(l, 0, this.stars[l.key] || 0);
     this.chest.fund += this.welcome;
     if (!s.chest && [this.run, ...Object.values(this.starts)].some((x) => x?.farm?.ups?.dock?.includes?.('nets'))) this.chest.own.nets = 1;
+    // The farms of finished states. Each one is kept as it was left: { run, toys, manager, usual }.
+    this.farms = {};
+    this.opened = {};                // states that had their grand opening
+    for (const st of STATES) {
+      if (st.soon) continue;
+      if (obj(s.opened)[st.id]) this.opened[st.id] = true;
+      const k = obj(obj(s.farms)[st.id]);
+      if (k.run?.farm) this.farms[st.id] = { run: k.run, toys: readToys(k.toys), manager: amount(k.manager), usual: amount(k.usual) };
+      else if (this.finished(st) && !(this.run?.won && this.run.key === lastKey(st))) this.recall(st);
+    }
   }
+  /** Versions before 3.2 did not keep a finished farm. It is built again from the last thing the save knows about it. */
+  recall(s) {
+    const from = this.starts[lastKey(s)];
+    if (!from) return;
+    try {
+      const w = new World(lastKey(s), { gifts: this.giftsFor(levelAt(lastKey(s))), chest: this.chest, from });
+      if (this.teams[s.id]?.length) { w.farm.workers = []; for (const d of this.teams[s.id]) w.farm.join({ ...d, id: w.nextId++, job: d.job && w.farm.findJob(w.farm.jobKey(d.job)) ? d.job : null }); }
+      const gone = (this.crew[STATES[STATES.indexOf(s) + 1]?.id] || []).map((x) => x.name);
+      w.farm.workers = w.farm.workers.filter((x) => !gone.includes(x.name));
+      w.won = Math.min(3, this.stars[lastKey(s)]);
+      this.keep(s, w, amount(from.pace) * 1.15);
+    } catch { /* the save knows too little about this farm */ }
+  }
+  /** Puts the farm in `w` away as the one that the player keeps in this state. */
+  keep(s, w, usual) {
+    w.history = w.history.filter((d) => !w.isEvent(d.day));
+    w.money = 0; w.reached = true; w.staying = true; if (w.phase === 'done') w.phase = w.wonIn;
+    for (const b of w.bills) b.paid = true;
+    this.farms[s.id] = { run: w.serialize(), toys: { ...this.chest.toys }, manager: 0, usual: Math.round(usual ?? 0) };
+    this.measure(s.id);
+  }
+  /** What a usual day on a kept farm brings, and who looks after it. */
+  measure(id) {
+    const k = this.farms[id], team = k.run.farm.workers || [], days = (k.run.history || []).slice(-KEEP.days);
+    if (days.length) k.usual = Math.round(mean(days.map((d) => d.earned)));
+    if (!team.some((x) => x.id === k.manager)) k.manager = [...team].sort((a, b) => (b.exp || 0) - (a.exp || 0) || b.skill.shop - a.skill.shop)[0]?.id || 0;
+  }
+  /** The team of a kept farm, checked. */
+  team(id) { return (this.farms[id]?.run.farm.workers || []).map(readWorker).filter(Boolean); }
+  /** Who writes the postcards from this state. Without any worker Rose looks after it herself. */
+  manager(id) { return this.team(id).find((x) => x.id === this.farms[id].manager) || null; }
+  setManager(id, worker) { if (this.team(id).some((x) => x.id === worker)) this.farms[id].manager = worker; }
+  income(id) { const k = this.farms[id], m = this.manager(id); return k ? Math.min(KEEP.most, Math.round(k.usual * (KEEP.share + KEEP.rank * (m ? rankOf(m) : 0)))) : 0; }
+  /** The postcards that arrive while a day is played somewhere else. */
+  posts(here) { return STATES.filter((s) => this.farms[s.id] && s.id !== here).map((s) => ({ state: s.name, name: this.manager(s.id)?.name || 'Rose', n: this.income(s.id) })).filter((p) => p.n > 0); }
+
   serialize(world) {
-    return { game: GAME, v: SAVE_VERSION, stars: this.stars, starts: this.starts, gifts: this.gifts, crew: this.crew, teams: this.teams, seen: [...this.seen], at: this.at, started: this.started, banked: this.banked, used: this.used, chest: this.chest.pack(), run: world ? world.serialize() : this.run };
+    this.hold(world, true);
+    return { game: GAME, v: SAVE_VERSION, stars: this.stars, starts: this.starts, gifts: this.gifts, crew: this.crew, teams: this.teams, seen: [...this.seen], at: this.at, started: this.started, banked: this.banked, used: this.used, chest: this.chest.pack(), farms: this.farms, opened: this.opened, run: world && !world.kept ? world.serialize() : this.run };
+  }
+  /** Remembers the farm in `world`: a kept farm in its own place, any other one as the level in the middle. */
+  hold(world, quick) {
+    if (world?.kept) { this.farms[world.state.id].run = world.serialize(); if (!quick) this.measure(world.state.id); }
+    else if (world && !quick) this.run = world.serialize();
+  }
+  /** What every world of this journey knows. */
+  common(l) { return { gifts: this.giftsFor(l), chest: this.chest, post: () => this.posts(STATES[l.state].id), canOpen: () => l.n === STATES[l.state].levels.length && !this.opened[STATES[l.state].id] }; }
+  /** Goes back to a farm that is kept. A level that waits in the middle is not touched. */
+  visit(id) {
+    const k = this.farms[id], s = STATES.find((x) => x.id === id);
+    return new World(lastKey(s), { ...this.common(levelAt(lastKey(s))), save: k.run, kept: k });
   }
 
   open(key) { const i = LEVELS.findIndex((l) => l.key === key); return i === 0 || !!this.stars[LEVELS[i - 1].key]; }
@@ -5714,7 +5909,7 @@ class Journey {
 
   /** Starts a level from its saved farm, or goes on with the one left in the middle. */
   begin(key, again) {
-    const l = levelAt(key), s = STATES[l.state], o = { gifts: this.giftsFor(l), chest: this.chest };
+    const l = levelAt(key), s = STATES[l.state], o = this.common(l);
     this.at = key; this.started = true;
     let w = null;
     this.paid = null;
@@ -5724,6 +5919,18 @@ class Journey {
     if (!w.resumed) w.first = !this.stars[key];
     this.run = null;
     return w;
+  }
+  /** A state that was won but not left yet is settled now, so that its team can be asked who comes along. */
+  closeRun() { if (this.run?.won) this.paid = this.settle(); return this.paid; }
+  /** The people in `crew` drive on to the state of level `key`. They do not stay behind. */
+  moveOn(key, crew, gift, manager) {
+    const s = STATES[levelAt(key).state], from = STATES[levelAt(key).state - 1], k = this.farms[from?.id];
+    this.gifts[s.id] = gift;
+    this.crew[s.id] = (k ? this.team(from.id) : this.teams[from?.id] || []).filter((x) => crew.includes(x.id));
+    if (!k) return;
+    k.run.farm.workers = k.run.farm.workers.filter((x) => !crew.includes(x.id));
+    if (manager) k.manager = manager;
+    this.measure(from.id);
   }
   /** A farm that is left before its goal. What it bought for the journey goes back with its money. */
   giveUp(run) { this.chest.undo(Array.isArray(run.tab) ? run.tab : []); this.run = null; }
@@ -5739,7 +5946,8 @@ class Journey {
     return { stars, best, next: this.after(l.key), gift, end: last, banked: this.banked[world.state.id] || 0, card: last && !best ? world.state : null };
   }
   /** The player leaves a farm that was won. It goes on to the next level if it is better than the one from
-      last time. After the last level of a state, all the money that is left goes into Rose's travel fund.
+      last time. After the last level of a state, all the money that is left goes into Rose's travel fund, and the
+      first farm that was finished there is kept for good. Playing the level again never changes it.
       A second visit only adds what is more than before, so no dollar is ever paid twice. */
   settle() {
     const run = this.run, l = levelAt(run.key), s = STATES[l.state], next = this.after(l.key);
@@ -5756,13 +5964,16 @@ class Journey {
       return { state: null, money, gain: 0 };
     }
     const was = this.banked[s.id] || 0, all = money + (first ? used : 0), gain = Math.max(0, all - was) - (first ? used : 0);
+    if (!this.farms[s.id]) this.keep(s, w, snap.pace * 1.15);
     this.banked[s.id] = Math.max(was, all);
     this.chest.fund += Math.max(0, gain);
     return { state: s, money, gain: Math.max(0, gain) };
   }
   /** Leaves the farm in `world`: with a won level the money is settled, otherwise the farm waits. */
-  leave(world) { this.run = world.serialize(); return this.run.won ? this.settle() : null; }
+  leave(world) { this.hold(world); return !world.kept && this.run.won ? this.settle() : null; }
 }
+/** Where the things from the catalog stand on a kept farm. The farm itself puts unknown places right. */
+function readToys(t) { const out = {}; for (const k in obj(t)) if (/^[a-z]{1,12}$/.test(k) && typeof t[k] === 'string') out[k] = t[k].slice(0, 12); return out; }
 
 return { Journey };
 })();
@@ -5885,6 +6096,9 @@ const DOTS = LEVELS.map((l) => ({ key: l.key, x: PLACES[STATES[l.state].id][l.n 
 const SOON = STATES.filter((s) => s.soon).map((s) => ({ id: s.id, name: s.name, x: PLACES[s.id][0][0], y: PLACES[s.id][0][1] }));
 const NAMES = STATES.filter((s) => !s.soon).map((s) => ({ id: s.id, name: s.name, ...{ iowa: { x: 716, y: 246 }, texas: { x: 452, y: 582 }, florida: { x: 866, y: 652 } }[s.id] }));
 
+/** Where the picture of a kept farm hangs. */
+const FARMS = { iowa: { x: 838, y: 250 }, texas: { x: 404, y: 492 }, florida: { x: 1096, y: 606 } };
+
 /** A smooth road through all stops: Catmull-Rom, `u` counts stops. */
 function road(u) {
   const P = DOTS, i = clamp(Math.floor(u), 0, P.length - 2), t = u - i, p = (k) => P[clamp(k, 0, P.length - 1)], f = (a, b, c, d) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3);
@@ -5961,7 +6175,7 @@ function paintCard(c, state, got) {
   c.restore();
 }
 
-return { MAP_W, MAP_H, DOTS, SOON, NAMES, road, paintMap, paintTruck, paintPhotos, paintCard };
+return { MAP_W, MAP_H, DOTS, SOON, NAMES, FARMS, road, paintMap, paintTruck, paintPhotos, paintCard };
 })();
 
 /* ui.js */
@@ -5973,8 +6187,9 @@ M.ui = (() => {
 const { audio } = M.audio;
 const { ICONS, LOOKS, clamp, drawPerson } = M.entities;
 const { GOODS, STATES, levelAt, single } = M.levels;
-const { COLLECTION, CRATES, CRAVE, FINDS, GEAR, GIFTS, PERKS, PERSONAL, POSTERS, PRICES, SKILLS, TOYS, TRAITS, TRIPS, VERSION } = M.rules;
+const { COLLECTION, CRATES, CRAVE, FINDS, GEAR, GIFTS, PERKS, PERSONAL, POSTERS, PRICES, RANKS, SKILLS, TOYS, TRAITS, TRIPS, VERSION } = M.rules;
 const { HELP, PEOPLE } = M.texts;
+const { rankOf } = M.staff;
 const { answers, reason } = M.advice;
 const { paintCard, paintPhotos } = M.map;
 const { paintFarm } = M.world;
@@ -6079,6 +6294,16 @@ function createUI(app) {
   const skillKeys = Object.keys(SKILLS);
   const skills = (w, bars) => (W() && !W().has('skills') ? '' : `<div class="skills">${skillKeys.map((k) => { const s = SKILLS[k], n = Math.floor(w.skill[k]); return `<div data-tip="${s.name}: ${s.info}">${ico(s.icon, 22)}<b>${s.name}</b>${starRow(n, `${s.name}: ${n} of 5 stars`)}${bars && n < 5 ? `<span class="grow" data-tip="Practice until the next star"><i style="width:${Math.round((w.skill[k] - n) * 100)}%"></i></span>` : ''}</div>`; }).join('')}</div>`);
   const bestSkill = (w) => skillKeys.reduce((a, b) => (w.skill[b] > w.skill[a] ? b : a));
+  /** Choosing the manager of a farm, with what a postcard is worth. */
+  const boss = (j, s, crew, id) => {
+    if (!s || !j.farms[s.id]) return '';
+    const list = j.team(s.id).filter((x) => !crew.includes(x.id)), on = list.find((x) => x.id === id) || list.find((x) => x.id === j.farms[s.id].manager) || list[0];
+    if (!list.length) return `<p class="soft">Nobody stays in ${s.name}, so Rose looks after the farm.</p>`;
+    return `<h3>Who runs ${s.name} while you are away?</h3><div class="crew">${list.map((x) => `<button type="button" class="person ${x === on ? 'mine' : ''}" data-act="boss" data-id="${x.id}" aria-pressed="${x === on}">${faceOf(x, 42)}<span class="who"><b>${esc(x.name)}</b><small>${RANKS[rankOf(x)].name}</small></span></button>`).join('')}</div><p class="soft">${esc(on.name)} sends a postcard with some money for the travel fund after every day you play somewhere else. Nothing can go wrong there.</p>`;
+  };
+  let faces = [];
+  const faceOf = (x, sz) => `<i data-face2="${faces.push(x) - 1}" data-sz="${sz}"></i>`;
+  const wall = () => (app.photos.length ? `<h3>Your photos</h3><div class="photo-wall">${[...app.photos].reverse().map((p) => `<button type="button" data-act="photo" data-id="${p.id}"><img src="${p.img}" alt="">${esc(p.text)}</button>`).join('')}</div>` : '');
   const moodText = (m) => (m > 66 ? 'Happy' : m > 33 ? 'Fine' : m > 20 ? 'Unhappy' : 'Very unhappy');
   const tabs = (list, on) => `<div class="tabs">${list.map(([id, name, act]) => `<button type="button" data-act="${act}" class="${id === on ? 'on' : ''}">${name}</button>`).join('')}</div>`;
   const people = () => tabs([['team', `Team ${F().workers.length}/${W().maxStaff}`, 'staff'], ['hire', 'Hire', 'hire']], stack.at(-1).name === 'hire' ? 'hire' : 'team');
@@ -6234,26 +6459,33 @@ function createUI(app) {
 
     /* --------------------------------------------------------- the journey */
 
-    setup({ key, crew, gift }) {
+    /** Who looks after a farm while the player is somewhere else. */
+    manager({ id }) {
+      const s = STATES.find((x) => x.id === id), j = app.journey;
+      return { title: `${s.name} while you are away`, icon: 'card', wide: true, html: `${boss(j, s, [], j.farms[id].manager)}<div class="row">${btn('close', 'Done', {}, 'go')}</div>` };
+    },
+    setup({ key, crew, gift, manager }) {
       const l = levelAt(key), s = STATES[l.state], list = app.choosable();
       return {
         title: `Off to ${s.name}!`, icon: 'truck', wide: true, cls: 'setup',
         html: `<h3>A gift from Rose's truck, for the whole journey</h3><div class="builds three">${s.gifts.map((g) => `<button type="button" class="opt build ${gift === g ? 'mine' : ''}" data-act="gift" data-id="${g}">${ico(GIFTS[g].icon, 36)}<b>${GIFTS[g].name}</b><small class="up">${GIFTS[g].info}</small></button>`).join('')}</div>
           ${list.length ? `<h3>Who comes along? Choose ${Math.min(s.bring, list.length)}</h3><div class="crew">${list.map((x) => `<button type="button" class="person ${crew.includes(x.id) ? 'mine' : ''}" data-act="crew" data-id="${x.id}">${face(x, 42)}<span class="who"><b>${esc(x.name)}</b><small>${skillKeys.map((k) => `<span data-tip="${SKILLS[k].name}">${ico(SKILLS[k].icon, 16)}${Math.floor(x.skill[k])}</span>`).join('')}</small></span></button>`).join('')}</div>` : ''}
+          ${boss(app.journey, STATES[l.state - 1], crew, manager)}
           <div class="row">${btn('close', 'Not yet')}${btn('setupGo', 'Drive on', { disabled: !gift || crew.length < Math.min(s.bring, list.length) || undefined }, 'go')}</div>`,
       };
     },
-    win({ stars, best, last, state, level, paid, extra, extraText, gift, end, banked }) {
+    win({ stars, best, last, state, level, paid, extra, extraText, gift, end, banked, name, next, replay }) {
       const left = Math.floor(W().money + F().cash.value), more = Math.max(0, left - banked);
-      const money = `${gift ? `<p class="fundplus">${ico('star', 24)}<span>New stars: <b>+${usd(gift)}</b> for Rose's travel fund</span></p>` : ''}${end ? `<p class="fundplus">${ico('coin', 24)}<span>${banked ? `This farm already gave ${usd(banked)}. Now it adds <b>${usd(more)}</b>.` : `All <b>${usd(left)}</b> goes into Rose's travel fund.`}</span></p>` : ''}`;
+      const money = `${gift ? `<p class="fundplus">${ico('star', 24)}<span>New stars: <b>+${usd(gift)}</b> for Rose's travel fund</span></p>` : ''}${end ? `<p class="fundplus">${ico('coin', 24)}<span>${banked ? `This farm already gave ${usd(banked)}. Now it adds <b>${usd(more)}</b>.` : `When you leave, all <b>${usd(left)}</b> goes into Rose's travel fund.`}</span></p>` : ''}${end ? `<p class="fundplus keep">${ico('heart', 24)}<span>${replay ? `This was only for the stars. Your own farm in ${name} did not change.` : `This farm is yours now. Come back whenever you like.`}</span></p>` : ''}`;
       return {
         title: state ? `${state.name} is finished!` : 'Level done!', icon: 'trophy', fixed: true, cls: 'win',
         html: `<div class="winstars">${[1, 2, 3].map((i) => `<i class="${i <= stars ? 'on' : ''}" style="--i:${i}">${ico(i <= stars ? 'star' : 'starOff', 62)}</i>`).join('')}</div>${state ? '<div class="newcard" data-photos="1"></div>' : ''}
           <ul class="checks"><li class="ok">${ico('star', 22)}${goalText(level.goal, level)[0]}</li><li class="${paid ? 'ok' : ''}">${ico(paid ? 'star' : 'starOff', 22)}Every payment on time</li><li class="${extra ? 'ok' : ''}">${ico(extra ? 'star' : 'starOff', 22)}${extraText}</li></ul>${best > stars ? `<p class="soft">Your best is still ${best} stars.</p>` : ''}
-          ${money}<div class="row">${btn('again', 'Play again', {}, 'small')}${btn('stay', 'Stay a while')}${btn('onward', last ? 'To the map' : 'Next stop', {}, 'go')}</div>`,
+          ${money}<div class="row">${btn('again', 'Play again', {}, 'small')}${btn('stay', end && !replay ? `Stay in ${name}` : 'Stay a while')}${btn('onward', last ? 'To the map' : end ? `Drive to ${next}` : 'Next stop', {}, 'go')}</div>`,
       };
     },
-    album() { return { title: 'Rose\'s postcard album', icon: 'card', wide: true, html: `<div class="album">${STATES.map((s) => `<div data-card="${s.id}" aria-label="${s.name}"></div>`).join('')}</div><p class="soft">Finish a state to win its postcard.</p>` }; },
+    album() { return { title: 'Rose\'s postcard album', icon: 'card', wide: true, html: `<div class="album">${STATES.map((s) => `<div data-card="${s.id}" aria-label="${s.name}"></div>`).join('')}</div><p class="soft">Finish a state to win its postcard.</p>${wall()}` }; },
+    photo({ id }) { const p = app.photos.find((x) => x.id === id); return p ? { title: esc(p.text), icon: 'card', wide: true, html: `<img class="bigphoto" src="${p.img}" alt="${esc(p.text)}"><div class="row">${btn('photoGone', 'Throw away', { id }, 'danger small')}${btn('photoSave', 'Save picture', { id }, 'go')}</div>` } : { title: 'Gone', html: '' }; },
 
     /* --------------------------------------------------------- Rose's truck */
 
@@ -6290,7 +6522,7 @@ function createUI(app) {
       return { title: h.name, html: `<div class="helppic">${ico(h.icon, 92)}</div><p class="big">${h.text}</p><div class="row">${btn('helpAll', 'All topics')}</div>` };
     },
     menu() {
-      return { title: 'Menu', icon: 'deed', badge: `Version ${VERSION}`, html: `<div class="menu">${W() ? (W().staying ? btn('onward', 'Next stop', {}, 'go') : '') + btn('toMap', 'To the map', {}, W().staying ? '' : 'go') + btn('restartAsk', 'Start this level again') : ''}${btn('mute', audio.muted ? 'Turn sound and music on' : 'Turn sound and music off')}${btn('album', 'Postcard album')}${btn('help', 'How to play')}${btn('feedback', 'Send feedback')}${btn('resetAsk', 'Erase the whole journey', {}, 'danger')}</div><p class="soft">Your game saves itself.</p>` };
+      return { title: 'Menu', icon: 'deed', badge: `Version ${VERSION}`, html: `<div class="menu">${W() ? (W().staying && !W().kept ? btn('onward', 'Next stop', {}, 'go') : '') + btn('toMap', 'To the map', {}, W().staying && !W().kept ? '' : 'go') + (W().kept ? '' : btn('restartAsk', 'Start this level again')) : ''}${btn('mute', audio.muted ? 'Turn sound and music on' : 'Turn sound and music off')}${btn('album', 'Postcards and photos')}${btn('help', 'How to play')}${btn('feedback', 'Send feedback')}${btn('resetAsk', 'Erase the whole journey', {}, 'danger')}</div><p class="soft">Your game saves itself.</p>` };
     },
     restartAsk() { return { title: 'Start this level again?', icon: 'clock', html: `<p>The farm goes back to how it was at the start of this level.</p><div class="row">${btn('back', 'Keep playing')}${btn('restart', 'Start again', {}, 'go')}</div>` }; },
     resetAsk() { return { title: 'Erase everything?', icon: 'sad', html: `<p>This erases all levels, stars and postcards of version 3. It cannot be undone. Versions 1 and 2 are not touched.</p><div class="row">${btn('back', 'Keep playing')}${btn('reset', 'Erase', {}, 'danger')}</div>` }; },
@@ -6356,6 +6588,8 @@ function createUI(app) {
     gift: (d) => { stack.at(-1).args.gift = d.id; audio.click(); render(); },
     crew: (d) => { const a = stack.at(-1).args, id = +d.id, max = STATES[levelAt(a.key).state].bring; a.crew = a.crew.includes(id) ? a.crew.filter((x) => x !== id) : [...a.crew, id].slice(-max); audio.click(); render(); },
     stay: () => { close(true); app.stay(); },
+    boss: (d) => { const t = stack.at(-1); if (t.name === 'manager') { app.journey.setManager(t.args.id, +d.id); app.save(); } else t.args.manager = +d.id; audio.click(); render(); },
+    photo: (d) => push('photo', { id: d.id }), photoGone: (d) => { app.dropPhoto(d.id); back(); }, photoSave: (d) => app.savePhoto(d.id),
     setupGo: () => app.setup(stack.at(-1).args), onward: () => { close(true); app.onward(); }, again: () => { close(true); app.restart(); },
     help: (d) => push('help', { id: d.id }), helpAll: () => swap('help', {}), album: () => push('album'),
     mute: () => { app.toggleMute(); render(); }, feedback: () => push('feedback'),
@@ -6368,6 +6602,8 @@ function createUI(app) {
   function hydrate(root) {
     for (const i of root.querySelectorAll('[data-ic]')) i.replaceWith(iconCanvas(i.dataset.ic, +i.dataset.sz));
     for (const i of root.querySelectorAll('[data-face]')) { const x = person(i.dataset.face); i.replaceWith(faceCanvas(x.look, +i.dataset.sz, x.mood < 25)); }
+    for (const i of root.querySelectorAll('[data-face2]')) i.replaceWith(faceCanvas(faces[+i.dataset.face2].look, +i.dataset.sz));
+    faces = [];
     for (const i of root.querySelectorAll('[data-who]')) i.replaceWith(faceCanvas(PEOPLE[i.dataset.who].look, +i.dataset.sz));
     for (const i of root.querySelectorAll('[data-look]')) { const f = F(), key = i.dataset.look, next = i.dataset.next, now = f.ups[key] || []; i.replaceWith(lookCanvas(f, key, next ? [...now, next] : now, next ? 82 : 56, next ? 70 : 48)); }
     for (const i of root.querySelectorAll('[data-toy]')) i.replaceWith(toyCanvas(i.dataset.toy, i.dataset.at, 86, 78));
@@ -6375,7 +6611,7 @@ function createUI(app) {
     for (const i of root.querySelectorAll('[data-photos]')) i.append(photoCanvas(W().state, app.firstDay(), F(), 320));
     for (const i of root.querySelectorAll('[data-card]')) { const s = STATES.find((x) => x.id === i.dataset.card); i.append(cardCanvas(s, app.journey.finished(s), 300)); }
   }
-  const PLAIN = new Set(['win', 'setup', 'album', 'help', 'feedback', 'menu', 'resetAsk', 'restartAsk']);
+  const PLAIN = new Set(['win', 'setup', 'manager', 'photo', 'album', 'help', 'feedback', 'menu', 'resetAsk', 'restartAsk']);
   function render(fresh) {
     const { name, args } = stack[stack.length - 1], v = VIEWS[name](args), y = card.querySelector('.body')?.scrollTop || 0, f = document.activeElement, was = card.contains(f) && { ...f.dataset };
     card.className = `card ${v.wide ? 'wide' : ''} ${v.cls || ''} ${fresh ? 'fresh' : ''}`;
@@ -6443,29 +6679,31 @@ M.main = (() => {
 // Boot, game loop, input, camera, the HUD, the map, story bubbles, guidance and saving.
 
 const { audio } = M.audio;
-const { FARM_H, FARM_W } = M.world;
+const { FARM_H, FARM_W, paintFarm, paintPhoto } = M.world;
+const { STAGE } = M.opening;
 const { clamp, dist, lerp, setPixelScale } = M.entities;
 const { FINDS, LAST_CALL, POWERS, TOYS, TRIPS, VERSION } = M.rules;
 const { GOODS } = M.levels;
-const { PEOPLE, PENNY, SURPRISES } = M.texts;
+const { OPENING, PEOPLE, PENNY, SURPRISES } = M.texts;
 const { MERCHANT } = M.vehicles;
 const { YARD } = M.bay;
 const { LEVELS, STATES, levelAt } = M.levels;
 const { Journey } = M.journey;
 const { currentLesson } = M.lessons;
-const { DOTS, MAP_H, MAP_W, NAMES, SOON, paintMap, paintTruck, road } = M.map;
+const { DOTS, FARMS, MAP_H, MAP_W, NAMES, SOON, paintMap, paintTruck, road } = M.map;
 const { createUI, esc, faceCanvas, goalText, iconCanvas, toyCanvas, usd } = M.ui;
 const { PLACES, freePlaces, truckTint } = M.toys;
 
 /* All versions live at the same web address, so every key here has its own name. */
 const SAVE_KEY = 'sunny-acres-3-save';
 const MUTE_KEY = 'sunny-acres-3-muted';
+const PHOTO_KEY = 'sunny-acres-3-photos';
 const $ = (id) => document.getElementById(id);
 
 /* Storage can throw (private windows, blocked cookies); the game still runs without it. */
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k, v) { try { localStorage.setItem(k, v); } catch { /* not saved */ } },
+  set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
   del(k) { try { localStorage.removeItem(k); } catch { /* nothing to remove */ } },
 };
 /** The saved journey, or a new one. A damaged save must never stop the game. */
@@ -6474,6 +6712,26 @@ let journey = loadJourney();
 /** The level being played, or null while the map is open. */
 let world = null;
 const save = () => { if (journey.started) store.set(SAVE_KEY, JSON.stringify(journey.serialize(world))); };
+/* Photos have a place of their own, so a full album never gets in the way of the save. */
+const ALBUM = 14;
+let photos = [];
+try { photos = (JSON.parse(store.get(PHOTO_KEY)) || []).filter((p) => p && typeof p.id === 'string' && typeof p.text === 'string' && /^data:image\/(jpeg|png);base64,[\w+/=]+$/.test(p.img)); } catch { photos = []; }
+/** Puts a picture into the album. The oldest one makes room, but photos of a grand opening stay the longest. */
+function addPhoto(img, text, big) {
+  photos.push({ id: `p${Date.now().toString(36)}${photos.length}`, img, text, big: !!big });
+  const oldest = () => { const i = photos.findIndex((p, k) => !p.big && k < photos.length - 1); return i < 0 ? 0 : i; };
+  while (photos.length > ALBUM) photos.splice(oldest(), 1);
+  while (!store.set(PHOTO_KEY, JSON.stringify(photos)) && photos.length > 1) photos.splice(oldest(), 1);
+}
+/** Paints the part `v` of the farm on a canvas of its own. Nothing on the page is in the picture. */
+function takePhoto(v, w, text, big) {
+  const c = document.createElement('canvas'); c.width = w; c.height = Math.round(w * v.h / v.w);
+  setPixelScale(w / v.w * 2);
+  paintPhoto(c.getContext('2d', { alpha: false }), world, v, c.width, c.height);
+  setPixelScale(cam.scale * dpr);
+  addPhoto(c.toDataURL('image/jpeg', 0.86), text, big);
+  audio.shutter(); again($('flash'), 'on');
+}
 /** People who ask their device for less motion get no shaking, gliding or flying confetti. */
 const calmer = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -6511,7 +6769,7 @@ function resize(force) {
   }
   // Show roughly 1180 x 730 world units, or one whole farm while choosing a job.
   if (assigning) {
-    const js = assigning.toy ? freePlaces(world.chest.toys, assigning.toy).map((at) => PLACES[at]) : world.farm.jobs(), xs = js.map((j) => j.x), ys = js.map((j) => j.y), [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const js = assigning.toy ? freePlaces(world.toys, assigning.toy).map((at) => PLACES[at]) : world.farm.jobs(), xs = js.map((j) => j.x), ys = js.map((j) => j.y), [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     overview.x = (l + r) / 2; overview.y = (t + b) / 2;
     overview.scale = Math.min((vw - 84) / Math.max(300, r - l), (vh - (vh > 500 ? 330 : 235)) / Math.max(200, b - t), 1);
   }
@@ -6624,7 +6882,7 @@ function hit(sx, sy, touch) {
 }
 /** The golden crop can be tapped from anywhere. */
 function tapGold(sx, sy) { const c = world?.running && world.surprise?.k === 'crop' && world.surprise.c; return !!c && dist(view.x + sx / cam.scale, view.y + sy / cam.scale, c.x, c.y - 24) < 62 && world.takeGold(); }
-function tap(x, y, touch) { if (world?.phase === 'night') { world.morning(); return; } if (tapGold(x, y)) return; const h = hit(x, y, touch); if (h) ui.open(...h); }
+function tap(x, y, touch) { if (world?.show) { world.show.skip(); return; } if (world?.phase === 'night') { world.morning(); return; } if (tapGold(x, y)) return; const h = hit(x, y, touch); if (h) ui.open(...h); }
 
 /* ---------------------------------------------------------- giving somebody a job */
 
@@ -6662,7 +6920,7 @@ function pickSpot(key) {
 }
 /** The player picks a free place for something from the catalog. */
 function startPlace(id) {
-  const own = world.chest.toys;
+  const own = world.toys;
   ui.close(true);
   assigning = { toy: id };
   dropInput();
@@ -6699,37 +6957,42 @@ const app = {
   save, toggleMute, feedbackInfo, copyFeedback, shareFeedback, toast,
   assign: startAssign, place: startPlace,
   onOpen() { dropInput(); document.body.classList.add('modal-open'); $('tip').hidden = true; },
-  onClose() { document.body.classList.remove('modal-open'); save(); },
+  onClose() { document.body.classList.remove('modal-open'); if (!world && pickedFarm) pickFarm(pickedFarm); save(); },
   /** Everybody who could come along to the next state. */
-  choosable() { const l = levelAt(picked); return world ? [] : journey.teams[STATES[l.state - 1]?.id] || []; },
-  setup({ key, crew, gift }) {
-    const s = STATES[levelAt(key).state];
-    journey.gifts[s.id] = gift;
-    journey.crew[s.id] = app.choosable().filter((x) => crew.includes(x.id));
+  choosable() { const s = STATES[levelAt(picked).state - 1]; return world || !s ? [] : journey.farms[s.id] ? journey.team(s.id) : journey.teams[s.id] || []; },
+  setup({ key, crew, gift, manager }) {
+    journey.moveOn(key, crew, gift, manager);
     ui.close(true);
     startLevel(key);
   },
   /** The farm as it looked on the very first day in this state, for the postcard. */
   firstDay: () => journey.firstDay(world.state),
   onward() {
-    const key = world.level.key, next = journey.after(key), paid = journey.leave(world);
+    const key = world.level.key, state = world.state.id, next = journey.after(key), had = !!journey.farms[state], paid = journey.leave(world);
     showMap(next && journey.open(next.key) ? next.key : key, true);
     payFund(paid);
+    // After the very last state nobody asks who stays, so this is the moment.
+    if (paid?.state && !next && !had && journey.team(state).length > 1) ui.open('manager', { id: state });
   },
-  stay() { world.stay(); starsWere = null; toast('No goal and no payments. Leave when you like!'); save(); },
+  get photos() { return photos; },
+  dropPhoto(id) { photos = photos.filter((p) => p.id !== id); store.set(PHOTO_KEY, JSON.stringify(photos)); },
+  savePhoto(id) { const p = photos.find((x) => x.id === id); if (p) Object.assign(document.createElement('a'), { href: p.img, download: `sunny-acres-${p.text.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.jpg` }).click(); },
+  stay() { world.stay(); starsWere = null; toast(world.state.levels.length === world.level.n && !journey.farms[world.state.id] ? `${world.state.name} is yours. No goal, no payments!` : 'No goal and no payments. Leave when you like!'); save(); },
   restart() { startLevel(world.level.key, true); },
   toMap() { showMap(world.level.key); },
-  reset() { store.del(SAVE_KEY); journey = new Journey(null); world = null; showMap('iowa1'); },
+  reset() { store.del(SAVE_KEY); store.del(PHOTO_KEY); photos = []; journey = new Journey(null); world = null; showMap('iowa1'); },
 };
 const ui = createUI(app);
 
 /* ------------------------------------------------------------ playing a level */
 
 let result = null, cardDay = 0, cardT = 0, doneT = 0;
-function startLevel(key, again) {
-  if (world) journey.run = world.serialize();
-  const l = levelAt(key), going = !again && journey.run?.key === key;
-  world = journey.begin(key, again);
+/** Starts the level `key`, or visits the farm that is kept in the state `home`. */
+function startLevel(key, again, home) {
+  if (world) journey.hold(world);
+  const l = levelAt(key), going = !!home || (!again && journey.run?.key === key);
+  world = home ? journey.visit(home) : journey.begin(key, again);
+  document.body.classList.remove('showtime');
   world.calm = calmer.matches;
   result = null; focus = null; talk.length = 0; speech = null; cardT = 0; lesson = null;
   cardDay = going ? world.day : 0;
@@ -6739,7 +7002,8 @@ function startLevel(key, again) {
   $('map').hidden = true; document.body.classList.remove('on-map');
   $('toast').classList.remove('show'); toasts.length = 0;
   closeProgress(); tripsOpen = false; starsWere = null; peekT = 2.7; glided = '';
-  banner(`${world.state.name} ${l.n}`, l.name);
+  if (home) { journey.paid = null; journey.at = key; }
+  if (home) banner(`Welcome back to ${world.state.name}`, world.state.farm); else banner(`${world.state.name} ${l.n}`, l.name);
   if (!going) story(l.before);
   if (journey.paid?.gain) toast(`+${usd(journey.paid.gain)} for Rose's travel fund!`);
   resize(true);
@@ -6842,7 +7106,7 @@ $('progress').addEventListener('click', (e) => {
   if (go === 'speed') { $('btnSpeed').click(); return; }
   if (go === 'mute') { toggleMute(); return; }
   closeProgress();
-  if (go === 'next') app.onward(); else if (go === 'pay') $('goalPay').click(); else ui.open(go);
+  if (go === 'next') app.onward(); else if (go === 'map') app.toMap(); else if (go === 'pay') $('goalPay').click(); else ui.open(go);
 });
 const row = (icon, text, go, word = 'Open', cls = '') => `<div class="prog-row ${cls}"><i data-ic="${icon}" data-sz="26"></i><p>${text}</p>${go ? `<button type="button" class="btn small ${go === 'pay' || go === 'next' ? 'go' : ''}" data-go="${go}">${word}</button>` : ''}</div>`;
 /** Everything the bar only hints at: the goal, the stars, the payment, the weather and the orders. */
@@ -6861,7 +7125,7 @@ function updateProgress(dt) {
   const [n, of] = w.progress(l.goal), money = (v) => (l.goal.k === 'earn' ? usd(v) : v), bill = w.guided ? null : w.bill, c = w.contract, today = w.notice(w.day), next = w.notice(w.day + 1), x = l.extra, xn = x.k === 'days' ? '' : `: ${Math.floor(x.k === 'lost' ? w.lv.lost : Math.min(x.n, w.progress(x)[0]))}`;
   const star = (cls, text) => `<li class="${cls}"><i>★</i>${text}</li>`, bad = x.k === 'days' || x.k === 'lost';
   const html = `<div class="prog-top"><b>${esc(w.eventOn ? l.event.name : `Day ${w.day}`)}</b><span class="sky"><i style="left:${Math.round(clamp(w.t / w.dayLen, 0, 1) * 50) * 2}%"></i></span><button type="button" class="mini-btn ${w.speed > 1 ? 'fast' : ''}" data-go="speed" aria-label="Speed">${w.speed}x</button><button type="button" class="mini-btn" data-go="help" aria-label="How to play">?</button><button type="button" class="mini-btn" data-go="menu" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>
-    ${w.staying ? row('truck', 'The level is done.<small>Stay as long as you like.</small>', 'next', 'Next stop') : `<ul class="prog-stars">${star(w.reached ? 'on' : '', `${goalText(l.goal, l)[0]}: ${money(Math.min(n, of))}`)}${star(w.missed ? 'off' : w.reached && !w.bill ? 'on' : 'maybe', 'Every payment on time')}${star(w.extraOk ? (bad && !w.reached ? 'maybe' : 'on') : bad ? 'off' : '', goalText(x, l)[0] + xn)}</ul>`}
+    ${w.kept ? row('heart', 'This farm is yours.<small>No goal and no payments.</small>', 'map', 'To the map') : w.staying ? row('truck', 'The level is done.<small>Stay as long as you like.</small>', 'next', 'Next stop') : `<ul class="prog-stars">${star(w.reached ? 'on' : '', `${goalText(l.goal, l)[0]}: ${money(Math.min(n, of))}`)}${star(w.missed ? 'off' : w.reached && !w.bill ? 'on' : 'maybe', 'Every payment on time')}${star(w.extraOk ? (bad && !w.reached ? 'maybe' : 'on') : bad ? 'off' : '', goalText(x, l)[0] + xn)}</ul>`}
     ${bill ? row('bank', `<b>${usd(bill.amount)}</b> ${w.daysLeft ? `at sunset of day ${bill.day}` : 'at sunset today'}<small>${{ ok: 'You are on track', tight: 'It will be close', short: 'Not enough yet' }[w.track]}</small>`, w.reached ? (w.money >= bill.amount ? 'pay' : 'bank') : 'bank', w.reached && w.money >= bill.amount ? 'Pay now' : 'Open', w.track === 'short' ? 'bad' : '') : ''}
     ${next ? row(next.sky.icon, `Tomorrow: <b>${esc(next.text)}</b><small>Today: ${esc(today.text)}</small>`, 'plan') : ''}
     ${c ? row(c.type, `<b>${esc(c.who)}</b>: ${c.got} of ${c.n}<small>${c.until === w.day ? 'Ready by tonight' : `Ready by day ${c.until}`}</small>`, 'order') : w.offers.length ? row('deed', `<b>${w.offers.length} orders</b> to choose from`, 'order') : ''}`;
@@ -6956,15 +7220,31 @@ function readEvents() {
     else if (e.type === 'find') { audio.fanfare(); toast(e.text ? `Rose wrote: "${e.text}"` : `${e.first ? 'New: ' : ''}${FINDS[e.id].name}!`); save(); }
     else if (e.type === 'collection') { toast(`The whole collection! +${usd(e.n)} for the travel fund`); save(); }
     else if (e.type === 'contract') { toast(e.ok ? `${e.who}: thank you! +${usd(e.pay)}` : `${e.who} is sad. -${usd(e.pay)}`); if (e.ok) { audio.fanfare(); world.coins(p.x, p.y - 40, 18); } }
+    else if (e.type === 'opening') { ui.close(true); if (assigning) endAssign(); startShow(() => { toast('The farm is complete!'); save(); }); }
+    else if (e.type === 'flash') takePhoto({ x: STAGE.x - STAGE.w / 2, y: STAGE.y - STAGE.h / 2 - 20, w: STAGE.w, h: STAGE.h }, 640, `Grand opening in ${world.state.name}`, true);
+    else if (e.type === 'showEnd') { document.body.classList.remove('showtime'); const f = afterShow; afterShow = null; f?.(); }
     else if (e.type === 'won') {
       result = journey.finish(world);
-      const w = world, x = goalText(w.level.extra, w.level)[0], won = { stars: result.stars, best: result.best, last: !result.next, state: result.card, level: w.level, paid: !w.missed, extra: w.extraOk, extraText: x, gift: result.gift, end: result.end, banked: result.banked };
+      const w = world, x = goalText(w.level.extra, w.level)[0], won = { stars: result.stars, best: result.best, last: !result.next, state: result.card, level: w.level, paid: !w.missed, extra: w.extraOk, extraText: x, gift: result.gift, end: result.end, banked: result.banked, name: w.state.name, next: STATES[w.level.state + 1]?.name, replay: !!journey.farms[w.state.id] };
       ui.close(true); if (assigning) endAssign();
       speech = null; talk.length = 0;
       audio.fanfare(); doneT = 0; save();
-      story(w.level.after, () => { toasts.length = 0; ui.open('win', won); audio.fanfare(); });
+      const card = () => story(w.level.after, () => { toasts.length = 0; ui.open('win', won); audio.fanfare(); });
+      if (result.end && w.won >= 3 && w.canOpen?.()) startShow(card); else card();
     }
   }
+}
+/** The grand opening. Afterwards `then` goes on with whatever was next. */
+let afterShow = null;
+function startShow(then) {
+  afterShow = then; journey.opened[world.state.id] = true;
+  dropInput(); closeProgress(); speech = null; talk.length = 0; tripsOpen = false;
+  document.body.classList.add('showtime');
+  world.open(PEOPLE.rose.look);
+  banner('Grand opening', world.state.farm);
+  audio.horn();
+  story(OPENING[world.state.id].map((t) => ['rose', t]));
+  save();
 }
 
 /** The short summary between two days. It closes by itself. */
@@ -6972,7 +7252,8 @@ function showNight() {
   const r = world.report, p = r.pay, line = (icon, text, cls = '') => `<p class="${cls}"><i data-ic="${icon}" data-sz="24"></i>${text}</p>`;
   const pay = !p ? '' : p.kind === 'paid' ? line('bank', `Paid <b>${usd(p.amount)}</b>, thank you!`, 'glad') : p.kind === 'late' ? line('bank', `Not enough. One more day, now <b>${usd(p.amount)}</b>`, 'bad') : line('bank', `Ms. Penny took <b>${usd(p.amount)}</b>`, 'bad');
   const notes = r.notes.slice(0, 2).map((n) => (n.kind === 'star' ? line('star', `${esc(n.name)} got better: ${n.n} stars in ${{ field: 'Field', kitchen: 'Kitchen', shop: 'Shop' }[n.skill]}`, 'glad') : line('frown', `${esc(n.name)} was unhappy and left`, 'bad'))).join('');
-  $('night').innerHTML = `<h2>Day ${r.day} is over</h2><div class="sums"><div><small>Earned</small><b class="plus">${usd(r.earned)}</b></div>${r.wages ? `<div><small>Wages</small><b class="minus">-${usd(r.wages)}</b></div>` : ''}<div><small>Shoppers</small><b>${r.served}</b></div></div>${pay}${r.spoiled ? line('fish', `${r.spoiled} fish did not keep`, 'bad') : ''}${notes}<i class="timer"></i>`;
+  const cards = r.posts?.length ? line('card', `${r.posts.map((x, i) => `${esc(x.name)} sent <b>${usd(x.n)}</b> from ${x.state}`).join('. ')}.`, 'glad') : '';
+  $('night').innerHTML = `<h2>Day ${r.day} is over</h2><div class="sums"><div><small>Earned</small><b class="plus">${usd(r.earned)}</b></div>${r.wages ? `<div><small>Wages</small><b class="minus">-${usd(r.wages)}</b></div>` : ''}<div><small>Shoppers</small><b>${r.served}</b></div></div>${pay}${cards}${r.spoiled ? line('fish', `${r.spoiled} fish did not keep`, 'bad') : ''}${notes}<i class="timer"></i>`;
   ui.hydrate($('night'));
 }
 
@@ -7062,20 +7343,20 @@ function updateHud(dt) {
   // The goal and the three stars.
   const [n, of] = w.progress(l.goal), [text, icon] = goalText(l.goal, l), pay = w.reached && bill;
   // The goal is a legend: a picture and a number for every star. Words appear only when there is something to do.
-  set('goal', w.staying ? 'Level done! Stay as long as you like.' : pay ? 'Goal reached! Only the payment is left.' : '', (v) => { $('goalText').textContent = v; $('goalText').hidden = !v; $('goalMore').hidden = !!v; });
+  set('goal', w.kept ? 'Your farm. Build whatever you like!' : w.staying ? 'Level done! Stay as long as you like.' : pay ? 'Goal reached! Only the payment is left.' : '', (v) => { $('goalText').textContent = v; $('goalText').hidden = !v; $('goalMore').hidden = !!v; });
   set('goalTip', text, (v) => { $('quest').dataset.tip = v; });
   set('goalIcon', icon, (v) => { $('goalIcon').replaceChildren(iconCanvas(v, 28)); $('barIcon').replaceChildren(iconCanvas(v, 26)); $('payIcon').replaceChildren(iconCanvas('bank', 22)); });
   const x = l.extra, [xText, xIcon] = goalText(x, l), xn = x.k === 'days' ? w.day : x.k === 'lost' ? w.lv.lost : Math.min(x.n, w.progress(x)[0]);
   set('extra', `${xIcon}|${x.k === 'days' ? `day ${xn}/${x.n}` : ['cash', 'earn'].includes(x.k) ? `$${short(xn)}/${short(x.n)}` : `${Math.floor(xn)}/${x.n}`}|${xText}`, (v) => { const [i, n3, t] = v.split('|'); $('extraIcon').replaceChildren(iconCanvas(i, 22)); $('barXIcon').replaceChildren(iconCanvas(i, 20)); $('extraN').textContent = $('barXN').textContent = n3; $('extraTip').dataset.tip = `Star 3: ${t}`; });
-  set('goalN', w.staying ? '' : l.goal.k === 'event' && !w.eventOn ? `starts on day ${l.event.from}` : `${l.goal.k === 'earn' ? `${usd(Math.min(n, of))} / ${usd(of)}` : `${Math.min(n, of)} / ${of}`}`, (v) => { $('goalN').textContent = v; });
-  set('barN', w.staying ? 'Next stop' : pay ? 'Pay!' : l.goal.k === 'event' && !w.eventOn ? `day ${l.event.from}` : l.goal.k === 'earn' ? `$${short(Math.min(n, of))}/${short(of)}` : `${Math.min(n, of)}/${of}`, (v) => { $('barN').textContent = v; });
+  set('goalN', w.kept ? w.state.name : w.staying ? '' : l.goal.k === 'event' && !w.eventOn ? `starts on day ${l.event.from}` : `${l.goal.k === 'earn' ? `${usd(Math.min(n, of))} / ${usd(of)}` : `${Math.min(n, of)} / ${of}`}`, (v) => { $('goalN').textContent = v; });
+  set('barN', w.kept ? 'Your farm' : w.staying ? 'Next stop' : pay ? 'Pay!' : l.goal.k === 'event' && !w.eventOn ? `day ${l.event.from}` : l.goal.k === 'earn' ? `$${short(Math.min(n, of))}/${short(of)}` : `${Math.min(n, of)}/${of}`, (v) => { $('barN').textContent = v; });
   set('goalBar', Math.round(clamp(n / of, 0, 1) * 100), (v) => { $('goalFill').style.width = $('barFill').style.width = `${v}%`; });
   set('star1', w.reached, (v) => { $('star1').className = v ? 'on' : ''; });
   const safe = w.reached ? 'on' : 'maybe';                  // still possible, but not yet won
   set('star2', w.staying ? (w.won > 1 && !w.missed ? 'on' : 'off') : w.missed ? 'off' : safe, (v) => { $('star2').className = v; });
   set('star3', w.staying ? (w.won > 2 || (w.won > 1 && w.missed) ? 'on' : 'off') : ['days', 'lost'].includes(l.extra.k) ? (w.extraOk ? safe : 'off') : w.extraOk ? 'on' : '', (v) => { $('star3').className = v; $('barExtra').className = v; });
   set('barX', w.staying, (v) => { $('barExtra').hidden = v; });
-  set('goalPay', w.staying ? 'next' : pay ? `${w.money >= bill.amount ? 1 : 0}|${bill.amount}` : '', (v) => { $('goalPay').hidden = !v; $('goalPay').disabled = v !== 'next' && v[0] !== '1'; $('goalPay').textContent = v === 'next' ? 'Next stop' : `Pay ${usd(+v.split('|')[1] || 0)} and finish`; });
+  set('goalPay', w.kept ? '' : w.staying ? 'next' : pay ? `${w.money >= bill.amount ? 1 : 0}|${bill.amount}` : '', (v) => { $('goalPay').hidden = !v; $('goalPay').disabled = v !== 'next' && v[0] !== '1'; $('goalPay').textContent = v === 'next' ? 'Next stop' : `Pay ${usd(+v.split('|')[1] || 0)} and finish`; });
 
   // Buttons appear when their part of the game does.
   for (const [id, k] of [['btnStaff', 'staff'], ['btnBoard', 'board'], ['btnMe', 'upgrade'], ['btnPrices', 'prices'], ['btnShop', 'gear']]) set(id, w.has(k), (v) => { $(id).hidden = !v; });
@@ -7135,7 +7416,8 @@ const mapPos = { x: 0, y: 0, s: 1, drag: null };
 const dotIndex = (key) => DOTS.findIndex((d) => d.key === key);
 /** Leaves the farm. The truck drives to the level `key`. */
 function showMap(key, settled) {
-  if (world && !settled) journey.run = world.serialize();
+  if (world && !settled) journey.hold(world);
+  document.body.classList.remove('showtime');
   if (world) { mapAt = dotIndex(world.level.key); journey.at = world.level.key; }
   ui.close(true); if (assigning) endAssign();
   world = null; speech = null; talk.length = 0; dropInput();
@@ -7148,7 +7430,32 @@ function showMap(key, settled) {
   if (journey.welcome) { const n = $('fundNote'); n.textContent = `+${usd(journey.welcome)} for your stars`; n.hidden = false; journey.welcome = 0; setTimeout(() => { n.hidden = true; }, 6000); }
   save();
 }
+/** The farm of a finished state waits on the map, as a picture of what it looks like now. */
+let pickedFarm = null;
+function pickFarm(id) {
+  const s = STATES.find((x) => x.id === id), m = journey.manager(id), n = journey.income(id), li = (icon, text) => { const e = document.createElement('li'); e.append(typeof icon === 'string' ? iconCanvas(icon, 24) : icon, text); return e; };
+  pickLevel(`${id}${s.levels.length}`);
+  pickedFarm = id;
+  $('mapTitle').textContent = `Your farm in ${s.name}`;
+  $('mapStars').replaceChildren(li(faceCanvas((m || PEOPLE.rose).look, 26), m ? `${m.name} looks after it` : 'Rose looks after it'), li('coin', n ? `Sends ${usd(n)} after each day you play elsewhere` : 'Sends money once it had a few good days'), li('heart', 'No goal, no payments'));
+  mapGoal = null; Object.assign(mapPos, { drag: null }); glideTo(FARMS[id]);
+  $('mapGo').textContent = 'Visit'; $('mapMore').hidden = journey.team(id).length < 2;
+  for (const b of $('dots').children) b.classList.toggle('here', b.dataset.farm === id);
+}
+const farmPics = {};
+/** Paints a kept farm once and again after every visit. */
+function farmPic(id) {
+  const run = journey.farms[id].run, key = JSON.stringify([run.day, run.t, run.money, run.farm.ups, run.farm.unlocked, journey.farms[id].toys]);
+  if (farmPics[id]?.key !== key) {
+    const c = document.createElement('canvas'), w = journey.visit(id);
+    c.width = 228; c.height = 158; c.style.width = '114px'; c.style.height = '79px';
+    setPixelScale(1); paintFarm(c.getContext('2d'), w.farm, 228, 158); setPixelScale(mapPos.s * dpr);
+    farmPics[id] = { key, c };
+  }
+  return farmPics[id].c;
+}
 function pickLevel(key) {
+  pickedFarm = null; $('mapMore').hidden = true;
   picked = key; mapTo = dotIndex(key); mapT = 0;
   const l = levelAt(key), s = STATES[l.state], got = journey.stars[key] || 0, going = journey.run?.key === key;
   $('mapTitle').textContent = `${s.name} ${l.n}: ${l.name}`;
@@ -7180,6 +7487,8 @@ function payFund(paid) {
   run(t0);
 }
 function drawDots() {
+  // On a phone only a part of the map is on the screen, so the farms also have a row of their own.
+  $('farmRow').replaceChildren(...STATES.filter((s) => journey.farms[s.id]).map((s) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'infochip' }); b.append(iconCanvas('heart', 20), s.name); b.setAttribute('aria-label', `Your farm in ${s.name}`); b.addEventListener('click', () => { audio.unlock(); audio.click(); pickFarm(s.id); }); return b; }));
   $('fundSum').textContent = usd(journey.chest.fund); if (!$('fundIcon').firstChild) $('fundIcon').append(iconCanvas('coin', 26));
   $('starSum').textContent = `${journey.total} / ${LEVELS.length * 3}`;
   const el = (cls, x, y, html, tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.style.left = `${x}px`; e.style.top = `${y}px`; e.innerHTML = html; return e; };
@@ -7191,9 +7500,16 @@ function drawDots() {
       b.type = 'button'; b.dataset.key = d.key; b.disabled = !open;
       b.setAttribute('aria-label', `${STATES[l.state].name} ${l.n}, ${l.name}${open ? n ? `, ${n} stars` : '' : ', not open yet'}`);
       return b;
+    }),
+    ...STATES.filter((s) => journey.farms[s.id]).map((s) => {
+      const b = el('farm-btn', FARMS[s.id].x, FARMS[s.id].y, '', 'button');
+      b.type = 'button'; b.dataset.farm = s.id; b.setAttribute('aria-label', `Your farm in ${s.name}`);
+      b.append(farmPic(s.id), Object.assign(document.createElement('span'), { textContent: 'Your farm' }));
+      return b;
     }));
 }
-$('dots').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !mapPos.moved) { audio.unlock(); audio.click(); pickLevel(b.dataset.key); } });
+$('dots').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !mapPos.moved) { audio.unlock(); audio.click(); if (b.dataset.farm) pickFarm(b.dataset.farm); else pickLevel(b.dataset.key); } });
+press('mapMore', () => ui.open('manager', { id: pickedFarm }));
 /** The whole country on a desktop; on a phone the map is larger than the screen and can be dragged. */
 function layoutMap() {
   const s = Math.max(Math.min(vw / MAP_W, vh / MAP_H), vh / MAP_H * 0.8, 0.72);
@@ -7215,11 +7531,12 @@ function layoutMap() {
 }
 const mapLimit = () => { const s = mapPos.s, low = vw <= 620 ? 230 : vh <= 500 ? 0 : 150; mapPos.x = MAP_W * s <= vw ? (vw - MAP_W * s) / 2 : clamp(mapPos.x, vw - MAP_W * s, 0); mapPos.y = MAP_H * s <= vh - low ? (vh - low - MAP_H * s) / 2 + 20 : clamp(mapPos.y, vh - low - MAP_H * s, 50); };
 let mapGoal = null;
-function glideMap(now) { const d = DOTS[mapTo], s = mapPos.s; mapGoal = { x: vw / 2 - d.x * s, y: (vh - (vw <= 620 ? 220 : 120)) / 2 - d.y * s }; if (now) { Object.assign(mapPos, mapGoal); mapLimit(); } }
+function glideMap(now) { glideTo(DOTS[mapTo], now); }
+function glideTo(d, now) { const s = mapPos.s; mapGoal = { x: vw / 2 - d.x * s, y: (vh - (vw <= 620 ? 220 : 120)) / 2 - d.y * s }; if (now) { Object.assign(mapPos, mapGoal); mapLimit(); } }
 $('map').addEventListener('pointerdown', (e) => { audio.unlock(); mapPos.moved = false; if (!e.target.closest('#mapPanel, .maptop')) mapPos.drag = { x: e.clientX, y: e.clientY }; });
 addEventListener('pointermove', (e) => { const d = mapPos.drag; if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!mapPos.moved && Math.hypot(dx, dy) < 8) return; mapPos.moved = true; mapGoal = null; mapPos.x += dx; mapPos.y += dy; d.x = e.clientX; d.y = e.clientY; mapLimit(); });
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { mapPos.drag = null; });
-press('mapGo', () => { if (journey.needsSetup(picked)) ui.open('setup', { key: picked, crew: app.choosable().slice(0, STATES[levelAt(picked).state].bring).map((x) => x.id), gift: null }); else { audio.horn(); startLevel(picked); } });
+press('mapGo', () => { if (pickedFarm) { audio.horn(); startLevel(picked, false, pickedFarm); return; } if (journey.needsSetup(picked)) { const key = picked, paid = journey.closeRun(); if (paid) { drawDots(); payFund(paid); picked = key; save(); } } if (journey.needsSetup(picked)) ui.open('setup', { key: picked, crew: app.choosable().slice(0, STATES[levelAt(picked).state].bring).map((x) => x.id), gift: null }); else { audio.horn(); startLevel(picked); } });
 press('mapAlbum', () => ui.open('album'));
 press('mapMenu', () => ui.open('menu'));
 function updateMap(dt, now) {
@@ -7288,7 +7605,7 @@ function render(dt) {
   if (assigning) { x = overview.x - w / 2; y = overview.y - h / 2; }
   else {
     if (!world.paused) free = false;
-    const party = world.phase === 'done' ? { x: 1240, y: 600 } : null, on = focus || party;
+    const party = world.show ? { x: STAGE.x, y: STAGE.y + 20 } : world.phase === 'done' ? { x: 1240, y: 600 } : null, on = world.show ? party : focus || party;
     if (on) { cam.x = lerp(cam.x, on.x, k * 0.6); cam.y = lerp(cam.y, on.y, k * 0.6); }
     else if (!free) { cam.x = lerp(cam.x, p.x + p.vx * 0.16, k); cam.y = lerp(cam.y, p.y - 30 + p.vy * 0.12, k); }
     cam.x = clamp(cam.x, w / 2, Math.max(w / 2, FARM_W - w / 2)); cam.y = clamp(cam.y, h / 2 - headroom, Math.max(h / 2 - headroom, FARM_H + footroom - h / 2 + (roadT > 0 ? (phone ? 190 : 60) * Math.min(1, roadT) / cam.scale : 0)));

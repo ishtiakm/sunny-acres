@@ -49,6 +49,14 @@ export const STAFF = {
   raiseAt: 1.12,          // asks once worth this much more than the wage
   talent: [2.1, 0.06],    // skill of applicants at first, and what each level adds
 };
+/** Four ranks for everybody, reached by working. `days` counts whole days of real work. Each rank keeps the bonuses before it. */
+export const RANKS = [
+  { name: 'Beginner', days: 0,    info: 'Still learning the job' },
+  { name: 'Trained',  days: 1.6,  info: 'Carries 1 more' },
+  { name: 'Expert',   days: 5,    info: 'Now and then brings one extra' },
+  { name: 'Master',   days: 11,   info: 'Works 6% faster' },
+];
+export const RANK = { carry: 1, extra: 0.1, pace: 1.06 };
 /** Mood changes, out of 100. */
 export const MOOD = { yes: 16, no: -7, later: 7, goodJob: 5, badJob: -5, dayOff: 26, tired: -6, unpaid: -14, leaves: 14 };
 
@@ -175,6 +183,9 @@ export const TOYS = {
   goose:     { name: 'The golden goose', cost: 480,  where: 'floor',  info: 'It shines, but it lays no eggs', rare: true },
 };
 
+/** A finished farm sends a small part of its usual day to the travel fund while the player is somewhere else.
+    `rank` is what each rank of the manager adds, `days` how many of the last days count, `most` the largest postcard. */
+export const KEEP = { share: 0.1, rank: 0.03, days: 3, most: 160 };
 /** What a second and a third star put into Rose's travel fund, for each state. */
 export const STAR_FUND = [[30, 50], [60, 90], [90, 140]];
 
