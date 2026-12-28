@@ -17,7 +17,16 @@ export const PENNY = {
   forgive: 'Let us forget the rest. A fresh start will do you good.',
 };
 
+/** One line when a surprise begins. */
+export const SURPRISES = {
+  bus: 'The school bus is here! Hungry children!',
+  crop: 'One plant glows like gold. Tap it!',
+  merchant: 'A merchant with a funny wagon stops by',
+};
+
 /** What people order food for. */
+/** Notes in the bottles that swim to the pier. */
+export const BOTTLES = ['The best farm is the one with muddy boots.', 'I hid this in 1974. Did you find it, dear?', 'Fish early, sleep late, share your bread.', 'If you read this, eat an orange for me.', 'The sea gives back what you lose. Mostly boots.'];
 export const CLIENTS = ['Hotel Rosa', 'The sailing club', 'Sunset Cruises', 'The beach school', 'Cafe Flamingo', 'The lighthouse'];
 
 /** News: people suddenly want some goods. Only news about goods on your shelves is ever used. */
@@ -32,12 +41,17 @@ export const NEWS = [
 export const HELP = [
   { id: 'controls', icon: 'hand', name: 'Controls', text: 'Drag anywhere to walk, or use the arrow keys or WASD. Tap a building or a worker to open its card. Space pauses.' },
   { id: 'goal', icon: 'trophy', name: 'Goals and stars', text: 'Every level has one goal. The first star is for the goal, the second for paying on time, the third for a small challenge. One star is enough to go on.' },
+  { id: 'catalog', icon: 'heart', name: 'Rose\'s catalog', feature: 'gear', text: 'A dog, a fountain, fireworks and more. Pick a free place for each, and move it when you like. Shoppers stop and cheer. Barnaby the merchant sometimes brings something rare.' },
+  { id: 'fund', icon: 'coin', name: 'Travel fund', text: 'When a state is finished, all the money that is left goes into Rose\'s travel fund. New second and third stars add to it too. It pays for things that travel with you, but never for buildings, wages or loans.' },
   { id: 'bank', icon: 'bank', name: 'Payments', text: 'The payment is taken at sunset of the day shown. If you are short, Ms. Penny gives you one more day for a small fee.' },
   { id: 'upgrades', icon: 'board', name: 'Making things bigger', feature: 'upgrade', text: 'Tap a building to improve it. A red sign on a building means that people leave because something is missing. Tap the sign to fix it.' },
   { id: 'jobs', icon: 'farmer', name: 'Workers and jobs', feature: 'staff', text: 'Tap a worker, then "Give a job", then a place. The happier the face, the better they fit. When their job is done, they help elsewhere.' },
+  { id: 'machines', icon: 'tractor', name: 'Machines', feature: 'gear', text: 'Rose\'s truck sells a tractor and fishing nets. You buy each size once, and it rides along to every state. A worker drives the tractor, or you do.' },
+  { id: 'powers', icon: 'star', name: 'Special powers', feature: 'powers', text: 'Two round buttons fill up while you sell. Big Harvest picks a whole field. Express Checkout lets everybody in line pay at once, and a long line tips more.' },
   { id: 'pay', icon: 'coin', name: 'Skills and pay', feature: 'wages', text: 'Stars show what people are good at, and they grow with practice. Wages are paid every evening. You can raise the pay on every worker card.' },
   { id: 'lots', icon: 'plot', name: 'Empty plots', feature: 'lots', text: 'There are more buildings than plots, so choose what fits your ranch. You can sell a building and get half the money back.' },
-  { id: 'boat', icon: 'fish', name: 'The boat', feature: 'boat', text: 'Pick a trip every morning and look at the weather first. A better captain brings more fish. Fish must be sold the same day, unless you have an ice house.' },
+  { id: 'boat', icon: 'fish', name: 'The boat', feature: 'boat', text: 'With a captain, the boat sails three or four times a day. Set the plan with the boat button; it stays until you change it. Far away the fish are bigger and sell for more, but storms are dangerous. An angler on the pier catches fish all day. Fish must be sold the same day, unless you have an ice house.' },
+  { id: 'finds', icon: 'bottle', name: 'Fishing by hand', feature: 'boat', text: 'Stand at the end of the pier and tap when the float dips. It is just for fun, but there are six rare things in the sea. Find them all for a prize.' },
   { id: 'prices', icon: 'tag', name: 'Prices and news', feature: 'prices', text: 'High prices scare some people away. When the news says that something is wanted, people pay more for it.' },
-  { id: 'contracts', icon: 'deed', name: 'Orders', feature: 'contracts', text: 'Hotels pay well for a big order, but you pay a fine if you are late. The goods come from the same shelves as for your shoppers.' },
+  { id: 'contracts', icon: 'deed', name: 'Orders', feature: 'contracts', text: 'Hotels pay well for a big order, but you pay a fine if you are late. Watch the pile grow in the loading bay. When it is full, the customer comes and picks it up.' },
 ];

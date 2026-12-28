@@ -3,7 +3,7 @@
 import { clamp } from './entities.js';
 import { CRATES, CRAVE, DAY, EFFECT, GIFTS, LANDING, LAST_CALL, MARKET, PERKS, POSTERS, PRICES } from './rules.js';
 
-export const newDay = () => ({ earned: 0, wages: 0, spent: 0, served: 0, dropped: 0, spoiled: 0, lost: { empty: 0, queue: 0, price: 0 }, want: {}, sold: {}, missed: {}, pricey: {}, made: {} });
+export const newDay = () => ({ earned: 0, wages: 0, spent: 0, served: 0, dropped: 0, spoiled: 0, landed: 0, big: 0, angled: 0, lost: { empty: 0, queue: 0, price: 0 }, want: {}, sold: {}, missed: {}, pricey: {}, made: {} });
 const add = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
 
 export class Market {
@@ -22,9 +22,11 @@ export class Market {
   quality(type, extra = 0) {
     const src = this.source(type), own = 1 + EFFECT.quality * (this.count(this.keyOf(type), 'quality') + extra);
     const from = src?.ports ? src.ports.reduce((a, p) => a + this.count(this.keyOf(p.needs), 'quality') * EFFECT.recipe, 0) : 0;
-    return own + from + EFFECT.display * this.count(`shelf:${type}`, 'display');
+    return own + from + (type === 'fish' || type === 'grill' ? this.catchPrice : 0) + EFFECT.display * this.count(`shelf:${type}`, 'display');
   }
   price(type, lv = this.priceLevel(type), extra = 0) { return Math.max(1, Math.round((this.craved(type) ? CRAVE.pay : 1) * this.def.prices[type] * PRICES[lv].mult * this.quality(type, extra))); }
+  /** Fish from far away are bigger. What today's trips add to the price of fish. */
+  get catchPrice() { return this.today.landed ? (this.today.big || 0) / this.today.landed : 0; }
   /** Whether today's news or weather makes people want this. */
   craved(type, day = this.world.day) { return this.world.wanted(day).includes(type); }
   /** Chance that a shopper finds `type` too expensive. */
@@ -36,7 +38,7 @@ export class Market {
   perk(id) { return this.unlocked.has(id); }
   patience() {
     const w = this.world, chatty = w.has('skills') && this.workers.some((h) => h.trait === 'chatty' && !h.dayOff && (h.atTill || h.job?.k === 'stock'));
-    return (w.has('patience') ? MARKET.patience : MARKET.hidden) * w.gift('bell') * (chatty ? 1.3 : 1) * (this.perk('ponies') ? PERKS.ponies.patience : 1);
+    return (w.surprise?.k === 'bus' ? 2.5 : 1) * (w.has('patience') ? MARKET.patience : MARKET.hidden) * w.gift('bell') * (chatty ? 1.3 : 1) * (this.perk('ponies') ? PERKS.ponies.patience : 1);
   }
   weight(type) {
     return PRICES[this.priceLevel(type)].want * (1 + EFFECT.sign * this.count(`shelf:${type}`, 'sign')) * (this.craved(type) ? CRAVE.boost : 1) * (type === 'fish' || type === 'grill' ? 1 + (this.today.landed || 0) * LANDING.want : 1) * (this.world.level.want?.[type] || 1);
@@ -78,6 +80,7 @@ export class Market {
   }
   /** A shopper left with nothing. */
   lost(c, why) {
+    if (c.kid) return;
     c.mood = 'sad'; c.look.sad = true;
     this.today.lost[why]++; this.world.lv.lost++;
   }
@@ -87,6 +90,8 @@ export class Market {
     this.today.earned += pay;
     w.lv.earned += pay; w.lv.served++;
     if (w.eventOn) w.lv.event++;
+    if (c.kid) { w.lv.kids++; if (w.surprise?.k === 'bus') w.surprise.served++; }
+    w.charged();
     for (const o of c.wants) if (o.got) { add(this.today.sold, o.type, o.got); add(w.lv.sold, o.type, o.got); }
     this.cash.pay(this, pay, c.x, c.y - 24);
   }
@@ -97,9 +102,9 @@ export class Market {
   /** Buys goods from the neighbors: at once, or cheaper for tomorrow. */
   buyCrates(type, ahead) {
     const s = this.shelves[type], cost = this.crateCost(type, ahead), w = this.world;
-    if (!s || w.money < cost || (ahead ? w.ordered[type] === w.day + 1 : s.back > 0)) return false;
+    if (!s || w.money < cost || (ahead ? w.ordered[type] === w.day + 1 : s.back > 0 || w.coming(type))) return false;
     w.spend(cost);
-    if (ahead) w.ordered[type] = w.day + 1; else { s.back += CRATES.n; this.miss[type] = 0; }
+    if (ahead) w.ordered[type] = w.day + 1; else { w.deliver({ [type]: CRATES.n }); this.miss[type] = 0; }
     return true;
   }
 

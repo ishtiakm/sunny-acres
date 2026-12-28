@@ -1,6 +1,6 @@
 // Every number that shapes the game, apart from the levels (levels.js). Data only, no logic.
 
-export const VERSION = '3.0';
+export const VERSION = '3.1';
 
 /* ------------------------------------------------------------------- time */
 
@@ -10,7 +10,7 @@ export const NIGHT = 4.2;          // how long the summary between two days stay
 
 /** The level from which each part of the game appears, counted across all states. */
 export const FEATURES = {
-  upgrade: 2, staff: 2, signs: 2, board: 3, skills: 6, wages: 6, patience: 6, answers: 6, posters: 6, lots: 7, mood: 8,
+  upgrade: 2, staff: 2, signs: 2, powers: 2, surprises: 2, board: 3, gear: 3, skills: 6, wages: 6, patience: 6, answers: 6, posters: 6, lots: 7, mood: 8,
   boat: 11, weather: 11, news: 12, prices: 12, contracts: 13,
 };
 
@@ -23,7 +23,7 @@ export const SKILLS = {
   shop:    { name: 'Shop',    info: 'Shelves and register', good: 'Good with shoppers', icon: 'basket' },
 };
 /** Which skill each kind of job uses. */
-export const JOB_SKILL = { field: 'field', machine: 'kitchen', stock: 'shop', till: 'shop', boat: 'field' };
+export const JOB_SKILL = { field: 'field', machine: 'kitchen', stock: 'shop', till: 'shop', boat: 'field', tractor: 'field', angler: 'field' };
 
 /** Every trait has a good side and a price. */
 export const TRAITS = {
@@ -67,8 +67,8 @@ export const UPGRADES = {
     [o('more', 'Another cow', 1.05), o('quality', 'Fresh clover', 1.1)],
     [o('thrift', 'Better barn', 0.85), o('quality', 'Fresh clover', 1.1)]] },
   dock: { cost: 90, levels: [
-    [o('nets', 'Bigger nets', 1.05), o('hull', 'Strong hull', 0.9)],
-    [o('nets', 'Bigger nets', 1.05), o('quality', 'Fresh bait', 1.1)],
+    [o('engine', 'Faster engine', 1.05), o('hull', 'Strong hull', 0.9)],
+    [o('engine', 'Faster engine', 1.05), o('quality', 'Fresh bait', 1.1)],
     [o('hull', 'Strong hull', 0.9), o('quality', 'Fresh bait', 1.1)]] },
   shelf: { cost: 40, levels: [
     [o('space', 'Bigger shelf', 0.9), o('display', 'Pretty display', 1.1)],
@@ -80,7 +80,7 @@ export const UPGRADES = {
     [o('sweets', 'Free sweets', 0.8), o('tips', 'Tip jar', 1.1)]] },
 };
 /** What the options do, in numbers. */
-export const EFFECT = { quality: 0.15, recipe: 0.05, display: 0.06, sign: 0.4, thrift: 0.35, shelf: 10, space: 8, oven: [1, 2, 2.8], grow: 1.35, nets: 0.35, hull: 0.45, scan: 0.7, tips: 0.05 };
+export const EFFECT = { quality: 0.15, recipe: 0.05, display: 0.06, sign: 0.4, thrift: 0.35, shelf: 10, space: 8, oven: [1, 2, 2.8], grow: 1.35, engine: 0.82, hull: 0.45, scan: 0.7, tips: 0.05 };
 export const LEVEL_COST = [1, 1.8, 3];
 
 /** The player's own upgrades: cheap and small. */
@@ -98,6 +98,23 @@ export const GIFTS = {
   seeds:  { name: 'Heirloom seeds',     info: 'Everything grows 25% faster', icon: 'wheat', v: 1.25 },
   basket: { name: 'Woven baskets',      info: 'Workers carry 2 more', icon: 'basket', v: 2 },
   horn:   { name: 'The truck horn',     info: '12% more shoppers', icon: 'truck', v: 1.12 },
+};
+
+/* --------------------------------------------------------------- machines */
+
+/** Bought once, for the whole journey. `needs` says where they fit: fields or a boat.
+    `plants` is how many a pass picks, `speed` how fast the tractor drives, `fish` the share a net adds to the catch. */
+export const GEAR = {
+  tractor: { needs: 'fields', name: 'Tractor', icon: 'tractor', levels: [
+    { name: 'Little tractor',   cost: 320,  plants: 8,  speed: 185, info: 'Harvests 8 plants at once instead of 1' },
+    { name: 'Farm tractor',     cost: 1300, plants: 12, speed: 235, info: 'Harvests 12 plants at once instead of 8. Its trailer drives to the shelves' },
+    { name: 'Harvest champion', cost: 3200, plants: 16, speed: 300, info: 'Harvests 16 plants at once instead of 12, and drives much faster' },
+  ] },
+  nets: { needs: 'boat', name: 'Fishing net', icon: 'net', levels: [
+    { name: 'Good net',  cost: 600,  fish: 0.3, info: 'Catches 13 fish instead of 10' },
+    { name: 'Wide net',  cost: 1600, fish: 0.6, info: 'Catches 16 fish instead of 13' },
+    { name: 'Giant net', cost: 3400, fish: 1,   info: 'Catches 20 fish instead of 16' },
+  ] },
 };
 
 /* ----------------------------------------------------------------- market */
@@ -122,9 +139,44 @@ export const CRATES = { n: 10, cost: 0.8, ahead: 0.25, news: 30 };
 export const POSTERS = { crowd: 1.35, cost: 0.16 };
 export const SELL_BACK = 0.5;
 
+/* ------------------------------------------------- powers and surprises */
+
+/** The two special powers. `days` is how much of a day's sales fills the button. */
+export const POWERS = {
+  harvest: { name: 'Big Harvest', icon: 'wheat', days: 0.75, time: 1.7, each: 2 },                 // `each` is how much every plant gives
+  express: { name: 'Express Checkout', icon: 'cash', days: 0.65, time: 4, tip: 0.05, most: 0.6 },  // each person in line tips more than the one before
+};
+/** How much both buttons fill up when a step of the goal is reached. */
+export const STEP_CHARGE = 0.35;
+/** `at` is when a surprise may come, `end` how long before sunset none begins, `crop` how long a plant glows. */
+export const SURPRISE = { kinds: ['bus', 'crop', 'merchant'], at: [21, 40], end: 16, crop: 22, deal: 24 };
+/** `kids` on board: at least, and more for each shelf. `good` is the share to serve for the bonus. */
+export const BUS = { time: 36, kids: [7, 2], good: 0.7 };
+export const MERCHANT_DEAL = { most: 12, pay: 1.3 };
+/** The golden crop, by state. */
+export const PRIZE = [15, 45, 70];
+
 /* ------------------------------------------------------------------- bank */
 
-export const BANK = { share: [0.42, 0.6], fee: 0.1, keep: 30, tries: 3 };
+export const BANK = { share: [0.3, 0.42], fee: 0.1, keep: 30, tries: 3 };
+
+/** Rose's catalog. Pure fun, nobody needs any of it. `where` says which places a thing can have.
+    A rare one is not in the catalog: only Barnaby the merchant sells it, for `cost`. */
+export const TOYS = {
+  dog:       { name: 'A dog',            cost: 250,  where: 'floor',  info: 'Runs to the shoppers and says hello' },
+  cat:       { name: 'A sleepy cat',     cost: 180,  where: 'cat',    info: 'Sleeps all day. Nobody may wake it' },
+  hats:      { name: 'Hats for all',     cost: 160,  where: 'hats',   info: 'You and your team wear the same hat' },
+  paint:     { name: 'Truck paint',      cost: 200,  where: 'paint',  info: 'A new color for Rose\'s truck' },
+  lights:    { name: 'String lights',    cost: 420,  where: 'lights', info: 'They glow brighter in the evening' },
+  fountain:  { name: 'A fountain',       cost: 750,  where: 'floor',  info: 'Shoppers love to stop here' },
+  fireworks: { name: 'Fireworks',        cost: 950,  where: 'sky',    info: 'Rockets every day at closing time' },
+  balloon:   { name: 'Hot air balloon',  cost: 1400, where: 'sky',    info: 'Floats high above the farm' },
+  pinwheels: { name: 'Pinwheels',        cost: 120,  where: 'sky',    info: 'They spin in every wind', rare: true },
+  goose:     { name: 'The golden goose', cost: 480,  where: 'floor',  info: 'It shines, but it lays no eggs', rare: true },
+};
+
+/** What a second and a third star put into Rose's travel fund, for each state. */
+export const STAR_FUND = [[30, 50], [60, 90], [90, 140]];
 
 /* ---------------------------------------------------------- Texas: the land */
 
@@ -138,14 +190,18 @@ export const PERKS = {
 
 /* ------------------------------------------------------- Florida: the sea */
 
-/** `calm`, `wind` and `storm` say what share of the catch comes home. */
+/** The boat sails again and again, so these are numbers for one trip. `calm`, `wind` and `storm` say
+    what share of the catch comes home. `price` is what bigger fish add to the price that day. */
 export const TRIPS = {
-  near: { name: 'Near the shore', info: 'Few fish, always safe',      fish: 17, time: 16, fuel: 0,  calm: 1, wind: 1,    storm: 0.85 },
-  reef: { name: 'The reef',       info: 'More fish, some waves',      fish: 29, time: 18, fuel: 20, calm: 1, wind: 0.9,  storm: 0.35 },
-  deep: { name: 'The deep sea',   info: 'The best catch, if no storm comes', fish: 46, time: 20, fuel: 45, calm: 1, wind: 0.6, storm: 0.06 },
+  near: { name: 'Near the shore', info: 'Few fish, always safe',      fish: 9,  time: 14, fuel: 0,  calm: 1, wind: 1,   storm: 0.85, price: 0 },
+  reef: { name: 'The reef',       info: 'More fish, some waves',      fish: 14, time: 18, fuel: 8,  calm: 1, wind: 0.9, storm: 0.35, price: 0.12 },
+  deep: { name: 'The deep sea',   info: 'The best catch, if no storm comes', fish: 18, time: 20, fuel: 18, calm: 1, wind: 0.55, storm: 0.06, price: 0.3 },
 };
+export const BOAT_REST = 3;        // seconds at the pier between two trips
+/** The angler on the pier: seconds between two bites, and how many fish go to the crate at once. */
+export const ANGLER = { wait: [3.4, 5.4], bag: 4 };
 /** Fresh fish: the share the crew carries to the shelf (less when a grill needs it at the dock), and how many more shoppers and fish lovers each fish brings that day. */
-export const LANDING = { crew: 0.8, grill: 0.3, crowd: 0.005, most: 0.25, want: 0.05 };
+export const LANDING = { crew: 0.8, grill: 0.3, crowd: 0.004, most: 0.25, want: 0.03 };
 export const CATCH_SKILL = [0.7, 0.11];     // share of the catch at no stars, and what each star adds
 /** `chance` is the chance of a storm at sea. */
 export const WEATHER = {
@@ -156,7 +212,17 @@ export const WEATHER = {
   storm: { name: 'Storm',          icon: 'storm', sea: 'storm', chance: 0.85, crowd: 0.65, types: ['grill'] },
 };
 export const WEATHER_BAG = ['calm', 'hot', 'wind', 'calm', 'storm', 'hot', 'wind', 'rain', 'calm', 'storm'];
-export const HAND_FISH = { wait: [1.1, 2.6], dip: 1.1, n: 2 };
+export const HAND_FISH = { wait: [1.1, 2.6], dip: 1.1, n: 2, rare: 0.16 };
+/** Rare catches. The whole collection is worth a prize for the travel fund. */
+export const FINDS = {
+  goldfish: { name: 'Golden fish', info: 'Lucky for the travel fund', prize: 40 },
+  bottle:   { name: 'Message in a bottle', info: 'A few words from Rose' },
+  boot:     { name: 'Old boot', info: 'Somebody walks home on one foot' },
+  starfish: { name: 'Starfish', info: 'A star that likes water' },
+  pearl:    { name: 'Pearl', info: 'It shines like the moon' },
+  key:      { name: 'Rusty key', info: 'What does it open?' },
+};
+export const COLLECTION = 300;
 
 /* --------------------------------------------------------------- contracts */
 

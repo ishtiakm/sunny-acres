@@ -75,15 +75,23 @@ export class Worker extends Actor {
       for (const p of m.ports) if (p.space > 2) add(p.needs, p, 'kitchen', 1.5 + (1 - Math.min(1, (m.output + p.count) / 8)) * 1.6 + (w.short(m.makes) ? 1.8 : 0), m);
       this.offer(w, m.makes, 'kitchen', add, m);
     }
-    if (all || k === 'stock') for (const type in w.shelves) this.toShelf(w, type, 'shop', add, null);
+    if (all || k === 'stock') for (const type in w.shelves) { this.toShelf(w, type, 'shop', add, null); this.toYard(w, type, 'shop', add, null); }
   }
   toShelf(w, type, kind, add, m) {
     const s = w.shelves[type], heading = w.workers.reduce((a, h) => a + (h !== this && h.task?.to === s ? h.load : 0), 0), space = s.space - heading;
     if (space >= 2) add(type, s, kind, 1 + (space / s.cap) * 1.7 + (w.short(type) ? 1.7 : 0), m);
   }
+  /** A big order that waits in the loading bay. */
+  toYard(w, type, kind, add, m) {
+    const y = w.world.yard;
+    if (y?.needs !== type) return;
+    const heading = w.workers.reduce((a, h) => a + (h !== this && h.task?.to === y ? Math.max(h.load, h.cap || 0) : 0), 0);
+    if (y.space - heading > 0) add(type, y, kind, 2.6 + (y.order.first ? 0.8 : 0) + (y.order.until === w.world.day ? 0.8 : 0), m);
+  }
   /** Goods from one field or machine: to the shelf, or wherever else they are an ingredient. */
   offer(w, type, kind, add, m) {
     this.toShelf(w, type, kind, add, m);
+    this.toYard(w, type, kind, add, m);
     for (const o of w.machines) for (const p of o.ports) if (p.needs === type && p.space > 2) add(type, p, kind, 1.2 + (1 - Math.min(1, (o.output + p.count) / 8)) * 1.5 + (w.short(o.makes) ? 1.5 : 0), m);
   }
 
@@ -114,7 +122,7 @@ export class Worker extends Actor {
 
   update(dt, w) {
     this.vx = this.vy = 0;
-    if (this.away) return;                  // out at sea
+    if (this.away || this.driving) return;  // out at sea, or on the tractor
     this.workT += dt;
     this.happyT = Math.max(0, this.happyT - dt);
     const kind = this.task?.kind || JOB_SKILL[this.job?.k] || 'field', focus = this.task?.focused ? STAFF.focus : 1;
@@ -124,6 +132,8 @@ export class Worker extends Actor {
     const wasTill = this.atTill;
     this.atTill = false;
     if (this.dayOff) this.goto(w, dt, this.homeX(w), this.homeY(w));
+    else if (this.job?.k === 'angler' && w.pier) { this.task = null; w.pier.work(this, w, dt); }
+    else if (!this.load && w.tractor.calls(w, this)) { this.release(); this.task = null; if (this.goto(w, dt, w.tractor.x, w.tractor.y + 12)) w.tractor.start(w, this); }
     else if (!this.task && !this.load && this.wantsTill(w, wasTill)) this.runTill(w, dt);
     else if (!this.task && !this.load) {
       this.think -= dt;
@@ -167,7 +177,7 @@ export class Worker extends Actor {
       let c = this.crop;
       if (!c) {
         let best = 1e9;
-        for (const k of plot.crops) { const d = dist(this.x, this.y, k.x, k.y + 12); if (k.ripe && !k.by && d < best) { best = d; c = k; } }
+        for (const k of plot.crops) { const d = dist(this.x, this.y, k.x, k.y + 12); if (k.ripe && !k.by && !k.gold && d < best) { best = d; c = k; } }
       }
       if (c) {
         this.wait = 0;
@@ -253,8 +263,8 @@ export class Worker extends Actor {
   /* --------------------------------------------------------------- drawing */
 
   draw(ctx, w) {
-    if (this.away) return;
-    const cheer = this.happyT > 0 && !this.stack.length, look = this.mood < 25 ? { ...this.look, sad: true } : this.look;
+    if (this.away || this.driving) return;
+    const cheer = this.happyT > 0 && !this.stack.length, hat = w.world.chest.toys.hats, own = hat ? { ...this.look, hat } : this.look, look = this.mood < 25 ? { ...own, sad: true } : own;
     ctx.save();
     if (cheer) ctx.translate(0, -Math.abs(Math.sin(this.happyT * 9)) * 13);       // jumps for joy
     drawPerson(ctx, this, look, cheer || this.stack.length > 0);
@@ -262,7 +272,7 @@ export class Worker extends Actor {
     this.drawStack(ctx);
   }
   drawOverlay(ctx, w) {
-    if (this.away) return;
+    if (this.away || this.driving) return;
     this.drawRing(ctx);
     const n = this.stack.length, y = (n ? this.slot(n).y : this.y - 74) - 16, idle = this.idleT > 6 && !this.dayOff;
     const icon = this.dayOff ? 'heart' : idle ? 'zzz' : w.jobIcon(this);

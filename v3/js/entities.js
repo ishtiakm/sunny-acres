@@ -4,6 +4,9 @@
 
 import { EFFECT } from './rules.js';
 
+/** How buildings look at each stage. looks.js fills this in. */
+export const LOOKS = {};
+
 /* ================================================================= helpers */
 
 export const FONT = 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, sans-serif';
@@ -32,6 +35,7 @@ const sprites = new Map();
 export function setPixelScale(px) { if (px !== pixelScale) { pixelScale = px; sprites.clear(); } }
 
 /** Draws `fn` (which paints around 0,0) at (x, y). Bounds are l/t/w/h relative to the origin. */
+const lk = (b) => LOOKS.key(b);
 export function sprite(ctx, key, x, y, l, t, w, h, fn, snap = true) {
   let c = sprites.get(key);
   if (!c) {
@@ -222,7 +226,7 @@ export function drawPerson(ctx, p, k, up) {
   const back = p.fy < -0.55, fx = p.fx * 5;
   const arm = (side) => {
     ctx.strokeStyle = k.sleeve || k.shirt; ctx.lineWidth = 7.5; ctx.lineCap = 'round';
-    const hx = up ? side * 15 : side * (14 + m), hy = up ? -51 : -15 + s * side * 5 * m;
+    const hx = k.clap ? side * (2.5 + k.clap * 4.5) + fx : up ? side * 15 : side * (14 + m), hy = k.clap ? -24 : up ? -51 : -15 + s * side * 5 * m;
     ctx.beginPath(); ctx.moveTo(side * 10, -25); ctx.quadraticCurveTo(side * 17, up ? -36 : -22, hx, hy); ctx.stroke();
     disc(ctx, k.skin, hx, hy, 4.4);
   };
@@ -254,6 +258,16 @@ export function drawPerson(ctx, p, k, up) {
   if (k.hat === 'straw') {
     disc(ctx, '#d29c37', 0, -48.5, 20.5, 7); disc(ctx, '#f3c75f', 0, -49.5, 20.5, 6.6);
     box(ctx, '#f8d57c', -11, -60, 22, 13, 7); ctx.fillStyle = k.band; ctx.fillRect(-11, -52.5, 22, 3.8);
+  } else if (k.hat === 'cowboy') {
+    disc(ctx, '#8c5a2d', 0, -48.5, 22, 6.5); disc(ctx, '#b0763f', 0, -50, 21, 5.6); box(ctx, '#b0763f', -11, -64, 22, 16, 7); ctx.fillStyle = '#5b3a2a'; ctx.fillRect(-11, -53.5, 22, 3.6);
+  } else if (k.hat === 'chef') {
+    disc(ctx, '#fff', -7, -63, 8); disc(ctx, '#fff', 7, -63, 8); disc(ctx, '#fff', 0, -67, 9); box(ctx, '#e6e1d8', -11, -56, 22, 9, 3); box(ctx, '#fff', -11, -58, 22, 8, 3);
+  } else if (k.hat === 'flower') {
+    ['#ff8fb5', '#ffd75a', '#fff', '#ff8f6b', '#c9a4f0'].forEach((q, i) => { const a = Math.PI * (1.02 + i * 0.24), x = Math.cos(a) * 14, y = -48 + Math.sin(a) * 8; disc(ctx, '#6fbf5a', x + 2, y + 2, 4); disc(ctx, q, x, y, 4.8); disc(ctx, '#f2a81d', x, y, 1.7); });
+  } else if (k.hat === 'party') {
+    ctx.fillStyle = '#4fa3e0'; ctx.beginPath(); ctx.moveTo(-10, -51); ctx.lineTo(10, -51); ctx.lineTo(1, -76); ctx.fill(); disc(ctx, '#ffd75a', -3, -56, 2.4); disc(ctx, '#ff8fb5', 4, -60, 2.4); disc(ctx, '#ffd75a', 1, -76, 4);
+  } else if (k.hat === 'crown') {
+    ctx.fillStyle = '#f2b33d'; ctx.beginPath(); ctx.moveTo(-12, -49); ctx.lineTo(-14, -65); ctx.lineTo(-6, -57); ctx.lineTo(0, -68); ctx.lineTo(6, -57); ctx.lineTo(14, -65); ctx.lineTo(12, -49); ctx.fill(); disc(ctx, '#e8503f', 0, -54, 2.6); disc(ctx, '#fff', -7, -53, 1.6); disc(ctx, '#fff', 7, -53, 1.6);
   } else if (k.hat === 'cap') {
     ctx.fillStyle = k.band; ctx.beginPath(); ctx.ellipse(0, -45, 15, 13, 0, Math.PI, TAU); ctx.fill();
     if (!back) box(ctx, k.band, fx - 11, -47.5, 22, 5, 2.5);
@@ -344,7 +358,7 @@ export class Actor {
         if (only && only !== k) continue;
         for (const c of w.plots[k].crops) {
           const d = dist(this.x, this.y, c.x, c.y);
-          if (c.ripe && !c.by && d < best) { best = d; this.crop = c; }
+          if (c.ripe && !c.by && !c.gold && d < best) { best = d; this.crop = c; }
         }
       }
       if (!this.crop) return;
@@ -391,7 +405,8 @@ export class Player extends Actor {
     this.vx = lerp(this.vx, w.input.x * sp, k); this.vy = lerp(this.vy, w.input.y * sp, k);
     this.x += this.vx * dt; this.y += this.vy * dt;
     this.animate(dt);
-    this.harvest(w, dt, w.harvestRate, 98); // reaches a whole plot from its middle
+    this.riding = w.tractor?.rider === this;
+    if (!this.riding) this.harvest(w, dt, w.harvestRate, 98); // reaches a whole plot from its middle
     if (!this.xfer) this.transfer(w);
     const full = this.stack.length >= this.cap;
     if (full && !this.maxT) w.sfx('full');
@@ -410,7 +425,7 @@ export class Player extends Actor {
       if (!this.full && m.output > 0 && dist(this.x, this.y, m.outX, m.outY) < 54) { m.give(w, this); this.xfer = step; return; }
     }
   }
-  draw(ctx) { drawPerson(ctx, this, this.look, this.stack.length > 0); this.drawStack(ctx); }
+  draw(ctx, w) { if (this.riding) return; const hat = w?.world.chest.toys.hats; drawPerson(ctx, this, hat ? { ...this.look, hat } : this.look, this.stack.length > 0); this.drawStack(ctx); }
   drawOverlay(ctx) {
     this.drawRing(ctx);
     if (this.maxT) {
@@ -444,6 +459,7 @@ export class Customer extends Actor {
     this.atSpot = false;
     this.arrived = false;
     this.age = 0.7;
+    this.clapT = 0;
   }
   get shopping() { return this.state === 'enter' || this.state === 'browse'; }
 
@@ -451,7 +467,10 @@ export class Customer extends Actor {
     this.vx = this.vy = 0;
     this[this.state](dt, w);
     this.animate(dt);
+    this.clapT -= dt;
   }
+  /** Turns to something wonderful and claps for a moment. */
+  clap(at, t = 1.7) { this.clapT = t + rand(0, 0.4); const d = Math.max(1, dist(this.x, this.y, at.x, at.y)); this.clapX = (at.x - this.x) / d; this.clapY = Math.max(-0.45, (at.y - this.y) / d); }
 
   enter(dt, w) {
     if (this.walkTo(dt, this.path[0].x, this.path[0].y, this.speed)) { this.path.shift(); if (!this.path.length) this.startShelf(w); }
@@ -524,10 +543,18 @@ export class Customer extends Actor {
 
   leave(dt) {
     this.moodT += dt;
+    if (this.stopT > 0) { this.stopT -= dt; return; }       // looks at something nice
     if (this.walkTo(dt, this.path[0].x, this.path[0].y, this.speed * 1.08)) { this.path.shift(); if (!this.path.length) this.gone = true; }
   }
 
   draw(ctx) {
+    if (this.clapT > 0) {
+      const { fx, fy } = this;
+      this.fx = this.clapX; this.fy = this.clapY; this.look.clap = 1 + Math.sin(this.age * 22);
+      drawPerson(ctx, this, this.look, false);
+      this.fx = fx; this.fy = fy; this.look.clap = 0;
+      return;
+    }
     drawPerson(ctx, this, this.look, false);
     const n = this.stack.length;
     if (!n) return;
@@ -571,13 +598,13 @@ export class Customer extends Actor {
 
 /* ==================================================================== crops */
 
-const TREES = new Set(['apple', 'orange', 'lime']);
+export const TREES = new Set(['apple', 'orange', 'lime']);
 const FRUIT = { apple: ['#b3173a', '#e8405c'], orange: ['#dd7413', '#fba03a'], lime: ['#4c9a2a', '#a5dc55'] };
 const CROP_ART = { wheat: 'wheat', tomato: 'bush', chili: 'chili', corn: 'corn' };
 const fruit = (c, type, x, y, s) => { c.save(); c.translate(x, y); c.scale(s, s); ICONS[type](c); c.restore(); };
 
 class Crop {
-  constructor(type, x, y, grow, g) { Object.assign(this, { type, x, y, grow, g, by: null, pop: 1, sway: rand(0, 6) }); }
+  constructor(type, x, y, grow, g) { Object.assign(this, { type, x, y, grow, g, by: null, pop: 1, gold: 0, sway: rand(0, 6) }); }
   get ripe() { return this.g >= 1; }
   pick(w) { this.g = 0; this.pop = 0; w.made(this.type); w.puff(this.x, this.y - 18, 4, this.type === 'wheat' ? '#ffd35c' : '#a5dd7c'); }
   update(dt) {
@@ -598,6 +625,18 @@ class Crop {
     ctx.rotate(tree ? lean * 0.3 : lean);
     sprite(ctx, `crop|${this.type}|${st}`, 0, 0, -36, -76, 72, 82, (c) => this.paint(c, st), false);
     ctx.restore();
+    if (this.gold > 0) this.glow(ctx, w.time, tree);
+  }
+  /** The golden crop. */
+  glow(ctx, t, tree) {
+    const { x } = this, y = this.y - (tree ? 44 : 24), k = Math.min(1, this.gold);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(x, y, 4, x, y, 58 + Math.sin(t * 5) * 6);
+    g.addColorStop(0, `rgba(255,205,60,${0.75 * k})`); g.addColorStop(1, 'rgba(255,190,40,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - 70, y - 70, 140, 140); ctx.restore();
+    ctx.fillStyle = '#fff8d0';
+    for (let i = 0; i < 6; i++) { const a = t * 1.4 + i * 1.05, r = 26 + Math.sin(t * 3 + i * 2) * 8, s = 3 + Math.sin(t * 7 + i) * 2, X = x + Math.cos(a) * r, Y = y + Math.sin(a) * r * 0.8; ctx.beginPath(); for (let j = 0; j < 8; j++) { const q = j * TAU / 8, d = j % 2 ? s * 0.5 : s * 1.8; ctx.lineTo(X + Math.cos(q) * d, Y + Math.sin(q) * d); } ctx.fill(); }
+    drawIcon(ctx, 'star', x, y - 44 + Math.sin(t * 4) * 4, 1.05);
   }
   paint(ctx, st) {
     if (TREES.has(this.type)) this.tree(ctx, st);
@@ -659,7 +698,7 @@ export class CropPlot {
   /** Adds crops for a field level. Existing ones keep growing and just shuffle along. */
   resize(level) {
     this.level = level;
-    const [cols, rows] = GRID[Math.min(level, 2)], step = Math.min(0.31, 0.93 / cols);
+    const [cols, rows] = GRID[clamp(level, 0, 2)], step = Math.min(0.31, 0.93 / cols);
     for (let i = 0; i < cols * rows; i++) {
       const x = this.x + (i % cols - (cols - 1) / 2) * this.w * step, r = Math.floor(i / cols);
       const y = this.y + this.h * (rows === 2 ? (r ? 0.35 : -0.07) : -0.17 + r * 0.275);
@@ -667,7 +706,7 @@ export class CropPlot {
       else this.crops.push(new Crop(this.type, x, y, this.grow * rand(0.9, 1.12), this.g0));
     }
   }
-  get ripeCount() { let n = 0; for (const c of this.crops) if (c.ripe) n++; return n; }
+  get ripeCount() { let n = 0; for (const c of this.crops) if (c.ripe && !c.gold) n++; return n; }
   update(dt, w) {
     this.age += dt;
     const speed = dt * w.growth(this.type);
@@ -675,22 +714,13 @@ export class CropPlot {
   }
   drawSoil(ctx) {
     const { x, y, w, h } = this, s = elastic(this.age / 0.8);
-    scaled(ctx, x, y, s, s, () => sprite(ctx, `soil|${this.type}`, x, y, -w / 2 - 8, -h / 2 - 8, w + 16, h + 22, (c) => { c.translate(-x, -y); this.paintSoil(c); }));
+    scaled(ctx, x, y, s, s, () => sprite(ctx, `soil|${this.type}|${w}|${lk(this)}|${this.crops.length}`, x, y, -w / 2 - 18, -h / 2 - 18, w + 36, h + 40, (c) => LOOKS.soil(c, this)));
   }
-  paintSoil(ctx) {
-    const { x, y, w, h } = this;
-    const L = x - w / 2, T = y - h / 2;
-    if (TREES.has(this.type)) {
-      box(ctx, '#7cbf58', L, T, w, h, 26); box(ctx, '#a0db78', L + 5, T + 5, w - 10, h - 10, 22);
-      for (const c of this.crops) disc(ctx, '#b98556', c.x, c.y + 1, 25, 11);
-      return;
-    }
-    box(ctx, 'rgba(58,48,16,.18)', L - 4, T + 2, w + 8, h + 8, 20);
-    box(ctx, '#c08a50', L - 5, T - 5, w + 10, h + 10, 20);
-    box(ctx, '#94613a', L, T, w, h, 15);
-    for (let i = 0; i < 5; i++) box(ctx, '#a77246', L + 12, T + 12 + i * (h - 24) / 5, w - 24, (h - 24) / 5 - 9, 8);
+  collect(add, ctx, w) {
+    if (this.age > 0.25) for (const c of this.crops) add(c.y, () => c.draw(ctx, w));
+    const { x, y } = this, s = elastic(this.age / 0.8), l = this.w / 2 + 46;
+    if (this.lv || this.opt) LOOKS.fieldTop(this).forEach(([fy, fn], i) => add(y + fy, () => scaled(ctx, x, y, s, s, () => sprite(ctx, `ftop|${this.type}|${this.w}|${i}|${lk(this)}`, x, y + fy, -l, -84, l * 2, 96, (c) => { c.translate(0, -fy); fn(c); }))));
   }
-  collect(add, ctx, w) { if (this.age > 0.25) for (const c of this.crops) add(c.y, () => c.draw(ctx, w)); }
 }
 
 /* ================================================================= machines */
@@ -779,7 +809,7 @@ export class House extends Machine {
   update(dt, w) {
     super.update(dt, w);
     this.steamT -= dt;
-    if (this.busy && this.steamT <= 0 && this.t) { this.steamT = 0.2; w.steam(this.x + 46, this.y - 146); }
+    if (this.busy && this.steamT <= 0 && this.t) { this.steamT = 0.2; const [cx, cy] = LOOKS.chimney(this); w.steam(this.x + cx, this.y + cy); if (this.lv) w.steam(this.x - 50, this.y + cy + 8); }
   }
   drawFloor(ctx) { this.drawZones(ctx); }
   collect(add, ctx, w) {
@@ -791,24 +821,10 @@ export class House extends Machine {
     const { x, y } = this, b = this.busy ? Math.sin(w.time * 15) * 0.022 : 0, h = Math.sin(this.hop * Math.PI) * 0.09;
     shadow(ctx, x + 6, y + 1, 92, 15);
     scaled(ctx, x, y, 1 - b + h * 0.5, 1 + b - h, () => {
-      sprite(ctx, `house|${this.id}`, x, y, -104, -152, 208, 158, (c) => { c.translate(-x, -y); this.paintHouse(c); });
-      if (this.busy) { const g = 0.75 + Math.sin(w.time * 11) * 0.25; box(ctx, `rgba(255,140,40,${g})`, x - 18, y - 32, 36, 23, 9); box(ctx, `rgba(255,222,110,${g})`, x - 11, y - 23, 22, 13, 6); }
+      sprite(ctx, `house|${this.id}|${lk(this)}`, x, y, ...LOOKS.houseSize, (c) => LOOKS.house(c, this));
+      if (this.busy) for (const [ox, ow] of LOOKS.ovens(this)) { const g = 0.75 + Math.sin(w.time * 11 + ox) * 0.25, a = ow * 0.6; box(ctx, `rgba(255,140,40,${g})`, x + ox - a / 2, y - 32, a, 23, 8); box(ctx, `rgba(255,222,110,${g})`, x + ox - a * 0.3, y - 23, a * 0.6, 13, 5); }
     });
     this.bar(ctx, x, y + 11);
-  }
-  paintHouse(ctx) {
-    const { x, y } = this, [wall, roof, stripe] = this.look;
-    box(ctx, '#a9563f', x + 34, y - 146, 24, 50, 4); box(ctx, '#c46a50', x + 31, y - 149, 30, 10, 4);
-    box(ctx, '#e8c491', x - 76, y - 84, 152, 86, 10); box(ctx, wall, x - 76, y - 86, 152, 80, 10);
-    // Roof.
-    ctx.fillStyle = roof; ctx.beginPath(); ctx.moveTo(x - 90, y - 74); ctx.lineTo(x - 62, y - 120); ctx.lineTo(x + 62, y - 120); ctx.lineTo(x + 90, y - 74); ctx.closePath(); ctx.fill();
-    // Striped awning.
-    for (let i = 0; i < 9; i++) { ctx.fillStyle = i % 2 ? '#fff6e6' : stripe; const ax = x - 90 + i * 20; ctx.fillRect(ax, y - 80, 20.4, 13); ctx.beginPath(); ctx.arc(ax + 10, y - 67, 10, 0, Math.PI); ctx.fill(); }
-    // Oven with a glowing mouth.
-    box(ctx, '#8d8078', x - 30, y - 52, 60, 52, 14); box(ctx, '#4a302a', x - 22, y - 43, 44, 36, 12);
-    box(ctx, '#9ed8ee', x - 64, y - 47, 24, 24, 5); box(ctx, '#9ed8ee', x + 40, y - 47, 24, 24, 5);
-    ctx.fillStyle = '#fff'; for (const o of [-64, 40]) { ctx.fillRect(x + o + 10.5, y - 47, 3, 24); ctx.fillRect(x + o, y - 36.5, 24, 3); }
-    disc(ctx, '#8c5a2d', x, y - 104, 23); disc(ctx, '#fff6e0', x, y - 105, 20); drawIcon(ctx, this.makes, x, y - 105, 1.15);
   }
 }
 
@@ -841,17 +857,14 @@ export class Pen extends Machine {
   }
   drawFloor(ctx) {
     const s = elastic(this.age / 0.8), { x, y } = this;
-    scaled(ctx, x, y, s, s, () => sprite(ctx, 'pen', x, y, -124, -88, 248, 176, (c) => {
-      box(c, '#d8bd80', -122, -86, 244, 172, 18); box(c, '#e8d296', -114, -78, 228, 156, 14);
-      for (let i = 0; i < 9; i++) disc(c, '#dcc284', -92 + (i * 67) % 190, -50 + (i * 43) % 118, 11, 5);
-    }));
+    scaled(ctx, x, y, s, s, () => sprite(ctx, `pen|${lk(this)}`, x, y, ...LOOKS.penSize, (c) => LOOKS.penFloor(c, this)));
     this.drawZones(ctx);
   }
   collect(add, ctx, w) {
     const s = elastic(this.age / 0.8), { x, y } = this, wrap = (fn) => () => scaled(ctx, x, y, s, s, fn);
-    add(y - 80, wrap(() => { drawFenceH(ctx, x - 120, x + 120, y - 80); }));
+    add(y - 80, wrap(() => sprite(ctx, `penB|${lk(this)}`, x, y, ...LOOKS.penSize, (c) => LOOKS.penBack(c, this))));
     for (const c of this.animals) add(c.y, wrap(() => this.cow(ctx, c, w)));
-    add(y + 85, wrap(() => { drawFenceV(ctx, x - 120, y - 80, y + 85); drawFenceV(ctx, x + 120, y - 80, y + 85); drawFenceH(ctx, x - 120, x + 120, y + 85); this.bar(ctx, x, y + 99); }));
+    add(y + 85, wrap(() => { sprite(ctx, `penF|${lk(this)}`, x, y, ...LOOKS.penSize, (c) => LOOKS.penFront(c, this)); this.bar(ctx, x, y + 99); }));
     this.collectCrates(add, ctx, wrap);
   }
   cow(ctx, c, w) {
@@ -875,7 +888,7 @@ export class Pen extends Machine {
 
 /* =================================================================== market */
 
-const SHELF_TINT = {
+export const SHELF_TINT = {
   wheat: '#e6b23c', tomato: '#e8604c', bread: '#cf8240', milk: '#5b9fdf', apple: '#d2405a', corn: '#eab92f', tortilla: '#d99a48',
   cheese: '#f0b429', chili: '#d9382c', orange: '#f59a35', juice: '#f0832a', fish: '#3f97b0', grill: '#c9702a', lime: '#7fc241',
 };
@@ -905,20 +918,11 @@ export class Shelf {
     const { x, y } = this, s = elastic(this.age / 0.8), b = this.bump * 0.05;
     if (this.back) { box(ctx, '#a86f3b', x + 60, y - 8, 34, 30, 5); box(ctx, '#d9a05f', x + 63, y - 5, 28, 24, 4); drawIcon(ctx, this.type, x + 77, y - 4, 0.8); label(ctx, `+${this.back}`, x + 77, y + 32, 14, '#fff', '#5a3d28', 4); }
     scaled(ctx, x, y + 24, s * (1 + b), s * (1 - b), () => {
-      sprite(ctx, `shelf|${this.type}`, x, y, -68, -92, 136, 130, (c) => { c.translate(-x, -y); this.paint(c); });
+      sprite(ctx, `shelf|${this.type}|${lk(this)}`, x, y, ...LOOKS.shelfSize, (c) => LOOKS.shelf(c, this));
       for (let row = 0; row < 2; row++) for (let i = 0; i < this.count; i++) { if (Math.floor(i % 10 / 5) !== row) continue; const p = this.itemPos(i); drawIcon(ctx, this.type, p.x, p.y, 0.92); }
-      sprite(ctx, `shelfF|${this.type}`, x, y, -62, 3, 124, 23, (c) => { box(c, '#b67a42', -61, 4, 122, 21, 7); box(c, SHELF_TINT[this.type], -61, 4, 122, 7, 3.5); });
+      sprite(ctx, `shelfF|${this.type}|${lk(this)}`, x, y, ...LOOKS.shelfSize, (c) => LOOKS.shelfFront(c, this));
       if (!this.count && w.demand(this.type) && Math.sin(w.time * 5) > -0.3) label(ctx, 'EMPTY', x, y - 12, 15, '#fff', '#c94a38', 5);
     });
-  }
-  paint(ctx) {
-    const { x, y } = this;
-    shadow(ctx, x, y + 26, 66, 10);
-    box(ctx, '#a86f3b', x - 3, y - 66, 6, 40, 2); 
-    box(ctx, '#8c5a2d', x - 23, y - 88, 46, 38, 11); box(ctx, SHELF_TINT[this.type], x - 21, y - 88, 42, 34, 10); box(ctx, 'rgba(255,255,255,.82)', x - 17, y - 84, 34, 26, 8);
-    drawIcon(ctx, this.type, x, y - 71, 0.92);
-    // Slanted display.
-    box(ctx, '#9a6330', x - 60, y - 36, 120, 60, 9); box(ctx, '#d9a05f', x - 56, y - 33, 112, 40, 6); ctx.fillStyle = '#c58c4d'; ctx.fillRect(x - 56, y - 14, 112, 3);
   }
 }
 
@@ -953,17 +957,9 @@ export class Register {
   }
   draw(ctx) {
     const { x, y } = this, b = Math.sin(this.bump * Math.PI) * 0.1;
-    sprite(ctx, 'counter', x, y, -72, -36, 144, 76, (c) => {
-      shadow(c, 0, 27, 70, 10);
-      box(c, '#9a4b3c', -63, -28, 126, 55, 10); box(c, '#d9644f', -63, -10, 126, 36, 9); box(c, '#ffe6bb', -66, -34, 132, 28, 9);
-      for (let i = 0; i < 5; i++) box(c, '#e88470', -52 + i * 22, 1, 15, 18, 5);
-      box(c, '#5d6573', 12, -29, 48, 17, 5); // conveyor
-    });
-    scaled(ctx, x - 26, y - 14, 1 + b, 1 - b, () => sprite(ctx, 'till', x, y, -50, -64, 48, 54, (c) => {
-      box(c, '#4b5566', -48, -40, 44, 28, 6); box(c, '#66738a', -48, -42, 44, 23, 6);
-      box(c, '#37404f', -42, -62, 32, 19, 5); box(c, '#8df0a8', -39, -59, 26, 13, 3); drawLabel(c, '$', -26, -52, 12, '#1f6b3a');
-      for (let i = 0; i < 6; i++) box(c, '#fff', -43 + (i % 3) * 12, -38 + Math.floor(i / 3) * 8, 9, 5, 2);
-    }));
+    sprite(ctx, `counter|${lk(this)}`, x, y, -96, -122, 192, 160, (c) => LOOKS.counter(c, this));
+    scaled(ctx, x - 26, y - 14, 1 + b, 1 - b, () => sprite(ctx, `till|${lk(this)}`, x, y, -50, -76, 60, 66, (c) => LOOKS.till(c, this)));
+    if (this.opt) sprite(ctx, `tillX|${lk(this)}`, x, y, -70, -64, 130, 56, (c) => LOOKS.tillExtras(c, this));
   }
   drawProgress(ctx) {
     if (this.prog <= 0) return;

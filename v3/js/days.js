@@ -1,16 +1,19 @@
 // The clock, the short night, goals and stars, and everything about pay. World inherits from Days.
 
 import { Bank } from './bank.js';
-import { clamp } from './entities.js';
+import { clamp, rand } from './entities.js';
 import { newDay } from './market.js';
 import { candidate, fairWage } from './staff.js';
-import { CRATES, DAY, FEATURES, MAX_STAFF, MOOD, NIGHT, PERKS, POSTERS, STAFF } from './rules.js';
+import { CRATES, DAY, FEATURES, MAX_STAFF, MOOD, NIGHT, PERKS, POSTERS, STAFF, SURPRISE } from './rules.js';
 
 export class Days extends Bank {
   setupDays() {
     this.day = 1;
     this.t = 0;                       // seconds into the day
     this.phase = 'day';               // day, night or done
+    this.won = 0;                     // the stars of this visit, once the goal is reached and paid
+    this.wonIn = 'day';
+    this.staying = false;             // the player stays a while after winning
     this.nightT = 0;
     this.paused = false;
     this.speed = 1;
@@ -21,7 +24,7 @@ export class Days extends Bank {
     this.returning = [];
     this.posters = 0;                 // the day on which posters hang in town
     this.ordered = {};                // crates that arrive on a certain day
-    this.lv = { earned: 0, served: 0, lost: 0, event: 0, contracts: 0, failed: 0, up: 0, sold: {} };
+    this.lv = { earned: 0, served: 0, lost: 0, event: 0, contracts: 0, failed: 0, up: 0, kids: 0, sold: {} };
   }
   has(feature) { return this.level.abs >= (FEATURES[feature] || 1); }
   get running() { return this.phase === 'day' && !this.paused; }
@@ -52,12 +55,16 @@ export class Days extends Bank {
   }
   get stars() { return 1 + (this.missed ? 0 : 1) + (this.extraOk ? 1 : 0); }
   checkGoal() {
-    if (this.phase === 'done' || !this.goalMet) return;
+    if (this.phase === 'done' || this.won || !this.goalMet) return;
     if (!this.reached) { this.reached = true; this.events.push({ type: 'reached' }); }
-    if (this.bill) return;
+    // The last customer may drive off with the goods first. It is only for show, so sunset ends it.
+    if (this.bill || (this.phase === 'day' && this.pickingUp)) return;
+    this.wonIn = this.phase; this.won = this.stars;
     this.phase = 'done';
-    this.events.push({ type: 'won', stars: this.stars });
+    this.events.push({ type: 'won', stars: this.won });
   }
+  /** The farm runs on without a goal and without payments. */
+  stay() { if (this.won && !this.staying) { this.staying = true; this.phase = this.wonIn; } }
 
   /* ------------------------------------------------------------------ staff */
 
@@ -107,7 +114,8 @@ export class Days extends Bank {
   endDay() {
     this.t = this.dayLen;
     const f = this.farm, d = f.today;
-    this.landAll(); f.close(); this.landAll();
+    this.endSurprise();
+    this.landAll(); this.clearRoad(); f.close(); this.landAll();
     f.cash.bank(f);
     d.wages = this.wageBill();
     const unpaid = Math.max(0, d.wages - this.money);
@@ -148,8 +156,11 @@ export class Days extends Bank {
     if (this.phase !== 'night') return;
     const f = this.farm;
     this.phase = 'day'; this.day++; this.t = 0;
+    this.surpriseAt = rand(...SURPRISE.at);
     f.yesterday = f.today; f.today = newDay();
-    for (const t in this.ordered) if (this.ordered[t] === this.day && f.shelves[t]) { f.shelves[t].back += CRATES.news; delete this.ordered[t]; }
+    const van = {};
+    for (const t in this.ordered) if (this.ordered[t] === this.day && f.shelves[t]) { van[t] = CRATES.news; delete this.ordered[t]; }
+    if (Object.keys(van).length) this.deliver(van);
     this.refreshPool();
     this.newSky();
     this.newOffers();

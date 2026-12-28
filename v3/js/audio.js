@@ -169,11 +169,19 @@ class AudioEngine {
     [659.25, 830.6, 987.77].forEach((f, i) => this.tone({ f, at: i * 0.06, dur: 0.22, vol: 0.16, type: 'triangle' }));
   }
 
+  /** One knock of a hammer on wood. */
+  hammer() {
+    if (!this.ready('hammer', 0.12)) return;
+    this.tone({ f: 420, dur: 0.05, vol: 0.07, type: 'square', attack: 0.002 }); this.tone({ f: 190, dur: 0.08, vol: 0.12, type: 'triangle', attack: 0.002 });
+  }
+
   ding() {
     if (!this.ready('ding', 0.5)) return;
     this.tone({ f: 1318.5, dur: 0.35, vol: 0.045 });
   }
 
+  /** An empty van drives off. */
+  sad() { if (!this.ready('horn', 0.6)) return; this.tone({ f: 330, to: 294, dur: 0.4, type: 'square', vol: 0.06, attack: 0.02 }); this.tone({ f: 262, to: 175, at: 0.42, dur: 0.75, type: 'square', vol: 0.06, attack: 0.02 }); }
   /** The truck's friendly two-note horn. */
   horn() {
     if (!this.ready('horn', 1)) return;
