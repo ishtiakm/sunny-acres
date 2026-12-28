@@ -4,7 +4,7 @@ import { audio } from './audio.js';
 import { FARM_H, FARM_W, paintFarm, paintPhoto } from './world.js';
 import { STAGE } from './opening.js';
 import { clamp, dist, lerp, setPixelScale } from './entities.js';
-import { FINDS, LAST_CALL, POWERS, TOYS, TRIPS, VERSION } from './rules.js';
+import { FINDS, LAST_CALL, POWERS, RANKS, TOYS, TRIPS, VERSION } from './rules.js';
 import { GOODS } from './levels.js';
 import { OPENING, PEOPLE, PENNY, SURPRISES } from './texts.js';
 import { MERCHANT } from './vehicles.js';
@@ -521,6 +521,7 @@ function readEvents() {
       if (e.id === 'bakery' && world.level.guided) penny('seed', { n: world.due });
     } else if (e.type === 'toast') toast(e.text);
     else if (e.type === 'money') again($('moneyPill'), 'bump');
+    else if (e.type === 'rank') toast(`${e.name} is now ${['', 'trained', 'an expert', 'a master'][e.rank]}! ${RANKS[e.rank].info}`);
     else if (e.type === 'lot') { if (!ui.isOpen && !assigning) ui.open('lot', { id: e.id }); }
     else if (e.type === 'reached') { again($('quest'), 'done'); audio.fanfare(); world.confetti(p.x, p.y - 60, 40); toast(world.bill ? 'Goal reached! Now the payment.' : 'Goal reached!'); }
     else if (e.type === 'paid') { audio.chime(); world.coins(p.x, p.y - 40, 18); world.confetti(p.x, p.y - 60, 30); toast(`Paid ${usd(e.amount)}!`); if (world.level.guided || e.late) penny(e.late ? 'paidLate' : 'paid'); }

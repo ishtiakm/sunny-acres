@@ -357,8 +357,24 @@ export class Farm extends Builds {
     this.tractor.update(dt, this);
     this.toys.update(dt);
     for (const k in this.signs) this.signs[k].age += dt;
+    this.afterRush(dt);
     for (const pad of [...this.pads]) pad.update(dt, this);
     for (const l of [...this.lots]) l.update(dt, this);
+  }
+  /** A long line that is gone again calls for a high five. */
+  afterRush(dt) {
+    this.fiveT = (this.fiveT || 0) - dt;
+    if (this.queue.length >= 6) this.rush = true;
+    if (!this.rush || this.queue.length > 1) return;
+    this.rush = false;
+    if (this.fiveT > 0) return;
+    const free = this.workers.filter((x) => !x.load && !x.atTill && !x.away && !x.driving && !x.dayOff && x.job?.k !== 'angler' && x.job?.k !== 'till');
+    let best = null, near = 420;
+    for (const a of free) for (const b of free) if (a !== b && dist(a.x, a.y, b.x, b.y) < near) { near = dist(a.x, a.y, b.x, b.y); best = [a, b]; }
+    if (!best) return;
+    this.fiveT = 40;
+    const [a, b] = best[0].x < best[1].x ? best : [best[1], best[0]], at = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + 6, t: 3.5 };
+    a.five = { ...at, side: -1, with: b }; b.five = { ...at, side: 1, with: a };
   }
   /** Notices which goods shoppers are waiting for, and puts up warning signs. */
   look() {

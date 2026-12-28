@@ -226,8 +226,9 @@ export function drawPerson(ctx, p, k, up) {
   const back = p.fy < -0.55, fx = p.fx * 5;
   const arm = (side) => {
     ctx.strokeStyle = k.sleeve || k.shirt; ctx.lineWidth = 7.5; ctx.lineCap = 'round';
-    const hx = k.clap ? side * (2.5 + k.clap * 4.5) + fx : up ? side * 15 : side * (14 + m), hy = k.clap ? -24 : up ? -51 : -15 + s * side * 5 * m;
-    ctx.beginPath(); ctx.moveTo(side * 10, -25); ctx.quadraticCurveTo(side * 17, up ? -36 : -22, hx, hy); ctx.stroke();
+    const high = up || (k.wave !== undefined && side === 1) || k.five === side;
+    const hx = k.clap ? side * (2.5 + k.clap * 4.5) + fx : k.five === side ? side * 17 : k.wave !== undefined && side === 1 ? 18 + k.wave * 5 : up ? side * 15 : side * (14 + m), hy = k.clap ? -24 : high ? -51 : -15 + s * side * 5 * m;
+    ctx.beginPath(); ctx.moveTo(side * 10, -25); ctx.quadraticCurveTo(side * 17, high ? -36 : -22, hx, hy); ctx.stroke();
     disc(ctx, k.skin, hx, hy, 4.4);
   };
   if (back) { arm(-1); arm(1); }
@@ -236,6 +237,8 @@ export function drawPerson(ctx, p, k, up) {
     box(ctx, k.apron, -9 + p.fx * 2, back ? -17 : -23, 18, back ? 12 : 18, 5);
     if (!back) { ctx.strokeStyle = k.apron; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-7 + p.fx * 2, -21); ctx.lineTo(-7, -30); ctx.moveTo(7 + p.fx * 2, -21); ctx.lineTo(7, -30); ctx.stroke(); }
   }
+  // The badge of a rank: green, silver or gold.
+  if (k.badge && !back) { const x = 7 + p.fx * 2; disc(ctx, '#fff', x, -21, 4.6); disc(ctx, ['#5cb85c', '#9fb2c4', '#f2a81d'][k.badge - 1], x, -21, 3.5); }
   // Head.
   disc(ctx, k.skin, 0, -41, 14.5, 13.8);
   if (k.hair) {
@@ -260,6 +263,8 @@ export function drawPerson(ctx, p, k, up) {
     box(ctx, '#f8d57c', -11, -60, 22, 13, 7); ctx.fillStyle = k.band; ctx.fillRect(-11, -52.5, 22, 3.8);
   } else if (k.hat === 'cowboy') {
     disc(ctx, '#8c5a2d', 0, -48.5, 22, 6.5); disc(ctx, '#b0763f', 0, -50, 21, 5.6); box(ctx, '#b0763f', -11, -64, 22, 16, 7); ctx.fillStyle = '#5b3a2a'; ctx.fillRect(-11, -53.5, 22, 3.6);
+  } else if (k.hat === 'master') {
+    disc(ctx, '#c98a14', 0, -48.5, 22, 6.8); disc(ctx, '#ffd75a', 0, -50, 21, 6); box(ctx, '#ffd75a', -11, -65, 22, 17, 7); ctx.fillStyle = '#d8503f'; ctx.fillRect(-11, -54, 22, 4); disc(ctx, '#fff', 0, -58, 3.6); disc(ctx, '#d8503f', 0, -58, 1.8);
   } else if (k.hat === 'chef') {
     disc(ctx, '#fff', -7, -63, 8); disc(ctx, '#fff', 7, -63, 8); disc(ctx, '#fff', 0, -67, 9); box(ctx, '#e6e1d8', -11, -56, 22, 9, 3); box(ctx, '#fff', -11, -58, 22, 8, 3);
   } else if (k.hat === 'flower') {

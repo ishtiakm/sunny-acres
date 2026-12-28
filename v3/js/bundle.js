@@ -659,6 +659,7 @@ const HELP = [
   { id: 'bank', icon: 'bank', name: 'Payments', text: 'The payment is taken at sunset of the day shown. If you are short, Ms. Penny gives you one more day for a small fee.' },
   { id: 'upgrades', icon: 'board', name: 'Making things bigger', feature: 'upgrade', text: 'Tap a building to improve it. A red sign on a building means that people leave because something is missing. Tap the sign to fix it.' },
   { id: 'jobs', icon: 'farmer', name: 'Workers and jobs', feature: 'staff', text: 'Tap a worker, then "Give a job", then a place. The happier the face, the better they fit. When their job is done, they help elsewhere.' },
+  { id: 'ranks', icon: 'star', name: 'Beginner to Master', feature: 'staff', text: 'Whoever works gets better. Trained people carry 1 more, experts now and then bring one extra, and masters work faster. You see it by the hat and the badge.' },
   { id: 'machines', icon: 'tractor', name: 'Machines', feature: 'gear', text: 'Rose\'s truck sells a tractor and fishing nets. You buy each size once, and it rides along to every state. A worker drives the tractor, or you do.' },
   { id: 'powers', icon: 'star', name: 'Special powers', feature: 'powers', text: 'Two round buttons fill up while you sell. Big Harvest picks a whole field. Express Checkout lets everybody in line pay at once, and a long line tips more.' },
   { id: 'pay', icon: 'coin', name: 'Skills and pay', feature: 'wages', text: 'Stars show what people are good at, and they grow with practice. Wages are paid every evening. You can raise the pay on every worker card.' },
@@ -902,8 +903,9 @@ function drawPerson(ctx, p, k, up) {
   const back = p.fy < -0.55, fx = p.fx * 5;
   const arm = (side) => {
     ctx.strokeStyle = k.sleeve || k.shirt; ctx.lineWidth = 7.5; ctx.lineCap = 'round';
-    const hx = k.clap ? side * (2.5 + k.clap * 4.5) + fx : up ? side * 15 : side * (14 + m), hy = k.clap ? -24 : up ? -51 : -15 + s * side * 5 * m;
-    ctx.beginPath(); ctx.moveTo(side * 10, -25); ctx.quadraticCurveTo(side * 17, up ? -36 : -22, hx, hy); ctx.stroke();
+    const high = up || (k.wave !== undefined && side === 1) || k.five === side;
+    const hx = k.clap ? side * (2.5 + k.clap * 4.5) + fx : k.five === side ? side * 17 : k.wave !== undefined && side === 1 ? 18 + k.wave * 5 : up ? side * 15 : side * (14 + m), hy = k.clap ? -24 : high ? -51 : -15 + s * side * 5 * m;
+    ctx.beginPath(); ctx.moveTo(side * 10, -25); ctx.quadraticCurveTo(side * 17, high ? -36 : -22, hx, hy); ctx.stroke();
     disc(ctx, k.skin, hx, hy, 4.4);
   };
   if (back) { arm(-1); arm(1); }
@@ -912,6 +914,8 @@ function drawPerson(ctx, p, k, up) {
     box(ctx, k.apron, -9 + p.fx * 2, back ? -17 : -23, 18, back ? 12 : 18, 5);
     if (!back) { ctx.strokeStyle = k.apron; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-7 + p.fx * 2, -21); ctx.lineTo(-7, -30); ctx.moveTo(7 + p.fx * 2, -21); ctx.lineTo(7, -30); ctx.stroke(); }
   }
+  // The badge of a rank: green, silver or gold.
+  if (k.badge && !back) { const x = 7 + p.fx * 2; disc(ctx, '#fff', x, -21, 4.6); disc(ctx, ['#5cb85c', '#9fb2c4', '#f2a81d'][k.badge - 1], x, -21, 3.5); }
   // Head.
   disc(ctx, k.skin, 0, -41, 14.5, 13.8);
   if (k.hair) {
@@ -936,6 +940,8 @@ function drawPerson(ctx, p, k, up) {
     box(ctx, '#f8d57c', -11, -60, 22, 13, 7); ctx.fillStyle = k.band; ctx.fillRect(-11, -52.5, 22, 3.8);
   } else if (k.hat === 'cowboy') {
     disc(ctx, '#8c5a2d', 0, -48.5, 22, 6.5); disc(ctx, '#b0763f', 0, -50, 21, 5.6); box(ctx, '#b0763f', -11, -64, 22, 16, 7); ctx.fillStyle = '#5b3a2a'; ctx.fillRect(-11, -53.5, 22, 3.6);
+  } else if (k.hat === 'master') {
+    disc(ctx, '#c98a14', 0, -48.5, 22, 6.8); disc(ctx, '#ffd75a', 0, -50, 21, 6); box(ctx, '#ffd75a', -11, -65, 22, 17, 7); ctx.fillStyle = '#d8503f'; ctx.fillRect(-11, -54, 22, 4); disc(ctx, '#fff', 0, -58, 3.6); disc(ctx, '#d8503f', 0, -58, 1.8);
   } else if (k.hat === 'chef') {
     disc(ctx, '#fff', -7, -63, 8); disc(ctx, '#fff', 7, -63, 8); disc(ctx, '#fff', 0, -67, 9); box(ctx, '#e6e1d8', -11, -56, 22, 9, 3); box(ctx, '#fff', -11, -58, 22, 8, 3);
   } else if (k.hat === 'flower') {
@@ -2438,13 +2444,18 @@ M.staff = (() => {
 // Workers: people with a face, three skills, a trait, a wage, a mood and a job.
 
 const { Actor, SKINS, HAIR, SHIRTS, clamp, lerp, rand, pick, dist, drawPerson, drawIcon, disc, Shelf } = M.entities;
-const { DAY, JOB_SKILL, MOOD, NAMES, RANKS, SKILLS, STAFF, TRAITS } = M.rules;
+const { DAY, JOB_SKILL, MOOD, NAMES, RANK, RANKS, SKILLS, STAFF, TRAITS } = M.rules;
 
 const KINDS = Object.keys(SKILLS);
 const sameJob = (a, b) => (!a && !b) || (!!a && !!b && a.k === b.k && a.id === b.id);
 
 /** 0 Beginner, 1 Trained, 2 Expert, 3 Master: how many whole days somebody has really worked. */
 function rankOf(w) { let r = 0; while (RANKS[r + 1] && (w.exp || 0) >= RANKS[r + 1].days * DAY) r++; return r; }
+/** How far it is to the next rank, 0 to 1. */
+function rankPart(w) { const r = rankOf(w), a = RANKS[r].days, b = RANKS[r + 1]?.days; return b ? clamp((w.exp / DAY - a) / (b - a), 0, 1) : 1; }
+/** Every rank has a hat and a badge of its own. */
+const RANK_HAT = [null, 'cap', 'cowboy', 'master'];
+const rankLook = (w) => { const r = rankOf(w); return r ? { ...w.look, hat: RANK_HAT[r], badge: r } : w.look; };
 
 /* ------------------------------------------------------------- candidates */
 
@@ -2473,7 +2484,8 @@ class Worker extends Actor {
   constructor(d, x, y) {
     super(x, y);
     Object.assign(this, { job: null, asks: 0, denied: 0, warned: false, dayOff: false, days: 0, mood: 70, exp: 0 }, d);
-    Object.assign(this, { task: null, wait: 0, think: rand(0, 0.4), route: null, idleT: 0, busyT: 0, workT: 0, xp: { field: 0, kitchen: 0, shop: 0 }, picked: 0, atTill: false, happyT: 0, away: false });
+    Object.assign(this, { task: null, wait: 0, think: rand(0, 0.4), route: null, idleT: 0, busyT: 0, workT: 0, xp: { field: 0, kitchen: 0, shop: 0 }, picked: 0, atTill: false, happyT: 0, away: false, waveT: 0, waved: 0, five: null });
+    this.rank = rankOf(this);
   }
   pack() { const o = {}; for (const k of SAVED) o[k] = this[k]; return o; }
 
@@ -2494,7 +2506,7 @@ class Worker extends Actor {
   get moodIcon() { return this.mood > 66 ? 'smile' : this.mood > 33 ? 'meh' : 'frown'; }
 
   pace(w, kind) {
-    let k = (STAFF.pace[0] + STAFF.pace[1] * this.skill[kind]) * this.moodFactor * w.world.gift('boots');
+    let k = (STAFF.pace[0] + STAFF.pace[1] * this.skill[kind]) * this.moodFactor * w.world.gift('boots') * (this.rank > 2 ? RANK.pace : 1);
     if (this.trait === 'owl') k *= w.world.t < 25 ? 0.75 : 1.14;
     if (this.trait === 'animals') { const m = this.task?.m; k *= m?.kind === 'cow' ? 1.28 : 0.96; }
     return k;
@@ -2548,7 +2560,7 @@ class Worker extends Actor {
     });
     return best;
   }
-  capacity(kind, w) { return Math.round(STAFF.load[0] + STAFF.load[1] * this.skill[kind]) + (this.trait === 'strong' ? 3 : 0) + (w.world.gift('basket') === 2 ? 2 : 0); }
+  capacity(kind, w) { return Math.round(STAFF.load[0] + STAFF.load[1] * this.skill[kind]) + (this.trait === 'strong' ? 3 : 0) + (this.rank > 0 ? RANK.carry : 0) + (w.world.gift('basket') === 2 ? 2 : 0); }
 
   /* ---------------------------------------------------------------- moving */
 
@@ -2565,6 +2577,8 @@ class Worker extends Actor {
     if (this.away || this.driving) return;  // out at sea, or on the tractor
     this.workT += dt;
     this.happyT = Math.max(0, this.happyT - dt);
+    this.greet(w, dt);
+    if (this.five) { this.highFive(w, dt); this.animate(dt); return; }
     const kind = this.task?.kind || JOB_SKILL[this.job?.k] || 'field', focus = this.task?.focused ? STAFF.focus : 1;
     this.rate = this.pace(w, kind) * focus;
     this.walkSpeed = 158 * (0.28 + 0.72 * this.rate) * (this.trait === 'strong' ? 0.9 : 1);
@@ -2586,10 +2600,34 @@ class Worker extends Actor {
       if (!this.task) { this.idleT += dt; if (this.idleT > 0.8) this.goto(w, dt, this.homeX(w), this.homeY(w)); }
     } else if (!this.task) { this.task = this.redirect(w); this.step = 'deliver'; }
     else {
-      this.idleT = 0; this.busyT += dt; this.xp[kind] += dt;
+      this.idleT = 0; this.busyT += dt; this.xp[kind] += dt; this.practice(w, dt);
       if (this.step === 'gather') this.gather(w, dt); else this.deliver(w, dt);
     }
     this.animate(dt);
+  }
+  /** Everything they do makes them better. A new rank is a small party. */
+  practice(w, dt) {
+    this.exp += dt;
+    const r = this.rank;
+    if (r + 1 >= RANKS.length || this.exp < RANKS[r + 1].days * DAY) return;
+    this.rank = r + 1; this.happyT = 3;
+    w.world.confetti(this.x, this.y - 50, 24); w.sfx('upgrade');
+    w.float(`${RANKS[this.rank].name}!`, this.x, this.y - 96, '#e08a1e', 24);
+    w.events.push({ type: 'rank', name: this.name, rank: this.rank });
+  }
+  /** Waves when the player walks by. It never stops the work. */
+  greet(w, dt) {
+    this.waveT = Math.max(0, this.waveT - dt); this.waved -= dt;
+    if (this.waved > 0 || this.stack.length || this.dayOff || this.mood < 34) return;
+    const p = w.player, d = dist(this.x, this.y, p.x, p.y);
+    if (d < 120 && Math.hypot(p.vx, p.vy) > 40) { this.waveT = 1.1; this.waved = 14; this.fx = clamp((p.x - this.x) / d, -1, 1); }
+  }
+  /** Two people meet for a moment after a rush. */
+  highFive(w, dt) {
+    const f = this.five;
+    f.t -= dt;
+    if (!f.hit && this.goto(w, dt, f.x + f.side * 15, f.y)) { this.fx = -f.side * 0.8; this.fy = 0.2; f.there = true; if (f.with.five?.there && f.with.five.with === this) { f.hit = f.with.five.hit = true; f.t = f.with.five.t = 0.7; w.sfx('pop', 9); w.float('★', f.x, f.y - 74, '#f2a81d', 26); } }
+    if (f.t <= 0) this.five = null;
   }
   homeX(w) { return w.ox + 548 + (w.workers.indexOf(this) % 6) * 52; }
   homeY(w) { return 812 + Math.floor(w.workers.indexOf(this) / 6) * 34; }
@@ -2606,7 +2644,7 @@ class Worker extends Actor {
     this.atTill = true;
     this.ready = this.goto(w, dt, r.x + 26, r.y - 34);
     if (this.ready) { this.fx = lerp(this.fx, 0.75, dt * 8); this.fy = lerp(this.fy, 0.5, dt * 8); }
-    if (w.queue.length) { this.busyT += dt; this.xp.shop += dt; this.idleT = 0; } else if (w.world.t > 12) this.idleT += dt * 0.2;
+    if (w.queue.length) { this.busyT += dt; this.xp.shop += dt; this.practice(w, dt); this.idleT = 0; } else if (w.world.t > 12) this.idleT += dt * 0.2;
   }
 
   gather(w, dt) {
@@ -2651,6 +2689,7 @@ class Worker extends Actor {
       this.xfer = 0.15;
       if (this.trait === 'clumsy' && Math.random() < 0.09) { const p = this.take(); w.puff(p.x, p.y, 6, '#d9b98a'); w.today.dropped++; return; }
       to.accept(w, this, true);
+      if (this.rank > 1 && to.space > 1 && to !== w.world.yard && Math.random() < RANK.extra) { to.count++; w.float('+1', this.x, this.y - 86, '#2f9e55', 20); }
       return;
     }
     // It filled up meanwhile. Try elsewhere, and in the end give the load up rather than block forever.
@@ -2704,7 +2743,7 @@ class Worker extends Actor {
 
   draw(ctx, w) {
     if (this.away || this.driving) return;
-    const cheer = this.happyT > 0 && !this.stack.length, hat = w.world.toys.hats, own = hat ? { ...this.look, hat } : this.look, look = this.mood < 25 ? { ...own, sad: true } : own;
+    const cheer = this.happyT > 0 && !this.stack.length, hat = w.world.toys.hats, mine = rankLook(this), pose = this.five?.hit ? { five: -this.five.side } : this.waveT > 0 && !this.stack.length ? { wave: Math.sin(this.waveT * 18) } : null, own = hat || pose ? { ...mine, ...(hat ? { hat } : {}), ...pose } : mine, look = this.mood < 25 ? { ...own, sad: true } : own;
     ctx.save();
     if (cheer) ctx.translate(0, -Math.abs(Math.sin(this.happyT * 9)) * 13);       // jumps for joy
     drawPerson(ctx, this, look, cheer || this.stack.length > 0);
@@ -2722,7 +2761,7 @@ class Worker extends Actor {
   }
 }
 
-return { sameJob, rankOf, fairWage, candidate, Worker };
+return { sameJob, rankOf, rankPart, rankLook, fairWage, candidate, Worker };
 })();
 
 /* upgrades.js */
@@ -5133,8 +5172,24 @@ class Farm extends Builds {
     this.tractor.update(dt, this);
     this.toys.update(dt);
     for (const k in this.signs) this.signs[k].age += dt;
+    this.afterRush(dt);
     for (const pad of [...this.pads]) pad.update(dt, this);
     for (const l of [...this.lots]) l.update(dt, this);
+  }
+  /** A long line that is gone again calls for a high five. */
+  afterRush(dt) {
+    this.fiveT = (this.fiveT || 0) - dt;
+    if (this.queue.length >= 6) this.rush = true;
+    if (!this.rush || this.queue.length > 1) return;
+    this.rush = false;
+    if (this.fiveT > 0) return;
+    const free = this.workers.filter((x) => !x.load && !x.atTill && !x.away && !x.driving && !x.dayOff && x.job?.k !== 'angler' && x.job?.k !== 'till');
+    let best = null, near = 420;
+    for (const a of free) for (const b of free) if (a !== b && dist(a.x, a.y, b.x, b.y) < near) { near = dist(a.x, a.y, b.x, b.y); best = [a, b]; }
+    if (!best) return;
+    this.fiveT = 40;
+    const [a, b] = best[0].x < best[1].x ? best : [best[1], best[0]], at = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + 6, t: 3.5 };
+    a.five = { ...at, side: -1, with: b }; b.five = { ...at, side: 1, with: a };
   }
   /** Notices which goods shoppers are waiting for, and puts up warning signs. */
   look() {
@@ -6189,7 +6244,7 @@ const { ICONS, LOOKS, clamp, drawPerson } = M.entities;
 const { GOODS, STATES, levelAt, single } = M.levels;
 const { COLLECTION, CRATES, CRAVE, FINDS, GEAR, GIFTS, PERKS, PERSONAL, POSTERS, PRICES, RANKS, SKILLS, TOYS, TRAITS, TRIPS, VERSION } = M.rules;
 const { HELP, PEOPLE } = M.texts;
-const { rankOf } = M.staff;
+const { rankLook, rankOf, rankPart } = M.staff;
 const { answers, reason } = M.advice;
 const { paintCard, paintPhotos } = M.map;
 const { paintFarm } = M.world;
@@ -6304,6 +6359,7 @@ function createUI(app) {
   let faces = [];
   const faceOf = (x, sz) => `<i data-face2="${faces.push(x) - 1}" data-sz="${sz}"></i>`;
   const wall = () => (app.photos.length ? `<h3>Your photos</h3><div class="photo-wall">${[...app.photos].reverse().map((p) => `<button type="button" data-act="photo" data-id="${p.id}"><img src="${p.img}" alt="">${esc(p.text)}</button>`).join('')}</div>` : '');
+  const rankTag = (x) => `<span class="rank r${rankOf(x)}" data-tip="${RANKS.slice(1, rankOf(x) + 1).map((r) => r.info).join('. ') || RANKS[0].info}">${RANKS[rankOf(x)].name}</span>`;
   const moodText = (m) => (m > 66 ? 'Happy' : m > 33 ? 'Fine' : m > 20 ? 'Unhappy' : 'Very unhappy');
   const tabs = (list, on) => `<div class="tabs">${list.map(([id, name, act]) => `<button type="button" data-act="${act}" class="${id === on ? 'on' : ''}">${name}</button>`).join('')}</div>`;
   const people = () => tabs([['team', `Team ${F().workers.length}/${W().maxStaff}`, 'staff'], ['hire', 'Hire', 'hire']], stack.at(-1).name === 'hire' ? 'hire' : 'team');
@@ -6325,7 +6381,7 @@ function createUI(app) {
       return {
         title: 'Your team', icon: 'farmer', topic: 'jobs',
         html: `${people()}${team.length ? '' : '<p>Nobody works here yet.</p>'}
-          <div class="people">${team.map((x) => `<button type="button" class="person" data-act="worker" data-id="${x.id}">${face(x)}<span class="who"><b>${esc(x.name)}</b>${w.has('skills') ? `<small>${skillKeys.map((k) => `<span data-tip="${SKILLS[k].name}">${ico(SKILLS[k].icon, 16)}${Math.floor(x.skill[k])}</span>`).join('')}</small>` : ''}</span>${w.has('mood') ? `<span data-tip="${x.asks ? 'Asks for more pay' : moodText(x.mood)}">${ico(x.asks ? 'coin' : x.warned ? 'frown' : x.moodIcon, 24)}</span>` : ''}<span class="jobchip ${x.idleT > 14 ? 'idle' : ''}">${ico(x.idleT > 14 ? 'zzz' : f.jobIcon(x), 22)}<span>${x.dayOff ? 'Day off' : x.idleT > 14 ? 'Nothing to do' : esc(jobName(f, x.job))}</span></span></button>`).join('')}</div>
+          <div class="people">${team.map((x) => `<button type="button" class="person" data-act="worker" data-id="${x.id}">${face(x)}<span class="who"><b>${esc(x.name)}</b>${rankTag(x)}${w.has('skills') ? `<small>${skillKeys.map((k) => `<span data-tip="${SKILLS[k].name}">${ico(SKILLS[k].icon, 16)}${Math.floor(x.skill[k])}</span>`).join('')}</small>` : ''}</span>${w.has('mood') ? `<span data-tip="${x.asks ? 'Asks for more pay' : moodText(x.mood)}">${ico(x.asks ? 'coin' : x.warned ? 'frown' : x.moodIcon, 24)}</span>` : ''}<span class="jobchip ${x.idleT > 14 ? 'idle' : ''}">${ico(x.idleT > 14 ? 'zzz' : f.jobIcon(x), 22)}<span>${x.dayOff ? 'Day off' : x.idleT > 14 ? 'Nothing to do' : esc(jobName(f, x.job))}</span></span></button>`).join('')}</div>
           ${team.length && open.length ? `<h3>Jobs without a worker</h3><div class="chips">${open.map((j) => `<button type="button" class="chip" data-act="addWorker" data-key="${f.jobKey(j)}">${ico(j.icon, 22)}<span>${jobName(f, j)}</span><b>+</b></button>`).join('')}</div>` : ''}`,
       };
     },
@@ -6345,6 +6401,7 @@ function createUI(app) {
         title: esc(x.name), pic: face(x, 52), topic: w.has('wages') ? 'pay' : 'jobs',
         html: `${w.has('skills') ? `<p class="trait"><b>${TRAITS[x.trait].name}.</b> ${TRAITS[x.trait].info}.</p>` : `<p class="trait">${SKILLS[bestSkill(x)].good}.</p>`}
           ${w.has('wages') ? payRow(x) : ''}${skills(x, true)}
+          <div class="rankline">${rankTag(x)}<span class="grow"><i style="width:${Math.round(rankPart(x) * 100)}%"></i></span><small>${rankOf(x) < 3 ? `Next: <b>${RANKS[rankOf(x) + 1].name}</b>. ${RANKS[rankOf(x) + 1].info}` : 'The best there is!'}</small></div>
           <div class="facts">${w.has('mood') ? `<div>${ico(x.moodIcon, 28)}<span><b>${moodText(x.mood)}</b><small>${x.warned ? 'Thinks about leaving!' : why}</small></span>${btn('dayOff', x.dayOff ? 'Work today' : 'Day off', { id }, 'small')}</div>` : ''}
             <div>${ico(f.jobIcon(x), 28)}<span><b>${esc(jobName(f, x.job))}</b><small>${x.job ? fitWord(fit) : 'A fixed job is faster'}</small></span>${btn('assign', 'Give a job', { id }, 'go small')}</div></div>
           <div class="row wrap quiet">${btn('letGo', 'Let go', { id }, 'small')}</div>`,
@@ -6601,8 +6658,8 @@ function createUI(app) {
 
   function hydrate(root) {
     for (const i of root.querySelectorAll('[data-ic]')) i.replaceWith(iconCanvas(i.dataset.ic, +i.dataset.sz));
-    for (const i of root.querySelectorAll('[data-face]')) { const x = person(i.dataset.face); i.replaceWith(faceCanvas(x.look, +i.dataset.sz, x.mood < 25)); }
-    for (const i of root.querySelectorAll('[data-face2]')) i.replaceWith(faceCanvas(faces[+i.dataset.face2].look, +i.dataset.sz));
+    for (const i of root.querySelectorAll('[data-face]')) { const x = person(i.dataset.face); i.replaceWith(faceCanvas(rankLook(x), +i.dataset.sz, x.mood < 25)); }
+    for (const i of root.querySelectorAll('[data-face2]')) i.replaceWith(faceCanvas(rankLook(faces[+i.dataset.face2]), +i.dataset.sz));
     faces = [];
     for (const i of root.querySelectorAll('[data-who]')) i.replaceWith(faceCanvas(PEOPLE[i.dataset.who].look, +i.dataset.sz));
     for (const i of root.querySelectorAll('[data-look]')) { const f = F(), key = i.dataset.look, next = i.dataset.next, now = f.ups[key] || []; i.replaceWith(lookCanvas(f, key, next ? [...now, next] : now, next ? 82 : 56, next ? 70 : 48)); }
@@ -6682,7 +6739,7 @@ const { audio } = M.audio;
 const { FARM_H, FARM_W, paintFarm, paintPhoto } = M.world;
 const { STAGE } = M.opening;
 const { clamp, dist, lerp, setPixelScale } = M.entities;
-const { FINDS, LAST_CALL, POWERS, TOYS, TRIPS, VERSION } = M.rules;
+const { FINDS, LAST_CALL, POWERS, RANKS, TOYS, TRIPS, VERSION } = M.rules;
 const { GOODS } = M.levels;
 const { OPENING, PEOPLE, PENNY, SURPRISES } = M.texts;
 const { MERCHANT } = M.vehicles;
@@ -7199,6 +7256,7 @@ function readEvents() {
       if (e.id === 'bakery' && world.level.guided) penny('seed', { n: world.due });
     } else if (e.type === 'toast') toast(e.text);
     else if (e.type === 'money') again($('moneyPill'), 'bump');
+    else if (e.type === 'rank') toast(`${e.name} is now ${['', 'trained', 'an expert', 'a master'][e.rank]}! ${RANKS[e.rank].info}`);
     else if (e.type === 'lot') { if (!ui.isOpen && !assigning) ui.open('lot', { id: e.id }); }
     else if (e.type === 'reached') { again($('quest'), 'done'); audio.fanfare(); world.confetti(p.x, p.y - 60, 40); toast(world.bill ? 'Goal reached! Now the payment.' : 'Goal reached!'); }
     else if (e.type === 'paid') { audio.chime(); world.coins(p.x, p.y - 40, 18); world.confetti(p.x, p.y - 60, 30); toast(`Paid ${usd(e.amount)}!`); if (world.level.guided || e.late) penny(e.late ? 'paidLate' : 'paid'); }
