@@ -1,10 +1,10 @@
 // The clock, the short night, goals and stars, and everything about pay. World inherits from Days.
 
 import { Bank } from './bank.js';
-import { clamp } from './entities.js';
+import { clamp, rand } from './entities.js';
 import { newDay } from './market.js';
 import { candidate, fairWage } from './staff.js';
-import { CRATES, DAY, FEATURES, MAX_STAFF, MOOD, NIGHT, PERKS, POSTERS, STAFF } from './rules.js';
+import { CRATES, DAY, FEATURES, MAX_STAFF, MOOD, NIGHT, PERKS, POSTERS, STAFF, SURPRISE } from './rules.js';
 
 export class Days extends Bank {
   setupDays() {
@@ -21,7 +21,7 @@ export class Days extends Bank {
     this.returning = [];
     this.posters = 0;                 // the day on which posters hang in town
     this.ordered = {};                // crates that arrive on a certain day
-    this.lv = { earned: 0, served: 0, lost: 0, event: 0, contracts: 0, failed: 0, up: 0, sold: {} };
+    this.lv = { earned: 0, served: 0, lost: 0, event: 0, contracts: 0, failed: 0, up: 0, kids: 0, sold: {} };
   }
   has(feature) { return this.level.abs >= (FEATURES[feature] || 1); }
   get running() { return this.phase === 'day' && !this.paused; }
@@ -107,6 +107,7 @@ export class Days extends Bank {
   endDay() {
     this.t = this.dayLen;
     const f = this.farm, d = f.today;
+    this.endSurprise();
     this.landAll(); f.close(); this.landAll();
     f.cash.bank(f);
     d.wages = this.wageBill();
@@ -148,6 +149,7 @@ export class Days extends Bank {
     if (this.phase !== 'night') return;
     const f = this.farm;
     this.phase = 'day'; this.day++; this.t = 0;
+    this.surpriseAt = rand(...SURPRISE.at);
     f.yesterday = f.today; f.today = newDay();
     for (const t in this.ordered) if (this.ordered[t] === this.day && f.shelves[t]) { f.shelves[t].back += CRATES.news; delete this.ordered[t]; }
     this.refreshPool();

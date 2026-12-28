@@ -17,6 +17,13 @@ export const PENNY = {
   forgive: 'Let us forget the rest. A fresh start will do you good.',
 };
 
+/** One line when a surprise begins. */
+export const SURPRISES = {
+  bus: 'The school bus is here! Hungry children!',
+  crop: 'One plant glows like gold. Tap it!',
+  merchant: 'A merchant with a funny wagon stops by',
+};
+
 /** What people order food for. */
 export const CLIENTS = ['Hotel Rosa', 'The sailing club', 'Sunset Cruises', 'The beach school', 'Cafe Flamingo', 'The lighthouse'];
 

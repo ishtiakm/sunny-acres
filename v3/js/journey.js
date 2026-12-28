@@ -4,6 +4,7 @@
 import { LEVELS, STATES, levelAt } from './levels.js';
 import { GIFTS } from './rules.js';
 import { World, readWorker } from './world.js';
+import { Chest } from './chest.js';
 
 const GAME = 'sunny-acres-3', SAVE_VERSION = 1;
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
@@ -25,9 +26,10 @@ export class Journey {
     this.at = levelAt(s.at) ? s.at : 'iowa1';          // where the truck stands
     this.run = obj(s.run).key && levelAt(s.run.key) ? s.run : null;
     this.started = !!s.started;
+    this.chest = new Chest(s.chest);
   }
   serialize(world) {
-    return { game: GAME, v: SAVE_VERSION, stars: this.stars, starts: this.starts, gifts: this.gifts, crew: this.crew, teams: this.teams, seen: [...this.seen], at: this.at, started: this.started, run: world ? world.serialize() : this.run };
+    return { game: GAME, v: SAVE_VERSION, stars: this.stars, starts: this.starts, gifts: this.gifts, crew: this.crew, teams: this.teams, seen: [...this.seen], at: this.at, started: this.started, chest: this.chest.pack(), run: world ? world.serialize() : this.run };
   }
 
   open(key) { const i = LEVELS.findIndex((l) => l.key === key); return i === 0 || !!this.stars[LEVELS[i - 1].key]; }
@@ -41,7 +43,7 @@ export class Journey {
 
   /** Starts a level from its saved farm, or goes on with the one left in the middle. */
   begin(key, again) {
-    const l = levelAt(key), s = STATES[l.state], o = { gifts: this.giftsFor(l) };
+    const l = levelAt(key), s = STATES[l.state], o = { gifts: this.giftsFor(l), chest: this.chest };
     this.at = key; this.started = true;
     let w = null;
     if (!again && this.run?.key === key) { try { w = new World(key, { ...o, save: this.run }); } catch { w = null; } }

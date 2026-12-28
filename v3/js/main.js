@@ -3,8 +3,10 @@
 import { audio } from './audio.js';
 import { FARM_H, FARM_W } from './world.js';
 import { clamp, dist, lerp, setPixelScale } from './entities.js';
-import { LAST_CALL, TRIPS, VERSION } from './rules.js';
-import { PEOPLE, PENNY } from './texts.js';
+import { LAST_CALL, POWERS, TRIPS, VERSION } from './rules.js';
+import { GOODS } from './levels.js';
+import { PEOPLE, PENNY, SURPRISES } from './texts.js';
+import { MERCHANT } from './vehicles.js';
 import { LEVELS, STATES, levelAt } from './levels.js';
 import { Journey } from './journey.js';
 import { currentLesson } from './lessons.js';
@@ -173,7 +175,9 @@ function hit(sx, sy, touch) {
   for (const t in f.plots) { const p = f.plots[t]; if (inside(p, -p.w / 2, -p.h / 2 - 15, p.w / 2, p.h / 2)) return ['building', { key: t }]; }
   return null;
 }
-function tap(x, y, touch) { if (world?.phase === 'night') { world.morning(); return; } const h = hit(x, y, touch); if (h) ui.open(...h); }
+/** The golden crop can be tapped from anywhere. */
+function tapGold(sx, sy) { const c = world?.running && world.surprise?.k === 'crop' && world.surprise.c; return !!c && dist(view.x + sx / cam.scale, view.y + sy / cam.scale, c.x, c.y - 24) < 62 && world.takeGold(); }
+function tap(x, y, touch) { if (world?.phase === 'night') { world.morning(); return; } if (tapGold(x, y)) return; const h = hit(x, y, touch); if (h) ui.open(...h); }
 
 /* ---------------------------------------------------------- giving somebody a job */
 
@@ -291,7 +295,7 @@ function updateTalk(dt) {
   world.hold = !!speech?.story && world.phase === 'day' && world.day === 1;
   world.talking = !!speech;
   // Lessons wait until nobody is talking, and leave by themselves.
-  const l = speech || ui.isOpen || assigning || world.paused || busy() ? null : currentLesson(world, journey.seen);
+  const l = speech || ui.isOpen || assigning || world.paused || !$('deal').hidden || busy() ? null : currentLesson(world, journey.seen);
   if (l !== lesson) { lesson = l; lessonT = 0; }
   if (lesson && !lesson.stay && (lessonT += dt) > (lesson.at ? 11 : 8)) { journey.seen.add(lesson.id); lesson = null; }
   const say = ui.isOpen || assigning ? null : speech || lesson, key = say ? `${say.id}|${!!speech}` : '';
@@ -422,7 +426,7 @@ const toasts = [];
 let toastT = 0;
 function toast(text) { if (toasts.at(-1) !== text) toasts.push(text); if (toasts.length > 3) toasts.shift(); }
 /** The boxes that are open right now, apart from the bars and the message itself. */
-const boxes = () => ['sheet', 'progress', 'night', 'bubble', 'trips'].filter((id) => !$(id).hidden).length + (bannerT > 0 ? 1 : 0);
+const boxes = () => ['sheet', 'progress', 'night', 'bubble', 'trips', 'deal'].filter((id) => !$(id).hidden).length + (bannerT > 0 ? 1 : 0);
 const busy = () => boxes() - ($('bubble').hidden ? 0 : 1) > 1;
 function updateToast(dt) {
   const el = $('toast'), room = $('sheet').hidden && $('progress').hidden && $('night').hidden && bannerT <= 0 && boxes() < 2;
@@ -453,6 +457,11 @@ function readEvents() {
     else if (e.type === 'part' || e.type === 'forgive') penny(e.type);
     else if (e.type === 'night') { dropInput(); showNight(); save(); }
     else if (e.type === 'morning') { cardT = 0; free = false; save(); if (world.eventOn && world.day === world.level.event.from) { banner('Today', world.level.event.name); audio.fanfare(); } }
+    else if (e.type === 'step') { again($('quest'), 'done'); again($('bar'), 'done'); audio.fanfare(); banner(e.i ? 'Almost there!' : 'A good start!', e.i ? 'Two steps done' : 'One step done'); }
+    else if (e.type === 'surprise') { toast(SURPRISES[e.k]); lookAt(e.at, 2, false, `surprise${world.day}`); }
+    else if (e.type === 'busOff') toast(e.pay ? `${e.n} of ${e.of} children served! +${usd(e.pay)}` : `The bus leaves. ${e.n} of ${e.of} children served`);
+    else if (e.type === 'express') toast(`${e.n} people at once! ${usd(e.tips)} in tips`);
+    else if (e.type === 'fund') { toast(`+${usd(e.n)} for Rose's travel fund!`); save(); }
     else if (e.type === 'grown') toast(['', 'The farm has stone paths now!', 'Flowers grow along the paths!', 'New lamps light the farm!', 'The whole farm is in bloom!'][e.n]);
     else if (e.type === 'boat') lookAt(BOAT_AT, 2, false, `boat${world.day}|${e.trip}`);
     else if (e.type === 'catch') { toast(e.storm ? `A storm! Only ${e.n} fish` : `${e.name} is back with ${e.n} fish`); if (!e.storm) audio.upgrade(); else audio.full(); }
@@ -479,14 +488,51 @@ function showNight() {
 
 /** Opens at most one card per day, and only for a decision that waits. */
 function dailyCard(dt) {
-  if (cardDay === world.day || world.phase !== 'day' || speech || talk.length || ui.isOpen || assigning || world.paused || (lesson?.stay)) return;
+  if (cardDay === world.day || world.surprise || world.phase !== 'day' || speech || talk.length || ui.isOpen || assigning || world.paused || (lesson?.stay)) return;
   if ((cardT += dt) < 1.4) return;
   const asks = world.farm.workers.find((x) => x.asks);
   if (world.offers.length && !world.goalMet) { cardDay = world.day; ui.open('order'); } else if (asks) { cardDay = world.day; ui.open('worker', { id: asks.id }); }
 }
 
+/** A card or a story is open, or a card is about to open: no surprise now. */
+const cardWaits = () => ui.isOpen || !!speech || talk.length > 0 || !!assigning || (cardDay !== world.day && ((world.offers.length > 0 && !world.goalMet) || world.farm.workers.some((x) => x.asks)));
+
+/** The two power buttons fill up like a clock. Tapping one works from anywhere on the farm. */
+const powerKeys = {};
+for (const k in POWERS) {
+  const b = powerKeys[k] = Object.assign(document.createElement('button'), { type: 'button', className: 'roundkey power', id: `power-${k}`, hidden: true });
+  b.append(iconCanvas(POWERS[k].icon, 34)); b.dataset.tip = POWERS[k].name;
+  b.addEventListener('click', () => {
+    audio.unlock(); b.blur();
+    if (!world || world.phase !== 'day' || world.paused || ui.isOpen) return;
+    const field = k === 'harvest' && world.waveField;
+    if (world.use(k)) { again(b, 'fired'); const at = field || { x: world.farm.register.x + 120, y: world.farm.register.y }; if (still()) lookAt({ x: at.x, y: at.y }, k === 'harvest' ? 2 : 3.6, !inView(at, 60)); }
+    else { audio.click(); toast(world.charge[k] < 1 ? `${POWERS[k].name} fills up while you sell` : 'Nobody is in line yet'); }
+  });
+  $('powers').append(b);
+}
+function updatePowers() {
+  for (const k in POWERS) {
+    const b = powerKeys[k], v = !world.has('powers') || world.phase !== 'day' || assigning ? '' : world.charge[k] >= 1 ? 'full' : String(Math.floor(world.charge[k] * 40) / 40);
+    set(`power${k}`, v, (x) => { b.hidden = !x; b.classList.toggle('full', x === 'full'); b.style.setProperty('--k', x === 'full' ? '100%' : `${(+x || 0) * 100}%`); b.setAttribute('aria-label', `${POWERS[k].name}${x === 'full' ? ', ready' : `, ${Math.round((+x || 0) * 100)}% full`}`); });
+  }
+}
+/** The merchant asks one question. Doing nothing means no. */
+function updateDeal() {
+  const s = world.surprise, on = s?.k === 'merchant' && s.ride.stopped && !ui.isOpen && !assigning && !speech && world.phase === 'day', o = on && s.offer;
+  set('deal', on ? `${o.type}|${o.n}|${o.pay}` : '', (v) => {
+    $('deal').hidden = !v;
+    if (!v) return;
+    if (still() && !focus) lookAt({ x: s.ride.x, y: 1190, road: true }, 3, true);
+    $('deal').innerHTML = `<span class="who"></span><div><p>${MERCHANT.name}: "I take ${o.n} ${GOODS[o.type]} for <b>${usd(o.pay)}</b>!"</p><div class="row"><button type="button" class="btn small go" data-yes="1">Deal!</button><button type="button" class="btn small" data-yes="">No, thanks</button></div></div>`;
+    $('deal').querySelector('.who').append(faceCanvas(MERCHANT.look, 54));
+  });
+}
+$('deal').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { audio.click(); world.answer(!!b.dataset.yes); save(); } });
+
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function updateHud(dt) {
+  world.hushed = cardWaits();
   readEvents();
   updateTalk(dt);
   dailyCard(dt);
@@ -550,6 +596,9 @@ function updateHud(dt) {
     if (v) $('btnOrder').replaceChildren(iconCanvas(i, 24), Object.assign(document.createElement('b'), { textContent: a }), Object.assign(document.createElement('small'), { textContent: b }));
   });
   updateTrips(dt);
+  updatePowers();
+  updateDeal();
+  set('steps', w.guided ? '' : w.steps.map((s) => Math.round(s / l.goal.n * 100)).join('|'), (v) => { const [a, b] = v.split('|'); for (const e of [$('goalFill').parentNode, $('barFill').parentNode]) { e.classList.toggle('steps', !!v); e.style.setProperty('--a', `${a}%`); e.style.setProperty('--b', `${b}%`); } });
   updateProgress(dt);
   updateToast(dt);
   if (w.phase === 'done' && !w.calm && (doneT += dt) < 9 && Math.random() < dt * 3) { w.confetti(view.x + Math.random() * view.w, view.y + view.h * (0.15 + Math.random() * 0.4), 26); if (Math.random() < 0.5) audio.pop(Math.floor(Math.random() * 12)); }
@@ -589,7 +638,7 @@ function showMap(key) {
   ui.close(true); if (assigning) endAssign();
   world = null; speech = null; talk.length = 0; dropInput();
   $('map').hidden = false; document.body.classList.add('on-map'); document.body.classList.remove('night');
-  for (const id of ['bubble', 'night', 'trips', 'ring', 'finger', 'progress', 'btnBoat']) $(id).hidden = true;
+  for (const id of ['bubble', 'night', 'trips', 'ring', 'finger', 'progress', 'btnBoat', 'deal', 'power-harvest', 'power-express']) $(id).hidden = true;
   $('toast').classList.remove('show'); toasts.length = 0;
   layoutMap();
   pickLevel(key);
@@ -702,6 +751,7 @@ function shareFeedback() {
 /* --------------------------------------------------------------- rendering */
 
 let focus = null;                     // what the camera looks at for a moment
+let roadT = 0;                        // looking at the road goes a little below the farm, over the boxes
 let free = false;                     // the player dragged the view while time stood still
 
 function render(dt) {
@@ -715,7 +765,8 @@ function render(dt) {
     const party = world.phase === 'done' ? { x: 1240, y: 600 } : null, on = focus || party;
     if (on) { cam.x = lerp(cam.x, on.x, k * 0.6); cam.y = lerp(cam.y, on.y, k * 0.6); }
     else if (!free) { cam.x = lerp(cam.x, p.x + p.vx * 0.16, k); cam.y = lerp(cam.y, p.y - 30 + p.vy * 0.12, k); }
-    cam.x = clamp(cam.x, w / 2, Math.max(w / 2, FARM_W - w / 2)); cam.y = clamp(cam.y, h / 2 - headroom, Math.max(h / 2 - headroom, FARM_H + footroom - h / 2));
+    cam.x = clamp(cam.x, w / 2, Math.max(w / 2, FARM_W - w / 2)); cam.y = clamp(cam.y, h / 2 - headroom, Math.max(h / 2 - headroom, FARM_H + footroom - h / 2 + (roadT > 0 ? (phone ? 190 : 60) * Math.min(1, roadT) / cam.scale : 0)));
+    roadT = focus?.road ? Math.min(1, roadT + dt * 2) : Math.max(0, roadT - dt * 1.5);
     x = cam.x - w / 2; y = cam.y - h / 2;
     if (world.shake > 0) { x += Math.sin(world.time * 71) * 5 * world.shake; y += Math.cos(world.time * 83) * 5 * world.shake; }
   }

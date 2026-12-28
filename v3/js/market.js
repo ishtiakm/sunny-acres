@@ -36,7 +36,7 @@ export class Market {
   perk(id) { return this.unlocked.has(id); }
   patience() {
     const w = this.world, chatty = w.has('skills') && this.workers.some((h) => h.trait === 'chatty' && !h.dayOff && (h.atTill || h.job?.k === 'stock'));
-    return (w.has('patience') ? MARKET.patience : MARKET.hidden) * w.gift('bell') * (chatty ? 1.3 : 1) * (this.perk('ponies') ? PERKS.ponies.patience : 1);
+    return (w.surprise?.k === 'bus' ? 2.5 : 1) * (w.has('patience') ? MARKET.patience : MARKET.hidden) * w.gift('bell') * (chatty ? 1.3 : 1) * (this.perk('ponies') ? PERKS.ponies.patience : 1);
   }
   weight(type) {
     return PRICES[this.priceLevel(type)].want * (1 + EFFECT.sign * this.count(`shelf:${type}`, 'sign')) * (this.craved(type) ? CRAVE.boost : 1) * (type === 'fish' || type === 'grill' ? 1 + (this.today.landed || 0) * LANDING.want : 1) * (this.world.level.want?.[type] || 1);
@@ -78,6 +78,7 @@ export class Market {
   }
   /** A shopper left with nothing. */
   lost(c, why) {
+    if (c.kid) return;
     c.mood = 'sad'; c.look.sad = true;
     this.today.lost[why]++; this.world.lv.lost++;
   }
@@ -87,6 +88,8 @@ export class Market {
     this.today.earned += pay;
     w.lv.earned += pay; w.lv.served++;
     if (w.eventOn) w.lv.event++;
+    if (c.kid) { w.lv.kids++; if (w.surprise?.k === 'bus') w.surprise.served++; }
+    w.charged();
     for (const o of c.wants) if (o.got) { add(this.today.sold, o.type, o.got); add(w.lv.sold, o.type, o.got); }
     this.cash.pay(this, pay, c.x, c.y - 24);
   }

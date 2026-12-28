@@ -75,6 +75,7 @@ export function goalText(g, level) {
     sell: () => [`Sell ${g.n} ${GOODS[g.type]}`, g.type], earn: () => [`Earn ${usd(g.n)}`, 'coin'], serve: () => [`Serve ${g.n} shoppers`, 'basket'],
     contracts: () => [g.n === 1 ? 'Finish an order' : `Finish ${g.n} orders`, 'deed'], event: () => [`Serve ${g.n} at the ${level.event?.name.toLowerCase()}`, 'trophy'],
     days: () => [`Finish by day ${g.n}`, 'clock'], lost: () => [`Lose at most ${g.n} shoppers`, 'smile'], up: () => [`Improve ${g.n} things`, 'board'], cash: () => [`Have ${usd(g.n)} in hand`, 'cash'],
+    kids: () => [`Serve ${g.n} children from the bus`, 'bus'],
   }[g.k]();
 }
 

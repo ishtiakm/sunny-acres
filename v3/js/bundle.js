@@ -223,7 +223,7 @@ const NIGHT = 4.2;          // how long the summary between two days stays
 
 /** The level from which each part of the game appears, counted across all states. */
 const FEATURES = {
-  upgrade: 2, staff: 2, signs: 2, board: 3, skills: 6, wages: 6, patience: 6, answers: 6, posters: 6, lots: 7, mood: 8,
+  upgrade: 2, staff: 2, signs: 2, powers: 2, surprises: 2, board: 3, skills: 6, wages: 6, patience: 6, answers: 6, posters: 6, lots: 7, mood: 8,
   boat: 11, weather: 11, news: 12, prices: 12, contracts: 13,
 };
 
@@ -335,6 +335,23 @@ const CRATES = { n: 10, cost: 0.8, ahead: 0.25, news: 30 };
 const POSTERS = { crowd: 1.35, cost: 0.16 };
 const SELL_BACK = 0.5;
 
+/* ------------------------------------------------- powers and surprises */
+
+/** The two special powers. `days` is how much of a day's sales fills the button. */
+const POWERS = {
+  harvest: { name: 'Big Harvest', icon: 'wheat', days: 0.75, time: 1.7, each: 2 },                 // `each` is how much every plant gives
+  express: { name: 'Express Checkout', icon: 'cash', days: 0.65, time: 4, tip: 0.05, most: 0.6 },  // each person in line tips more than the one before
+};
+/** How much both buttons fill up when a step of the goal is reached. */
+const STEP_CHARGE = 0.35;
+/** `at` is when a surprise may come, `end` how long before sunset none begins, `crop` how long a plant glows. */
+const SURPRISE = { kinds: ['bus', 'crop', 'merchant'], at: [21, 40], end: 16, crop: 22, deal: 24 };
+/** `kids` on board: at least, and more for each shelf. `good` is the share to serve for the bonus. */
+const BUS = { time: 36, kids: [7, 2], good: 0.7 };
+const MERCHANT_DEAL = { most: 12, pay: 1.3 };
+/** The golden crop, by state. */
+const PRIZE = [15, 45, 70];
+
 /* ------------------------------------------------------------------- bank */
 
 const BANK = { share: [0.42, 0.6], fee: 0.1, keep: 30, tries: 3 };
@@ -375,7 +392,7 @@ const HAND_FISH = { wait: [1.1, 2.6], dip: 1.1, n: 2 };
 
 const CONTRACT = { offers: 3, fine: 0.25, pay: [1.4, 2], days: [1, 3], size: 0.55 };
 
-return { VERSION, DAY, LAST_CALL, NIGHT, FEATURES, MAX_STAFF, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, MOOD, UPGRADES, EFFECT, LEVEL_COST, PERSONAL, GIFTS, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, BANK, PERKS, TRIPS, LANDING, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, CONTRACT };
+return { VERSION, DAY, LAST_CALL, NIGHT, FEATURES, MAX_STAFF, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, MOOD, UPGRADES, EFFECT, LEVEL_COST, PERSONAL, GIFTS, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, POWERS, STEP_CHARGE, SURPRISE, BUS, MERCHANT_DEAL, PRIZE, BANK, PERKS, TRIPS, LANDING, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, CONTRACT };
 })();
 
 /* levels.js */
@@ -386,7 +403,8 @@ M.levels = (() => {
 // Farm:   `order` is the order of the shelves. Positions are measured on one farm (see SLOTS in world.js).
 //         `pads` are building sites with a fixed place, `lots` are empty plots where the player chooses.
 // Level:  `goal` and `extra` are { k, n, type }. Goals: sell, serve, earn, contracts, event.
-//         Extras: days, lost, cash, sell, up. `pay` lists [day, amount]. `crowd` scales the number of shoppers.
+//         Extras: days, lost, cash, sell, up, kids. `steps` are the two marks on the way to the goal (thirds when
+//         left out), and `bring` names the surprise that each of them brings: bus, crop or merchant. `pay` lists [day, amount]. `crowd` scales the number of shoppers.
 //         `event` turns some days into a big celebration. `want` makes some goods more popular.
 // Story:  at most two bubbles before and two after a level, two short sentences each.
 
@@ -411,19 +429,19 @@ const STATES = [
       { id: 'apple',  label: 'Apple orchard', cost: 130, at: C,   icon: 'apple',  needs: ['cow'], level: 5 },
     ],
     levels: [
-      { name: 'The old stand', goal: { k: 'sell', type: 'bread', n: 45 }, pay: [[1, 40]], extra: { k: 'days', n: 3 }, crowd: 0.8, guided: true, want: { bread: 1.7 },
+      { name: 'The old stand', goal: { k: 'sell', type: 'bread', n: 28 }, pay: [[1, 40]], extra: { k: 'days', n: 3 }, crowd: 0.7, guided: true, want: { bread: 1.1 },
         before: [['rose', 'Welcome to Iowa, dear! My very first stand stood right here.']],
         after: [['rose', 'Fresh bread in Iowa again! I can smell it from my kitchen.'], ['grubb', 'What a cute little stand. MegaMart will buy it for ten dollars.']] },
-      { name: 'The bread rush', goal: { k: 'sell', type: 'bread', n: 150 }, pay: [[2, 80]], extra: { k: 'days', n: 4 }, crowd: 1.1, want: { bread: 2.2 },
+      { name: 'The bread rush', goal: { k: 'sell', type: 'bread', n: 150 }, steps: [40, 90], bring: ['bus', 'merchant'], pay: [[2, 80]], extra: { k: 'kids', n: 15 }, crowd: 1.1, want: { bread: 2.2 },
         before: [['rose', 'The whole town is talking about your bread. One oven will not be enough!']],
         after: [['rose', 'You did not sell to Mr. Grubb. Good! I never did either.']] },
-      { name: 'Tomato season', goal: { k: 'sell', type: 'tomato', n: 115 }, pay: [[2, 120]], extra: { k: 'days', n: 4 }, crowd: 1, want: { tomato: 1.5 },
+      { name: 'Tomato season', goal: { k: 'sell', type: 'tomato', n: 115 }, bring: ['crop', 'merchant'], pay: [[2, 120]], extra: { k: 'up', n: 3 }, crowd: 1, want: { tomato: 1.5 },
         before: [['grubb', 'My tomatoes last three months. They taste of nothing, but who cares?'], ['rose', 'Your shoppers care, dear. Plant some real ones.']],
         after: [['rose', 'Did you see his face? Nobody buys tomatoes at MegaMart now.']] },
-      { name: 'Milk for the town', goal: { k: 'sell', type: 'milk', n: 120 }, pay: [[3, 200]], extra: { k: 'days', n: 4 }, crowd: 1, want: { milk: 1.6 },
+      { name: 'Milk for the town', goal: { k: 'sell', type: 'milk', n: 120 }, bring: ['bus', 'crop'], pay: [[3, 420]], extra: { k: 'lost', n: 15 }, crowd: 1, want: { milk: 1.6 },
         before: [['rose', 'The school needs fresh milk. We need cows, and somebody at the register.']],
         after: [['grubb', 'Hmpf. The county fair will show who feeds Iowa.'], ['rose', 'The winner gets the blue ribbon. I won it once, long ago.']] },
-      { name: 'The county fair', goal: { k: 'event', n: 105 }, pay: [[2, 260]], extra: { k: 'sell', type: 'apple', n: 50 }, crowd: 1, event: { from: 3, days: 1, length: 2, crowd: 1.9, name: 'County fair' },
+      { name: 'The county fair', goal: { k: 'event', n: 105 }, pay: [[2, 750]], extra: { k: 'sell', type: 'apple', n: 50 }, crowd: 1, event: { from: 3, days: 1, length: 2, crowd: 1.9, name: 'County fair' },
         before: [['rose', 'The fair comes in two days, and all of Iowa with it. Fill the shelves and make things bigger!']],
         after: [['rose', 'The blue ribbon! Iowa has its stand back, and I have my first postcard.'], ['grubb', 'Beginner\'s luck. In Texas nobody will help you.']] },
     ],
@@ -447,13 +465,13 @@ const STATES = [
       { name: 'A ranch without cows', goal: { k: 'sell', type: 'tortilla', n: 120 }, pay: [[2, 130]], extra: { k: 'days', n: 4 }, crowd: 1.05, want: { tortilla: 1.6 },
         before: [['rose', 'Texas! Here your workers get a wage every evening, so choose them well.'], ['penny', 'The first payment is a small one. They will grow.']],
         after: [['rose', 'The ranch is awake again. Now it needs more than one kitchen.']] },
-      { name: 'Empty plots', goal: { k: 'earn', n: 2200 }, pay: [[2, 200], [4, 300]], extra: { k: 'days', n: 4 }, crowd: 1.15,
+      { name: 'Empty plots', goal: { k: 'earn', n: 2200 }, bring: ['bus', 'crop'], pay: [[2, 200], [4, 300]], extra: { k: 'kids', n: 18 }, crowd: 1.15,
         before: [['rose', 'There is room for a few buildings, but not for all of them. What kind of ranch will it be?']],
         after: [['grubb', 'I bought the land next door. You will never grow bigger than this.']] },
       { name: 'The big blue sign', goal: { k: 'serve', n: 200 }, pay: [[2, 480], [4, 620]], extra: { k: 'earn', n: 3700 }, crowd: 1.25,
         before: [['grubb', 'My new sign is as tall as a church. All your shoppers will come to me.'], ['rose', 'A sign cannot smile at anybody. Look after people and they will stay.']],
         after: [['rose', 'They drove past his sign and came to you.']] },
-      { name: 'The last plot', goal: { k: 'earn', n: 4700 }, pay: [[2, 700], [4, 860]], extra: { k: 'days', n: 4 }, crowd: 1.35,
+      { name: 'The last plot', goal: { k: 'earn', n: 4700 }, pay: [[2, 700], [4, 860]], extra: { k: 'up', n: 5 }, crowd: 1.35,
         before: [['penny', 'Mr. Grubb could not pay for his land. One plot is yours now.'], ['rose', 'The rodeo is coming. Make this ranch strong.']],
         after: [['rose', 'You run this ranch better than I ever did.']] },
       { name: 'The rodeo weekend', goal: { k: 'event', n: 185 }, pay: [[2, 900]], extra: { k: 'lost', n: 20 }, crowd: 1.35, event: { from: 3, days: 2, length: 1.2, crowd: 1.7, name: 'Rodeo weekend' },
@@ -483,7 +501,7 @@ const STATES = [
       { name: 'The old pier', goal: { k: 'sell', type: 'fish', n: 95 }, pay: [[2, 140]], extra: { k: 'days', n: 4 }, crowd: 1, want: { fish: 1.5 }, weather: ['calm', 'storm', 'wind', 'calm', 'storm', 'wind'],
         before: [['rose', 'Florida! My boat is old, but she still floats. Every day you decide how far she goes.']],
         after: [['grubb', 'Fresh fish? My fish has been frozen since spring.'], ['rose', 'And it tastes like it.']] },
-      { name: 'Storm watch', goal: { k: 'earn', n: 3300 }, pay: [[2, 280], [4, 420]], extra: { k: 'days', n: 4 }, crowd: 1.15,
+      { name: 'Storm watch', goal: { k: 'earn', n: 3300 }, bring: ['bus'], pay: [[2, 280], [4, 420]], extra: { k: 'kids', n: 20 }, crowd: 1.15,
         before: [['rose', 'The weather changes everything here. We always know it one day before.']],
         after: [['rose', 'You read the sky like a real sailor.']] },
       { name: 'Hotel Rosa', goal: { k: 'contracts', n: 3 }, pay: [[2, 600], [4, 720]], extra: { k: 'earn', n: 4200 }, crowd: 1.2,
@@ -538,6 +556,13 @@ const PENNY = {
   forgive: 'Let us forget the rest. A fresh start will do you good.',
 };
 
+/** One line when a surprise begins. */
+const SURPRISES = {
+  bus: 'The school bus is here! Hungry children!',
+  crop: 'One plant glows like gold. Tap it!',
+  merchant: 'A merchant with a funny wagon stops by',
+};
+
 /** What people order food for. */
 const CLIENTS = ['Hotel Rosa', 'The sailing club', 'Sunset Cruises', 'The beach school', 'Cafe Flamingo', 'The lighthouse'];
 
@@ -563,7 +588,7 @@ const HELP = [
   { id: 'contracts', icon: 'deed', name: 'Orders', feature: 'contracts', text: 'Hotels pay well for a big order, but you pay a fine if you are late. The goods come from the same shelves as for your shoppers.' },
 ];
 
-return { PEOPLE, PENNY, CLIENTS, NEWS, HELP };
+return { PEOPLE, PENNY, SURPRISES, CLIENTS, NEWS, HELP };
 })();
 
 /* entities.js */
@@ -918,7 +943,7 @@ class Actor {
         if (only && only !== k) continue;
         for (const c of w.plots[k].crops) {
           const d = dist(this.x, this.y, c.x, c.y);
-          if (c.ripe && !c.by && d < best) { best = d; this.crop = c; }
+          if (c.ripe && !c.by && !c.gold && d < best) { best = d; this.crop = c; }
         }
       }
       if (!this.crop) return;
@@ -1162,7 +1187,7 @@ const CROP_ART = { wheat: 'wheat', tomato: 'bush', chili: 'chili', corn: 'corn' 
 const fruit = (c, type, x, y, s) => { c.save(); c.translate(x, y); c.scale(s, s); ICONS[type](c); c.restore(); };
 
 class Crop {
-  constructor(type, x, y, grow, g) { Object.assign(this, { type, x, y, grow, g, by: null, pop: 1, sway: rand(0, 6) }); }
+  constructor(type, x, y, grow, g) { Object.assign(this, { type, x, y, grow, g, by: null, pop: 1, gold: 0, sway: rand(0, 6) }); }
   get ripe() { return this.g >= 1; }
   pick(w) { this.g = 0; this.pop = 0; w.made(this.type); w.puff(this.x, this.y - 18, 4, this.type === 'wheat' ? '#ffd35c' : '#a5dd7c'); }
   update(dt) {
@@ -1183,6 +1208,18 @@ class Crop {
     ctx.rotate(tree ? lean * 0.3 : lean);
     sprite(ctx, `crop|${this.type}|${st}`, 0, 0, -36, -76, 72, 82, (c) => this.paint(c, st), false);
     ctx.restore();
+    if (this.gold > 0) this.glow(ctx, w.time, tree);
+  }
+  /** The golden crop. */
+  glow(ctx, t, tree) {
+    const { x } = this, y = this.y - (tree ? 44 : 24), k = Math.min(1, this.gold);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(x, y, 4, x, y, 58 + Math.sin(t * 5) * 6);
+    g.addColorStop(0, `rgba(255,205,60,${0.75 * k})`); g.addColorStop(1, 'rgba(255,190,40,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - 70, y - 70, 140, 140); ctx.restore();
+    ctx.fillStyle = '#fff8d0';
+    for (let i = 0; i < 6; i++) { const a = t * 1.4 + i * 1.05, r = 26 + Math.sin(t * 3 + i * 2) * 8, s = 3 + Math.sin(t * 7 + i) * 2, X = x + Math.cos(a) * r, Y = y + Math.sin(a) * r * 0.8; ctx.beginPath(); for (let j = 0; j < 8; j++) { const q = j * TAU / 8, d = j % 2 ? s * 0.5 : s * 1.8; ctx.lineTo(X + Math.cos(q) * d, Y + Math.sin(q) * d); } ctx.fill(); }
+    drawIcon(ctx, 'star', x, y - 44 + Math.sin(t * 4) * 4, 1.05);
   }
   paint(ctx, st) {
     if (TREES.has(this.type)) this.tree(ctx, st);
@@ -1252,7 +1289,7 @@ class CropPlot {
       else this.crops.push(new Crop(this.type, x, y, this.grow * rand(0.9, 1.12), this.g0));
     }
   }
-  get ripeCount() { let n = 0; for (const c of this.crops) if (c.ripe) n++; return n; }
+  get ripeCount() { let n = 0; for (const c of this.crops) if (c.ripe && !c.gold) n++; return n; }
   update(dt, w) {
     this.age += dt;
     const speed = dt * w.growth(this.type);
@@ -1697,7 +1734,7 @@ class Particle {
   }
 }
 
-return { LOOKS, FONT, TAU, clamp, lerp, rand, pick, dist, elastic, rr, setPixelScale, sprite, box, disc, shadow, label, scaled, ICONS, drawIcon, drawTree, drawFenceH, drawFenceV, paintFenceH, paintFenceV, SKINS, HAIR, SHIRTS, drawPerson, Actor, Player, Customer, CropPlot, Machine, House, Pen, SHELF_TINT, Shelf, Register, CashPile, Compost, Pad, FlyItem, FloatText, Particle };
+return { LOOKS, FONT, TAU, clamp, lerp, rand, pick, dist, elastic, rr, setPixelScale, sprite, box, disc, shadow, label, scaled, ICONS, drawIcon, drawTree, drawFenceH, drawFenceV, paintFenceH, paintFenceV, SKINS, HAIR, SHIRTS, drawPerson, Actor, Player, Customer, TREES, CropPlot, Machine, House, Pen, SHELF_TINT, Shelf, Register, CashPile, Compost, Pad, FlyItem, FloatText, Particle };
 })();
 
 /* goods.js */
@@ -1724,6 +1761,7 @@ Object.assign(ICONS, {
   deed(c) { R(c, '#d9bd84', -9, -11, 18, 22, 2.5); R(c, '#fff4d8', -8, -11.5, 16, 21, 2); for (const y of [-7, -3.5, 0]) L(c, '#c9ab77', 1.6, [[-5, y], [5, y]]); E(c, '#d8503f', 3.6, 5.5, 3.8); E(c, '#f07a68', 3, 5, 1.8); },
   boat(c) { P(c, '#c8452f', [[-13, 2], [13, 1], [8, 10], [-9, 10]]); P(c, '#fff6e6', [[-13, 0], [13, -1], [12.4, 3], [-12.4, 4]]); R(c, '#3f8fb0', -7, -8, 10, 9, 2); R(c, '#d9f3ff', -5, -6, 6, 4, 1); R(c, '#7a5636', 5, -13, 2, 13, 1); P(c, '#ffc93d', [[7, -13], [13, -10], [7, -7]]); L(c, '#8fd0ea', 2, [[-13, 12.6], [13, 12.6]]); },
   truck(c) { R(c, '#a93a2b', -13, -3, 15, 9, 2); R(c, '#e8503f', 1, -8, 11, 14, 3); R(c, '#bfe6f5', 4.5, -5.5, 5.5, 5, 1.2); E(c, '#3b3f4a', -7, 7, 3.6); E(c, '#3b3f4a', 6.5, 7, 3.6); E(c, '#dfe3e8', -7, 7, 1.5); E(c, '#dfe3e8', 6.5, 7, 1.5); },
+  bus(c) { R(c, '#cf8f0d', -13, -7, 26, 14, 3.5); R(c, '#ffc93d', -13, -8, 26, 12, 3.5); for (const x of [-10.5, -4, 2.5]) R(c, '#bfe6f5', x, -5.5, 5, 5, 1); R(c, '#bfe6f5', 9, -5.5, 3, 6, 1); R(c, '#e8503f', -13, 1.5, 26, 1.8, 0); E(c, '#3b3f4a', -7, 7, 3.2); E(c, '#3b3f4a', 7, 7, 3.2); E(c, '#dfe3e8', -7, 7, 1.4); E(c, '#dfe3e8', 7, 7, 1.4); },
   trophy(c) { c.strokeStyle = '#d6930f'; c.lineWidth = 2.6; c.beginPath(); c.arc(-7, -5, 4, 1.2, 5); c.stroke(); c.beginPath(); c.arc(7, -5, 4, -1.9, 1.9); c.stroke(); P(c, '#d6930f', [[-8, -11], [8, -11], [5, 1], [1.8, 4], [1.8, 8], [-1.8, 8], [-1.8, 4], [-5, 1]]); P(c, '#ffd042', [[-7, -10.5], [4, -10.5], [2, 0], [0, 2], [-4, 0]]); R(c, '#8f5a27', -6, 7.5, 12, 4, 1.5); },
 
   tortilla(c) { E(c, '#b97a35', 0, 4, 12, 6.4); E(c, '#f0cf8a', 0, 2.6, 12, 6.4); E(c, '#d9a550', 0, 0.8, 11.6, 6.2); E(c, '#ffe6ab', 0, -0.8, 11.6, 6.2); for (const [x, y] of [[-5, -2], [3, -3.4], [6, 0], [-1, 1.6], [-7, 1]]) E(c, '#d99a48', x, y, 1.7, 1); },
@@ -2189,7 +2227,7 @@ class Market {
   perk(id) { return this.unlocked.has(id); }
   patience() {
     const w = this.world, chatty = w.has('skills') && this.workers.some((h) => h.trait === 'chatty' && !h.dayOff && (h.atTill || h.job?.k === 'stock'));
-    return (w.has('patience') ? MARKET.patience : MARKET.hidden) * w.gift('bell') * (chatty ? 1.3 : 1) * (this.perk('ponies') ? PERKS.ponies.patience : 1);
+    return (w.surprise?.k === 'bus' ? 2.5 : 1) * (w.has('patience') ? MARKET.patience : MARKET.hidden) * w.gift('bell') * (chatty ? 1.3 : 1) * (this.perk('ponies') ? PERKS.ponies.patience : 1);
   }
   weight(type) {
     return PRICES[this.priceLevel(type)].want * (1 + EFFECT.sign * this.count(`shelf:${type}`, 'sign')) * (this.craved(type) ? CRAVE.boost : 1) * (type === 'fish' || type === 'grill' ? 1 + (this.today.landed || 0) * LANDING.want : 1) * (this.world.level.want?.[type] || 1);
@@ -2231,6 +2269,7 @@ class Market {
   }
   /** A shopper left with nothing. */
   lost(c, why) {
+    if (c.kid) return;
     c.mood = 'sad'; c.look.sad = true;
     this.today.lost[why]++; this.world.lv.lost++;
   }
@@ -2240,6 +2279,8 @@ class Market {
     this.today.earned += pay;
     w.lv.earned += pay; w.lv.served++;
     if (w.eventOn) w.lv.event++;
+    if (c.kid) { w.lv.kids++; if (w.surprise?.k === 'bus') w.surprise.served++; }
+    w.charged();
     for (const o of c.wants) if (o.got) { add(this.today.sold, o.type, o.got); add(w.lv.sold, o.type, o.got); }
     this.cash.pay(this, pay, c.x, c.y - 24);
   }
@@ -2460,7 +2501,7 @@ class Worker extends Actor {
       let c = this.crop;
       if (!c) {
         let best = 1e9;
-        for (const k of plot.crops) { const d = dist(this.x, this.y, k.x, k.y + 12); if (k.ripe && !k.by && d < best) { best = d; c = k; } }
+        for (const k of plot.crops) { const d = dist(this.x, this.y, k.x, k.y + 12); if (k.ripe && !k.by && !k.gold && d < best) { best = d; c = k; } }
       }
       if (c) {
         this.wait = 0;
@@ -2731,10 +2772,10 @@ M.days = (() => {
 // The clock, the short night, goals and stars, and everything about pay. World inherits from Days.
 
 const { Bank } = M.bank;
-const { clamp } = M.entities;
+const { clamp, rand } = M.entities;
 const { newDay } = M.market;
 const { candidate, fairWage } = M.staff;
-const { CRATES, DAY, FEATURES, MAX_STAFF, MOOD, NIGHT, PERKS, POSTERS, STAFF } = M.rules;
+const { CRATES, DAY, FEATURES, MAX_STAFF, MOOD, NIGHT, PERKS, POSTERS, STAFF, SURPRISE } = M.rules;
 
 class Days extends Bank {
   setupDays() {
@@ -2751,7 +2792,7 @@ class Days extends Bank {
     this.returning = [];
     this.posters = 0;                 // the day on which posters hang in town
     this.ordered = {};                // crates that arrive on a certain day
-    this.lv = { earned: 0, served: 0, lost: 0, event: 0, contracts: 0, failed: 0, up: 0, sold: {} };
+    this.lv = { earned: 0, served: 0, lost: 0, event: 0, contracts: 0, failed: 0, up: 0, kids: 0, sold: {} };
   }
   has(feature) { return this.level.abs >= (FEATURES[feature] || 1); }
   get running() { return this.phase === 'day' && !this.paused; }
@@ -2837,6 +2878,7 @@ class Days extends Bank {
   endDay() {
     this.t = this.dayLen;
     const f = this.farm, d = f.today;
+    this.endSurprise();
     this.landAll(); f.close(); this.landAll();
     f.cash.bank(f);
     d.wages = this.wageBill();
@@ -2878,6 +2920,7 @@ class Days extends Bank {
     if (this.phase !== 'night') return;
     const f = this.farm;
     this.phase = 'day'; this.day++; this.t = 0;
+    this.surpriseAt = rand(...SURPRISE.at);
     f.yesterday = f.today; f.today = newDay();
     for (const t in this.ordered) if (this.ordered[t] === this.day && f.shelves[t]) { f.shelves[t].back += CRATES.news; delete this.ordered[t]; }
     this.refreshPool();
@@ -3342,6 +3385,427 @@ function answers(f, type) {
 return { problems, reason, answers };
 })();
 
+/* vehicles.js */
+M.vehicles = (() => {
+// Everything that drives in on the road: the school bus, the merchant's wagon, and the vans and
+// trucks of customers. All are painted in code, facing right, with their wheels at (0, 0).
+
+const { TAU, box, clamp, disc, drawIcon, drawPerson, label, scaled, shadow, sprite } = M.entities;
+
+const poly = (c, col, pts) => { c.fillStyle = col; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); };
+const LANE = 1236;
+const GLASS = '#bfe6f5';
+
+const PAINT = {
+  bus(c) {
+    box(c, '#cf8f0d', -108, -86, 216, 76, 16); box(c, '#ffc93d', -108, -90, 216, 70, 16); box(c, '#fff3c4', -100, -88, 200, 7, 3.5);
+    for (let i = 0; i < 5; i++) box(c, GLASS, -98 + i * 34, -74, 27, 25, 5);
+    box(c, GLASS, 74, -74, 28, 32, 6); box(c, '#e8503f', -108, -40, 216, 7, 0); label(c, 'SCHOOL BUS', -14, -28, 15, '#6b4a10'); disc(c, '#fff', 104, -26, 4, 6); box(c, '#98a1ad', -110, -15, 220, 7, 3.5);
+    disc(c, '#e8503f', -60, -92, 5); disc(c, '#e8503f', 60, -92, 5);
+  },
+  wagon(c) {
+    // A painted caravan with a round roof.
+    box(c, '#6e3d8f', -66, -78, 118, 66, 8); box(c, '#8d55b3', -66, -78, 118, 54, 8); c.fillStyle = '#2f9e8f'; c.beginPath(); c.moveTo(-76, -74); c.quadraticCurveTo(-7, -124, 62, -74); c.closePath(); c.fill();
+    c.fillStyle = '#ffd34d'; c.beginPath(); c.moveTo(-76, -74); c.lineTo(62, -74); c.lineTo(62, -69); c.lineTo(-76, -69); c.fill();
+    for (let i = 0; i < 7; i++) { disc(c, i % 2 ? '#ffd34d' : '#fff', -66 + i * 19.6, -66, 5); }
+    box(c, '#ffd34d', -50, -58, 52, 32, 5); box(c, '#3d2550', -46, -54, 44, 25, 3); box(c, '#ffd34d', 14, -58, 26, 46, 10); box(c, '#5b2f77', 17, -55, 20, 43, 8); disc(c, '#ffd34d', 33, -34, 2);
+    drawIcon(c, 'gift', -36, -40, 0.72); drawIcon(c, 'apple', -14, -40, 0.72); box(c, '#a5753f', 52, -24, 34, 7, 3);
+  },
+  van(c, o) {
+    const [a, b] = o.tint;
+    box(c, a, -62, -68, 88, 58, 9); box(c, b, -62, -70, 88, 48, 9); box(c, a, 18, -56, 42, 46, 12); box(c, b, 18, -58, 40, 42, 12); box(c, GLASS, 28, -52, 24, 19, 6); box(c, 'rgba(255,255,255,.35)', -56, -67, 76, 6, 3);
+    disc(c, '#fff', -20, -45, 17); if (o.icon) drawIcon(c, o.icon, -20, -45, 1); disc(c, '#ffe58a', 58, -26, 4); box(c, '#98a1ad', -64, -15, 128, 6, 3);
+  },
+  food(c, o) {
+    const [a, b] = o.tint;
+    PAINT.van(c, { ...o, icon: null }); box(c, '#5b3a2a', -52, -52, 58, 22, 4); drawIcon(c, o.icon || 'pan', -36, -40, 0.78); drawIcon(c, 'juice', -12, -40, 0.74);
+    for (let i = 0; i < 6; i++) { c.fillStyle = i % 2 ? '#fff6e6' : a; const ax = -58 + i * 11.4; c.fillRect(ax, -64, 11.6, 8); c.beginPath(); c.arc(ax + 5.7, -56, 5.7, 0, Math.PI); c.fill(); } disc(c, b, -20, -80, 12); disc(c, '#fff', -20, -80, 9); drawIcon(c, 'star', -20, -80, 0.6);
+  },
+  lorry(c, o) {
+    const [a, b] = o.tint;
+    box(c, a, -100, -92, 134, 80, 7); box(c, b, -100, -94, 134, 70, 7); box(c, 'rgba(255,255,255,.35)', -94, -91, 122, 6, 3); disc(c, '#fff', -33, -58, 24); if (o.icon) drawIcon(c, o.icon, -33, -58, 1.45);
+    box(c, '#5d6573', 34, -30, 8, 16, 2); box(c, a, 40, -68, 50, 56, 12); box(c, b, 40, -70, 48, 50, 12); box(c, GLASS, 54, -62, 28, 22, 6); disc(c, '#ffe58a', 88, -28, 4.5); box(c, '#98a1ad', -102, -15, 192, 6, 3);
+  },
+  trailer(c, o) {
+    c.save(); c.translate(76, 0); PAINT.lorry(c, o); c.restore();
+    const [a, b] = o.tint;
+    box(c, a, -178, -88, 128, 76, 7); box(c, b, -178, -90, 128, 66, 7); box(c, '#fff', -170, -66, 112, 18, 6); label(c, o.sign || 'BIG ORDER', -114, -56, 14, a); box(c, '#5d6573', -52, -22, 30, 6, 2); box(c, '#98a1ad', -180, -15, 132, 6, 3);
+  },
+};
+const WHEELS = { bus: [[-68, 13], [66, 13]], wagon: [[-40, 15], [28, 15]], van: [[-38, 12], [38, 12]], food: [[-38, 12], [38, 12]], lorry: [[-74, 13], [-44, 13], [62, 13]], trailer: [[-154, 13], [-124, 13], [2, 13], [32, 13], [138, 13]] };
+const SIZE = { bus: [-116, -104, 232, 112], wagon: [-82, -112, 174, 120], van: [-70, -80, 138, 88], food: [-70, -98, 138, 106], lorry: [-108, -102, 204, 110], trailer: [-184, -102, 360, 110] };
+const DRIVER = { skin: '#d9a071', hair: '#3a2a20', shirt: '#5aa7e8', shoes: '#4e3527', hat: 'cap', band: '#e8503f' };
+const MERCHANT = { name: 'Barnaby', look: { skin: '#f3c398', hair: '#8d8d96', shirt: '#8d55b3', shoes: '#4e3527', hat: 'straw', band: '#2f9e8f' } };
+
+/** Something that drives in, stops and drives off again. */
+class Ride {
+  /** `o` = { tint: [dark, light], icon, sign }. */
+  constructor(kind, stop, y = LANE, o = {}) { Object.assign(this, { kind, stop, y, o: { tint: ['#a93a2b', '#e36350'], ...o }, x: stop - 1500, v: 0, state: 'in', t: 0, wheel: 0, bump: 0, wave: 0 }); }
+  get stopped() { return this.state === 'stop'; }
+  get gone() { return this.state === 'gone'; }
+  /** The rear door, where goods and children go in and out. */
+  get door() { return { x: this.x + ({ bus: 88, trailer: -20 }[this.kind] ?? -40), y: this.y - 40 }; }
+  leave(wave = 0) { this.wave = wave; this.state = 'out'; this.t = 0; }
+  update(dt) {
+    this.t += dt; this.bump = Math.max(0, this.bump - dt * 5);
+    const x0 = this.x;
+    if (this.state === 'in') { this.x += clamp((this.stop - this.x) * 2.2, 26, 620) * dt; if (this.x >= this.stop - 1) { this.x = this.stop; this.state = 'stop'; this.t = 0; } }
+    else if (this.state === 'out') { this.v = Math.min(560, this.v + 260 * dt); this.x += this.v * dt; if (this.x > 2400) this.state = 'gone'; }
+    this.wheel += (this.x - x0) / 13;
+  }
+  draw(ctx, w) {
+    const { x, y, kind } = this, moving = this.state !== 'stop', hop = moving ? Math.abs(Math.sin(this.wheel * 1.4)) * 1.5 : 0, b = 1 + this.bump * 0.04, [l, t, W, H] = SIZE[kind];
+    shadow(ctx, x, y + 2, W / 2 - 10, 9, 0.24);
+    scaled(ctx, x, y, b, 2 - b, () => sprite(ctx, `ride|${kind}|${this.o.tint[1]}|${this.o.icon}|${this.o.sign}`, x, y - hop, l, t, W, H, (c) => PAINT[kind](c, this.o), false));
+    if (kind === 'bus') this.children(ctx, w, hop);
+    else {
+      // The driver leans out and waves on the way off.
+      const px = x + { van: 40, food: 40, lorry: 68, trailer: 144, wagon: 70 }[kind], py = y - { van: 22, food: 22, lorry: 30, trailer: 30, wagon: 14 }[kind];
+      ctx.save(); ctx.translate(px, py); ctx.scale(0.62, 0.62);
+      if (kind !== 'wagon') { ctx.beginPath(); ctx.rect(-19, -58, 38, 37); ctx.clip(); }
+      drawPerson(ctx, { x: 0, y: 0, vx: 0, vy: 0, fx: 0.35, fy: 0.4, walk: 0, moveAmt: 0, squash: 0, age: 9 + w.time, phase: 1 }, kind === 'wagon' ? MERCHANT.look : { ...DRIVER, band: this.o.tint[0], shirt: this.o.tint[1] }, kind === 'wagon' && this.stopped);
+      ctx.restore();
+      if (this.wave > 0) wavingHand(ctx, px + 18, py - 26, w.time, '#d9a071');
+    }
+    for (const [wx, r] of WHEELS[kind]) { const X = x + wx, Y = y - r + 3; disc(ctx, '#3b3f4a', X, Y, r); disc(ctx, kind === 'wagon' ? '#ffd34d' : '#dfe3e8', X, Y, r * 0.5); ctx.strokeStyle = '#98a1ad'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X - Math.cos(this.wheel) * r * 0.45, Y - Math.sin(this.wheel) * r * 0.45); ctx.lineTo(X + Math.cos(this.wheel) * r * 0.45, Y + Math.sin(this.wheel) * r * 0.45); ctx.stroke(); }
+    if (moving && Math.random() < 0.12) w.puff(x + l + 6, y - 8, 1, '#e4e0d6');
+  }
+  children(ctx, w, hop) {
+    for (let i = 0; i < 5; i++) {
+      if (i >= (this.seats ?? 5)) continue;
+      const cx = this.x - 84 + i * 34, cy = this.y - 55 - hop - (this.wave ? Math.abs(Math.sin(w.time * 8 + i)) * 4 : 0);
+      disc(ctx, ['#a86f48', '#ffd9b8', '#7d4f33', '#f3c398', '#d9a071'][i], cx, cy, 8, 7); ctx.fillStyle = ['#3a2a20', '#e0b04a', '#3a2a20', '#a4632c', '#6b4226'][i]; ctx.beginPath(); ctx.ellipse(cx, cy - 2, 8.4, 7, 0, Math.PI, TAU); ctx.fill();
+      disc(ctx, '#3d2b20', cx - 2.6, cy + 1, 1.2); disc(ctx, '#3d2b20', cx + 2.6, cy + 1, 1.2);
+      if (this.wave) wavingHand(ctx, cx + 11, cy - 8, w.time + i, ['#a86f48', '#ffd9b8', '#7d4f33', '#f3c398', '#d9a071'][i]);
+    }
+  }
+}
+function wavingHand(ctx, x, y, t, skin) { ctx.save(); ctx.translate(x, y + 9); ctx.rotate(Math.sin(t * 12) * 0.5); box(ctx, skin, -2.5, -15, 5, 15, 2.5); disc(ctx, skin, 0, -16, 4.6); ctx.restore(); }
+
+return { LANE, MERCHANT, Ride };
+})();
+
+/* chest.js */
+M.chest = (() => {
+// What belongs to the player and not to a farm: Rose's travel fund and what it bought.
+// It rides along on the truck, so it lasts for the whole journey.
+
+const whole = (v, max = 1e9) => (Number.isFinite(v) ? Math.min(max, Math.max(0, Math.floor(v))) : 0);
+
+class Chest {
+  constructor(s) {
+    s = s && typeof s === 'object' ? s : {};
+    this.fund = whole(s.fund);
+    this.gold = {};                  // the last day in each level on which a prize went into the fund
+    for (const k in s.gold || {}) this.gold[k] = whole(s.gold[k], 9999);
+  }
+  pack() { return { fund: this.fund, gold: this.gold }; }
+
+  /** A prize for the fund. Each day of a level pays once, so starting again never pays twice. */
+  prize(n, key, day) {
+    if ((this.gold[key] || 0) >= day) return false;
+    this.gold[key] = day;
+    this.fund += n;
+    return true;
+  }
+}
+
+return { Chest };
+})();
+
+/* moments.js */
+M.moments = (() => {
+// Short, happy moments for when the team runs the farm: two special powers and three surprises.
+// All of it is a bonus. Nothing goes wrong when nobody touches it. World inherits from Moments.
+
+const { Customer, TREES, clamp, disc, dist, label, pick, rand } = M.entities;
+const { BUS, MERCHANT_DEAL, POWERS, PRIZE, STEP_CHARGE, SURPRISE } = M.rules;
+const { Plans } = M.sea;
+const { Ride } = M.vehicles;
+
+const BUS_X = 1365, WAGON_X = 760;
+
+/** A child from the bus: small, quick, and never a lost shopper. */
+class Kid extends Customer {
+  constructor(w, x, y, wants, i) {
+    super(w, x, y, wants);
+    this.kid = true; this.speed = rand(185, 225); this.look.hat = ''; this.pat = 1;
+    this.path = [{ x: this.lane, y: 1150 }, { x: this.lane, y: 560 }];
+    this.wait = i * 0.28;
+  }
+  enter(dt, w) { if ((this.wait -= dt) > 0) return; super.enter(dt, w); }
+  exit(w) { super.exit(w); this.path[this.path.length - 1] = { x: this.path[0].x, y: 1190 }; this.path.push({ x: BUS_X + 80, y: 1200 }); }
+  /** Children never give up. They take whatever is there. */
+  lose() {}
+  startShelf(w) {
+    const o = this.wants[this.at], s = o && w.shelves[o.type];
+    if (o && !o.got && (!s || s.count < 1 || w.blocked(o.type))) { const best = Object.keys(w.shelves).filter((t) => !w.blocked(t)).sort((a, b) => w.shelves[b].count - w.shelves[a].count)[0]; if (best) o.type = best; }
+    super.startShelf(w);
+  }
+  small(ctx, k, fn) { ctx.save(); ctx.translate(this.x, this.y); ctx.scale(k, k); ctx.translate(-this.x, -this.y); fn(); ctx.restore(); }
+  draw(ctx, w) { if (this.wait > 0) return; this.small(ctx, 0.74, () => super.draw(ctx, w)); }
+  drawBubble(ctx, w) { if (this.wait > 0) return; this.small(ctx, 0.84, () => super.drawBubble(ctx, w)); }
+}
+
+class Moments extends Plans {
+  setupMoments() {
+    this.charge = { harvest: 0.3, express: 0.3 };
+    this.wave = null;                // Big Harvest while it rolls
+    this.express = null;             // Express Checkout while it lasts
+    this.rides = [];                 // vehicles on the road
+    this.surprise = null;            // the bus, the golden crop or the merchant
+    this.surpriseDay = 0;            // at most one a day
+    this.surpriseAt = rand(...SURPRISE.at);
+    this.lastSurprise = '';
+    this.promised = [];                  // surprises that the level promised
+    this.stepsDone = 0;
+    this.hushed = false;             // main.js: a card or a story is on the screen, or about to be
+  }
+  /** A promised bus that is on the road while somebody leaves comes again. */
+  packMoments() { const p = this.surprise?.promised; return { charge: this.charge, surpriseDay: p ? this.day - 1 : this.surpriseDay, lastSurprise: this.lastSurprise, promised: p ? [this.surprise.k, ...this.promised] : this.promised, steps: this.stepsDone }; }
+  loadMoments(s = {}) {
+    for (const k in this.charge) if (Number.isFinite(s.charge?.[k])) this.charge[k] = clamp(s.charge[k], 0, 1);
+    this.surpriseDay = Number.isFinite(s.surpriseDay) ? s.surpriseDay : 0;
+    this.lastSurprise = SURPRISE.kinds.includes(s.lastSurprise) ? s.lastSurprise : '';
+    this.promised = Array.isArray(s.promised) ? s.promised.filter((k) => SURPRISE.kinds.includes(k)).slice(0, 3) : [];
+    // A save from before 3.1 does not celebrate steps that are long done.
+    this.stepsDone = Number.isFinite(s.steps) ? clamp(s.steps, 0, 2) : this.steps.filter((n) => this.progress(this.level.goal)[0] >= n).length;
+  }
+  /** Extra money that no shopper paid. */
+  bonus(n) { this.money += n; this.farm.today.earned += n; this.lv.earned += n; }
+  /** Money for Rose's travel fund, which lasts for the whole journey. */
+  toFund(n, at) {
+    if (this.chest.prize(n, this.level.key, this.day)) this.events.push({ type: 'fund', n, at });
+    else { this.bonus(n); this.events.push({ type: 'toast', text: `A golden prize: +$${n}!` }); }
+  }
+
+  updateMoments(dt) {
+    for (const r of this.rides) r.update(dt);
+    if (this.rides.some((r) => r.gone)) this.rides = this.rides.filter((r) => !r.gone);
+    if (this.wave) this.rollWave(dt);
+    if (this.express) this.runExpress(dt);
+    this.checkSteps();
+    if (this.surprise) this[this.surprise.k](dt); else this.maybeSurprise();
+  }
+
+  /* ----------------------------------------------------------------- steps */
+
+  /** The two marks on the way to the goal. */
+  get steps() { const n = this.level.goal.n; return this.level.steps || [Math.ceil(n / 3), Math.ceil(n * 2 / 3)]; }
+  checkSteps() {
+    const [now, of] = this.progress(this.level.goal);
+    if (this.stepsDone > 1 || now < this.steps[this.stepsDone] || now >= of) return;
+    const i = this.stepsDone++, f = this.farm, r = f.register, promise = this.level.bring?.[i];
+    if (promise) this.promised.push(promise);
+    for (const k in this.charge) this.charge[k] = Math.min(1, this.charge[k] + STEP_CHARGE);
+    this.confetti(r.x, r.y - 70, 34); this.ring(r.x, r.y - 30);
+    for (const c of f.customers) if (c.state !== 'enter') c.clap(r);
+    for (const w of f.workers) w.happyT = 1.6;
+    this.events.push({ type: 'step', i, left: of - now });
+  }
+
+  /* ---------------------------------------------------------------- powers */
+
+  /** Every sale fills both buttons a little: about once or twice a day. */
+  charged() {
+    if (!this.has('powers')) return;
+    const day = 15 + 9 * Object.keys(this.farm.shelves).length * (this.level.crowd || 1);
+    for (const k in POWERS) this.charge[k] = Math.min(1, this.charge[k] + 1 / (day * POWERS[k].days));
+  }
+  ready(k) { return this.has('powers') && this.phase === 'day' && this.charge[k] >= 1 && (k === 'harvest' ? !this.wave && !!this.waveField : !this.express && this.farm.queue.length > 0); }
+  use(k) {
+    if (!this.ready(k)) return false;
+    this.charge[k] = 0;
+    this.mark(k);
+    if (k === 'harvest') { this.wave = { plot: this.waveField, t: 0 }; for (const c of this.wave.plot.crops) c.by?.release(); this.farm.sfx('upgrade'); }
+    else { this.express = { t: POWERS.express.time, next: 0.1, n: 0, tips: 0 }; this.farm.sfx('ding'); }
+    return true;
+  }
+  /** The field whose crops are needed most. */
+  get waveField() {
+    const f = this.farm;
+    let best = null, top = -1;
+    for (const t in f.plots) {
+      const v = f.plots[t].crops.length * f.def.prices[t] * (f.short(t) || f.machines.some((m) => f.short(m.makes) && m.ports.some((p) => p.needs === t)) ? 3 : 1) * (f.plots[t].work ? 0.5 : 1);
+      if (v > top) { top = v; best = f.plots[t]; }
+    }
+    return best;
+  }
+  rollWave(dt) {
+    const v = this.wave, p = v.plot, f = this.farm, was = v.t;
+    v.t += dt / POWERS.harvest.time;
+    const edge = (t) => p.x - p.w / 2 - 30 + t * (p.w + 60);
+    p.crops.forEach((c, i) => {
+      if (c.x > edge(v.t) || c.x <= edge(was)) return;
+      c.by?.release(); c.gold = 0; c.g = 0; c.pop = 0;
+      f.puff(c.x, c.y - 18, 6, '#ffe58a');
+      for (let j = 0; j < POWERS.harvest.each; j++) { f.today.made[p.type] = (f.today.made[p.type] || 0) + 1; this.fling(p.type, c.x, c.y - 26, i * 0.02 + j * 0.12); }
+      f.sfx('pop', i % 12);
+    });
+    if (v.t >= 1) this.wave = null;
+  }
+  /** One item flies to wherever it is needed: a kitchen, its shelf, or the crates beside the shelf. */
+  fling(type, x, y, delay = 0) {
+    const f = this.farm, s = f.shelves[type], ports = f.targets().filter((q) => q.needs === type && q.space > 0).sort((a, b) => a.count + a.incoming - b.count - b.incoming), port = ports[0];
+    const o = { dur: 0.75, h: 130, delay };
+    if (port && (!s || s.space <= 0 || port.count + port.incoming < s.count + s.incoming)) { port.incoming++; this.send(type, x, y, { x: port.inX, y: port.inY - 14 }, () => { port.incoming--; port.count++; port.bump = 1; }, o); return; }
+    if (!s) return;
+    if (s.space > 0) { s.incoming++; this.send(type, x, y, s.itemPos(s.count + s.incoming - 1), () => { s.incoming--; if (!this.packs(type, s)) s.count = Math.min(s.cap, s.count + 1); s.bump = 1; }, o); } else this.send(type, x, y, { x: s.x + 77, y: s.y }, () => { s.back++; }, o);
+  }
+  runExpress(dt) {
+    const e = this.express, f = this.farm, r = f.register;
+    e.t -= dt; e.next -= dt;
+    if (e.next <= 0 && f.queue.length) {
+      e.next = 0.17;
+      const c = f.queue.shift(), n = ++e.n, tip = Math.round(c.total * Math.min(POWERS.express.most, n * POWERS.express.tip));
+      e.tips += tip; c.total += tip; e.last = this.time;
+      f.checkout(c); c.exit(f);
+      f.sfx('cash', n); r.bump = 1;
+      this.coins(c.x, c.y - 40, 3);
+      this.float(tip ? `+$${tip}` : '♥', c.x, c.y - 90, tip ? '#2f9e55' : '#e8503f', 21);
+    }
+    if (e.t <= 0) { this.express = null; if (e.n) this.events.push({ type: 'express', n: e.n, tips: e.tips }); }
+  }
+
+  /* ------------------------------------------------------------- surprises */
+
+  maybeSurprise() {
+    if (!this.has('surprises') || this.guided || this.hushed || this.reached || this.surpriseDay === this.day || this.t < SURPRISE.at[0] || this.t > this.dayLen - SURPRISE.end) return;
+    const kinds = this.promised.length ? this.promised : this.t >= this.surpriseAt && !this.eventOn ? SURPRISE.kinds.filter((k) => k !== this.lastSurprise) : [];
+    for (const k of [...kinds].sort(() => (this.promised.length ? 0 : Math.random() - 0.5))) if (this.start(k)) { if (this.promised.includes(k)) { this.promised.splice(this.promised.indexOf(k), 1); this.surprise.promised = true; } return; }
+    this.surpriseAt = this.t + 6;
+  }
+  start(k) {
+    const f = this.farm;
+    if (k === 'bus') {
+      if (this.t > this.dayLen - BUS.time) return false;
+      const n = this.level.extra.k === 'kids' ? Math.ceil(this.level.extra.n * 1.35) : BUS.kids[0] + BUS.kids[1] * Object.keys(f.shelves).length;
+      this.surprise = { k, n, served: 0, back: 0, kids: [], left: BUS.time, ride: new Ride('bus', BUS_X) };
+      this.rides.push(this.surprise.ride);
+      f.sfx('horn');
+    } else if (k === 'crop') {
+      const list = Object.values(f.plots).flatMap((p) => p.crops.filter((c) => c.ripe && !c.by));
+      if (!list.length) return false;
+      const c = pick(list);
+      c.gold = SURPRISE.crop;
+      this.surprise = { k, c, prize: PRIZE[this.level.state] };
+      f.sfx('chime');
+    } else {
+      const o = this.merchantOffer();
+      if (!o) return false;
+      this.surprise = { k, offer: o, left: SURPRISE.deal, ride: new Ride('wagon', WAGON_X) };
+      this.rides.push(this.surprise.ride);
+      f.sfx('horn');
+    }
+    this.surpriseDay = this.day; this.lastSurprise = k;
+    this.events.push({ type: 'surprise', k, at: k === 'crop' ? { x: this.surprise.c.x, y: this.surprise.c.y } : { x: this.surprise.ride.stop, y: 1190, road: true } });
+    return true;
+  }
+  /** Closing time, or the end of a level. */
+  endSurprise() { const s = this.surprise; if (!s) return; if (s.c) s.c.gold = 0; if (s.ride && s.ride.state !== 'out') s.ride.leave(1); this.surprise = null; }
+
+  bus(dt) {
+    const s = this.surprise, f = this.farm;
+    if (s.ride.state === 'in') return;
+    if (!s.out) {
+      s.out = true; s.ride.seats = 0; s.left = Math.min(BUS.time, this.dayLen - this.t - 5);
+      const types = Object.keys(f.shelves).sort((a, b) => f.shelves[b].count - f.shelves[a].count);
+      for (let i = 0; i < s.n; i++) {
+        const a = types[i % Math.min(types.length, 3)], two = Math.random() < 0.35, c = new Kid(f, BUS_X + 84 + rand(-6, 6), 1190, [{ type: a, n: two ? 2 : 1, got: 0 }], i);
+        s.kids.push(c); f.customers.push(c);
+      }
+    }
+    s.left -= dt;
+    const away = s.kids.filter((c) => !c.gone && c.state !== 'leave');
+    if (s.left <= 0 && !s.over) {
+      s.over = true; s.left = 0; f.sfx('horn');
+      for (const c of away) { const i = f.queue.indexOf(c); if (i >= 0) f.queue.splice(i, 1); for (const t of c.stack.splice(0)) f.putBack(t); c.exit(f); }
+    }
+    s.ride.seats = clamp(Math.round(5 * s.kids.filter((c) => c.gone).length / s.n), 0, 5);
+    if (s.kids.some((c) => !c.gone)) return;
+    // Everybody is back on board.
+    const good = s.served >= s.n * BUS.good, pay = good ? s.served * PRIZE[this.level.state] / 5 : 0;
+    if (pay) { this.bonus(pay); this.coins(s.ride.x, s.ride.y - 60, 16); }
+    s.ride.leave(good ? 1 : 0);
+    f.sfx('horn');
+    this.events.push({ type: 'busOff', n: s.served, of: s.n, pay });
+    this.surprise = null;
+  }
+  crop(dt) {
+    const { c } = this.surprise, p = this.player;
+    c.gold -= dt;
+    if (Math.random() < dt * 9) this.puff(c.x + rand(-16, 16), c.y - rand(8, 46), 1, '#fff3a8');
+    if (dist(p.x, p.y, c.x, c.y) < 40) { this.takeGold(); return; }
+    if (c.gold <= 0) { c.gold = 0; this.surprise = null; }
+  }
+  /** Tapped or walked through. */
+  takeGold() {
+    const s = this.surprise;
+    if (s?.k !== 'crop') return false;
+    s.c.gold = 0; s.c.g = 0; s.c.pop = 0; this.surprise = null;
+    this.mark('gold');
+    this.confetti(s.c.x, s.c.y - 30, 34); this.ring(s.c.x, s.c.y - 10); this.farm.sfx('fanfare');
+    this.toFund(s.prize, { x: s.c.x, y: s.c.y - 30 });
+    return true;
+  }
+  /** What piles up the most, and a good price for it. */
+  merchantOffer() {
+    const f = this.farm;
+    let best = null, top = 5;
+    for (const t in f.shelves) { const s = f.shelves[t], n = s.count + s.back + Math.min(8, f.supply(t)); if (s.count >= 4 && n > top) { top = n; best = t; } }
+    if (!best) return null;
+    const n = Math.min(MERCHANT_DEAL.most, f.shelves[best].count - 1);
+    return { type: best, n, pay: Math.max(5, Math.round(n * f.price(best, 1) * MERCHANT_DEAL.pay)) };
+  }
+  merchant(dt) {
+    const s = this.surprise;
+    if (!s.ride.stopped) return;
+    s.left -= dt;
+    if (s.left <= 0) this.answer(false);
+  }
+  /** Yes or no to the merchant. */
+  answer(yes) {
+    const s = this.surprise, f = this.farm;
+    if (s?.k !== 'merchant' || !s.ride.stopped) return false;
+    this.mark('merchant');
+    const o = s.offer, shelf = f.shelves[o.type];
+    if (yes && shelf) {
+      const n = Math.min(o.n, shelf.count), pay = Math.round(o.pay * n / o.n);
+      for (let i = 0; i < n; i++) { const p = shelf.itemPos(--shelf.count); this.send(o.type, p.x, p.y, { x: s.ride.x - 20, y: s.ride.y - 50 }, () => { s.ride.bump = 1; f.sfx('pop', i % 12); }, { dur: 0.8, h: 120, delay: i * 0.06 }); }
+      this.bonus(pay);
+      for (const o2 of [f.today.sold, this.lv.sold]) o2[o.type] = (o2[o.type] || 0) + n;
+      this.coins(s.ride.x, s.ride.y - 60, 14); f.sfx('cash', 5);
+      this.events.push({ type: 'toast', text: `Barnaby pays $${pay}!` });
+    }
+    s.ride.leave(1); this.surprise = null;
+    return true;
+  }
+
+  /* --------------------------------------------------------------- drawing */
+
+  drawMoments(ctx) {
+    const v = this.wave, r = this.farm.register, e = this.express, b = this.surprise;
+    if (v) {
+      const p = v.plot, x = p.x - p.w / 2 - 30 + v.t * (p.w + 60), top = p.y - p.h / 2 - 40, g = ctx.createLinearGradient(x - 90, 0, x + 14, 0);
+      g.addColorStop(0, 'rgba(255,214,77,0)'); g.addColorStop(0.75, 'rgba(255,214,77,.65)'); g.addColorStop(1, 'rgba(255,255,230,.95)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 90, top + 20); for (let i = 0; i <= 8; i++) ctx.lineTo(x + Math.sin(this.time * 14 + i) * 9, top + i * (p.h + 60) / 8); ctx.lineTo(x - 90, top + p.h + 50); ctx.closePath(); ctx.fill();
+      if (Math.random() < 0.6) this.puff(x, p.y + rand(-p.h / 2, p.h / 2), 2, '#fff3a8');
+    }
+    if (e) {
+      const k = Math.min(1, e.t), s = 1 + Math.max(0, 0.18 - (this.time - (e.last ?? -9))) * 2;
+      ctx.save(); ctx.globalAlpha = k; ctx.translate(r.x + 150, r.y - 104); ctx.scale(s, s);
+      label(ctx, e.n ? `COMBO x${e.n}` : 'EXPRESS!', 0, 0, 34, '#fff', '#e8503f', 9); ctx.restore();
+      ctx.save(); ctx.globalAlpha = k * (0.25 + Math.sin(this.time * 16) * 0.12); disc(ctx, '#ffd34d', r.x + 230, r.y + 22, 210, 44); ctx.restore();
+    }
+    if (b?.k === 'bus' && b.out) label(ctx, `${b.served} / ${b.n}`, b.ride.x, b.ride.y - 112, 26, '#fff', '#b57a10', 7);
+  }
+}
+/** Trees glow higher up than plants. */
+const goldAt = (c) => c.y - (TREES.has(c.type) ? 44 : 24);
+
+return { Moments, goldAt };
+})();
+
 /* world.js */
 M.world = (() => {
 // One farm in one state, its player and its wallet. A Farm holds everything that lives on the land
@@ -3360,7 +3824,9 @@ const { newDay } = M.market;
 const { Worker } = M.staff;
 const { Builds } = M.upgrades;
 const { ATTRACTION, Lot, Perk, drawFlags, drawSign, drawTruck } = M.places;
-const { BAY, Dock, Plans, Rod } = M.sea;
+const { BAY, Dock, Rod } = M.sea;
+const { Chest } = M.chest;
+const { Moments } = M.moments;
 const { problems } = M.advice;
 
 /* ------------------------------------------------------------------ layout */
@@ -3717,7 +4183,7 @@ class Farm extends Builds {
     if (this.spawnT <= 0) {
       this.spawnT = rand(0.75, 1.25) / this.arrival();
       if (W.guided) this.spawnT = this.customers.length < 3 ? 1.6 : 1;
-      if (W.t < W.dayLen - 8 && this.customers.length < (W.guided ? 4 : 40)) {
+      if (W.t < W.dayLen - 8 && this.customers.reduce((n, c) => n + !c.kid, 0) < (W.guided ? 4 : 40)) {
         const wants = this.makeOrder();
         if (wants) this.customers.push(new Customer(this, DOOR_IN + rand(-24, 24), W.guided && this.stats.served < 3 ? 1040 : 1372, wants));
         else { this.today.lost.empty++; W.lv.lost++; }
@@ -3841,6 +4307,7 @@ class Farm extends Builds {
     add(this.register.y + 27, () => this.register.draw(ctx, this));
     this.cash.collect(add, ctx);
     add(this.compost.y, () => this.compost.draw(ctx));
+    for (const r of this.world.rides) if (vis(r.x, r.y, 330)) add(r.y, () => r.draw(ctx, this));
     for (const a of [this.player, ...this.workers, ...this.customers]) if (vis(a.x, a.y, 320)) add(a.y, () => a.draw(ctx, this));
     list.sort((a, b) => a.y - b.y);
     for (const e of list) e.fn();
@@ -3927,7 +4394,7 @@ class Farm extends Builds {
 
     // Paths to the road, the road, and a crossing at each door.
     ctx.fillStyle = '#efdfb4';
-    for (const x of [DOOR_IN, DOOR_OUT]) ctx.fillRect(x - 56, m.y + m.h + 8, 112, FARM_H - m.y - m.h);
+    for (const x of [DOOR_IN, DOOR_OUT]) ctx.fillRect(x - 56, m.y + m.h + 8, 112, FARM_H + 500 - m.y - m.h);
     ctx.fillStyle = '#ddd2bb'; ctx.fillRect(v.x, ROAD_Y - 82, v.w, 40);
     ctx.fillStyle = '#c8bca2'; ctx.fillRect(v.x, ROAD_Y - 45, v.w, 6);
     ctx.fillStyle = '#7d8590'; ctx.fillRect(v.x, ROAD_Y - 39, v.w, 90);
@@ -3999,11 +4466,12 @@ function paintFarm(ctx, farm, w, h) {
   ctx.restore();
 }
 
-class World extends Plans {
+class World extends Moments {
   /** Plays the level `key`. `from` is the farm as it was at its start, `gifts` are Rose's gifts,
       `save` is a level somebody left in the middle. */
-  constructor(key, { from = null, gifts = [], workers = [], save = null } = {}) {
+  constructor(key, { from = null, gifts = [], workers = [], save = null, chest = null } = {}) {
     super();
+    this.chest = chest || new Chest();
     this.level = levelAt(key);
     this.state = STATES[this.level.state];
     this.gifts = arr(gifts).filter((g) => GIFTS[g]);
@@ -4017,6 +4485,7 @@ class World extends Plans {
     this.player = new Player(800, 560);
     this.setupDays();
     this.setupPlans();
+    this.setupMoments();
     const s = save || from;
     this.money = s ? num(s.money) : this.state.money;
     this.setupBills(this.level, this.money, save ? 0 : num(s?.pace));
@@ -4062,6 +4531,7 @@ class World extends Plans {
       this.player.update(dt, this.farm);
       this.collide(this.player, dt);
       this.farm.update(dt);
+      this.updateMoments(dt);
     } else if (this.phase === 'night' && !this.paused) this.night(dt);
     for (const list of [this.fly, this.floats, this.particles]) {
       let n = 0;
@@ -4134,7 +4604,7 @@ class World extends Plans {
     return {
       key: this.level.key, gifts: [...this.gifts], money: this.money, up: { ...this.up }, day: this.day, t: this.t, phase: this.phase, played: Math.floor(this.played), marks: [...this.marks],
       bills: this.bills, lv: this.lv, reached: this.reached, history: this.history, report: this.report, pool: this.pool, posters: this.posters, ordered: this.ordered,
-      skies: this.skies, news: this.news, trip: this.trip, tripDay: this.tripDay, sailed: this.sailed, offers: this.offers, contract: this.contract, nextId: this.nextId, farm: this.farm.serialize(),
+      skies: this.skies, news: this.news, trip: this.trip, tripDay: this.tripDay, sailed: this.sailed, offers: this.offers, contract: this.contract, nextId: this.nextId, fun: this.packMoments(), farm: this.farm.serialize(),
     };
   }
   load(s) {
@@ -4160,6 +4630,7 @@ class World extends Plans {
     if (s.phase === 'night' && this.report) { this.phase = 'night'; this.morning(); }
     if (!this.pool.length) this.refreshPool();
     this.newSky();
+    this.loadMoments(s.fun);
   }
 
   /* ---------------------------------------------------------------- drawing */
@@ -4171,6 +4642,7 @@ class World extends Plans {
     for (const f of this.fly) if (vis(f)) f.draw(ctx);
     for (const q of this.particles) if (vis(q)) q.draw(ctx);
     this.farm.drawOver(ctx);
+    this.drawMoments(ctx);
     for (const f of this.floats) if (vis(f)) f.draw(ctx);
   }
 
@@ -4277,6 +4749,7 @@ M.journey = (() => {
 const { LEVELS, STATES, levelAt } = M.levels;
 const { GIFTS } = M.rules;
 const { World, readWorker } = M.world;
+const { Chest } = M.chest;
 
 const GAME = 'sunny-acres-3', SAVE_VERSION = 1;
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
@@ -4298,9 +4771,10 @@ class Journey {
     this.at = levelAt(s.at) ? s.at : 'iowa1';          // where the truck stands
     this.run = obj(s.run).key && levelAt(s.run.key) ? s.run : null;
     this.started = !!s.started;
+    this.chest = new Chest(s.chest);
   }
   serialize(world) {
-    return { game: GAME, v: SAVE_VERSION, stars: this.stars, starts: this.starts, gifts: this.gifts, crew: this.crew, teams: this.teams, seen: [...this.seen], at: this.at, started: this.started, run: world ? world.serialize() : this.run };
+    return { game: GAME, v: SAVE_VERSION, stars: this.stars, starts: this.starts, gifts: this.gifts, crew: this.crew, teams: this.teams, seen: [...this.seen], at: this.at, started: this.started, chest: this.chest.pack(), run: world ? world.serialize() : this.run };
   }
 
   open(key) { const i = LEVELS.findIndex((l) => l.key === key); return i === 0 || !!this.stars[LEVELS[i - 1].key]; }
@@ -4314,7 +4788,7 @@ class Journey {
 
   /** Starts a level from its saved farm, or goes on with the one left in the middle. */
   begin(key, again) {
-    const l = levelAt(key), s = STATES[l.state], o = { gifts: this.giftsFor(l) };
+    const l = levelAt(key), s = STATES[l.state], o = { gifts: this.giftsFor(l), chest: this.chest };
     this.at = key; this.started = true;
     let w = null;
     if (!again && this.run?.key === key) { try { w = new World(key, { ...o, save: this.run }); } catch { w = null; } }
@@ -4364,6 +4838,10 @@ const LESSONS = [
   { id: 'hire', level: 2, say: 'You have two hands. Hire a helper with the Staff button!', when: (w) => w.money >= w.hireFee && !w.farm.workers.length, at: () => ui('#btnStaff'), done: (w) => w.farm.workers.length > 0 },
   { id: 'job', level: 2, say: 'Tap your helper and give them a job. They keep at it all day.', when: (w) => w.farm.workers.length > 0 && w.farm.workers[0].age > 3, at: (w) => { const x = w.farm.workers[0]; return x && { x: x.x, y: x.y, h: 85 }; }, done: (w) => w.marks.has('assigned') },
   { id: 'sign', level: 2, say: 'A red sign means people leave without it. Tap the sign to fix it.', when: (w) => Object.keys(w.farm.signs).length > 0 && w.marks.has('upgraded'), at: (w) => Object.values(w.farm.signs)[0], done: () => false },
+  { id: 'harvest', level: 2, say: 'The wheat button is full! Tap it for a Big Harvest.', when: (w) => w.ready('harvest') && w.t > 6, at: () => ui('#power-harvest'), done: (w) => w.marks.has('harvest') },
+  { id: 'express', level: 2, say: 'Tap the cash button when the line is long. Everybody pays at once!', when: (w) => w.ready('express') && w.farm.queue.length > 2, at: () => ui('#power-express'), done: (w) => w.marks.has('express') },
+  { id: 'bus', level: 2, say: 'Serve many children before the bus leaves, and you get a bonus.', when: (w) => w.surprise?.k === 'bus' && !!w.surprise.out, done: () => false },
+  { id: 'gold', level: 2, say: 'Tap the glowing plant or walk through it. The prize goes into the travel fund.', when: (w) => w.surprise?.k === 'crop', at: (w) => w.surprise?.c && { x: w.surprise.c.x, y: w.surprise.c.y, h: 90 }, done: (w) => w.marks.has('gold') },
   { id: 'tomato', level: 3, say: 'Build the tomato field. Tomatoes need no kitchen.', at: (w) => pad(w, 'tomato'), done: (w) => w.farm.unlocked.has('tomato') },
   { id: 'board', level: 3, say: 'The Sales card shows what people wanted and did not get.', when: (w) => w.day > 1, at: () => ui('#btnBoard'), done: (w) => w.marks.has('openBoard') },
   { id: 'cow', level: 4, say: 'Cows eat wheat and give milk. Build the cow pen!', at: (w) => pad(w, 'cow'), done: (w) => w.farm.unlocked.has('cow') },
@@ -4604,6 +5082,7 @@ function goalText(g, level) {
     sell: () => [`Sell ${g.n} ${GOODS[g.type]}`, g.type], earn: () => [`Earn ${usd(g.n)}`, 'coin'], serve: () => [`Serve ${g.n} shoppers`, 'basket'],
     contracts: () => [g.n === 1 ? 'Finish an order' : `Finish ${g.n} orders`, 'deed'], event: () => [`Serve ${g.n} at the ${level.event?.name.toLowerCase()}`, 'trophy'],
     days: () => [`Finish by day ${g.n}`, 'clock'], lost: () => [`Lose at most ${g.n} shoppers`, 'smile'], up: () => [`Improve ${g.n} things`, 'board'], cash: () => [`Have ${usd(g.n)} in hand`, 'cash'],
+    kids: () => [`Serve ${g.n} children from the bus`, 'bus'],
   }[g.k]();
 }
 
@@ -4941,8 +5420,10 @@ M.main = (() => {
 const { audio } = M.audio;
 const { FARM_H, FARM_W } = M.world;
 const { clamp, dist, lerp, setPixelScale } = M.entities;
-const { LAST_CALL, TRIPS, VERSION } = M.rules;
-const { PEOPLE, PENNY } = M.texts;
+const { LAST_CALL, POWERS, TRIPS, VERSION } = M.rules;
+const { GOODS } = M.levels;
+const { PEOPLE, PENNY, SURPRISES } = M.texts;
+const { MERCHANT } = M.vehicles;
 const { LEVELS, STATES, levelAt } = M.levels;
 const { Journey } = M.journey;
 const { currentLesson } = M.lessons;
@@ -5111,7 +5592,9 @@ function hit(sx, sy, touch) {
   for (const t in f.plots) { const p = f.plots[t]; if (inside(p, -p.w / 2, -p.h / 2 - 15, p.w / 2, p.h / 2)) return ['building', { key: t }]; }
   return null;
 }
-function tap(x, y, touch) { if (world?.phase === 'night') { world.morning(); return; } const h = hit(x, y, touch); if (h) ui.open(...h); }
+/** The golden crop can be tapped from anywhere. */
+function tapGold(sx, sy) { const c = world?.running && world.surprise?.k === 'crop' && world.surprise.c; return !!c && dist(view.x + sx / cam.scale, view.y + sy / cam.scale, c.x, c.y - 24) < 62 && world.takeGold(); }
+function tap(x, y, touch) { if (world?.phase === 'night') { world.morning(); return; } if (tapGold(x, y)) return; const h = hit(x, y, touch); if (h) ui.open(...h); }
 
 /* ---------------------------------------------------------- giving somebody a job */
 
@@ -5229,7 +5712,7 @@ function updateTalk(dt) {
   world.hold = !!speech?.story && world.phase === 'day' && world.day === 1;
   world.talking = !!speech;
   // Lessons wait until nobody is talking, and leave by themselves.
-  const l = speech || ui.isOpen || assigning || world.paused || busy() ? null : currentLesson(world, journey.seen);
+  const l = speech || ui.isOpen || assigning || world.paused || !$('deal').hidden || busy() ? null : currentLesson(world, journey.seen);
   if (l !== lesson) { lesson = l; lessonT = 0; }
   if (lesson && !lesson.stay && (lessonT += dt) > (lesson.at ? 11 : 8)) { journey.seen.add(lesson.id); lesson = null; }
   const say = ui.isOpen || assigning ? null : speech || lesson, key = say ? `${say.id}|${!!speech}` : '';
@@ -5360,7 +5843,7 @@ const toasts = [];
 let toastT = 0;
 function toast(text) { if (toasts.at(-1) !== text) toasts.push(text); if (toasts.length > 3) toasts.shift(); }
 /** The boxes that are open right now, apart from the bars and the message itself. */
-const boxes = () => ['sheet', 'progress', 'night', 'bubble', 'trips'].filter((id) => !$(id).hidden).length + (bannerT > 0 ? 1 : 0);
+const boxes = () => ['sheet', 'progress', 'night', 'bubble', 'trips', 'deal'].filter((id) => !$(id).hidden).length + (bannerT > 0 ? 1 : 0);
 const busy = () => boxes() - ($('bubble').hidden ? 0 : 1) > 1;
 function updateToast(dt) {
   const el = $('toast'), room = $('sheet').hidden && $('progress').hidden && $('night').hidden && bannerT <= 0 && boxes() < 2;
@@ -5391,6 +5874,11 @@ function readEvents() {
     else if (e.type === 'part' || e.type === 'forgive') penny(e.type);
     else if (e.type === 'night') { dropInput(); showNight(); save(); }
     else if (e.type === 'morning') { cardT = 0; free = false; save(); if (world.eventOn && world.day === world.level.event.from) { banner('Today', world.level.event.name); audio.fanfare(); } }
+    else if (e.type === 'step') { again($('quest'), 'done'); again($('bar'), 'done'); audio.fanfare(); banner(e.i ? 'Almost there!' : 'A good start!', e.i ? 'Two steps done' : 'One step done'); }
+    else if (e.type === 'surprise') { toast(SURPRISES[e.k]); lookAt(e.at, 2, false, `surprise${world.day}`); }
+    else if (e.type === 'busOff') toast(e.pay ? `${e.n} of ${e.of} children served! +${usd(e.pay)}` : `The bus leaves. ${e.n} of ${e.of} children served`);
+    else if (e.type === 'express') toast(`${e.n} people at once! ${usd(e.tips)} in tips`);
+    else if (e.type === 'fund') { toast(`+${usd(e.n)} for Rose's travel fund!`); save(); }
     else if (e.type === 'grown') toast(['', 'The farm has stone paths now!', 'Flowers grow along the paths!', 'New lamps light the farm!', 'The whole farm is in bloom!'][e.n]);
     else if (e.type === 'boat') lookAt(BOAT_AT, 2, false, `boat${world.day}|${e.trip}`);
     else if (e.type === 'catch') { toast(e.storm ? `A storm! Only ${e.n} fish` : `${e.name} is back with ${e.n} fish`); if (!e.storm) audio.upgrade(); else audio.full(); }
@@ -5417,14 +5905,51 @@ function showNight() {
 
 /** Opens at most one card per day, and only for a decision that waits. */
 function dailyCard(dt) {
-  if (cardDay === world.day || world.phase !== 'day' || speech || talk.length || ui.isOpen || assigning || world.paused || (lesson?.stay)) return;
+  if (cardDay === world.day || world.surprise || world.phase !== 'day' || speech || talk.length || ui.isOpen || assigning || world.paused || (lesson?.stay)) return;
   if ((cardT += dt) < 1.4) return;
   const asks = world.farm.workers.find((x) => x.asks);
   if (world.offers.length && !world.goalMet) { cardDay = world.day; ui.open('order'); } else if (asks) { cardDay = world.day; ui.open('worker', { id: asks.id }); }
 }
 
+/** A card or a story is open, or a card is about to open: no surprise now. */
+const cardWaits = () => ui.isOpen || !!speech || talk.length > 0 || !!assigning || (cardDay !== world.day && ((world.offers.length > 0 && !world.goalMet) || world.farm.workers.some((x) => x.asks)));
+
+/** The two power buttons fill up like a clock. Tapping one works from anywhere on the farm. */
+const powerKeys = {};
+for (const k in POWERS) {
+  const b = powerKeys[k] = Object.assign(document.createElement('button'), { type: 'button', className: 'roundkey power', id: `power-${k}`, hidden: true });
+  b.append(iconCanvas(POWERS[k].icon, 34)); b.dataset.tip = POWERS[k].name;
+  b.addEventListener('click', () => {
+    audio.unlock(); b.blur();
+    if (!world || world.phase !== 'day' || world.paused || ui.isOpen) return;
+    const field = k === 'harvest' && world.waveField;
+    if (world.use(k)) { again(b, 'fired'); const at = field || { x: world.farm.register.x + 120, y: world.farm.register.y }; if (still()) lookAt({ x: at.x, y: at.y }, k === 'harvest' ? 2 : 3.6, !inView(at, 60)); }
+    else { audio.click(); toast(world.charge[k] < 1 ? `${POWERS[k].name} fills up while you sell` : 'Nobody is in line yet'); }
+  });
+  $('powers').append(b);
+}
+function updatePowers() {
+  for (const k in POWERS) {
+    const b = powerKeys[k], v = !world.has('powers') || world.phase !== 'day' || assigning ? '' : world.charge[k] >= 1 ? 'full' : String(Math.floor(world.charge[k] * 40) / 40);
+    set(`power${k}`, v, (x) => { b.hidden = !x; b.classList.toggle('full', x === 'full'); b.style.setProperty('--k', x === 'full' ? '100%' : `${(+x || 0) * 100}%`); b.setAttribute('aria-label', `${POWERS[k].name}${x === 'full' ? ', ready' : `, ${Math.round((+x || 0) * 100)}% full`}`); });
+  }
+}
+/** The merchant asks one question. Doing nothing means no. */
+function updateDeal() {
+  const s = world.surprise, on = s?.k === 'merchant' && s.ride.stopped && !ui.isOpen && !assigning && !speech && world.phase === 'day', o = on && s.offer;
+  set('deal', on ? `${o.type}|${o.n}|${o.pay}` : '', (v) => {
+    $('deal').hidden = !v;
+    if (!v) return;
+    if (still() && !focus) lookAt({ x: s.ride.x, y: 1190, road: true }, 3, true);
+    $('deal').innerHTML = `<span class="who"></span><div><p>${MERCHANT.name}: "I take ${o.n} ${GOODS[o.type]} for <b>${usd(o.pay)}</b>!"</p><div class="row"><button type="button" class="btn small go" data-yes="1">Deal!</button><button type="button" class="btn small" data-yes="">No, thanks</button></div></div>`;
+    $('deal').querySelector('.who').append(faceCanvas(MERCHANT.look, 54));
+  });
+}
+$('deal').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { audio.click(); world.answer(!!b.dataset.yes); save(); } });
+
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function updateHud(dt) {
+  world.hushed = cardWaits();
   readEvents();
   updateTalk(dt);
   dailyCard(dt);
@@ -5488,6 +6013,9 @@ function updateHud(dt) {
     if (v) $('btnOrder').replaceChildren(iconCanvas(i, 24), Object.assign(document.createElement('b'), { textContent: a }), Object.assign(document.createElement('small'), { textContent: b }));
   });
   updateTrips(dt);
+  updatePowers();
+  updateDeal();
+  set('steps', w.guided ? '' : w.steps.map((s) => Math.round(s / l.goal.n * 100)).join('|'), (v) => { const [a, b] = v.split('|'); for (const e of [$('goalFill').parentNode, $('barFill').parentNode]) { e.classList.toggle('steps', !!v); e.style.setProperty('--a', `${a}%`); e.style.setProperty('--b', `${b}%`); } });
   updateProgress(dt);
   updateToast(dt);
   if (w.phase === 'done' && !w.calm && (doneT += dt) < 9 && Math.random() < dt * 3) { w.confetti(view.x + Math.random() * view.w, view.y + view.h * (0.15 + Math.random() * 0.4), 26); if (Math.random() < 0.5) audio.pop(Math.floor(Math.random() * 12)); }
@@ -5527,7 +6055,7 @@ function showMap(key) {
   ui.close(true); if (assigning) endAssign();
   world = null; speech = null; talk.length = 0; dropInput();
   $('map').hidden = false; document.body.classList.add('on-map'); document.body.classList.remove('night');
-  for (const id of ['bubble', 'night', 'trips', 'ring', 'finger', 'progress', 'btnBoat']) $(id).hidden = true;
+  for (const id of ['bubble', 'night', 'trips', 'ring', 'finger', 'progress', 'btnBoat', 'deal', 'power-harvest', 'power-express']) $(id).hidden = true;
   $('toast').classList.remove('show'); toasts.length = 0;
   layoutMap();
   pickLevel(key);
@@ -5640,6 +6168,7 @@ function shareFeedback() {
 /* --------------------------------------------------------------- rendering */
 
 let focus = null;                     // what the camera looks at for a moment
+let roadT = 0;                        // looking at the road goes a little below the farm, over the boxes
 let free = false;                     // the player dragged the view while time stood still
 
 function render(dt) {
@@ -5653,7 +6182,8 @@ function render(dt) {
     const party = world.phase === 'done' ? { x: 1240, y: 600 } : null, on = focus || party;
     if (on) { cam.x = lerp(cam.x, on.x, k * 0.6); cam.y = lerp(cam.y, on.y, k * 0.6); }
     else if (!free) { cam.x = lerp(cam.x, p.x + p.vx * 0.16, k); cam.y = lerp(cam.y, p.y - 30 + p.vy * 0.12, k); }
-    cam.x = clamp(cam.x, w / 2, Math.max(w / 2, FARM_W - w / 2)); cam.y = clamp(cam.y, h / 2 - headroom, Math.max(h / 2 - headroom, FARM_H + footroom - h / 2));
+    cam.x = clamp(cam.x, w / 2, Math.max(w / 2, FARM_W - w / 2)); cam.y = clamp(cam.y, h / 2 - headroom, Math.max(h / 2 - headroom, FARM_H + footroom - h / 2 + (roadT > 0 ? (phone ? 190 : 60) * Math.min(1, roadT) / cam.scale : 0)));
+    roadT = focus?.road ? Math.min(1, roadT + dt * 2) : Math.max(0, roadT - dt * 1.5);
     x = cam.x - w / 2; y = cam.y - h / 2;
     if (world.shake > 0) { x += Math.sin(world.time * 71) * 5 * world.shake; y += Math.cos(world.time * 83) * 5 * world.shake; }
   }

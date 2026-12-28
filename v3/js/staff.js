@@ -167,7 +167,7 @@ export class Worker extends Actor {
       let c = this.crop;
       if (!c) {
         let best = 1e9;
-        for (const k of plot.crops) { const d = dist(this.x, this.y, k.x, k.y + 12); if (k.ripe && !k.by && d < best) { best = d; c = k; } }
+        for (const k of plot.crops) { const d = dist(this.x, this.y, k.x, k.y + 12); if (k.ripe && !k.by && !k.gold && d < best) { best = d; c = k; } }
       }
       if (c) {
         this.wait = 0;

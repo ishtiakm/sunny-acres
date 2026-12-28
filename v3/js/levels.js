@@ -4,7 +4,8 @@
 // Farm:   `order` is the order of the shelves. Positions are measured on one farm (see SLOTS in world.js).
 //         `pads` are building sites with a fixed place, `lots` are empty plots where the player chooses.
 // Level:  `goal` and `extra` are { k, n, type }. Goals: sell, serve, earn, contracts, event.
-//         Extras: days, lost, cash, sell, up. `pay` lists [day, amount]. `crowd` scales the number of shoppers.
+//         Extras: days, lost, cash, sell, up, kids. `steps` are the two marks on the way to the goal (thirds when
+//         left out), and `bring` names the surprise that each of them brings: bus, crop or merchant. `pay` lists [day, amount]. `crowd` scales the number of shoppers.
 //         `event` turns some days into a big celebration. `want` makes some goods more popular.
 // Story:  at most two bubbles before and two after a level, two short sentences each.
 
@@ -29,19 +30,19 @@ export const STATES = [
       { id: 'apple',  label: 'Apple orchard', cost: 130, at: C,   icon: 'apple',  needs: ['cow'], level: 5 },
     ],
     levels: [
-      { name: 'The old stand', goal: { k: 'sell', type: 'bread', n: 45 }, pay: [[1, 40]], extra: { k: 'days', n: 3 }, crowd: 0.8, guided: true, want: { bread: 1.7 },
+      { name: 'The old stand', goal: { k: 'sell', type: 'bread', n: 28 }, pay: [[1, 40]], extra: { k: 'days', n: 3 }, crowd: 0.7, guided: true, want: { bread: 1.1 },
         before: [['rose', 'Welcome to Iowa, dear! My very first stand stood right here.']],
         after: [['rose', 'Fresh bread in Iowa again! I can smell it from my kitchen.'], ['grubb', 'What a cute little stand. MegaMart will buy it for ten dollars.']] },
-      { name: 'The bread rush', goal: { k: 'sell', type: 'bread', n: 150 }, pay: [[2, 80]], extra: { k: 'days', n: 4 }, crowd: 1.1, want: { bread: 2.2 },
+      { name: 'The bread rush', goal: { k: 'sell', type: 'bread', n: 150 }, steps: [40, 90], bring: ['bus', 'merchant'], pay: [[2, 80]], extra: { k: 'kids', n: 15 }, crowd: 1.1, want: { bread: 2.2 },
         before: [['rose', 'The whole town is talking about your bread. One oven will not be enough!']],
         after: [['rose', 'You did not sell to Mr. Grubb. Good! I never did either.']] },
-      { name: 'Tomato season', goal: { k: 'sell', type: 'tomato', n: 115 }, pay: [[2, 120]], extra: { k: 'days', n: 4 }, crowd: 1, want: { tomato: 1.5 },
+      { name: 'Tomato season', goal: { k: 'sell', type: 'tomato', n: 115 }, bring: ['crop', 'merchant'], pay: [[2, 120]], extra: { k: 'up', n: 3 }, crowd: 1, want: { tomato: 1.5 },
         before: [['grubb', 'My tomatoes last three months. They taste of nothing, but who cares?'], ['rose', 'Your shoppers care, dear. Plant some real ones.']],
         after: [['rose', 'Did you see his face? Nobody buys tomatoes at MegaMart now.']] },
-      { name: 'Milk for the town', goal: { k: 'sell', type: 'milk', n: 120 }, pay: [[3, 200]], extra: { k: 'days', n: 4 }, crowd: 1, want: { milk: 1.6 },
+      { name: 'Milk for the town', goal: { k: 'sell', type: 'milk', n: 120 }, bring: ['bus', 'crop'], pay: [[3, 420]], extra: { k: 'lost', n: 15 }, crowd: 1, want: { milk: 1.6 },
         before: [['rose', 'The school needs fresh milk. We need cows, and somebody at the register.']],
         after: [['grubb', 'Hmpf. The county fair will show who feeds Iowa.'], ['rose', 'The winner gets the blue ribbon. I won it once, long ago.']] },
-      { name: 'The county fair', goal: { k: 'event', n: 105 }, pay: [[2, 260]], extra: { k: 'sell', type: 'apple', n: 50 }, crowd: 1, event: { from: 3, days: 1, length: 2, crowd: 1.9, name: 'County fair' },
+      { name: 'The county fair', goal: { k: 'event', n: 105 }, pay: [[2, 750]], extra: { k: 'sell', type: 'apple', n: 50 }, crowd: 1, event: { from: 3, days: 1, length: 2, crowd: 1.9, name: 'County fair' },
         before: [['rose', 'The fair comes in two days, and all of Iowa with it. Fill the shelves and make things bigger!']],
         after: [['rose', 'The blue ribbon! Iowa has its stand back, and I have my first postcard.'], ['grubb', 'Beginner\'s luck. In Texas nobody will help you.']] },
     ],
@@ -65,13 +66,13 @@ export const STATES = [
       { name: 'A ranch without cows', goal: { k: 'sell', type: 'tortilla', n: 120 }, pay: [[2, 130]], extra: { k: 'days', n: 4 }, crowd: 1.05, want: { tortilla: 1.6 },
         before: [['rose', 'Texas! Here your workers get a wage every evening, so choose them well.'], ['penny', 'The first payment is a small one. They will grow.']],
         after: [['rose', 'The ranch is awake again. Now it needs more than one kitchen.']] },
-      { name: 'Empty plots', goal: { k: 'earn', n: 2200 }, pay: [[2, 200], [4, 300]], extra: { k: 'days', n: 4 }, crowd: 1.15,
+      { name: 'Empty plots', goal: { k: 'earn', n: 2200 }, bring: ['bus', 'crop'], pay: [[2, 200], [4, 300]], extra: { k: 'kids', n: 18 }, crowd: 1.15,
         before: [['rose', 'There is room for a few buildings, but not for all of them. What kind of ranch will it be?']],
         after: [['grubb', 'I bought the land next door. You will never grow bigger than this.']] },
       { name: 'The big blue sign', goal: { k: 'serve', n: 200 }, pay: [[2, 480], [4, 620]], extra: { k: 'earn', n: 3700 }, crowd: 1.25,
         before: [['grubb', 'My new sign is as tall as a church. All your shoppers will come to me.'], ['rose', 'A sign cannot smile at anybody. Look after people and they will stay.']],
         after: [['rose', 'They drove past his sign and came to you.']] },
-      { name: 'The last plot', goal: { k: 'earn', n: 4700 }, pay: [[2, 700], [4, 860]], extra: { k: 'days', n: 4 }, crowd: 1.35,
+      { name: 'The last plot', goal: { k: 'earn', n: 4700 }, pay: [[2, 700], [4, 860]], extra: { k: 'up', n: 5 }, crowd: 1.35,
         before: [['penny', 'Mr. Grubb could not pay for his land. One plot is yours now.'], ['rose', 'The rodeo is coming. Make this ranch strong.']],
         after: [['rose', 'You run this ranch better than I ever did.']] },
       { name: 'The rodeo weekend', goal: { k: 'event', n: 185 }, pay: [[2, 900]], extra: { k: 'lost', n: 20 }, crowd: 1.35, event: { from: 3, days: 2, length: 1.2, crowd: 1.7, name: 'Rodeo weekend' },
@@ -101,7 +102,7 @@ export const STATES = [
       { name: 'The old pier', goal: { k: 'sell', type: 'fish', n: 95 }, pay: [[2, 140]], extra: { k: 'days', n: 4 }, crowd: 1, want: { fish: 1.5 }, weather: ['calm', 'storm', 'wind', 'calm', 'storm', 'wind'],
         before: [['rose', 'Florida! My boat is old, but she still floats. Every day you decide how far she goes.']],
         after: [['grubb', 'Fresh fish? My fish has been frozen since spring.'], ['rose', 'And it tastes like it.']] },
-      { name: 'Storm watch', goal: { k: 'earn', n: 3300 }, pay: [[2, 280], [4, 420]], extra: { k: 'days', n: 4 }, crowd: 1.15,
+      { name: 'Storm watch', goal: { k: 'earn', n: 3300 }, bring: ['bus'], pay: [[2, 280], [4, 420]], extra: { k: 'kids', n: 20 }, crowd: 1.15,
         before: [['rose', 'The weather changes everything here. We always know it one day before.']],
         after: [['rose', 'You read the sky like a real sailor.']] },
       { name: 'Hotel Rosa', goal: { k: 'contracts', n: 3 }, pay: [[2, 600], [4, 720]], extra: { k: 'earn', n: 4200 }, crowd: 1.2,

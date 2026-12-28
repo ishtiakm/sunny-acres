@@ -10,7 +10,7 @@ export const NIGHT = 4.2;          // how long the summary between two days stay
 
 /** The level from which each part of the game appears, counted across all states. */
 export const FEATURES = {
-  upgrade: 2, staff: 2, signs: 2, board: 3, skills: 6, wages: 6, patience: 6, answers: 6, posters: 6, lots: 7, mood: 8,
+  upgrade: 2, staff: 2, signs: 2, powers: 2, surprises: 2, board: 3, skills: 6, wages: 6, patience: 6, answers: 6, posters: 6, lots: 7, mood: 8,
   boat: 11, weather: 11, news: 12, prices: 12, contracts: 13,
 };
 
@@ -121,6 +121,23 @@ export const CRAVE = { refuse: 0.4, boost: 2.4, crowd: 1.1, pay: 1.3 };
 export const CRATES = { n: 10, cost: 0.8, ahead: 0.25, news: 30 };
 export const POSTERS = { crowd: 1.35, cost: 0.16 };
 export const SELL_BACK = 0.5;
+
+/* ------------------------------------------------- powers and surprises */
+
+/** The two special powers. `days` is how much of a day's sales fills the button. */
+export const POWERS = {
+  harvest: { name: 'Big Harvest', icon: 'wheat', days: 0.75, time: 1.7, each: 2 },                 // `each` is how much every plant gives
+  express: { name: 'Express Checkout', icon: 'cash', days: 0.65, time: 4, tip: 0.05, most: 0.6 },  // each person in line tips more than the one before
+};
+/** How much both buttons fill up when a step of the goal is reached. */
+export const STEP_CHARGE = 0.35;
+/** `at` is when a surprise may come, `end` how long before sunset none begins, `crop` how long a plant glows. */
+export const SURPRISE = { kinds: ['bus', 'crop', 'merchant'], at: [21, 40], end: 16, crop: 22, deal: 24 };
+/** `kids` on board: at least, and more for each shelf. `good` is the share to serve for the bonus. */
+export const BUS = { time: 36, kids: [7, 2], good: 0.7 };
+export const MERCHANT_DEAL = { most: 12, pay: 1.3 };
+/** The golden crop, by state. */
+export const PRIZE = [15, 45, 70];
 
 /* ------------------------------------------------------------------- bank */
 

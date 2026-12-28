@@ -282,6 +282,14 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .prog-row { display: flex; align-items: center; gap: 9px; margin-top: 8px; padding: 6px 8px 6px 10px; border-radius: 14px; background: #f8edd5; } .prog-row p { flex: 1; min-width: 0; margin: 0; font-size: 14px; line-height: 1.25; } .prog-row small { display: block; font-size: 12px; color: #7d6450; } .prog-row.bad { background: #ffe1d6; }
 .roundkey { position: relative; display: grid; place-items: center; width: 58px; height: 58px; padding: 0; border: 0; border-radius: 50%; background: #dff3fb; color: var(--ink); box-shadow: 0 4px 0 #9fcadb, 0 8px 16px rgba(60, 50, 20, .18); cursor: pointer; pointer-events: auto; } .roundkey:active { transform: translateY(3px); } .roundkey:focus-visible, #bar button:focus-visible { outline: 3px solid #2b7de0; outline-offset: 2px; }
 #bottom > #quick { position: fixed; left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right)); bottom: max(30px, env(safe-area-inset-bottom)); display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none; } #powers { display: flex; gap: 10px; margin-left: auto; }
+/* The special powers fill up like a clock and shine when they are ready. */
+.power { background: radial-gradient(circle, #fff8e6 62%, transparent 64%), conic-gradient(#ffb01f var(--k, 0%), #e6d8bb 0); } .power canvas { opacity: .55; filter: grayscale(.6); } .power.full canvas { opacity: 1; filter: none; }
+.power.full { background: radial-gradient(circle, #ffe89a 62%, transparent 64%), conic-gradient(#ff9d1f 100%, #ff9d1f 0); box-shadow: 0 4px 0 #d98a10, 0 0 0 4px rgba(255, 201, 61, .45), 0 8px 16px rgba(60, 50, 20, .2); animation: ready 1.1s ease-in-out infinite; } .power.fired { animation: fired .5s; }
+@keyframes ready { 50% { transform: scale(1.08); } } @keyframes fired { 30% { transform: scale(1.35); } }
+#deal { display: flex; align-items: center; gap: 10px; max-width: 420px; padding: 9px 14px 11px 9px; border-radius: 22px; background: var(--cream); box-shadow: 0 4px 0 var(--edge), 0 8px 18px rgba(60, 50, 20, .25); } #deal p { margin: 0 0 7px; font-size: 16px; line-height: 1.25; } #deal .row { display: flex; gap: 8px; margin: 0; justify-content: flex-start; } #deal .who { flex: none; }
+.bar.steps { position: relative; } .bar.steps::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#fff, #fff) var(--a) 0 / 2.5px 100% no-repeat, linear-gradient(#fff, #fff) var(--b) 0 / 2.5px 100% no-repeat; }
+#bar.done { animation: ready .5s 2; }
+@media (prefers-reduced-motion: reduce) { .power.full, .power.fired, #bar.done { animation: none; } }
 .assigning #bar, .assigning #quick, .on-map #bar, .on-map #progress { display: none !important; }
 
 /* One slim bar on a phone. */

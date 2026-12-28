@@ -14,7 +14,9 @@ import { newDay } from './market.js';
 import { Worker } from './staff.js';
 import { Builds } from './upgrades.js';
 import { ATTRACTION, Lot, Perk, drawFlags, drawSign, drawTruck } from './places.js';
-import { BAY, Dock, Plans, Rod } from './sea.js';
+import { BAY, Dock, Rod } from './sea.js';
+import { Chest } from './chest.js';
+import { Moments } from './moments.js';
 import { problems } from './advice.js';
 
 /* ------------------------------------------------------------------ layout */
@@ -371,7 +373,7 @@ export class Farm extends Builds {
     if (this.spawnT <= 0) {
       this.spawnT = rand(0.75, 1.25) / this.arrival();
       if (W.guided) this.spawnT = this.customers.length < 3 ? 1.6 : 1;
-      if (W.t < W.dayLen - 8 && this.customers.length < (W.guided ? 4 : 40)) {
+      if (W.t < W.dayLen - 8 && this.customers.reduce((n, c) => n + !c.kid, 0) < (W.guided ? 4 : 40)) {
         const wants = this.makeOrder();
         if (wants) this.customers.push(new Customer(this, DOOR_IN + rand(-24, 24), W.guided && this.stats.served < 3 ? 1040 : 1372, wants));
         else { this.today.lost.empty++; W.lv.lost++; }
@@ -495,6 +497,7 @@ export class Farm extends Builds {
     add(this.register.y + 27, () => this.register.draw(ctx, this));
     this.cash.collect(add, ctx);
     add(this.compost.y, () => this.compost.draw(ctx));
+    for (const r of this.world.rides) if (vis(r.x, r.y, 330)) add(r.y, () => r.draw(ctx, this));
     for (const a of [this.player, ...this.workers, ...this.customers]) if (vis(a.x, a.y, 320)) add(a.y, () => a.draw(ctx, this));
     list.sort((a, b) => a.y - b.y);
     for (const e of list) e.fn();
@@ -581,7 +584,7 @@ export class Farm extends Builds {
 
     // Paths to the road, the road, and a crossing at each door.
     ctx.fillStyle = '#efdfb4';
-    for (const x of [DOOR_IN, DOOR_OUT]) ctx.fillRect(x - 56, m.y + m.h + 8, 112, FARM_H - m.y - m.h);
+    for (const x of [DOOR_IN, DOOR_OUT]) ctx.fillRect(x - 56, m.y + m.h + 8, 112, FARM_H + 500 - m.y - m.h);
     ctx.fillStyle = '#ddd2bb'; ctx.fillRect(v.x, ROAD_Y - 82, v.w, 40);
     ctx.fillStyle = '#c8bca2'; ctx.fillRect(v.x, ROAD_Y - 45, v.w, 6);
     ctx.fillStyle = '#7d8590'; ctx.fillRect(v.x, ROAD_Y - 39, v.w, 90);
@@ -653,11 +656,12 @@ export function paintFarm(ctx, farm, w, h) {
   ctx.restore();
 }
 
-export class World extends Plans {
+export class World extends Moments {
   /** Plays the level `key`. `from` is the farm as it was at its start, `gifts` are Rose's gifts,
       `save` is a level somebody left in the middle. */
-  constructor(key, { from = null, gifts = [], workers = [], save = null } = {}) {
+  constructor(key, { from = null, gifts = [], workers = [], save = null, chest = null } = {}) {
     super();
+    this.chest = chest || new Chest();
     this.level = levelAt(key);
     this.state = STATES[this.level.state];
     this.gifts = arr(gifts).filter((g) => GIFTS[g]);
@@ -671,6 +675,7 @@ export class World extends Plans {
     this.player = new Player(800, 560);
     this.setupDays();
     this.setupPlans();
+    this.setupMoments();
     const s = save || from;
     this.money = s ? num(s.money) : this.state.money;
     this.setupBills(this.level, this.money, save ? 0 : num(s?.pace));
@@ -716,6 +721,7 @@ export class World extends Plans {
       this.player.update(dt, this.farm);
       this.collide(this.player, dt);
       this.farm.update(dt);
+      this.updateMoments(dt);
     } else if (this.phase === 'night' && !this.paused) this.night(dt);
     for (const list of [this.fly, this.floats, this.particles]) {
       let n = 0;
@@ -788,7 +794,7 @@ export class World extends Plans {
     return {
       key: this.level.key, gifts: [...this.gifts], money: this.money, up: { ...this.up }, day: this.day, t: this.t, phase: this.phase, played: Math.floor(this.played), marks: [...this.marks],
       bills: this.bills, lv: this.lv, reached: this.reached, history: this.history, report: this.report, pool: this.pool, posters: this.posters, ordered: this.ordered,
-      skies: this.skies, news: this.news, trip: this.trip, tripDay: this.tripDay, sailed: this.sailed, offers: this.offers, contract: this.contract, nextId: this.nextId, farm: this.farm.serialize(),
+      skies: this.skies, news: this.news, trip: this.trip, tripDay: this.tripDay, sailed: this.sailed, offers: this.offers, contract: this.contract, nextId: this.nextId, fun: this.packMoments(), farm: this.farm.serialize(),
     };
   }
   load(s) {
@@ -814,6 +820,7 @@ export class World extends Plans {
     if (s.phase === 'night' && this.report) { this.phase = 'night'; this.morning(); }
     if (!this.pool.length) this.refreshPool();
     this.newSky();
+    this.loadMoments(s.fun);
   }
 
   /* ---------------------------------------------------------------- drawing */
@@ -825,6 +832,7 @@ export class World extends Plans {
     for (const f of this.fly) if (vis(f)) f.draw(ctx);
     for (const q of this.particles) if (vis(q)) q.draw(ctx);
     this.farm.drawOver(ctx);
+    this.drawMoments(ctx);
     for (const f of this.floats) if (vis(f)) f.draw(ctx);
   }
 

@@ -348,7 +348,7 @@ export class Actor {
         if (only && only !== k) continue;
         for (const c of w.plots[k].crops) {
           const d = dist(this.x, this.y, c.x, c.y);
-          if (c.ripe && !c.by && d < best) { best = d; this.crop = c; }
+          if (c.ripe && !c.by && !c.gold && d < best) { best = d; this.crop = c; }
         }
       }
       if (!this.crop) return;
@@ -586,13 +586,13 @@ export class Customer extends Actor {
 
 /* ==================================================================== crops */
 
-const TREES = new Set(['apple', 'orange', 'lime']);
+export const TREES = new Set(['apple', 'orange', 'lime']);
 const FRUIT = { apple: ['#b3173a', '#e8405c'], orange: ['#dd7413', '#fba03a'], lime: ['#4c9a2a', '#a5dc55'] };
 const CROP_ART = { wheat: 'wheat', tomato: 'bush', chili: 'chili', corn: 'corn' };
 const fruit = (c, type, x, y, s) => { c.save(); c.translate(x, y); c.scale(s, s); ICONS[type](c); c.restore(); };
 
 class Crop {
-  constructor(type, x, y, grow, g) { Object.assign(this, { type, x, y, grow, g, by: null, pop: 1, sway: rand(0, 6) }); }
+  constructor(type, x, y, grow, g) { Object.assign(this, { type, x, y, grow, g, by: null, pop: 1, gold: 0, sway: rand(0, 6) }); }
   get ripe() { return this.g >= 1; }
   pick(w) { this.g = 0; this.pop = 0; w.made(this.type); w.puff(this.x, this.y - 18, 4, this.type === 'wheat' ? '#ffd35c' : '#a5dd7c'); }
   update(dt) {
@@ -613,6 +613,18 @@ class Crop {
     ctx.rotate(tree ? lean * 0.3 : lean);
     sprite(ctx, `crop|${this.type}|${st}`, 0, 0, -36, -76, 72, 82, (c) => this.paint(c, st), false);
     ctx.restore();
+    if (this.gold > 0) this.glow(ctx, w.time, tree);
+  }
+  /** The golden crop. */
+  glow(ctx, t, tree) {
+    const { x } = this, y = this.y - (tree ? 44 : 24), k = Math.min(1, this.gold);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(x, y, 4, x, y, 58 + Math.sin(t * 5) * 6);
+    g.addColorStop(0, `rgba(255,205,60,${0.75 * k})`); g.addColorStop(1, 'rgba(255,190,40,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - 70, y - 70, 140, 140); ctx.restore();
+    ctx.fillStyle = '#fff8d0';
+    for (let i = 0; i < 6; i++) { const a = t * 1.4 + i * 1.05, r = 26 + Math.sin(t * 3 + i * 2) * 8, s = 3 + Math.sin(t * 7 + i) * 2, X = x + Math.cos(a) * r, Y = y + Math.sin(a) * r * 0.8; ctx.beginPath(); for (let j = 0; j < 8; j++) { const q = j * TAU / 8, d = j % 2 ? s * 0.5 : s * 1.8; ctx.lineTo(X + Math.cos(q) * d, Y + Math.sin(q) * d); } ctx.fill(); }
+    drawIcon(ctx, 'star', x, y - 44 + Math.sin(t * 4) * 4, 1.05);
   }
   paint(ctx, st) {
     if (TREES.has(this.type)) this.tree(ctx, st);
@@ -682,7 +694,7 @@ export class CropPlot {
       else this.crops.push(new Crop(this.type, x, y, this.grow * rand(0.9, 1.12), this.g0));
     }
   }
-  get ripeCount() { let n = 0; for (const c of this.crops) if (c.ripe) n++; return n; }
+  get ripeCount() { let n = 0; for (const c of this.crops) if (c.ripe && !c.gold) n++; return n; }
   update(dt, w) {
     this.age += dt;
     const speed = dt * w.growth(this.type);
