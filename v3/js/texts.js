@@ -41,6 +41,7 @@ export const NEWS = [
 export const HELP = [
   { id: 'controls', icon: 'hand', name: 'Controls', text: 'Drag anywhere to walk, or use the arrow keys or WASD. Tap a building or a worker to open its card. Space pauses.' },
   { id: 'goal', icon: 'trophy', name: 'Goals and stars', text: 'Every level has one goal. The first star is for the goal, the second for paying on time, the third for a small challenge. One star is enough to go on.' },
+  { id: 'catalog', icon: 'heart', name: 'Rose\'s catalog', feature: 'gear', text: 'A dog, a fountain, fireworks and more. Pick a free place for each, and move it when you like. Shoppers stop and cheer. Barnaby the merchant sometimes brings something rare.' },
   { id: 'fund', icon: 'coin', name: 'Travel fund', text: 'When a state is finished, all the money that is left goes into Rose\'s travel fund. New second and third stars add to it too. It pays for things that travel with you, but never for buildings, wages or loans.' },
   { id: 'bank', icon: 'bank', name: 'Payments', text: 'The payment is taken at sunset of the day shown. If you are short, Ms. Penny gives you one more day for a small fee.' },
   { id: 'upgrades', icon: 'board', name: 'Making things bigger', feature: 'upgrade', text: 'Tap a building to improve it. A red sign on a building means that people leave because something is missing. Tap the sign to fix it.' },

@@ -86,7 +86,7 @@ export function paintMap(c) {
   line(23, 'rgba(70,60,20,.2)'); line(19, '#fff3d0'); line(13, '#8b8f97'); line(2.4, '#fff', [9, 9]);
   drawIcon(c, 'wheat', 622, 236, 1.2); drawIcon(c, 'corn', 446, 548, 1.2); drawIcon(c, 'chili', 604, 562, 1.1); drawIcon(c, 'orange', 928, 666, 1.1); drawIcon(c, 'fish', 1080, 660, 1.5);
 }
-export function paintTruck(c, w, h, t, dir) { c.clearRect(0, 0, w, h); drawTruck(c, w / 2, h - 8, 0.62, t, dir); }
+export function paintTruck(c, w, h, t, dir, tint) { c.clearRect(0, 0, w, h); drawTruck(c, w / 2, h - 8, 0.62, t, dir, tint); }
 
 /* -------------------------------------------------------------- postcards */
 

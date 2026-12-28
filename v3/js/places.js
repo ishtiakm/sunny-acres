@@ -107,14 +107,14 @@ export function drawSign(ctx, s, t) {
 /* ------------------------------------------------------------ Rose's truck */
 
 /** The old food truck, on the farm and on the map. It is about 120 units long. */
-export function drawTruck(ctx, x, y, s = 1, t = 0, dir = 1) {
+export function drawTruck(ctx, x, y, s = 1, t = 0, dir = 1, [dark, bright] = ['#c9543f', '#ee7a5f']) {
   ctx.save(); ctx.translate(x, y - Math.abs(Math.sin(t * 9)) * 1.6 * s); ctx.scale(dir * s, s);
-  sprite(ctx, 'rose-truck', 0, 0, -66, -88, 134, 96, (c) => {
-    shadow(c, 0, 0, 62, 8); box(c, '#c9543f', -60, -66, 82, 58, 9); box(c, '#fff6e6', -60, -66, 82, 22, 9); box(c, '#ee7a5f', -60, -48, 82, 6, 0);
-    box(c, '#c9543f', 20, -48, 40, 40, 9); box(c, '#ee7a5f', 20, -26, 42, 8, 3); box(c, '#bfe6f5', 28, -43, 24, 17, 5);
+  sprite(ctx, `rose-truck|${dark}`, 0, 0, -66, -88, 134, 96, (c) => {
+    shadow(c, 0, 0, 62, 8); box(c, dark, -60, -66, 82, 58, 9); box(c, '#fff6e6', -60, -66, 82, 22, 9); box(c, bright, -60, -48, 82, 6, 0);
+    box(c, dark, 20, -48, 40, 40, 9); box(c, bright, 20, -26, 42, 8, 3); box(c, '#bfe6f5', 28, -43, 24, 17, 5);
     box(c, '#5b3a2a', -48, -46, 50, 22, 4); drawIcon(c, 'bread', -34, -32, 0.8); drawIcon(c, 'apple', -12, -32, 0.8);
     for (let i = 0; i < 6; i++) { c.fillStyle = i % 2 ? '#fff6e6' : '#4fa3a8'; const ax = -54 + i * 10.4; c.fillRect(ax, -58, 10.6, 8); c.beginPath(); c.arc(ax + 5.2, -50, 5.2, 0, Math.PI); c.fill(); }
-    label(c, 'Rose\'s', -20, -76, 17, '#c9543f', '#fff6e6', 5);
+    label(c, 'Rose\'s', -20, -76, 17, dark, '#fff6e6', 5);
     for (const x of [-38, 40]) { disc(c, '#3b3f4a', x, -6, 12); disc(c, '#dfe3e8', x, -6, 5.4); } disc(c, '#ffe58a', 60, -22, 4);
   }, false);
   ctx.restore();

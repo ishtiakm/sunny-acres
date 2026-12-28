@@ -258,6 +258,16 @@ export function drawPerson(ctx, p, k, up) {
   if (k.hat === 'straw') {
     disc(ctx, '#d29c37', 0, -48.5, 20.5, 7); disc(ctx, '#f3c75f', 0, -49.5, 20.5, 6.6);
     box(ctx, '#f8d57c', -11, -60, 22, 13, 7); ctx.fillStyle = k.band; ctx.fillRect(-11, -52.5, 22, 3.8);
+  } else if (k.hat === 'cowboy') {
+    disc(ctx, '#8c5a2d', 0, -48.5, 22, 6.5); disc(ctx, '#b0763f', 0, -50, 21, 5.6); box(ctx, '#b0763f', -11, -64, 22, 16, 7); ctx.fillStyle = '#5b3a2a'; ctx.fillRect(-11, -53.5, 22, 3.6);
+  } else if (k.hat === 'chef') {
+    disc(ctx, '#fff', -7, -63, 8); disc(ctx, '#fff', 7, -63, 8); disc(ctx, '#fff', 0, -67, 9); box(ctx, '#e6e1d8', -11, -56, 22, 9, 3); box(ctx, '#fff', -11, -58, 22, 8, 3);
+  } else if (k.hat === 'flower') {
+    ['#ff8fb5', '#ffd75a', '#fff', '#ff8f6b', '#c9a4f0'].forEach((q, i) => { const a = Math.PI * (1.02 + i * 0.24), x = Math.cos(a) * 14, y = -48 + Math.sin(a) * 8; disc(ctx, '#6fbf5a', x + 2, y + 2, 4); disc(ctx, q, x, y, 4.8); disc(ctx, '#f2a81d', x, y, 1.7); });
+  } else if (k.hat === 'party') {
+    ctx.fillStyle = '#4fa3e0'; ctx.beginPath(); ctx.moveTo(-10, -51); ctx.lineTo(10, -51); ctx.lineTo(1, -76); ctx.fill(); disc(ctx, '#ffd75a', -3, -56, 2.4); disc(ctx, '#ff8fb5', 4, -60, 2.4); disc(ctx, '#ffd75a', 1, -76, 4);
+  } else if (k.hat === 'crown') {
+    ctx.fillStyle = '#f2b33d'; ctx.beginPath(); ctx.moveTo(-12, -49); ctx.lineTo(-14, -65); ctx.lineTo(-6, -57); ctx.lineTo(0, -68); ctx.lineTo(6, -57); ctx.lineTo(14, -65); ctx.lineTo(12, -49); ctx.fill(); disc(ctx, '#e8503f', 0, -54, 2.6); disc(ctx, '#fff', -7, -53, 1.6); disc(ctx, '#fff', 7, -53, 1.6);
   } else if (k.hat === 'cap') {
     ctx.fillStyle = k.band; ctx.beginPath(); ctx.ellipse(0, -45, 15, 13, 0, Math.PI, TAU); ctx.fill();
     if (!back) box(ctx, k.band, fx - 11, -47.5, 22, 5, 2.5);
@@ -415,7 +425,7 @@ export class Player extends Actor {
       if (!this.full && m.output > 0 && dist(this.x, this.y, m.outX, m.outY) < 54) { m.give(w, this); this.xfer = step; return; }
     }
   }
-  draw(ctx) { if (this.riding) return; drawPerson(ctx, this, this.look, this.stack.length > 0); this.drawStack(ctx); }
+  draw(ctx, w) { if (this.riding) return; const hat = w?.world.chest.toys.hats; drawPerson(ctx, this, hat ? { ...this.look, hat } : this.look, this.stack.length > 0); this.drawStack(ctx); }
   drawOverlay(ctx) {
     this.drawRing(ctx);
     if (this.maxT) {
@@ -533,6 +543,7 @@ export class Customer extends Actor {
 
   leave(dt) {
     this.moodT += dt;
+    if (this.stopT > 0) { this.stopT -= dt; return; }       // looks at something nice
     if (this.walkTo(dt, this.path[0].x, this.path[0].y, this.speed * 1.08)) { this.path.shift(); if (!this.path.length) this.gone = true; }
   }
 

@@ -9,7 +9,7 @@ import {
 import './goods.js';
 import { GROWN, drawWorks, dress } from './looks.js';
 import { STATES, levelAt } from './levels.js';
-import { GEAR, GIFTS, MAX_STAFF, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TRAITS, TRIPS, UPGRADES } from './rules.js';
+import { GEAR, GIFTS, MAX_STAFF, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TOYS, TRAITS, TRIPS, UPGRADES } from './rules.js';
 import { newDay } from './market.js';
 import { Worker } from './staff.js';
 import { Builds } from './upgrades.js';
@@ -18,6 +18,7 @@ import { BAY, Dock, Pier, Rod, coast, drawAir, drawWater } from './sea.js';
 import { Chest } from './chest.js';
 import { Moments } from './moments.js';
 import { Tractor } from './gear.js';
+import { Toys, freePlaces, truckTint } from './toys.js';
 import { problems } from './advice.js';
 
 /* ------------------------------------------------------------------ layout */
@@ -114,6 +115,7 @@ export class Farm extends Builds {
     this.rod = this.bay ? new Rod() : null;
     this.pier = this.bay ? new Pier() : null;
     this.tractor = new Tractor();
+    this.toys = new Toys(this);
 
     const first = this.def.order[0];
     this.addPlot(first, SLOTS[this.def.crops[first].slot], true, 1);
@@ -352,6 +354,7 @@ export class Farm extends Builds {
     this.compost.update(dt, this);
     this.rod?.update(dt, this);
     this.tractor.update(dt, this);
+    this.toys.update(dt);
     for (const k in this.signs) this.signs[k].age += dt;
     for (const pad of [...this.pads]) pad.update(dt, this);
     for (const l of [...this.lots]) l.update(dt, this);
@@ -496,7 +499,8 @@ export class Farm extends Builds {
     for (const b of decor.bushes) if (vis(b.x, b.y, 60)) add(b.y, () => sprite(ctx, 'planter', b.x, b.y, -22, -52, 44, 62, (c) => drawPlanter(c, 0, 0)));
     for (const o of this.props) if (vis(o.x, o.y, 110)) add(o.y, () => sprite(ctx, `prop|${o.kind}|${o.fill}`, o.x, o.y, -56, -96, 116, 108, (c) => PROP_ART[o.kind](c, o.fill)));
     add(BARN.y, () => sprite(ctx, `barn|${this.def.id}`, BARN.x, BARN.y, -112, -150, 234, 172, (c) => drawBarn(c, 0, 0, this.def.order[0], ...th.barn)));
-    add(PARKED.y, () => drawTruck(ctx, PARKED.x, PARKED.y));
+    add(PARKED.y, () => drawTruck(ctx, PARKED.x, PARKED.y, 1, 0, 1, truckTint(this.world.chest)));
+    this.toys.collect(add, ctx);
     add(FENCE_Y, () => this.drawFrontFence(ctx, th));
     if (party) add(SHOW.y, () => ATTRACTION[this.def.id](ctx, SHOW.x, SHOW.y, time));
     this.greens.forEach((g) => { if (vis(g.x, g.y, 90)) add(g.y, () => sprite(ctx, `green|${g.k}|${g.v}|${g.gold}`, g.x, g.y, -24, -82, 48, 90, (c) => LOOKS.green(c, g))); });
@@ -519,6 +523,7 @@ export class Farm extends Builds {
 
   drawOver(ctx) {
     if (this.bay) drawAir(ctx, this);
+    this.toys.drawOver(ctx);
     for (const c of this.customers) c.drawBubble(ctx, this);
     this.register.drawProgress(ctx, this);
     this.player.drawOverlay(ctx, this);
@@ -727,6 +732,16 @@ export class World extends Moments {
       time a level is played. On a second visit the farm's money was counted before. */
   affords(cost, from) { return from === 'fund' ? this.chest.fund >= cost : this.first && this.money >= cost; }
   pay(cost, from) { if (!this.affords(cost, from)) return false; if (from === 'fund') this.chest.fund -= cost; else this.spend(cost); return true; }
+  /** Which money can pay for something that belongs to the journey: the fund first, then the farm. */
+  purse(cost) { return ['fund', 'farm'].find((from) => this.affords(cost, from)) || null; }
+  buyToy(id, from) {
+    if (!TOYS[id] || this.chest.toys[id] || !this.pay(TOYS[id].cost, from)) return false;
+    this.chest.toys[id] = freePlaces(this.chest.toys, id)[0];
+    this.tab.push({ kind: 'toy', id, level: 1, cost: TOYS[id].cost, from });
+    this.farm.toys.pop(id);
+    return true;
+  }
+  moveToy(id, at) { if (!this.chest.toys[id] || !freePlaces(this.chest.toys, id).includes(at)) return false; this.chest.toys[id] = at; this.farm.toys.pop(id); return true; }
   buyGear(kind, from) {
     const { own } = this.chest, f = this.farm, next = GEAR[kind]?.levels[own[kind]];
     if (!next || !this.pay(next.cost, from)) return false;
@@ -833,7 +848,7 @@ export class World extends Moments {
   load(s) {
     this.day = Math.max(1, num(s.day, 999));
     this.resumed = true; this.first = s.first !== false;
-    this.tab = arr(s.tab).filter((x) => x && this.chest.own[x.kind] !== undefined && Number.isFinite(x.level) && Number.isFinite(x.cost)).slice(0, 12);
+    this.tab = arr(s.tab).filter((x) => x && (this.chest.own[x.kind] !== undefined || (x.kind === 'toy' && TOYS[x.id])) && Number.isFinite(x.level) && Number.isFinite(x.cost)).slice(0, 60);
     this.t = Number.isFinite(s.t) ? clamp(s.t, 0, this.dayLen) : 0;
     this.played = num(s.played);
     this.marks = new Set(arr(s.marks).filter((x) => typeof x === 'string'));

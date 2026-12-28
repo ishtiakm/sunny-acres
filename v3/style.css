@@ -319,3 +319,6 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 @media (max-width: 620px) { .maptop h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .maptop #mapAlbum { margin-left: auto; } .maptop .pill { font-size: 16px; } }
 .win .fundplus { margin-top: 6px; padding: 5px 12px; font-size: 15px; line-height: 1.2; } .win .row { position: sticky; bottom: 0; z-index: 2; padding-top: 8px; background: var(--card, #fffaf0); }
 @media (max-width: 620px) { .win .newcard .postcard { width: 74%; height: auto; } .win .winstars { margin-bottom: 2px; } .win .checks { margin: 4px 0; } .win .checks li { padding: 1px 0; } }
+/* Rose's catalog. */
+.toyrow .look { flex: none; } .styles { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; } .styles .opt { display: grid; place-items: center; padding: 10px 6px; } .spot.place { min-width: 52px; padding: 4px; } .row.left { justify-content: flex-start; margin: 0 0 10px; }
+@media (max-width: 620px) { .spot.place { min-width: 0; padding: 1px; border-radius: 14px; } }

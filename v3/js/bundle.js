@@ -375,6 +375,21 @@ const PRIZE = [15, 45, 70];
 
 const BANK = { share: [0.3, 0.42], fee: 0.1, keep: 30, tries: 3 };
 
+/** Rose's catalog. Pure fun, nobody needs any of it. `where` says which places a thing can have.
+    A rare one is not in the catalog: only Barnaby the merchant sells it, for `cost`. */
+const TOYS = {
+  dog:       { name: 'A dog',            cost: 250,  where: 'floor',  info: 'Runs to the shoppers and says hello' },
+  cat:       { name: 'A sleepy cat',     cost: 180,  where: 'cat',    info: 'Sleeps all day. Nobody may wake it' },
+  hats:      { name: 'Hats for all',     cost: 160,  where: 'hats',   info: 'You and your team wear the same hat' },
+  paint:     { name: 'Truck paint',      cost: 200,  where: 'paint',  info: 'A new color for Rose\'s truck' },
+  lights:    { name: 'String lights',    cost: 420,  where: 'lights', info: 'They glow brighter in the evening' },
+  fountain:  { name: 'A fountain',       cost: 750,  where: 'floor',  info: 'Shoppers love to stop here' },
+  fireworks: { name: 'Fireworks',        cost: 950,  where: 'sky',    info: 'Rockets every day at closing time' },
+  balloon:   { name: 'Hot air balloon',  cost: 1400, where: 'sky',    info: 'Floats high above the farm' },
+  pinwheels: { name: 'Pinwheels',        cost: 120,  where: 'sky',    info: 'They spin in every wind', rare: true },
+  goose:     { name: 'The golden goose', cost: 480,  where: 'floor',  info: 'It shines, but it lays no eggs', rare: true },
+};
+
 /** What a second and a third star put into Rose's travel fund, for each state. */
 const STAR_FUND = [[30, 50], [60, 90], [90, 140]];
 
@@ -428,7 +443,7 @@ const COLLECTION = 300;
 
 const CONTRACT = { offers: 3, fine: 0.25, pay: [1.4, 2], days: [1, 3], size: 0.55 };
 
-return { VERSION, DAY, LAST_CALL, NIGHT, FEATURES, MAX_STAFF, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, MOOD, UPGRADES, EFFECT, LEVEL_COST, PERSONAL, GIFTS, GEAR, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, POWERS, STEP_CHARGE, SURPRISE, BUS, MERCHANT_DEAL, PRIZE, BANK, STAR_FUND, PERKS, TRIPS, BOAT_REST, ANGLER, LANDING, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, FINDS, COLLECTION, CONTRACT };
+return { VERSION, DAY, LAST_CALL, NIGHT, FEATURES, MAX_STAFF, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, MOOD, UPGRADES, EFFECT, LEVEL_COST, PERSONAL, GIFTS, GEAR, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, POWERS, STEP_CHARGE, SURPRISE, BUS, MERCHANT_DEAL, PRIZE, BANK, TOYS, STAR_FUND, PERKS, TRIPS, BOAT_REST, ANGLER, LANDING, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, FINDS, COLLECTION, CONTRACT };
 })();
 
 /* levels.js */
@@ -616,6 +631,7 @@ const NEWS = [
 const HELP = [
   { id: 'controls', icon: 'hand', name: 'Controls', text: 'Drag anywhere to walk, or use the arrow keys or WASD. Tap a building or a worker to open its card. Space pauses.' },
   { id: 'goal', icon: 'trophy', name: 'Goals and stars', text: 'Every level has one goal. The first star is for the goal, the second for paying on time, the third for a small challenge. One star is enough to go on.' },
+  { id: 'catalog', icon: 'heart', name: 'Rose\'s catalog', feature: 'gear', text: 'A dog, a fountain, fireworks and more. Pick a free place for each, and move it when you like. Shoppers stop and cheer. Barnaby the merchant sometimes brings something rare.' },
   { id: 'fund', icon: 'coin', name: 'Travel fund', text: 'When a state is finished, all the money that is left goes into Rose\'s travel fund. New second and third stars add to it too. It pays for things that travel with you, but never for buildings, wages or loans.' },
   { id: 'bank', icon: 'bank', name: 'Payments', text: 'The payment is taken at sunset of the day shown. If you are short, Ms. Penny gives you one more day for a small fee.' },
   { id: 'upgrades', icon: 'board', name: 'Making things bigger', feature: 'upgrade', text: 'Tap a building to improve it. A red sign on a building means that people leave because something is missing. Tap the sign to fix it.' },
@@ -895,6 +911,16 @@ function drawPerson(ctx, p, k, up) {
   if (k.hat === 'straw') {
     disc(ctx, '#d29c37', 0, -48.5, 20.5, 7); disc(ctx, '#f3c75f', 0, -49.5, 20.5, 6.6);
     box(ctx, '#f8d57c', -11, -60, 22, 13, 7); ctx.fillStyle = k.band; ctx.fillRect(-11, -52.5, 22, 3.8);
+  } else if (k.hat === 'cowboy') {
+    disc(ctx, '#8c5a2d', 0, -48.5, 22, 6.5); disc(ctx, '#b0763f', 0, -50, 21, 5.6); box(ctx, '#b0763f', -11, -64, 22, 16, 7); ctx.fillStyle = '#5b3a2a'; ctx.fillRect(-11, -53.5, 22, 3.6);
+  } else if (k.hat === 'chef') {
+    disc(ctx, '#fff', -7, -63, 8); disc(ctx, '#fff', 7, -63, 8); disc(ctx, '#fff', 0, -67, 9); box(ctx, '#e6e1d8', -11, -56, 22, 9, 3); box(ctx, '#fff', -11, -58, 22, 8, 3);
+  } else if (k.hat === 'flower') {
+    ['#ff8fb5', '#ffd75a', '#fff', '#ff8f6b', '#c9a4f0'].forEach((q, i) => { const a = Math.PI * (1.02 + i * 0.24), x = Math.cos(a) * 14, y = -48 + Math.sin(a) * 8; disc(ctx, '#6fbf5a', x + 2, y + 2, 4); disc(ctx, q, x, y, 4.8); disc(ctx, '#f2a81d', x, y, 1.7); });
+  } else if (k.hat === 'party') {
+    ctx.fillStyle = '#4fa3e0'; ctx.beginPath(); ctx.moveTo(-10, -51); ctx.lineTo(10, -51); ctx.lineTo(1, -76); ctx.fill(); disc(ctx, '#ffd75a', -3, -56, 2.4); disc(ctx, '#ff8fb5', 4, -60, 2.4); disc(ctx, '#ffd75a', 1, -76, 4);
+  } else if (k.hat === 'crown') {
+    ctx.fillStyle = '#f2b33d'; ctx.beginPath(); ctx.moveTo(-12, -49); ctx.lineTo(-14, -65); ctx.lineTo(-6, -57); ctx.lineTo(0, -68); ctx.lineTo(6, -57); ctx.lineTo(14, -65); ctx.lineTo(12, -49); ctx.fill(); disc(ctx, '#e8503f', 0, -54, 2.6); disc(ctx, '#fff', -7, -53, 1.6); disc(ctx, '#fff', 7, -53, 1.6);
   } else if (k.hat === 'cap') {
     ctx.fillStyle = k.band; ctx.beginPath(); ctx.ellipse(0, -45, 15, 13, 0, Math.PI, TAU); ctx.fill();
     if (!back) box(ctx, k.band, fx - 11, -47.5, 22, 5, 2.5);
@@ -1052,7 +1078,7 @@ class Player extends Actor {
       if (!this.full && m.output > 0 && dist(this.x, this.y, m.outX, m.outY) < 54) { m.give(w, this); this.xfer = step; return; }
     }
   }
-  draw(ctx) { if (this.riding) return; drawPerson(ctx, this, this.look, this.stack.length > 0); this.drawStack(ctx); }
+  draw(ctx, w) { if (this.riding) return; const hat = w?.world.chest.toys.hats; drawPerson(ctx, this, hat ? { ...this.look, hat } : this.look, this.stack.length > 0); this.drawStack(ctx); }
   drawOverlay(ctx) {
     this.drawRing(ctx);
     if (this.maxT) {
@@ -1170,6 +1196,7 @@ class Customer extends Actor {
 
   leave(dt) {
     this.moodT += dt;
+    if (this.stopT > 0) { this.stopT -= dt; return; }       // looks at something nice
     if (this.walkTo(dt, this.path[0].x, this.path[0].y, this.speed * 1.08)) { this.path.shift(); if (!this.path.length) this.gone = true; }
   }
 
@@ -2651,7 +2678,7 @@ class Worker extends Actor {
 
   draw(ctx, w) {
     if (this.away || this.driving) return;
-    const cheer = this.happyT > 0 && !this.stack.length, look = this.mood < 25 ? { ...this.look, sad: true } : this.look;
+    const cheer = this.happyT > 0 && !this.stack.length, hat = w.world.chest.toys.hats, own = hat ? { ...this.look, hat } : this.look, look = this.mood < 25 ? { ...own, sad: true } : own;
     ctx.save();
     if (cheer) ctx.translate(0, -Math.abs(Math.sin(this.happyT * 9)) * 13);       // jumps for joy
     drawPerson(ctx, this, look, cheer || this.stack.length > 0);
@@ -3526,14 +3553,14 @@ function drawSign(ctx, s, t) {
 /* ------------------------------------------------------------ Rose's truck */
 
 /** The old food truck, on the farm and on the map. It is about 120 units long. */
-function drawTruck(ctx, x, y, s = 1, t = 0, dir = 1) {
+function drawTruck(ctx, x, y, s = 1, t = 0, dir = 1, [dark, bright] = ['#c9543f', '#ee7a5f']) {
   ctx.save(); ctx.translate(x, y - Math.abs(Math.sin(t * 9)) * 1.6 * s); ctx.scale(dir * s, s);
-  sprite(ctx, 'rose-truck', 0, 0, -66, -88, 134, 96, (c) => {
-    shadow(c, 0, 0, 62, 8); box(c, '#c9543f', -60, -66, 82, 58, 9); box(c, '#fff6e6', -60, -66, 82, 22, 9); box(c, '#ee7a5f', -60, -48, 82, 6, 0);
-    box(c, '#c9543f', 20, -48, 40, 40, 9); box(c, '#ee7a5f', 20, -26, 42, 8, 3); box(c, '#bfe6f5', 28, -43, 24, 17, 5);
+  sprite(ctx, `rose-truck|${dark}`, 0, 0, -66, -88, 134, 96, (c) => {
+    shadow(c, 0, 0, 62, 8); box(c, dark, -60, -66, 82, 58, 9); box(c, '#fff6e6', -60, -66, 82, 22, 9); box(c, bright, -60, -48, 82, 6, 0);
+    box(c, dark, 20, -48, 40, 40, 9); box(c, bright, 20, -26, 42, 8, 3); box(c, '#bfe6f5', 28, -43, 24, 17, 5);
     box(c, '#5b3a2a', -48, -46, 50, 22, 4); drawIcon(c, 'bread', -34, -32, 0.8); drawIcon(c, 'apple', -12, -32, 0.8);
     for (let i = 0; i < 6; i++) { c.fillStyle = i % 2 ? '#fff6e6' : '#4fa3a8'; const ax = -54 + i * 10.4; c.fillRect(ax, -58, 10.6, 8); c.beginPath(); c.arc(ax + 5.2, -50, 5.2, 0, Math.PI); c.fill(); }
-    label(c, 'Rose\'s', -20, -76, 17, '#c9543f', '#fff6e6', 5);
+    label(c, 'Rose\'s', -20, -76, 17, dark, '#fff6e6', 5);
     for (const x of [-38, 40]) { disc(c, '#3b3f4a', x, -6, 12); disc(c, '#dfe3e8', x, -6, 5.4); } disc(c, '#ffe58a', 60, -22, 4);
   }, false);
   ctx.restore();
@@ -3571,6 +3598,182 @@ const ATTRACTION = {
 };
 
 return { Lot, Perk, drawSign, drawTruck, drawFlags, ATTRACTION };
+})();
+
+/* toys.js */
+M.toys = (() => {
+// Rose's catalog: things that are only there for fun. They belong to the journey, like the machines.
+// To add one: a line in TOYS (rules.js), a picture in ART, and, if it moves, a line in Toys.update.
+
+const { TAU, box, clamp, disc, dist, drawPerson, elastic, rand, shadow, sprite } = M.entities;
+const { drawTruck } = M.places;
+const { TOYS } = M.rules;
+
+/** Free places that every farm has. */
+const PLACES = {
+  a: { x: 975, y: 935, name: 'By the way out', floor: true }, b: { x: 1360, y: 900, name: 'In the middle', floor: true }, c: { x: 1420, y: 640, name: 'Behind the line', floor: true }, d: { x: 1700, y: 610, name: 'At the wall', floor: true },
+  e: { x: 610, y: 955, name: 'By the road' }, f: { x: 1510, y: 195, name: 'Behind the market' }, g: { x: 1690, y: 195, name: 'In the far corner' }, h: { x: 105, y: 450, name: 'On the meadow' },
+  till: { x: 1062, y: 712, up: 60, name: 'On the counter' }, truck: { x: 470, y: 993, up: 62, name: 'On the truck' },
+  shop: { x: 1300, y: 560, name: 'Over the market' }, fields: { x: 660, y: 560, name: 'Over the fields' }, road: { x: 1300, y: 1050, name: 'Along the road' },
+};
+const FLOOR = ['a', 'b', 'c', 'd'], OUT = ['f', 'e', 'g', 'h'];
+const PAINTS = { red: ['#c9543f', '#ee7a5f'], blue: ['#2f6fae', '#5aa7e8'], green: ['#3f8a4d', '#7cc77f'], pink: ['#c2447c', '#ff8fb5'], purple: ['#6a4bb0', '#9d7be0'], yellow: ['#cf8f0d', '#ffc93d'] };
+const HATS = { cowboy: 'Cowboy hats', chef: 'Chef hats', flower: 'Flower crowns', party: 'Party hats', crown: 'Golden crowns' };
+/** Where a thing can go, the best place first. */
+function placesFor(id) {
+  const w = TOYS[id].where;
+  return w === 'floor' ? [...FLOOR, ...OUT] : w === 'sky' ? [...OUT, ...FLOOR] : w === 'cat' ? ['till', 'truck', ...FLOOR, 'e'] : w === 'lights' ? ['shop', 'fields', 'road'] : w === 'paint' ? Object.keys(PAINTS) : Object.keys(HATS);
+}
+/** Places that no other thing has taken. */
+const freePlaces = (toys, id) => placesFor(id).filter((p) => !PLACES[p] || p === toys[id] || !Object.keys(toys).some((o) => o !== id && toys[o] === p));
+/** A place for everything that is owned; an unknown one from a save gets a free one. */
+function tidyToys(toys) { for (const id in toys) { if (!TOYS[id]) delete toys[id]; else if (!placesFor(id).includes(toys[id])) toys[id] = freePlaces(toys, id)[0]; } return toys; }
+const truckTint = (chest) => PAINTS[chest.toys.paint] || PAINTS.red;
+/** The hat that the whole team wears. */
+const teamHat = (chest, look) => (chest.toys.hats ? { ...look, hat: chest.toys.hats, band: '#d8503f' } : look);
+
+/* ----------------------------------------------------------------- pictures */
+
+const line = (c, color, w, ...p) => { c.strokeStyle = color; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; c.beginPath(); p.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); };
+const tri = (c, color, ...p) => { c.fillStyle = color; c.beginPath(); p.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); };
+
+/** Everything stands with its feet at (0, 0). `t` is the time, `o` tells what it is doing. */
+const ART = {
+  dog(c, t, o = {}) {
+    const run = o.run ? Math.sin(t * 20) : 0, wag = Math.sin(t * (o.happy ? 26 : 9)) * 0.5, hop = o.run ? Math.abs(run) * 4 : 0;
+    shadow(c, 0, 0, 24, 6); c.save(); c.scale(o.dir || 1, 1); c.translate(0, -hop);
+    c.save(); c.translate(-19, -22); c.rotate(-0.9 + wag); box(c, '#c98a4c', -14, -4, 17, 7, 3.5); c.restore();
+    for (const [x, k] of [[-14, 1], [-7, -1], [8, -1], [14, 1]]) box(c, k > 0 ? '#e0a45f' : '#c98a4c', x - 3 + run * k * 4, -12, 7, 13, 3);
+    box(c, '#e0a45f', -21, -29, 40, 19, 9); box(c, '#fff3df', -8, -16, 22, 7, 3); box(c, '#e8503f', 9, -34, 9, 12, 4); disc(c, '#ffc93d', 14, -22, 3);
+    disc(c, '#e0a45f', 19, -38, 13, 12); disc(c, '#fff3df', 26, -34, 8, 6.5); disc(c, '#3d2b20', 31, -37, 3.4, 2.8); disc(c, '#3d2b20', 20, -41, 2, 2.6); box(c, '#a5673a', 7, -48, 9, 19, 4.5);
+    if (o.happy) disc(c, '#f0707f', 27, -28, 3, 4.5); c.restore();
+  },
+  cat(c, t) {
+    const b = 1 + Math.sin(t * 1.7) * 0.035; shadow(c, 0, 0, 24, 5); c.save(); c.scale(1, b);
+    disc(c, '#e39a4e', 0, -10, 23, 11); line(c, '#c97f37', 7, [19, -6], [10, -1], [-6, -2 + Math.sin(t) * 0.8]); for (const x of [-2, 6, 13]) line(c, '#c4752c', 3, [x, -20], [x + 2, -13]);
+    disc(c, '#e39a4e', -16, -13, 11, 9.5); tri(c, '#e39a4e', [-26, -17], [-24, -28], [-17, -21]); tri(c, '#e39a4e', [-15, -21], [-9, -28], [-6, -16]); tri(c, '#f3b0b8', [-23.5, -19], [-22.6, -24], [-19, -20.5]);
+    line(c, '#3d2b20', 1.6, [-22, -13], [-20, -11.6], [-18, -13]); line(c, '#3d2b20', 1.6, [-13, -13], [-11, -11.6], [-9, -13]); disc(c, '#f3a3ad', -15.5, -9.5, 1.8, 1.3); c.restore();
+    if (t > 0) { c.globalAlpha = 0.75; c.fillStyle = '#5b6b8c'; c.font = '800 13px sans-serif'; const k = t * 0.5 % 1; c.globalAlpha = 1 - k; c.fillText('z', -14 + k * 9, -28 - k * 18); c.globalAlpha = 1; }
+  },
+  fountain(c, t) {
+    shadow(c, 0, 2, 60, 15); disc(c, '#a9a39a', 0, -8, 56, 19); disc(c, '#d9d2c6', 0, -14, 56, 18); disc(c, '#4fb3dc', 0, -14, 47, 13.5); disc(c, '#8fd6ef', 0, -16, 34, 8);
+    box(c, '#bcb5a8', -6, -52, 12, 40, 5); disc(c, '#a9a39a', 0, -50, 25, 8); disc(c, '#d9d2c6', 0, -53, 25, 7.5); disc(c, '#8fd6ef', 0, -54, 19, 5);
+    for (let i = 0; i < 14; i++) { const k = (t * 0.9 + i / 14) % 1, s = i % 2 ? 1 : -1, r = 9 + (i % 7) * 4.6; disc(c, 'rgba(225,246,255,.95)', s * r * k * 1.5, -56 - Math.sin(k * Math.PI) * 34 + k * k * 40, 3.4 - k); }
+    line(c, 'rgba(255,255,255,.7)', 2, [-28 + Math.sin(t * 2) * 4, -13], [-14 + Math.sin(t * 2) * 4, -13]); line(c, 'rgba(255,255,255,.7)', 2, [12 - Math.sin(t * 2) * 4, -9], [26 - Math.sin(t * 2) * 4, -9]);
+  },
+  balloon(c, t) {
+    const y = -46 + Math.sin(t * 0.9) * 9, x = Math.sin(t * 0.6) * 7;
+    shadow(c, 0, 0, 26, 7, 0.18); line(c, '#8c5a2d', 2.5, [-20, 0], [x - 11, y - 6]); line(c, '#8c5a2d', 2.5, [20, 0], [x + 11, y - 6]); box(c, '#8c5a2d', -23, -5, 7, 7, 2); box(c, '#8c5a2d', 16, -5, 7, 7, 2);
+    c.save(); c.translate(x, y); c.rotate(Math.sin(t * 0.6) * 0.04);
+    for (const s of [-1, 1]) line(c, '#b0763f', 2, [s * 12, -22], [s * 23, -48]);
+    c.fillStyle = '#e8503f'; c.beginPath(); c.arc(0, -86, 45, Math.PI * 0.86, Math.PI * 0.14); c.quadraticCurveTo(24, -50, 14, -42); c.lineTo(-14, -42); c.quadraticCurveTo(-24, -50, -42, -67); c.fill();
+    c.save(); c.clip(); disc(c, '#ffc93d', 0, -84, 28, 60); disc(c, '#e8503f', 0, -84, 15, 60); disc(c, '#fff6e6', 0, -84, 7, 60); c.fillStyle = 'rgba(255,255,255,.25)'; c.beginPath(); c.ellipse(-22, -106, 9, 15, 0.5, 0, TAU); c.fill(); c.restore();
+    box(c, '#4fa3a8', -15, -46, 30, 7, 3); box(c, '#a5713e', -14, -22, 28, 21, 5); box(c, '#c99a63', -14, -22, 28, 7, 3); disc(c, `rgba(255,170,50,${0.6 + Math.sin(t * 9) * 0.3})`, 0, -34, 5, 7); c.restore();
+  },
+  fireworks(c) {
+    shadow(c, 0, 0, 30, 7); box(c, '#8c5a2d', -28, -24, 56, 25, 5); box(c, '#a86f3b', -28, -24, 56, 9, 4);
+    [['#e8503f', -17], ['#4fa3e0', 0], ['#ffc93d', 17]].forEach(([k, x], i) => { box(c, k, x - 6, -49 - (i % 2) * 6, 12, 28 + (i % 2) * 6, 3); box(c, '#fff6e6', x - 6, -40, 12, 5, 0); tri(c, '#3d2b20', [x - 9, -48 - (i % 2) * 6], [x + 9, -48 - (i % 2) * 6], [x, -62 - (i % 2) * 6]); });
+    box(c, '#fff6e6', -17, -15, 34, 11, 3); disc(c, '#e8503f', 0, -9.5, 3.5);
+  },
+  goose(c, t) {
+    shadow(c, 0, 0, 30, 8); box(c, '#a9a39a', -27, -17, 54, 18, 5); box(c, '#d9d2c6', -23, -23, 46, 10, 4);
+    disc(c, '#e0a020', 0, -38, 25, 16); disc(c, '#ffd75a', -2, -41, 23, 13); tri(c, '#e0a020', [-20, -44], [-36, -54], [-22, -33]); line(c, '#ffcf45', 11, [14, -45], [19, -60], [16, -72]); disc(c, '#ffd75a', 17, -75, 9); tri(c, '#f08a3d', [24, -78], [37, -73], [24, -70]); disc(c, '#3d2b20', 19, -77, 2);
+    const k = t * 0.7 % 1; if (k < 0.3) { c.globalAlpha = Math.sin(k / 0.3 * Math.PI); line(c, '#fff', 2.5, [-12, -58], [-12, -44]); line(c, '#fff', 2.5, [-19, -51], [-5, -51]); c.globalAlpha = 1; }
+  },
+  pinwheels(c, t) {
+    shadow(c, 0, 0, 38, 7);
+    [[-26, -52, '#e86f9a', 1], [0, -74, '#4fa3e0', -1.3], [26, -56, '#ffc93d', 1.6]].forEach(([x, y, col, v]) => { box(c, '#fff6e6', x - 2, y, 4, -y, 2); c.save(); c.translate(x, y); c.rotate(t * 2.4 * v); for (let i = 0; i < 4; i++) { c.rotate(TAU / 4); tri(c, i % 2 ? col : '#fff', [0, 0], [19, -11], [17, 6]); } disc(c, '#e8503f', 0, 0, 3.5); c.restore(); });
+  },
+  lights(c, t) { bulbs(c, -52, -66, 0, -58, t, 1); bulbs(c, 0, -58, 52, -66, t + 1, 1); for (const s of [-52, 52]) box(c, '#8c5a2d', s - 3, -72, 6, 72, 3); },
+  paint(c, t, o = {}) { drawTruck(c, -2, 0, 0.88, 0, 1, PAINTS[o.at] || PAINTS.blue); },
+  hats(c, t, o = {}) { drawPerson(c, { x: 0, y: 0, vx: 0, vy: 0, fx: 0, fy: 0.4, walk: 0, moveAmt: 0, squash: 0, age: 9, phase: 1 }, { skin: '#f3c398', hair: '#6b4226', shirt: '#5aa7e8', apron: '#fff', shoes: '#4e3527', hat: o.at || 'cowboy', band: '#d8503f' }, false); },
+};
+const COLORS = ['#ffd75a', '#ff8f6b', '#8fd6ef', '#a5e07f', '#ff9fc4'];
+/** Colored bulbs on a string. `glow` goes from 0 by day to 1 in the evening. */
+function bulbs(c, x0, y0, x1, y1, t, glow) {
+  const n = Math.max(3, Math.round(Math.abs(x1 - x0) / 34)), at = (k) => [x0 + (x1 - x0) * k, y0 + (y1 - y0) * k + Math.sin(k * Math.PI) * Math.min(26, n * 3)];
+  c.strokeStyle = '#4e5a4a'; c.lineWidth = 2; c.beginPath(); for (let i = 0; i <= n; i++) { const [x, y] = at(i / n); if (i) c.lineTo(x, y); else c.moveTo(x, y); } c.stroke();
+  for (let i = 0; i < n; i++) { const [x, y] = at((i + 0.5) / n), k = 0.75 + 0.25 * Math.sin(t * 2.5 + i * 1.9), col = COLORS[i % 5]; c.globalAlpha = (0.16 + glow * 0.3) * k; disc(c, col, x, y + 6, 15); c.globalAlpha = 1; disc(c, col, x, y + 6, 5, 6.5); disc(c, 'rgba(255,255,255,.75)', x - 1.4, y + 4, 1.6, 2); }
+}
+const STRINGS = { shop: [[880, 520, 1310, 500], [1310, 500, 1745, 520], [880, 985, 1085, 975], [1215, 975, 1515, 975], [1645, 975, 1745, 985]], fields: [[505, 290, 850, 290], [505, 552, 850, 552], [505, 838, 850, 838]], road: [[430, 1052, 760, 1052], [760, 1052, 1085, 1052], [1215, 1052, 1515, 1052], [1645, 1052, 1850, 1052]] };
+/** A picture for the catalog. */
+function paintToy(c, id, at, w, h) {
+  const s = { fountain: 0.62, balloon: 0.56, goose: 0.86, pinwheels: 0.82, fireworks: 0.96, dog: 1.25, cat: 1.4, hats: 1.05, paint: 0.62, lights: 0.72 }[id] * Math.min(w, h) / 74;
+  c.save(); c.translate(w / 2, h - 7); c.scale(s, s); ART[id](c, id === 'cat' ? 0 : 0.4, { at }); c.restore();
+}
+
+/* ------------------------------------------------------------- on the farm */
+
+class Toys {
+  constructor(w) { Object.assign(this, { w, dog: null, bursts: [], burstT: 0, pops: {} }); tidyToys(w.world.chest.toys); }
+  get own() { return this.w.world.chest.toys; }
+  spot(id) { return PLACES[this.own[id]]; }
+  pop(id) { this.pops[id] = 0; }
+  update(dt) {
+    const w = this.w, W = w.world, own = this.own;
+    for (const id in this.pops) if ((this.pops[id] += dt) > 1) delete this.pops[id];
+    if (own.dog) this.walkDog(dt);
+    // At closing time the rockets go up.
+    if (own.fireworks && (W.phase !== 'day' || W.t > W.dayLen - 8) && !W.calm && (this.burstT -= dt) <= 0 && this.bursts.length < 5) {
+      const p = this.spot('fireworks');
+      this.burstT = rand(0.45, 0.9);
+      this.bursts.push({ x0: p.x, y0: p.y - 50, x: p.x + rand(-190, 190), y: Math.max(60, p.y - rand(230, 380)), t: 0, c: COLORS[Math.floor(rand(0, 5))] });
+      if (this.w.time % 2 < 1) w.sfx('pop', Math.floor(rand(0, 12)), 0.4);
+    }
+    let n = 0; for (const b of this.bursts) if ((b.t += dt) < 1.9) this.bursts[n++] = b; this.bursts.length = n;
+    // On the way home, shoppers stop for a moment and cheer.
+    const kids = W.surprise?.kids;
+    for (const c of w.customers) {
+      if (c.state !== 'leave' || c.saw || kids?.includes(c)) continue;
+      for (const id in own) {
+        const p = PLACES[own[id]], far = id === 'balloon' || id === 'fireworks' ? 620 : 270;
+        if (!p || p === PLACES.fields || dist(c.x, c.y, p.x, p.y) > far) continue;
+        c.saw = true;
+        if (Math.random() < 0.45) { c.stopT = 1.1; c.clap(p, 1); W.float('♥', c.x, c.y - 74, '#f0607f', 24); }
+        break;
+      }
+    }
+  }
+  /** The dog runs to people who come in, and home again. */
+  walkDog(dt) {
+    const p = this.spot('dog'), d = (this.dog ||= { x: p.x, y: p.y, dir: 1, t: 0 });
+    if (d.home !== p) Object.assign(d, { home: p, x: p.x, y: p.y, who: null });
+    if (d.happy > 0) { d.happy -= dt; return; }
+    if (p.floor && !d.who && (d.t -= dt) <= 0) { d.who = this.w.customers.find((c) => c.state === 'enter' && !c.dog && c.y < 1010 && c.y > 700) || null; if (!d.who) d.t = 0.3; }
+    if (d.who && (d.who.gone || d.who.state === 'leave')) d.who = null;
+    const to = d.who || p, k = dist(d.x, d.y, to.x, to.y), stop = d.who ? 44 : 4;
+    d.run = k > stop;
+    if (d.run) { const v = Math.min(k, (d.who ? 285 : 150) * dt); d.x += (to.x - d.x) / k * v; d.y += (to.y - d.y) / k * v; if (Math.abs(to.x - d.x) > 4) d.dir = to.x > d.x ? 1 : -1; }
+    else if (d.who) { d.who.dog = true; d.who.happyT = 1; d.happy = 0.9; d.t = 1.5; this.w.world.float('♥', d.x, d.y - 56, '#f0607f', 22); d.who = null; }
+  }
+  collect(add, ctx) {
+    const w = this.w, t = w.world.calm ? 0.4 : w.time;
+    for (const id in this.own) {
+      const p = id === 'dog' && this.dog ? this.dog : this.spot(id);
+      if (!p || id === 'lights') continue;
+      add(p.y + (p.up || 0) + 0.5, () => {
+        const s = this.pops[id] === undefined ? 1 : elastic(this.pops[id]);
+        ctx.save(); ctx.translate(p.x, p.y); ctx.scale(s, s);
+        if (id === 'fireworks') sprite(ctx, 'toy|fireworks', 0, 0, -34, -72, 68, 82, (c) => ART.fireworks(c));
+        else ART[id](ctx, t + (id === 'cat' ? 0.01 : 0), id === 'dog' ? { run: p.run, happy: p.happy > 0, dir: p.dir } : {});
+        ctx.restore();
+      });
+    }
+  }
+  drawOver(ctx) {
+    const w = this.w, W = w.world, t = W.calm ? 0.4 : w.time;
+    if (this.own.lights) { const g = clamp((W.t / W.dayLen - 0.5) * 2, 0, 1); for (const s of STRINGS[this.own.lights]) bulbs(ctx, ...s, t, W.phase === 'day' ? g : 1); }
+    for (const b of this.bursts) {
+      if (b.t < 0.6) { const k = b.t / 0.6; disc(ctx, '#fff1b8', b.x0 + (b.x - b.x0) * k, b.y0 + (b.y - b.y0) * k * (2 - k), 4); continue; }
+      const k = (b.t - 0.6) / 1.3, r = 84 * (1 - (1 - k) ** 3);
+      ctx.globalAlpha = 1 - k * k;
+      for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, q = i % 2 ? 1 : 0.6; disc(ctx, i % 2 ? b.c : '#fff', b.x + Math.cos(a) * r * q, b.y + Math.sin(a) * r * q + k * k * 34, 5 - k * 3); }
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+
+return { PLACES, PAINTS, HATS, placesFor, freePlaces, tidyToys, truckTint, teamHat, ART, paintToy, Toys };
 })();
 
 /* advice.js */
@@ -3738,6 +3941,7 @@ class Chest {
   /** What a farm bought with its own money goes back when that farm is given up before the goal,
       because the money comes back too. Later steps of the same machine are paid back to the fund. */
   undo(tab) {
+    for (const x of tab) if (x.kind === 'toy' && x.from === 'farm') delete this.toys[x.id];
     for (const kind in this.own) {
       const first = tab.find((x) => x.kind === kind && x.from === 'farm');
       if (!first || this.own[kind] < first.level) continue;
@@ -3749,13 +3953,15 @@ class Chest {
     s = s && typeof s === 'object' ? s : {};
     this.fund = whole(s.fund);
     this.own = { tractor: whole(s.own?.tractor, 3), nets: whole(s.own?.nets, 3) };
+    this.toys = {};                  // things from Rose's catalog, and where each one stands
+    for (const k in s.toys || {}) if (/^[a-z]{1,12}$/.test(k) && typeof s.toys[k] === 'string') this.toys[k] = s.toys[k].slice(0, 12);
     this.gold = {};                  // the last day in each level on which a prize went into the fund
     this.finds = {};                 // rare things from the sea, and how many of each
     for (const k in s.finds || {}) if (/^[a-z]{1,12}$/.test(k)) this.finds[k] = whole(s.finds[k], 999);
     this.full = !!s.full;            // the collection was complete and paid for
     for (const k in s.gold || {}) this.gold[k] = whole(s.gold[k], 9999);
   }
-  pack() { return { fund: this.fund, own: this.own, gold: this.gold, finds: this.finds, full: this.full }; }
+  pack() { return { fund: this.fund, own: this.own, toys: this.toys, gold: this.gold, finds: this.finds, full: this.full }; }
 
   /** A prize for the fund. Each day of a level pays once, so starting again never pays twice. */
   prize(n, key, day) {
@@ -3988,7 +4194,7 @@ M.moments = (() => {
 // All of it is a bonus. Nothing goes wrong when nobody touches it. World inherits from Moments.
 
 const { Customer, TREES, clamp, disc, dist, label, pick, rand } = M.entities;
-const { BUS, MERCHANT_DEAL, POWERS, PRIZE, STEP_CHARGE, SURPRISE } = M.rules;
+const { BUS, MERCHANT_DEAL, POWERS, PRIZE, STEP_CHARGE, SURPRISE, TOYS } = M.rules;
 const { Orders } = M.bay;
 const { Ride } = M.vehicles;
 
@@ -4221,7 +4427,8 @@ class Moments extends Orders {
   }
   /** What piles up the most, and a good price for it. */
   merchantOffer() {
-    const f = this.farm;
+    const f = this.farm, rare = Object.keys(TOYS).filter((id) => TOYS[id].rare && !this.chest.toys[id] && this.has('gear') && this.purse(TOYS[id].cost));
+    if (rare.length && Math.random() < 0.5) { const toy = pick(rare); return { toy, pay: TOYS[toy].cost, from: this.purse(TOYS[toy].cost) }; }
     let best = null, top = 5;
     for (const t in f.shelves) { const s = f.shelves[t], n = s.count + s.back + Math.min(8, f.supply(t)); if (s.count >= 4 && n > top) { top = n; best = t; } }
     if (!best) return null;
@@ -4240,6 +4447,7 @@ class Moments extends Orders {
     if (s?.k !== 'merchant' || !s.ride.stopped) return false;
     this.mark('merchant');
     const o = s.offer, shelf = f.shelves[o.type];
+    if (yes && o.toy && this.buyToy(o.toy, o.from)) { this.confetti(s.ride.x, s.ride.y - 80, 30); this.events.push({ type: 'toy', id: o.toy }); }
     if (yes && shelf) {
       const n = Math.min(o.n, shelf.count), pay = Math.round(o.pay * n / o.n);
       for (let i = 0; i < n; i++) { const p = shelf.itemPos(--shelf.count); this.send(o.type, p.x, p.y, { x: s.ride.x - 20, y: s.ride.y - 50 }, () => { s.ride.bump = 1; f.sfx('pop', i % 12); }, { dur: 0.8, h: 120, delay: i * 0.06 }); }
@@ -4473,7 +4681,7 @@ const {
 
 const { GROWN, drawWorks, dress } = M.looks;
 const { STATES, levelAt } = M.levels;
-const { GEAR, GIFTS, MAX_STAFF, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TRAITS, TRIPS, UPGRADES } = M.rules;
+const { GEAR, GIFTS, MAX_STAFF, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TOYS, TRAITS, TRIPS, UPGRADES } = M.rules;
 const { newDay } = M.market;
 const { Worker } = M.staff;
 const { Builds } = M.upgrades;
@@ -4482,6 +4690,7 @@ const { BAY, Dock, Pier, Rod, coast, drawAir, drawWater } = M.sea;
 const { Chest } = M.chest;
 const { Moments } = M.moments;
 const { Tractor } = M.gear;
+const { Toys, freePlaces, truckTint } = M.toys;
 const { problems } = M.advice;
 
 /* ------------------------------------------------------------------ layout */
@@ -4578,6 +4787,7 @@ class Farm extends Builds {
     this.rod = this.bay ? new Rod() : null;
     this.pier = this.bay ? new Pier() : null;
     this.tractor = new Tractor();
+    this.toys = new Toys(this);
 
     const first = this.def.order[0];
     this.addPlot(first, SLOTS[this.def.crops[first].slot], true, 1);
@@ -4816,6 +5026,7 @@ class Farm extends Builds {
     this.compost.update(dt, this);
     this.rod?.update(dt, this);
     this.tractor.update(dt, this);
+    this.toys.update(dt);
     for (const k in this.signs) this.signs[k].age += dt;
     for (const pad of [...this.pads]) pad.update(dt, this);
     for (const l of [...this.lots]) l.update(dt, this);
@@ -4960,7 +5171,8 @@ class Farm extends Builds {
     for (const b of decor.bushes) if (vis(b.x, b.y, 60)) add(b.y, () => sprite(ctx, 'planter', b.x, b.y, -22, -52, 44, 62, (c) => drawPlanter(c, 0, 0)));
     for (const o of this.props) if (vis(o.x, o.y, 110)) add(o.y, () => sprite(ctx, `prop|${o.kind}|${o.fill}`, o.x, o.y, -56, -96, 116, 108, (c) => PROP_ART[o.kind](c, o.fill)));
     add(BARN.y, () => sprite(ctx, `barn|${this.def.id}`, BARN.x, BARN.y, -112, -150, 234, 172, (c) => drawBarn(c, 0, 0, this.def.order[0], ...th.barn)));
-    add(PARKED.y, () => drawTruck(ctx, PARKED.x, PARKED.y));
+    add(PARKED.y, () => drawTruck(ctx, PARKED.x, PARKED.y, 1, 0, 1, truckTint(this.world.chest)));
+    this.toys.collect(add, ctx);
     add(FENCE_Y, () => this.drawFrontFence(ctx, th));
     if (party) add(SHOW.y, () => ATTRACTION[this.def.id](ctx, SHOW.x, SHOW.y, time));
     this.greens.forEach((g) => { if (vis(g.x, g.y, 90)) add(g.y, () => sprite(ctx, `green|${g.k}|${g.v}|${g.gold}`, g.x, g.y, -24, -82, 48, 90, (c) => LOOKS.green(c, g))); });
@@ -4983,6 +5195,7 @@ class Farm extends Builds {
 
   drawOver(ctx) {
     if (this.bay) drawAir(ctx, this);
+    this.toys.drawOver(ctx);
     for (const c of this.customers) c.drawBubble(ctx, this);
     this.register.drawProgress(ctx, this);
     this.player.drawOverlay(ctx, this);
@@ -5191,6 +5404,16 @@ class World extends Moments {
       time a level is played. On a second visit the farm's money was counted before. */
   affords(cost, from) { return from === 'fund' ? this.chest.fund >= cost : this.first && this.money >= cost; }
   pay(cost, from) { if (!this.affords(cost, from)) return false; if (from === 'fund') this.chest.fund -= cost; else this.spend(cost); return true; }
+  /** Which money can pay for something that belongs to the journey: the fund first, then the farm. */
+  purse(cost) { return ['fund', 'farm'].find((from) => this.affords(cost, from)) || null; }
+  buyToy(id, from) {
+    if (!TOYS[id] || this.chest.toys[id] || !this.pay(TOYS[id].cost, from)) return false;
+    this.chest.toys[id] = freePlaces(this.chest.toys, id)[0];
+    this.tab.push({ kind: 'toy', id, level: 1, cost: TOYS[id].cost, from });
+    this.farm.toys.pop(id);
+    return true;
+  }
+  moveToy(id, at) { if (!this.chest.toys[id] || !freePlaces(this.chest.toys, id).includes(at)) return false; this.chest.toys[id] = at; this.farm.toys.pop(id); return true; }
   buyGear(kind, from) {
     const { own } = this.chest, f = this.farm, next = GEAR[kind]?.levels[own[kind]];
     if (!next || !this.pay(next.cost, from)) return false;
@@ -5297,7 +5520,7 @@ class World extends Moments {
   load(s) {
     this.day = Math.max(1, num(s.day, 999));
     this.resumed = true; this.first = s.first !== false;
-    this.tab = arr(s.tab).filter((x) => x && this.chest.own[x.kind] !== undefined && Number.isFinite(x.level) && Number.isFinite(x.cost)).slice(0, 12);
+    this.tab = arr(s.tab).filter((x) => x && (this.chest.own[x.kind] !== undefined || (x.kind === 'toy' && TOYS[x.id])) && Number.isFinite(x.level) && Number.isFinite(x.cost)).slice(0, 60);
     this.t = Number.isFinite(s.t) ? clamp(s.t, 0, this.dayLen) : 0;
     this.played = num(s.played);
     this.marks = new Set(arr(s.marks).filter((x) => typeof x === 'string'));
@@ -5593,6 +5816,7 @@ const LESSONS = [
   { id: 'spoil', level: 11, say: 'Fish does not keep overnight. Sell it today, or build an ice house later.', when: (w) => w.day > 1 && w.farm.yesterday?.spoiled > 0, done: () => false },
   { id: 'news', level: 12, say: 'Tomorrow is shown at the top. People pay more for what they crave.', when: (w) => w.t > 6, at: () => ui('#btnSky', '#barSky'), done: (w) => w.marks.has('openPlan') },
   { id: 'prices', level: 12, say: 'You set the prices now. Try a higher price for what sells out.', when: (w) => w.day > 1, at: () => ui('#btnPrices'), done: (w) => w.marks.has('priced') },
+  { id: 'catalog', level: 4, say: 'Rose\'s catalog is in the shop now. It is full of things that are only fun.', when: (w) => !!w.purse(160) && w.t > 12 && w.day > 1 && !w.bill?.late && !Object.keys(w.chest.toys).length, at: () => ui('#btnShop'), done: (w) => Object.keys(w.chest.toys).length > 0 },
   { id: 'yard', level: 13, say: 'The order grows here in the loading bay. When it is full, the customer picks it up.', when: (w) => !!w.contract && w.contract.got > 0, at: () => ({ x: YARD.x, y: YARD.y, h: 120 }), done: (w) => w.lv.contracts > 0 },
   { id: 'orders', level: 13, who: 'penny', say: 'Hotels want to order from you. Promise only what you can bring!', when: (w) => w.offers.length > 0 && w.t > 2, at: () => ui('#btnOrder', '#barOrder'), done: (w) => w.marks.has('signed') },
 ];
@@ -5702,7 +5926,7 @@ function paintMap(c) {
   line(23, 'rgba(70,60,20,.2)'); line(19, '#fff3d0'); line(13, '#8b8f97'); line(2.4, '#fff', [9, 9]);
   drawIcon(c, 'wheat', 622, 236, 1.2); drawIcon(c, 'corn', 446, 548, 1.2); drawIcon(c, 'chili', 604, 562, 1.1); drawIcon(c, 'orange', 928, 666, 1.1); drawIcon(c, 'fish', 1080, 660, 1.5);
 }
-function paintTruck(c, w, h, t, dir) { c.clearRect(0, 0, w, h); drawTruck(c, w / 2, h - 8, 0.62, t, dir); }
+function paintTruck(c, w, h, t, dir, tint) { c.clearRect(0, 0, w, h); drawTruck(c, w / 2, h - 8, 0.62, t, dir, tint); }
 
 /* -------------------------------------------------------------- postcards */
 
@@ -5749,12 +5973,13 @@ M.ui = (() => {
 const { audio } = M.audio;
 const { ICONS, LOOKS, clamp, drawPerson } = M.entities;
 const { GOODS, STATES, levelAt, single } = M.levels;
-const { COLLECTION, CRATES, CRAVE, FINDS, GEAR, GIFTS, PERKS, PERSONAL, POSTERS, PRICES, SKILLS, TRAITS, TRIPS, VERSION } = M.rules;
+const { COLLECTION, CRATES, CRAVE, FINDS, GEAR, GIFTS, PERKS, PERSONAL, POSTERS, PRICES, SKILLS, TOYS, TRAITS, TRIPS, VERSION } = M.rules;
 const { HELP, PEOPLE } = M.texts;
 const { answers, reason } = M.advice;
 const { paintCard, paintPhotos } = M.map;
 const { paintFarm } = M.world;
 const { paintGear } = M.gear;
+const { HATS, PLACES, paintToy, placesFor } = M.toys;
 
 const $ = (id) => document.getElementById(id);
 const usd = (n) => `${n < 0 ? '-' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
@@ -5813,6 +6038,14 @@ function gearCanvas(kind, lv, w, h) {
   c.width = w * k; c.height = h * k; c.style.width = `${w}px`; c.style.height = `${h}px`; c.className = 'look';
   const g = c.getContext('2d');
   g.scale(k, k); paintGear(g, kind, lv, w, h);
+  return c;
+}
+/** Something from Rose's catalog. */
+function toyCanvas(id, at, w, h) {
+  const c = document.createElement('canvas'), k = Math.max(2, devicePixelRatio || 1);
+  c.width = w * k; c.height = h * k; c.style.width = `${w}px`; c.style.height = `${h}px`; c.className = 'look';
+  const g = c.getContext('2d');
+  g.scale(k, k); paintToy(g, id, at, w, h);
   return c;
 }
 const ico = (type, size = 26) => `<i data-ic="${type}" data-sz="${size}"></i>`;
@@ -6031,7 +6264,18 @@ function createUI(app) {
         if (!next) return `<div class="gear full"><span class="nowafter"><i data-gear="${kind}" data-lv="${lv}"></i></span><div><b>${g.levels[lv - 1].name}</b><small class="up">The best there is!</small></div></div>`;
         return `<div class="gear"><span class="nowafter" aria-hidden="true"><i data-gear="${kind}" data-lv="${lv}"></i><em>→</em><i data-gear="${kind}" data-lv="${lv + 1}"></i></span><div><b>${next.name}</b><small class="up">${next.info}</small>${payRow2(w, 'gear', kind, next.cost)}</div></div>`;
       };
-      return { title: 'Rose\'s truck', icon: 'truck', topic: 'machines', cls: 'shop', html: `${fundLine(w)}${w.gearHere.map(one).join('')}<p class="soft">Machines stay with you for the whole journey.${w.first ? '' : ' On a second visit only the travel fund pays for them.'}</p>` };
+      return { title: 'Rose\'s truck', icon: 'truck', topic: 'machines', cls: 'shop', html: `${fundLine(w)}<div class="row left">${btn('catalog', 'Rose\'s catalog', {}, 'small')}</div>${w.gearHere.map(one).join('')}<p class="soft">Machines stay with you for the whole journey.${w.first ? '' : ' On a second visit only the travel fund pays for them.'}</p>` };
+    },
+
+    /** Things that are only fun. */
+    catalog() {
+      const w = W(), own = w.chest.toys, ids = Object.keys(TOYS).filter((id) => !TOYS[id].rare || own[id]), many = (id) => (TOYS[id].where === 'paint' ? 'Colors' : TOYS[id].where === 'hats' ? 'Hats' : 'Move');
+      return { title: 'Rose\'s catalog', icon: 'heart', topic: 'catalog', cls: 'shop', html: `${fundLine(w)}${ids.map((id) => `<div class="gear toyrow"><i data-toy="${id}" data-at="${own[id] || ''}"></i><div><b>${TOYS[id].name}</b><small>${TOYS[id].info}</small>${own[id] ? btn('place', many(id), { id }, 'small') : payRow2(w, 'toy', id, TOYS[id].cost)}</div></div>`).join('')}<p class="soft">Only for fun. No goal needs any of it.</p>` };
+    },
+    /** A color for the truck, or a hat for the team. */
+    style({ id }) {
+      const at = W().chest.toys[id];
+      return { title: TOYS[id].name, icon: 'heart', html: `<div class="styles">${placesFor(id).map((p) => `<button type="button" class="opt ${p === at ? 'mine' : ''}" data-act="styled" data-id="${id}" data-at="${p}" aria-label="${HATS[p] || p}" aria-pressed="${p === at}"><i data-toy="${id}" data-at="${p}"></i></button>`).join('')}</div>` };
     },
 
     /* ---------------------------------------------------------- everything else */
@@ -6059,7 +6303,7 @@ function createUI(app) {
   /** Two ways to pay for things that belong to the whole journey. */
   function payRow2(w, act, id, cost) {
     const { fund } = w.chest, best = w.first ? Math.max(fund, w.money) : fund;
-    return best < cost ? `<span class="cost">${usd(cost)} <em>${usd(cost - best)} more to save</em></span>` : `<span class="paybtns">${fund >= cost ? btn(act, `${usd(cost)} from the fund`, { id, from: 'fund' }, 'small go') : ''}${w.affords(cost, 'farm') ? btn(act, `${usd(cost)} from the farm`, { id, from: 'farm' }, `small ${fund >= cost ? '' : 'go'}`) : ''}</span>`;
+    return best < cost ? `<span class="cost">${usd(cost)} <em>${usd(cost - best)} more to save</em></span>` : `<span class="paybtns">${fund >= cost ? btn(act, `Fund ${usd(cost)}`, { id, from: 'fund' }, 'small go') : ''}${w.affords(cost, 'farm') ? btn(act, `Farm ${usd(cost)}`, { id, from: 'farm' }, `small ${fund >= cost ? '' : 'go'}`) : ''}</span>`;
   }
   function postersRow(w) {
     if (!w.has('posters')) return '';
@@ -6103,6 +6347,10 @@ function createUI(app) {
     sign: (d) => { if (W().sign(+d.i)) { good(); close(true); } }, first: (d) => { W().contract.first = !!d.v; done(); }, packShelf: () => { W().packShelf(); good(); if (W().contract) render(); else close(true); },
     payNow: () => { if (W().payNow()) { good(); close(true); } },
     finds: () => push('finds'),
+    catalog: () => push('catalog'),
+    toy: (d) => { if (W().buyToy(d.id, d.from)) { audio.fanfare(); app.save(); if (PLACES[W().chest.toys[d.id]]) { close(true); app.place(d.id); } else { render(); push('style', { id: d.id }); } } },
+    place: (d) => { if (PLACES[W().chest.toys[d.id]]) { close(true); app.place(d.id); } else push('style', { id: d.id }); },
+    styled: (d) => { if (W().moveToy(d.id, d.at)) { good(); close(true); } },
     gear: (d) => { if (W().buyGear(d.id, d.from)) { app.save(); close(true); } },
     personal: (d) => { if (W().buyPersonal(d.id)) { good(); render(); } },
     gift: (d) => { stack.at(-1).args.gift = d.id; audio.click(); render(); },
@@ -6122,6 +6370,7 @@ function createUI(app) {
     for (const i of root.querySelectorAll('[data-face]')) { const x = person(i.dataset.face); i.replaceWith(faceCanvas(x.look, +i.dataset.sz, x.mood < 25)); }
     for (const i of root.querySelectorAll('[data-who]')) i.replaceWith(faceCanvas(PEOPLE[i.dataset.who].look, +i.dataset.sz));
     for (const i of root.querySelectorAll('[data-look]')) { const f = F(), key = i.dataset.look, next = i.dataset.next, now = f.ups[key] || []; i.replaceWith(lookCanvas(f, key, next ? [...now, next] : now, next ? 82 : 56, next ? 70 : 48)); }
+    for (const i of root.querySelectorAll('[data-toy]')) i.replaceWith(toyCanvas(i.dataset.toy, i.dataset.at, 86, 78));
     for (const i of root.querySelectorAll('[data-gear]')) { const now = i.nextElementSibling?.tagName === 'EM'; i.replaceWith(gearCanvas(i.dataset.gear, +i.dataset.lv, now ? 58 : 104, now ? 54 : 78)); }
     for (const i of root.querySelectorAll('[data-photos]')) i.append(photoCanvas(W().state, app.firstDay(), F(), 320));
     for (const i of root.querySelectorAll('[data-card]')) { const s = STATES.find((x) => x.id === i.dataset.card); i.append(cardCanvas(s, app.journey.finished(s), 300)); }
@@ -6186,7 +6435,7 @@ function createUI(app) {
   return { open, push, close, render, fixed, hydrate, jobName, fitIcon, fitWord, get isOpen() { return !sheet.hidden; }, get top() { return stack[stack.length - 1]?.name; } };
 }
 
-return { usd, esc, iconCanvas, faceCanvas, lookCanvas, photoCanvas, cardCanvas, goalText, createUI };
+return { usd, esc, iconCanvas, faceCanvas, lookCanvas, photoCanvas, cardCanvas, toyCanvas, goalText, createUI };
 })();
 
 /* main.js */
@@ -6196,7 +6445,7 @@ M.main = (() => {
 const { audio } = M.audio;
 const { FARM_H, FARM_W } = M.world;
 const { clamp, dist, lerp, setPixelScale } = M.entities;
-const { FINDS, LAST_CALL, POWERS, TRIPS, VERSION } = M.rules;
+const { FINDS, LAST_CALL, POWERS, TOYS, TRIPS, VERSION } = M.rules;
 const { GOODS } = M.levels;
 const { PEOPLE, PENNY, SURPRISES } = M.texts;
 const { MERCHANT } = M.vehicles;
@@ -6205,7 +6454,8 @@ const { LEVELS, STATES, levelAt } = M.levels;
 const { Journey } = M.journey;
 const { currentLesson } = M.lessons;
 const { DOTS, MAP_H, MAP_W, NAMES, SOON, paintMap, paintTruck, road } = M.map;
-const { createUI, esc, faceCanvas, goalText, iconCanvas, usd } = M.ui;
+const { createUI, esc, faceCanvas, goalText, iconCanvas, toyCanvas, usd } = M.ui;
+const { PLACES, freePlaces, truckTint } = M.toys;
 
 /* All versions live at the same web address, so every key here has its own name. */
 const SAVE_KEY = 'sunny-acres-3-save';
@@ -6261,7 +6511,7 @@ function resize(force) {
   }
   // Show roughly 1180 x 730 world units, or one whole farm while choosing a job.
   if (assigning) {
-    const js = world.farm.jobs(), xs = js.map((j) => j.x), ys = js.map((j) => j.y), [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const js = assigning.toy ? freePlaces(world.chest.toys, assigning.toy).map((at) => PLACES[at]) : world.farm.jobs(), xs = js.map((j) => j.x), ys = js.map((j) => j.y), [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     overview.x = (l + r) / 2; overview.y = (t + b) / 2;
     overview.scale = Math.min((vw - 84) / Math.max(300, r - l), (vh - (vh > 500 ? 330 : 235)) / Math.max(200, b - t), 1);
   }
@@ -6410,8 +6660,29 @@ function pickSpot(key) {
   toast(key === 'auto' ? `${worker.name} helps anywhere` : `${worker.name}: ${ui.jobName(farm, farm.findJob(key))}`);
   save();
 }
+/** The player picks a free place for something from the catalog. */
+function startPlace(id) {
+  const own = world.chest.toys;
+  ui.close(true);
+  assigning = { toy: id };
+  dropInput();
+  $('assignWho').replaceChildren(toyCanvas(id, own[id], 44, 44));
+  $('assignText').textContent = `${TOYS[id].name}: pick a place`;
+  $('assignBar').hidden = false; $('assignAuto').hidden = true; $('assignCancel').textContent = 'Keep it here';
+  document.body.classList.add('assigning');
+  $('spots').replaceChildren(...freePlaces(own, id).map((at) => {
+    const p = PLACES[at], b = Object.assign(document.createElement('button'), { type: 'button', className: `spot place ${own[id] === at ? 'now' : ''}` });
+    b.dataset.key = at; b.dataset.x = p.x; b.dataset.y = p.y;
+    b.setAttribute('aria-label', p.name);
+    b.append(toyCanvas(id, at, 40, 40));
+    b.addEventListener('click', () => { world.moveToy(id, at); endAssign(); audio.upgrade(); lookAt({ x: p.x, y: p.y }, 2, true); save(); });
+    return b;
+  }));
+  resize(true);
+}
 function endAssign() {
   assigning = null;
+  $('assignAuto').hidden = false; $('assignCancel').textContent = 'Cancel';
   $('assignBar').hidden = true;
   $('spots').replaceChildren();
   document.body.classList.remove('assigning');
@@ -6426,7 +6697,7 @@ const app = {
   get world() { return world; },
   get journey() { return journey; },
   save, toggleMute, feedbackInfo, copyFeedback, shareFeedback, toast,
-  assign: startAssign,
+  assign: startAssign, place: startPlace,
   onOpen() { dropInput(); document.body.classList.add('modal-open'); $('tip').hidden = true; },
   onClose() { document.body.classList.remove('modal-open'); save(); },
   /** Everybody who could come along to the next state. */
@@ -6673,6 +6944,7 @@ function readEvents() {
     else if (e.type === 'morning') { cardT = 0; free = false; save(); if (world.eventOn && world.day === world.level.event.from) { banner('Today', world.level.event.name); audio.fanfare(); } }
     else if (e.type === 'gear') { const x = e.kind === 'tractor' && world.farm.workers.find((h) => h.job?.k === 'tractor'); toast(e.kind === 'nets' ? `${e.name}: watch the boat!` : x ? `${x.name} drives the ${e.name.toLowerCase()}!` : world.farm.workers.length ? 'Whoever is free drives it!' : 'Hire a driver, or ride it yourself!'); lookAt(e.kind === 'nets' ? BOAT_AT : { x: world.farm.tractor.x, y: world.farm.tractor.y }, 2, true); }
     else if (e.type === 'road') scene = { ...e, key: `road${world.day}|${Math.round(world.t)}` };
+    else if (e.type === 'toy') { audio.fanfare(); toast(`${TOYS[e.id].name} is yours!`); save(); }
     else if (e.type === 'step') { again($('quest'), 'done'); again($('bar'), 'done'); audio.fanfare(); banner(e.i ? 'Almost there!' : 'A good start!', e.i ? 'Two steps done' : 'One step done'); }
     else if (e.type === 'surprise') { toast(SURPRISES[e.k]); lookAt(e.at, 2, false, `surprise${world.day}`); }
     else if (e.type === 'busOff') toast(e.pay ? `${e.n} of ${e.of} children served! +${usd(e.pay)}` : `The bus leaves. ${e.n} of ${e.of} children served`);
@@ -6740,12 +7012,12 @@ function updatePowers() {
 /** The merchant asks one question. Doing nothing means no. */
 function updateDeal() {
   const s = world.surprise, on = s?.k === 'merchant' && s.ride.stopped && !ui.isOpen && !assigning && !speech && world.phase === 'day', o = on && s.offer;
-  set('deal', on ? `${o.type}|${o.n}|${o.pay}` : '', (v) => {
+  set('deal', on ? `${o.toy || o.type}|${o.n}|${o.pay}` : '', (v) => {
     $('deal').hidden = !v;
     if (!v) return;
     if (still() && !focus) lookAt({ x: s.ride.x, y: 1190, road: true }, 3, true);
-    $('deal').innerHTML = `<span class="who"></span><div><p>${MERCHANT.name}: "I take ${o.n} ${GOODS[o.type]} for <b>${usd(o.pay)}</b>!"</p><div class="row"><button type="button" class="btn small go" data-yes="1">Deal!</button><button type="button" class="btn small" data-yes="">No, thanks</button></div></div>`;
-    $('deal').querySelector('.who').append(faceCanvas(MERCHANT.look, 54));
+    $('deal').innerHTML = `<span class="who"></span><div><p>${MERCHANT.name}: ${o.toy ? `"${TOYS[o.toy].name}! Only I have it. <b>${usd(o.pay)}</b> from the ${o.from}?"` : `"I take ${o.n} ${GOODS[o.type]} for <b>${usd(o.pay)}</b>!"`}</p><div class="row"><button type="button" class="btn small go" data-yes="1">Deal!</button><button type="button" class="btn small" data-yes="">No, thanks</button></div></div>`;
+    $('deal').querySelector('.who').append(o.toy ? toyCanvas(o.toy, '', 60, 60) : faceCanvas(MERCHANT.look, 54));
   });
 }
 $('deal').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { audio.click(); world.answer(!!b.dataset.yes); save(); } });
@@ -6950,7 +7222,7 @@ function updateMap(dt, now) {
   $('mapWorld').style.transform = `translate(${mapPos.x}px,${mapPos.y}px) scale(${mapPos.s})`;
   t.style.left = `${p.x - 55}px`; t.style.top = `${p.y - 86}px`;
   g.setTransform(t.width / 110, 0, 0, t.width / 110, 0, 0);
-  paintTruck(g, 110, 76, driving && !calmer.matches ? now / 1000 : 0, dir);
+  paintTruck(g, 110, 76, driving && !calmer.matches ? now / 1000 : 0, dir, truckTint(journey.chest));
 }
 
 /* ---------------------------------------------------------------- feedback */

@@ -2,7 +2,7 @@
 // All of it is a bonus. Nothing goes wrong when nobody touches it. World inherits from Moments.
 
 import { Customer, TREES, clamp, disc, dist, label, pick, rand } from './entities.js';
-import { BUS, MERCHANT_DEAL, POWERS, PRIZE, STEP_CHARGE, SURPRISE } from './rules.js';
+import { BUS, MERCHANT_DEAL, POWERS, PRIZE, STEP_CHARGE, SURPRISE, TOYS } from './rules.js';
 import { Orders } from './bay.js';
 import { Ride } from './vehicles.js';
 
@@ -235,7 +235,8 @@ export class Moments extends Orders {
   }
   /** What piles up the most, and a good price for it. */
   merchantOffer() {
-    const f = this.farm;
+    const f = this.farm, rare = Object.keys(TOYS).filter((id) => TOYS[id].rare && !this.chest.toys[id] && this.has('gear') && this.purse(TOYS[id].cost));
+    if (rare.length && Math.random() < 0.5) { const toy = pick(rare); return { toy, pay: TOYS[toy].cost, from: this.purse(TOYS[toy].cost) }; }
     let best = null, top = 5;
     for (const t in f.shelves) { const s = f.shelves[t], n = s.count + s.back + Math.min(8, f.supply(t)); if (s.count >= 4 && n > top) { top = n; best = t; } }
     if (!best) return null;
@@ -254,6 +255,7 @@ export class Moments extends Orders {
     if (s?.k !== 'merchant' || !s.ride.stopped) return false;
     this.mark('merchant');
     const o = s.offer, shelf = f.shelves[o.type];
+    if (yes && o.toy && this.buyToy(o.toy, o.from)) { this.confetti(s.ride.x, s.ride.y - 80, 30); this.events.push({ type: 'toy', id: o.toy }); }
     if (yes && shelf) {
       const n = Math.min(o.n, shelf.count), pay = Math.round(o.pay * n / o.n);
       for (let i = 0; i < n; i++) { const p = shelf.itemPos(--shelf.count); this.send(o.type, p.x, p.y, { x: s.ride.x - 20, y: s.ride.y - 50 }, () => { s.ride.bump = 1; f.sfx('pop', i % 12); }, { dur: 0.8, h: 120, delay: i * 0.06 }); }

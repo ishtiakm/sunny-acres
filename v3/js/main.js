@@ -3,7 +3,7 @@
 import { audio } from './audio.js';
 import { FARM_H, FARM_W } from './world.js';
 import { clamp, dist, lerp, setPixelScale } from './entities.js';
-import { FINDS, LAST_CALL, POWERS, TRIPS, VERSION } from './rules.js';
+import { FINDS, LAST_CALL, POWERS, TOYS, TRIPS, VERSION } from './rules.js';
 import { GOODS } from './levels.js';
 import { PEOPLE, PENNY, SURPRISES } from './texts.js';
 import { MERCHANT } from './vehicles.js';
@@ -12,7 +12,8 @@ import { LEVELS, STATES, levelAt } from './levels.js';
 import { Journey } from './journey.js';
 import { currentLesson } from './lessons.js';
 import { DOTS, MAP_H, MAP_W, NAMES, SOON, paintMap, paintTruck, road } from './map.js';
-import { createUI, esc, faceCanvas, goalText, iconCanvas, usd } from './ui.js';
+import { createUI, esc, faceCanvas, goalText, iconCanvas, toyCanvas, usd } from './ui.js';
+import { PLACES, freePlaces, truckTint } from './toys.js';
 
 /* All versions live at the same web address, so every key here has its own name. */
 const SAVE_KEY = 'sunny-acres-3-save';
@@ -68,7 +69,7 @@ function resize(force) {
   }
   // Show roughly 1180 x 730 world units, or one whole farm while choosing a job.
   if (assigning) {
-    const js = world.farm.jobs(), xs = js.map((j) => j.x), ys = js.map((j) => j.y), [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const js = assigning.toy ? freePlaces(world.chest.toys, assigning.toy).map((at) => PLACES[at]) : world.farm.jobs(), xs = js.map((j) => j.x), ys = js.map((j) => j.y), [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     overview.x = (l + r) / 2; overview.y = (t + b) / 2;
     overview.scale = Math.min((vw - 84) / Math.max(300, r - l), (vh - (vh > 500 ? 330 : 235)) / Math.max(200, b - t), 1);
   }
@@ -217,8 +218,29 @@ function pickSpot(key) {
   toast(key === 'auto' ? `${worker.name} helps anywhere` : `${worker.name}: ${ui.jobName(farm, farm.findJob(key))}`);
   save();
 }
+/** The player picks a free place for something from the catalog. */
+function startPlace(id) {
+  const own = world.chest.toys;
+  ui.close(true);
+  assigning = { toy: id };
+  dropInput();
+  $('assignWho').replaceChildren(toyCanvas(id, own[id], 44, 44));
+  $('assignText').textContent = `${TOYS[id].name}: pick a place`;
+  $('assignBar').hidden = false; $('assignAuto').hidden = true; $('assignCancel').textContent = 'Keep it here';
+  document.body.classList.add('assigning');
+  $('spots').replaceChildren(...freePlaces(own, id).map((at) => {
+    const p = PLACES[at], b = Object.assign(document.createElement('button'), { type: 'button', className: `spot place ${own[id] === at ? 'now' : ''}` });
+    b.dataset.key = at; b.dataset.x = p.x; b.dataset.y = p.y;
+    b.setAttribute('aria-label', p.name);
+    b.append(toyCanvas(id, at, 40, 40));
+    b.addEventListener('click', () => { world.moveToy(id, at); endAssign(); audio.upgrade(); lookAt({ x: p.x, y: p.y }, 2, true); save(); });
+    return b;
+  }));
+  resize(true);
+}
 function endAssign() {
   assigning = null;
+  $('assignAuto').hidden = false; $('assignCancel').textContent = 'Cancel';
   $('assignBar').hidden = true;
   $('spots').replaceChildren();
   document.body.classList.remove('assigning');
@@ -233,7 +255,7 @@ const app = {
   get world() { return world; },
   get journey() { return journey; },
   save, toggleMute, feedbackInfo, copyFeedback, shareFeedback, toast,
-  assign: startAssign,
+  assign: startAssign, place: startPlace,
   onOpen() { dropInput(); document.body.classList.add('modal-open'); $('tip').hidden = true; },
   onClose() { document.body.classList.remove('modal-open'); save(); },
   /** Everybody who could come along to the next state. */
@@ -480,6 +502,7 @@ function readEvents() {
     else if (e.type === 'morning') { cardT = 0; free = false; save(); if (world.eventOn && world.day === world.level.event.from) { banner('Today', world.level.event.name); audio.fanfare(); } }
     else if (e.type === 'gear') { const x = e.kind === 'tractor' && world.farm.workers.find((h) => h.job?.k === 'tractor'); toast(e.kind === 'nets' ? `${e.name}: watch the boat!` : x ? `${x.name} drives the ${e.name.toLowerCase()}!` : world.farm.workers.length ? 'Whoever is free drives it!' : 'Hire a driver, or ride it yourself!'); lookAt(e.kind === 'nets' ? BOAT_AT : { x: world.farm.tractor.x, y: world.farm.tractor.y }, 2, true); }
     else if (e.type === 'road') scene = { ...e, key: `road${world.day}|${Math.round(world.t)}` };
+    else if (e.type === 'toy') { audio.fanfare(); toast(`${TOYS[e.id].name} is yours!`); save(); }
     else if (e.type === 'step') { again($('quest'), 'done'); again($('bar'), 'done'); audio.fanfare(); banner(e.i ? 'Almost there!' : 'A good start!', e.i ? 'Two steps done' : 'One step done'); }
     else if (e.type === 'surprise') { toast(SURPRISES[e.k]); lookAt(e.at, 2, false, `surprise${world.day}`); }
     else if (e.type === 'busOff') toast(e.pay ? `${e.n} of ${e.of} children served! +${usd(e.pay)}` : `The bus leaves. ${e.n} of ${e.of} children served`);
@@ -547,12 +570,12 @@ function updatePowers() {
 /** The merchant asks one question. Doing nothing means no. */
 function updateDeal() {
   const s = world.surprise, on = s?.k === 'merchant' && s.ride.stopped && !ui.isOpen && !assigning && !speech && world.phase === 'day', o = on && s.offer;
-  set('deal', on ? `${o.type}|${o.n}|${o.pay}` : '', (v) => {
+  set('deal', on ? `${o.toy || o.type}|${o.n}|${o.pay}` : '', (v) => {
     $('deal').hidden = !v;
     if (!v) return;
     if (still() && !focus) lookAt({ x: s.ride.x, y: 1190, road: true }, 3, true);
-    $('deal').innerHTML = `<span class="who"></span><div><p>${MERCHANT.name}: "I take ${o.n} ${GOODS[o.type]} for <b>${usd(o.pay)}</b>!"</p><div class="row"><button type="button" class="btn small go" data-yes="1">Deal!</button><button type="button" class="btn small" data-yes="">No, thanks</button></div></div>`;
-    $('deal').querySelector('.who').append(faceCanvas(MERCHANT.look, 54));
+    $('deal').innerHTML = `<span class="who"></span><div><p>${MERCHANT.name}: ${o.toy ? `"${TOYS[o.toy].name}! Only I have it. <b>${usd(o.pay)}</b> from the ${o.from}?"` : `"I take ${o.n} ${GOODS[o.type]} for <b>${usd(o.pay)}</b>!"`}</p><div class="row"><button type="button" class="btn small go" data-yes="1">Deal!</button><button type="button" class="btn small" data-yes="">No, thanks</button></div></div>`;
+    $('deal').querySelector('.who').append(o.toy ? toyCanvas(o.toy, '', 60, 60) : faceCanvas(MERCHANT.look, 54));
   });
 }
 $('deal').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { audio.click(); world.answer(!!b.dataset.yes); save(); } });
@@ -757,7 +780,7 @@ function updateMap(dt, now) {
   $('mapWorld').style.transform = `translate(${mapPos.x}px,${mapPos.y}px) scale(${mapPos.s})`;
   t.style.left = `${p.x - 55}px`; t.style.top = `${p.y - 86}px`;
   g.setTransform(t.width / 110, 0, 0, t.width / 110, 0, 0);
-  paintTruck(g, 110, 76, driving && !calmer.matches ? now / 1000 : 0, dir);
+  paintTruck(g, 110, 76, driving && !calmer.matches ? now / 1000 : 0, dir, truckTint(journey.chest));
 }
 
 /* ---------------------------------------------------------------- feedback */

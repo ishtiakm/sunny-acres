@@ -160,6 +160,21 @@ export const PRIZE = [15, 45, 70];
 
 export const BANK = { share: [0.3, 0.42], fee: 0.1, keep: 30, tries: 3 };
 
+/** Rose's catalog. Pure fun, nobody needs any of it. `where` says which places a thing can have.
+    A rare one is not in the catalog: only Barnaby the merchant sells it, for `cost`. */
+export const TOYS = {
+  dog:       { name: 'A dog',            cost: 250,  where: 'floor',  info: 'Runs to the shoppers and says hello' },
+  cat:       { name: 'A sleepy cat',     cost: 180,  where: 'cat',    info: 'Sleeps all day. Nobody may wake it' },
+  hats:      { name: 'Hats for all',     cost: 160,  where: 'hats',   info: 'You and your team wear the same hat' },
+  paint:     { name: 'Truck paint',      cost: 200,  where: 'paint',  info: 'A new color for Rose\'s truck' },
+  lights:    { name: 'String lights',    cost: 420,  where: 'lights', info: 'They glow brighter in the evening' },
+  fountain:  { name: 'A fountain',       cost: 750,  where: 'floor',  info: 'Shoppers love to stop here' },
+  fireworks: { name: 'Fireworks',        cost: 950,  where: 'sky',    info: 'Rockets every day at closing time' },
+  balloon:   { name: 'Hot air balloon',  cost: 1400, where: 'sky',    info: 'Floats high above the farm' },
+  pinwheels: { name: 'Pinwheels',        cost: 120,  where: 'sky',    info: 'They spin in every wind', rare: true },
+  goose:     { name: 'The golden goose', cost: 480,  where: 'floor',  info: 'It shines, but it lays no eggs', rare: true },
+};
+
 /** What a second and a third star put into Rose's travel fund, for each state. */
 export const STAR_FUND = [[30, 50], [60, 90], [90, 140]];
 

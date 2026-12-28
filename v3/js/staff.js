@@ -264,7 +264,7 @@ export class Worker extends Actor {
 
   draw(ctx, w) {
     if (this.away || this.driving) return;
-    const cheer = this.happyT > 0 && !this.stack.length, look = this.mood < 25 ? { ...this.look, sad: true } : this.look;
+    const cheer = this.happyT > 0 && !this.stack.length, hat = w.world.chest.toys.hats, own = hat ? { ...this.look, hat } : this.look, look = this.mood < 25 ? { ...own, sad: true } : own;
     ctx.save();
     if (cheer) ctx.translate(0, -Math.abs(Math.sin(this.happyT * 9)) * 13);       // jumps for joy
     drawPerson(ctx, this, look, cheer || this.stack.length > 0);
