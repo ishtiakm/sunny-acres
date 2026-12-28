@@ -136,7 +136,7 @@ export class Tractor {
     if (this.moving && (this.smoke -= dt) <= 0) { this.smoke = 0.16; w.steam(this.x + 22 * this.dir, this.y - (this.lv === 1 ? 60 : 72)); }
   }
   finish(w) {
-    this.drop(w); this.done = 0; this.state = 'park'; this.plot = null; this.rest = 1.2; this.dir = 1;
+    this.drop(w); this.done = 0; this.state = 'park'; this.plot = null; this.rest = 0.4; this.dir = 1;
     if (this.who) { Object.assign(this.who, { driving: false, idleT: 0, think: 0.2 }); this.who = null; }
   }
 

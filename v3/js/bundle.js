@@ -321,9 +321,9 @@ const GIFTS = {
     `plants` is how many a pass picks, `speed` how fast the tractor drives, `fish` the share a net adds to the catch. */
 const GEAR = {
   tractor: { needs: 'fields', name: 'Tractor', icon: 'tractor', levels: [
-    { name: 'Little tractor',   cost: 320,  plants: 6,  speed: 135, info: 'Harvests 6 plants at once instead of 1' },
-    { name: 'Farm tractor',     cost: 1300, plants: 9,  speed: 190, info: 'Harvests 9 plants at once instead of 6. Its trailer drives to the shelves' },
-    { name: 'Harvest champion', cost: 3200, plants: 12, speed: 260, info: 'Harvests 12 plants at once instead of 9, and drives much faster' },
+    { name: 'Little tractor',   cost: 320,  plants: 8,  speed: 185, info: 'Harvests 8 plants at once instead of 1' },
+    { name: 'Farm tractor',     cost: 1300, plants: 12, speed: 235, info: 'Harvests 12 plants at once instead of 8. Its trailer drives to the shelves' },
+    { name: 'Harvest champion', cost: 3200, plants: 16, speed: 300, info: 'Harvests 16 plants at once instead of 12, and drives much faster' },
   ] },
   nets: { needs: 'boat', name: 'Fishing net', icon: 'net', levels: [
     { name: 'Good net',  cost: 600,  fish: 0.3, info: 'Catches 13 fish instead of 10' },
@@ -4625,7 +4625,7 @@ class Tractor {
     if (this.moving && (this.smoke -= dt) <= 0) { this.smoke = 0.16; w.steam(this.x + 22 * this.dir, this.y - (this.lv === 1 ? 60 : 72)); }
   }
   finish(w) {
-    this.drop(w); this.done = 0; this.state = 'park'; this.plot = null; this.rest = 1.2; this.dir = 1;
+    this.drop(w); this.done = 0; this.state = 'park'; this.plot = null; this.rest = 0.4; this.dir = 1;
     if (this.who) { Object.assign(this.who, { driving: false, idleT: 0, think: 0.2 }); this.who = null; }
   }
 
