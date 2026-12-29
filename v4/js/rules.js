@@ -100,8 +100,8 @@ export const UPGRADES = {
     [o('display', 'Pretty display', 1.1), o('sign', 'Big sign', 1)]] },
   till: { cost: 70, levels: [
     [o('scan', 'Quick scanner', 1), was(o('tips', 'Tip jar', 1.1))],
-    [o('scan', 'Quick scanner', 1), o('sweets', 'Free sweets', 0.8)],
-    [o('sweets', 'Free sweets', 0.8), o('tips', 'Tip jar', 1.1)]] },
+    [o('twin', 'One more register', 1.1), o('sweets', 'Free sweets', 0.8), was(o('scan', 'Quick scanner', 1))],
+    [o('twin', 'One more register', 1.1), o('tips', 'Tip jar', 1.1), was(o('sweets', 'Free sweets', 0.8))]] },
 };
 /** What the options do, in numbers. */
 export const EFFECT = { quality: 0.15, recipe: 0.05, display: 0.06, sign: 0.4, thrift: 0.35, shelf: 10, space: 8, oven: [1, 2, 2.8], grow: 1.35, engine: 0.82, hull: 0.45, scan: 0.7, tips: 0.05 };

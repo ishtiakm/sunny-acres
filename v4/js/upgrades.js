@@ -66,7 +66,7 @@ export class Builds extends Market {
     if (!b.work) dress(b, this.ups[key]);
     if (kind === 'field') { b.crops.length = Math.min(b.crops.length, [6, 9, 12][Math.min(2, n('more'))]); b.resize(n('more')); }
     else if (kind === 'shelf') { b.cap = EFFECT.shelf + n('space') * EFFECT.space; b.count = Math.min(b.count, b.cap); b.waits = 1 + n('display') * 0.4; }
-    else if (kind === 'till') { b.speed = 1 / EFFECT.scan ** n('scan'); b.waits = 1 + n('sweets') * 0.4; b.tips = n('tips') * EFFECT.tips; }
+    else if (kind === 'till') { b.speed = 1 / EFFECT.scan ** n('scan'); b.lanes = 1 + n('twin'); b.waits = 1 + n('sweets') * 0.4; b.tips = n('tips') * EFFECT.tips; }
     else if (kind !== 'dock') { b.speed = EFFECT.oven[n('more')]; b.thrift = n('thrift') * EFFECT.thrift; if (kind !== 'house') b.grow(n('more')); }
   }
   growth(type, extra = 0) { return EFFECT.grow ** (this.count(type, 'fast') + extra) * this.world.gift('seeds') * (1 + this.gearBonus('sprinkler', 'grow')) * (1 + this.charm('grow')); }
@@ -93,7 +93,7 @@ export class Builds extends Market {
     return {
       thrift: `${n('thrift') ? 7 : 'About 1'} in ${n('thrift') ? 10 : 3} need no ${b.ports?.[0] ? GOODS[b.ports[0].needs] : 'goods'}`,
       space: `Holds ${b.cap} → ${b.cap + EFFECT.space}`, display: 'People wait 40% longer, pay 6% more', sign: '40% more people want it',
-      scan: 'The line moves 40% faster', sweets: 'People wait in line 40% longer', tips: 'Every sale earns 5% more',
+      scan: 'The line moves 40% faster', twin: `${b.lanes} → ${b.lanes + 1} people pay at the same time`, sweets: 'People wait in line 40% longer', tips: 'Every sale earns 5% more',
       engine: 'Every trip takes 18% less time', hull: 'A storm costs only half as much',
     }[id];
   }

@@ -327,8 +327,8 @@ const UPGRADES = {
     [o('display', 'Pretty display', 1.1), o('sign', 'Big sign', 1)]] },
   till: { cost: 70, levels: [
     [o('scan', 'Quick scanner', 1), was(o('tips', 'Tip jar', 1.1))],
-    [o('scan', 'Quick scanner', 1), o('sweets', 'Free sweets', 0.8)],
-    [o('sweets', 'Free sweets', 0.8), o('tips', 'Tip jar', 1.1)]] },
+    [o('twin', 'One more register', 1.1), o('sweets', 'Free sweets', 0.8), was(o('scan', 'Quick scanner', 1))],
+    [o('twin', 'One more register', 1.1), o('tips', 'Tip jar', 1.1), was(o('sweets', 'Free sweets', 0.8))]] },
 };
 /** What the options do, in numbers. */
 const EFFECT = { quality: 0.15, recipe: 0.05, display: 0.06, sign: 0.4, thrift: 0.35, shelf: 10, space: 8, oven: [1, 2, 2.8], grow: 1.35, engine: 0.82, hull: 0.45, scan: 0.7, tips: 0.05 };
@@ -1375,7 +1375,7 @@ class Customer extends Actor {
     this.atSpot = this.walkTo(dt, s.x, s.y, this.speed) && !this.incoming;
     if (!this.atSpot) return;
     this.fx = lerp(this.fx, -1, dt * 9); this.fy = lerp(this.fy, 0.25, dt * 9);
-    if (i === 0 && w.register.prog > 0) return;                      // being served right now
+    if ((i === 0 && w.register.prog > 0) || this.paid > 0) return;   // being served right now
     this.lose(dt / (1.35 * w.register.waits), w);
     if (this.pat > 0) return;
     w.queue.splice(i, 1);
@@ -1808,20 +1808,31 @@ class Shelf {
 
 class Register {
   constructor(x, y) {
-    Object.assign(this, { x, y, prog: 0, bump: 0, speed: 1, waits: 1, tips: 0 });
+    Object.assign(this, { x, y, prog: 0, more: [], bump: 0, speed: 1, lanes: 1, waits: 1, tips: 0 });
     this.solid = { x: x - 62, y: y - 24, w: 124, h: 50 };
   }
   helping(w) { return dist(w.player.x, w.player.y, this.x, this.y - 50) < 92; }
   manned(w) { return !!w.cashier || this.helping(w); }
   update(dt, w) {
     this.bump = Math.max(0, this.bump - dt * 4);
+    const you = this.helping(w) ? 1 / 0.8 : 0, clerk = w.cashier ? w.cashier.tillSpeed(w) / 1.75 : 0, go = this.manned(w) ? dt * Math.max(you, clerk) * this.speed : 0;
+    // One more register: the next people in line pay at the same time.
+    for (let i = this.lanes - 1; i > 0; i--) {
+      const c = w.queue[i];
+      if (!c?.atSpot || !go) { c && (c.paid = 0); continue; }
+      if ((c.paid = (c.paid || 0) + go) >= 1) this.sell(w, i);
+    }
     const c = w.queue[0];
-    if (!c?.atSpot || !this.manned(w)) { this.prog = Math.max(0, this.prog - dt * 2); return; }
-    const you = this.helping(w) ? 1 / 0.8 : 0, clerk = w.cashier ? w.cashier.tillSpeed(w) / 1.75 : 0;
-    this.prog += dt * Math.max(you, clerk) * this.speed;
+    if (!c?.atSpot || !go) { this.prog = Math.max(0, this.prog - dt * 2); return; }
+    if (c.paid) { this.prog = Math.max(this.prog, c.paid); c.paid = 0; }
+    this.prog += go;
     if (this.prog < 1) return;
-    this.prog = 0; this.bump = 1;
-    w.queue.shift();
+    this.prog = 0;
+    this.sell(w, 0);
+  }
+  sell(w, i) {
+    const c = w.queue.splice(i, 1)[0];
+    this.bump = 1;
     w.checkout(c);
     c.exit(w);
     w.sfx('chime');
@@ -2360,6 +2371,7 @@ LOOKS.till = (c, b) => {
 };
 LOOKS.tillExtras = (c, b) => {
   if (opt(b, 'scan')) { box(c, '#37404f', 27, -47, 18, 22, 4); box(c, '#5fa0d3', 29, -45, 14, 10, 3); poly(c, 'rgba(255,60,60,.4)', [[30, -26], [42, -26], [52, -15], [20, -15]]); box(c, '#ff4d4d', 28, -28, 16, 3, 1); }
+  if (opt(b, 'twin')) { box(c, '#4b5566', 18, -36, 40, 24, 6); box(c, '#66738a', 18, -38, 40, 19, 6); box(c, '#37404f', 23, -58, 30, 20, 5); box(c, '#8df0a8', 26, -55, 24, 12, 3); label(c, '$', 38, -49, 11, '#1f6b3a'); }
   if (opt(b, 'tips')) { box(c, 'rgba(210,240,250,.92)', -2, -46, 17, 20, 5); for (let i = 0; i < 4; i++) disc(c, i % 2 ? GOLD : GOLD2, 3 + (i % 2) * 7, -30 - Math.floor(i / 2) * 5, 4); box(c, '#8fb7c6', -3, -48, 19, 4, 2); }
   if (opt(b, 'sweets')) { for (const [x, y, k] of [[-58, -48, '#ff6b8f'], [-51, -53, '#7cc7ef'], [-64, -53, '#ffd34d']]) { box(c, '#fff', x - 1, y, 2, 16, 1); disc(c, k, x, y, 5.6); disc(c, 'rgba(255,255,255,.6)', x - 1.4, y - 1.4, 1.8); } box(c, '#fff', -67, -41, 18, 10, 4); }
 };
@@ -2515,7 +2527,7 @@ M.market = (() => {
 const { clamp } = M.entities;
 const { CRATES, CRAVE, CROWD, EFFECT, LANDING, LAST_CALL, MARKET, PERKS, POSTERS, PRICES, RUSH, UNIT } = M.rules;
 
-const newDay = () => ({ earned: 0, tickets: 0, carsFull: 0, carsPart: 0, carsPay: 0, carFast: 0, carBig: 0, wages: 0, spent: 0, served: 0, dropped: 0, spoiled: 0, landed: 0, big: 0, angled: 0, lost: { empty: 0, queue: 0, price: 0 }, want: {}, sold: {}, missed: {}, pricey: {}, made: {} });
+const newDay = () => ({ earned: 0, tickets: 0, full: 0, carsFull: 0, carsPart: 0, carsPay: 0, carFast: 0, carBig: 0, wages: 0, spent: 0, served: 0, dropped: 0, spoiled: 0, landed: 0, big: 0, angled: 0, lost: { empty: 0, queue: 0, price: 0 }, want: {}, sold: {}, missed: {}, pricey: {}, made: {} });
 const add = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
 
 class Market {
@@ -3087,7 +3099,7 @@ class Builds extends Market {
     if (!b.work) dress(b, this.ups[key]);
     if (kind === 'field') { b.crops.length = Math.min(b.crops.length, [6, 9, 12][Math.min(2, n('more'))]); b.resize(n('more')); }
     else if (kind === 'shelf') { b.cap = EFFECT.shelf + n('space') * EFFECT.space; b.count = Math.min(b.count, b.cap); b.waits = 1 + n('display') * 0.4; }
-    else if (kind === 'till') { b.speed = 1 / EFFECT.scan ** n('scan'); b.waits = 1 + n('sweets') * 0.4; b.tips = n('tips') * EFFECT.tips; }
+    else if (kind === 'till') { b.speed = 1 / EFFECT.scan ** n('scan'); b.lanes = 1 + n('twin'); b.waits = 1 + n('sweets') * 0.4; b.tips = n('tips') * EFFECT.tips; }
     else if (kind !== 'dock') { b.speed = EFFECT.oven[n('more')]; b.thrift = n('thrift') * EFFECT.thrift; if (kind !== 'house') b.grow(n('more')); }
   }
   growth(type, extra = 0) { return EFFECT.grow ** (this.count(type, 'fast') + extra) * this.world.gift('seeds') * (1 + this.gearBonus('sprinkler', 'grow')) * (1 + this.charm('grow')); }
@@ -3114,7 +3126,7 @@ class Builds extends Market {
     return {
       thrift: `${n('thrift') ? 7 : 'About 1'} in ${n('thrift') ? 10 : 3} need no ${b.ports?.[0] ? GOODS[b.ports[0].needs] : 'goods'}`,
       space: `Holds ${b.cap} → ${b.cap + EFFECT.space}`, display: 'People wait 40% longer, pay 6% more', sign: '40% more people want it',
-      scan: 'The line moves 40% faster', sweets: 'People wait in line 40% longer', tips: 'Every sale earns 5% more',
+      scan: 'The line moves 40% faster', twin: `${b.lanes} → ${b.lanes + 1} people pay at the same time`, sweets: 'People wait in line 40% longer', tips: 'Every sale earns 5% more',
       engine: 'Every trip takes 18% less time', hull: 'A storm costs only half as much',
     }[id];
   }
@@ -4851,6 +4863,8 @@ function measure(w) {
     team: w.maxStaff,
   };
 }
+/** There was often no room for one more shopper. */
+const crammed = (w) => Math.max(w.farm.today.full || 0, w.farm.yesterday?.full || 0) > 20;
 /** The same farm with one more thing on it. Everything is put back before anybody sees it. */
 function measureWith(w, kind, id) {
   const c = w.chest, all = { toy: c.toys, gear: c.own, house: c.own, town: c.town }[kind], key = kind === 'house' ? 'house' : id, had = key in all, old = all[key];
@@ -4867,6 +4881,8 @@ const say = {
 const FULL = { patience: 'Your shoppers are already as patient as they can be.', crowd: 'Rides and shows already bring as many shoppers as they can.', tip: 'Tips from the garden are already as high as they can be.', grow: 'The fields are already as fast as bees can make them.' };
 const WITHIT = { dog: 'With the dog', cat: 'With the cat', bench: 'With benches', pony: 'With the pony', parrot: 'With the parrot', fireworks: 'With fireworks', sunflower: 'With sunflowers', picnic: 'With picnic tables', lights: 'With the lights', pinwheels: 'With pinwheels' };
 
+const ROOM = 'Your farm is often full now: 40 people fit. A faster register makes room for more.';
+
 /** What a thing does: a list of short lines. `has` is for things that are on the farm already. */
 function helps(w, kind, id) {
   const f = w.farm, out = [];
@@ -4875,12 +4891,13 @@ function helps(w, kind, id) {
     if (isStyle(id) || !k) return ['Just for fun. It only changes how things look.'];
     if (w.toys[id]) out.push({ patience: `Shoppers wait ${pc(t[k])} longer.`, crowd: `${pc(t[k])} more shoppers.`, tip: `Shoppers tip ${pc(t[k])} more.`, grow: `Fields grow ${pc(t[k])} faster.` }[k]);
     else { const a = measure(w)[k], b = measureWith(w, kind, id)[k]; out.push(b - a < 1e-6 ? FULL[k] : say[k](a, b, WITHIT[id] || 'With it', w)); }
+    if (t.crowd && !w.toys[id] && crammed(w)) out.push(ROOM);
     if (t.ticket) out.push(`It sells a $${t.ticket} ticket about every ${Math.round((TICKETS[0] + TICKETS[1]) / 2)} seconds.`);
   } else if (kind === 'house') {
     const n = w.chest.own.house, a = measure(w), b = HOMES[n] ? measureWith(w, kind, id) : a;
     out.push(HOMES[n] ? `Room for ${a.team} workers. With it: ${b.team}.` : `Room for ${a.team} workers.`, HOMES[n] ? `All workers walk ${Math.round((f.homeWalk - 1) * 100)}% faster. With it: ${Math.round((f.homeWalk - 1) * 100 + 4)}%.` : `All workers walk ${Math.round((f.homeWalk - 1) * 100)}% faster.`);
   } else if (kind === 'town') {
-    if (w.chest.town[id]) out.push(`${pc(TOWN.crowd)} more shoppers.`); else { const a = measure(w), b = measureWith(w, kind, id); out.push(say.crowd(a.crowd, b.crowd, 'With it')); }
+    if (w.chest.town[id]) out.push(`${pc(TOWN.crowd)} more shoppers.`); else { const a = measure(w), b = measureWith(w, kind, id); out.push(say.crowd(a.crowd, b.crowd, 'With it')); if (crammed(w)) out.push(ROOM); }
   } else if (kind === 'me') {
     const n = w.up[id], top = n >= PERSONAL[id].cost.length;
     const now = { carry: (x) => 6 + x * 2, speed: (x) => `${x * 8}%`, harvest: (x) => `${x * 20}%` }[id], word = { carry: (v) => `You carry ${v} things.`, speed: (v) => `You walk ${v} faster.`, harvest: (v) => `You pick ${v} faster.` }[id];
@@ -4914,7 +4931,7 @@ function helpLines(w) {
 function trouble(w) {
   const d = w.farm.today.served > 15 ? w.farm.today : w.farm.yesterday || w.farm.today, l = d.lost, all = d.served + l.empty + l.queue + l.price;
   if (all < 12) return '';
-  return l.empty > all * 0.25 ? 'goods' : l.queue > all * 0.08 ? 'line' : l.empty + l.queue > all * 0.1 ? 'patience' : '';
+  return l.empty > all * 0.25 ? 'goods' : l.queue > all * 0.08 || crammed(w) ? 'line' : l.empty + l.queue > all * 0.1 ? 'patience' : '';
 }
 
 return { measure, helps, helpLines, trouble };
@@ -7054,7 +7071,7 @@ class Farm extends Builds {
         const wants = this.makeOrder();
         if (wants) this.customers.push(new Customer(this, DOOR_IN + rand(-24, 24), W.guided && this.stats.served < 3 ? 1040 : this.meadow.open ? MEADOW.bottom - 20 : 1372, wants));
         else { this.today.lost.empty++; W.lv.lost++; }
-      }
+      } else if (!W.guided && W.t < W.dayLen - LAST_CALL) this.today.full++;   // no room for one more
     }
     for (const c of [...this.customers]) c.update(dt, this);
     this.customers = this.customers.filter((c) => !c.gone);

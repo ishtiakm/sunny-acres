@@ -3,7 +3,7 @@
 import { clamp } from './entities.js';
 import { CRATES, CRAVE, CROWD, EFFECT, LANDING, LAST_CALL, MARKET, PERKS, POSTERS, PRICES, RUSH, UNIT } from './rules.js';
 
-export const newDay = () => ({ earned: 0, tickets: 0, carsFull: 0, carsPart: 0, carsPay: 0, carFast: 0, carBig: 0, wages: 0, spent: 0, served: 0, dropped: 0, spoiled: 0, landed: 0, big: 0, angled: 0, lost: { empty: 0, queue: 0, price: 0 }, want: {}, sold: {}, missed: {}, pricey: {}, made: {} });
+export const newDay = () => ({ earned: 0, tickets: 0, full: 0, carsFull: 0, carsPart: 0, carsPay: 0, carFast: 0, carBig: 0, wages: 0, spent: 0, served: 0, dropped: 0, spoiled: 0, landed: 0, big: 0, angled: 0, lost: { empty: 0, queue: 0, price: 0 }, want: {}, sold: {}, missed: {}, pricey: {}, made: {} });
 const add = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
 
 export class Market {

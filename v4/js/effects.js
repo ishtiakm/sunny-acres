@@ -21,6 +21,8 @@ export function measure(w) {
     team: w.maxStaff,
   };
 }
+/** There was often no room for one more shopper. */
+const crammed = (w) => Math.max(w.farm.today.full || 0, w.farm.yesterday?.full || 0) > 20;
 /** The same farm with one more thing on it. Everything is put back before anybody sees it. */
 function measureWith(w, kind, id) {
   const c = w.chest, all = { toy: c.toys, gear: c.own, house: c.own, town: c.town }[kind], key = kind === 'house' ? 'house' : id, had = key in all, old = all[key];
@@ -37,6 +39,8 @@ const say = {
 const FULL = { patience: 'Your shoppers are already as patient as they can be.', crowd: 'Rides and shows already bring as many shoppers as they can.', tip: 'Tips from the garden are already as high as they can be.', grow: 'The fields are already as fast as bees can make them.' };
 const WITHIT = { dog: 'With the dog', cat: 'With the cat', bench: 'With benches', pony: 'With the pony', parrot: 'With the parrot', fireworks: 'With fireworks', sunflower: 'With sunflowers', picnic: 'With picnic tables', lights: 'With the lights', pinwheels: 'With pinwheels' };
 
+const ROOM = 'Your farm is often full now: 40 people fit. A faster register makes room for more.';
+
 /** What a thing does: a list of short lines. `has` is for things that are on the farm already. */
 export function helps(w, kind, id) {
   const f = w.farm, out = [];
@@ -45,12 +49,13 @@ export function helps(w, kind, id) {
     if (isStyle(id) || !k) return ['Just for fun. It only changes how things look.'];
     if (w.toys[id]) out.push({ patience: `Shoppers wait ${pc(t[k])} longer.`, crowd: `${pc(t[k])} more shoppers.`, tip: `Shoppers tip ${pc(t[k])} more.`, grow: `Fields grow ${pc(t[k])} faster.` }[k]);
     else { const a = measure(w)[k], b = measureWith(w, kind, id)[k]; out.push(b - a < 1e-6 ? FULL[k] : say[k](a, b, WITHIT[id] || 'With it', w)); }
+    if (t.crowd && !w.toys[id] && crammed(w)) out.push(ROOM);
     if (t.ticket) out.push(`It sells a $${t.ticket} ticket about every ${Math.round((TICKETS[0] + TICKETS[1]) / 2)} seconds.`);
   } else if (kind === 'house') {
     const n = w.chest.own.house, a = measure(w), b = HOMES[n] ? measureWith(w, kind, id) : a;
     out.push(HOMES[n] ? `Room for ${a.team} workers. With it: ${b.team}.` : `Room for ${a.team} workers.`, HOMES[n] ? `All workers walk ${Math.round((f.homeWalk - 1) * 100)}% faster. With it: ${Math.round((f.homeWalk - 1) * 100 + 4)}%.` : `All workers walk ${Math.round((f.homeWalk - 1) * 100)}% faster.`);
   } else if (kind === 'town') {
-    if (w.chest.town[id]) out.push(`${pc(TOWN.crowd)} more shoppers.`); else { const a = measure(w), b = measureWith(w, kind, id); out.push(say.crowd(a.crowd, b.crowd, 'With it')); }
+    if (w.chest.town[id]) out.push(`${pc(TOWN.crowd)} more shoppers.`); else { const a = measure(w), b = measureWith(w, kind, id); out.push(say.crowd(a.crowd, b.crowd, 'With it')); if (crammed(w)) out.push(ROOM); }
   } else if (kind === 'me') {
     const n = w.up[id], top = n >= PERSONAL[id].cost.length;
     const now = { carry: (x) => 6 + x * 2, speed: (x) => `${x * 8}%`, harvest: (x) => `${x * 20}%` }[id], word = { carry: (v) => `You carry ${v} things.`, speed: (v) => `You walk ${v} faster.`, harvest: (v) => `You pick ${v} faster.` }[id];
@@ -84,5 +89,5 @@ export function helpLines(w) {
 export function trouble(w) {
   const d = w.farm.today.served > 15 ? w.farm.today : w.farm.yesterday || w.farm.today, l = d.lost, all = d.served + l.empty + l.queue + l.price;
   if (all < 12) return '';
-  return l.empty > all * 0.25 ? 'goods' : l.queue > all * 0.08 ? 'line' : l.empty + l.queue > all * 0.1 ? 'patience' : '';
+  return l.empty > all * 0.25 ? 'goods' : l.queue > all * 0.08 || crammed(w) ? 'line' : l.empty + l.queue > all * 0.1 ? 'patience' : '';
 }

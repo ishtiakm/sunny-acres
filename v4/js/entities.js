@@ -544,7 +544,7 @@ export class Customer extends Actor {
     this.atSpot = this.walkTo(dt, s.x, s.y, this.speed) && !this.incoming;
     if (!this.atSpot) return;
     this.fx = lerp(this.fx, -1, dt * 9); this.fy = lerp(this.fy, 0.25, dt * 9);
-    if (i === 0 && w.register.prog > 0) return;                      // being served right now
+    if ((i === 0 && w.register.prog > 0) || this.paid > 0) return;   // being served right now
     this.lose(dt / (1.35 * w.register.waits), w);
     if (this.pat > 0) return;
     w.queue.splice(i, 1);
@@ -977,20 +977,31 @@ export class Shelf {
 
 export class Register {
   constructor(x, y) {
-    Object.assign(this, { x, y, prog: 0, bump: 0, speed: 1, waits: 1, tips: 0 });
+    Object.assign(this, { x, y, prog: 0, more: [], bump: 0, speed: 1, lanes: 1, waits: 1, tips: 0 });
     this.solid = { x: x - 62, y: y - 24, w: 124, h: 50 };
   }
   helping(w) { return dist(w.player.x, w.player.y, this.x, this.y - 50) < 92; }
   manned(w) { return !!w.cashier || this.helping(w); }
   update(dt, w) {
     this.bump = Math.max(0, this.bump - dt * 4);
+    const you = this.helping(w) ? 1 / 0.8 : 0, clerk = w.cashier ? w.cashier.tillSpeed(w) / 1.75 : 0, go = this.manned(w) ? dt * Math.max(you, clerk) * this.speed : 0;
+    // One more register: the next people in line pay at the same time.
+    for (let i = this.lanes - 1; i > 0; i--) {
+      const c = w.queue[i];
+      if (!c?.atSpot || !go) { c && (c.paid = 0); continue; }
+      if ((c.paid = (c.paid || 0) + go) >= 1) this.sell(w, i);
+    }
     const c = w.queue[0];
-    if (!c?.atSpot || !this.manned(w)) { this.prog = Math.max(0, this.prog - dt * 2); return; }
-    const you = this.helping(w) ? 1 / 0.8 : 0, clerk = w.cashier ? w.cashier.tillSpeed(w) / 1.75 : 0;
-    this.prog += dt * Math.max(you, clerk) * this.speed;
+    if (!c?.atSpot || !go) { this.prog = Math.max(0, this.prog - dt * 2); return; }
+    if (c.paid) { this.prog = Math.max(this.prog, c.paid); c.paid = 0; }
+    this.prog += go;
     if (this.prog < 1) return;
-    this.prog = 0; this.bump = 1;
-    w.queue.shift();
+    this.prog = 0;
+    this.sell(w, 0);
+  }
+  sell(w, i) {
+    const c = w.queue.splice(i, 1)[0];
+    this.bump = 1;
     w.checkout(c);
     c.exit(w);
     w.sfx('chime');
