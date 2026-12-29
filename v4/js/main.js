@@ -217,7 +217,8 @@ function tap(x, y, touch) { if (world?.show) { world.show.skip(); return; } if (
 /** A tap on a waiting car sends the nearest free helper. */
 function sendTo(car) {
   const h = world.trading && world.cars.call(car);
-  audio.click(); toast(h ? `${h.name} brings it` : world.farm.workers.length ? 'Everybody is busy. Bring it yourself!' : 'Carry the goods to the car!');
+  audio.click(); const often = h && !world.marks.has('carJob') && !world.farm.workers.some((x) => x.cars); if (often) world.mark(world.marks.has('carTap') ? 'carJob' : 'carTap');
+  toast(h ? often && world.marks.has('carJob') ? `${h.name} brings it. On a helper’s card, this can be a second job` : `${h.name} brings it` : world.farm.workers.length ? 'Everybody is busy. Bring it yourself!' : 'Carry the goods to the car!');
 }
 
 /* ---------------------------------------------------------- giving somebody a job */

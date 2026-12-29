@@ -815,7 +815,7 @@ const HELP = [
   { id: 'jobs', icon: 'farmer', name: 'Workers and jobs', feature: 'staff', text: 'Tap a worker, then "Give a job", then a place. The happier the face, the better they fit. When their job is done, they help elsewhere.' },
   { id: 'ranks', icon: 'star', name: 'Beginner to Master', feature: 'staff', text: 'Whoever works gets better. Trained people carry 1 more, experts now and then bring one extra, and masters work faster. You see it by the hat and the badge.' },
   { id: 'machines', icon: 'tractor', name: 'Machines', feature: 'shop', text: 'A tractor, sprinklers, a milking machine, belts and a donkey cart. You buy each size once, and it rides along to every state. A worker drives the tractor, or you do.' },
-  { id: 'cars', icon: 'truck', name: 'Order cars', feature: 'market', text: 'Now and then a car waits at the loading place. Its bubble shows what it wants. Carry the goods there, or tap the car to send a helper. A full car pays 30% more. If it has to go, it pays for what it got.' },
+  { id: 'cars', icon: 'truck', name: 'Order cars', feature: 'market', text: 'Now and then a car waits at the loading place. Its bubble shows what it wants. Carry the goods there, or tap the car to send a helper. Or give a helper this second job on their card: Also loads order cars. A full car pays 30% more. If it has to go, it pays for what it got.' },
   { id: 'powers', icon: 'star', name: 'Special powers', feature: 'express', text: 'The round buttons fill up while you sell. Big Harvest picks a whole field. Express Checkout lets everybody in line pay at once, and a long line tips more.' },
   { id: 'pay', icon: 'coin', name: 'Skills and pay', feature: 'wages', text: 'Stars show what people are good at, and they grow with practice. Wages are paid every evening. You can raise the pay on every worker card.' },
   { id: 'lots', icon: 'plot', name: 'Empty plots', feature: 'lots', text: 'There are more buildings than plots, so choose what fits your ranch. You can sell a building and get half the money back.' },
@@ -2722,14 +2722,14 @@ function candidate(world, level, want) {
 
 /* ----------------------------------------------------------------- worker */
 
-const SAVED = ['id', 'name', 'look', 'skill', 'trait', 'wage', 'mood', 'job', 'asks', 'denied', 'warned', 'dayOff', 'days', 'exp'];
+const SAVED = ['id', 'name', 'look', 'skill', 'trait', 'wage', 'mood', 'job', 'asks', 'denied', 'warned', 'dayOff', 'days', 'exp', 'cars'];
 
 /** A kitchen with two crates: what is missing most comes first, and a full crate waits for the other one. */
 const missing = (m, p) => (m.ports.length < 2 ? 0 : clamp((Math.min(...m.ports.filter((q) => q !== p).map((q) => q.count)) - p.count) * 0.3, -1.6, 1.2));
 class Worker extends Actor {
   constructor(d, x, y) {
     super(x, y);
-    Object.assign(this, { job: null, asks: 0, denied: 0, warned: false, dayOff: false, days: 0, mood: 70, exp: 0 }, d);
+    Object.assign(this, { job: null, asks: 0, denied: 0, warned: false, dayOff: false, days: 0, mood: 70, exp: 0, cars: false }, d);
     Object.assign(this, { task: null, wait: 0, think: rand(0, 0.4), route: null, idleT: 0, busyT: 0, workT: 0, xp: { field: 0, kitchen: 0, shop: 0 }, picked: 0, atTill: false, happyT: 0, away: false, waveT: 0, waved: 0, five: null });
     this.rank = rankOf(this);
   }
@@ -2797,6 +2797,8 @@ class Worker extends Actor {
   choose(w, job) {
     // Somebody sent them to a car: that comes first, until it is full or gone.
     if (this.sentTo) { if (!this.sentTo.open) this.sentTo = null; else { const t = w.world.cars.task(this, true, this.sentTo); if (t) return t; } }
+    // Order cars are their second job: a waiting car comes before the usual work.
+    if (this.cars) { const t = w.world.cars.task(this, true); if (t) return t; }
     let best = null, top = 0;
     const cap = this.capacity('field', w);
     this.errands(w, job, (type, to, kind, score, m) => {
@@ -2844,7 +2846,7 @@ class Worker extends Actor {
     this.atTill = false;
     if (this.dayOff) this.goto(w, dt, this.homeX(w), this.homeY(w));
     else if (this.job?.k === 'angler' && w.pier) { this.task = null; w.pier.work(this, w, dt); }
-    else if (!this.load && w.tractor.calls(w, this)) { this.release(); this.task = null; if (this.goto(w, dt, w.tractor.x, w.tractor.y + 12)) w.tractor.start(w, this); }
+    else if (!this.load && w.tractor.calls(w, this) && !this.carFirst(w)) { this.release(); this.task = null; if (this.goto(w, dt, w.tractor.x, w.tractor.y + 12)) w.tractor.start(w, this); }
     else if (!this.task && !this.load && this.wantsTill(w, wasTill)) this.runTill(w, dt);
     else if (!this.task && !this.load) {
       this.think -= dt;
@@ -2889,10 +2891,14 @@ class Worker extends Actor {
   homeX(w) { return 226 + (w.workers.indexOf(this) % 9) * 42; }
   homeY(w) { return 1058 + Math.floor(w.workers.indexOf(this) / 9) * 25; }
 
+  /** Somebody with the second job "order cars" sees a car they can bring something to. */
+  carFirst(w) { return this.cars && !this.dayOff && !!w.world.cars.task(this, true); }
+  /** Out on the water all day, there is no time for cars. */
+  get canLoad() { return this.job?.k !== 'angler'; }
   /** The register is a place to stand, not an errand. */
   wantsTill(w, was) {
-    if (this.sentTo?.open) return false;
-    const clerk = w.workers.find((h) => h.job?.k === 'till' && !h.dayOff);
+    if (this.sentTo?.open || this.carFirst(w)) return false;
+    const clerk = w.workers.find((h) => h.job?.k === 'till' && !h.dayOff && (h === this || !h.cars || !h.task));
     if (clerk) return clerk === this;
     if (w.workers.some((h) => h !== this && h.atTill)) return false;
     return !this.job && w.queue.length >= (was ? 1 : 2) && !w.register.helping(w);
@@ -7359,7 +7365,7 @@ function readWorker(d) {
   return {
     id: num(d.id), name: d.name.slice(0, 14).replace(/[^\p{L} .'-]/gu, ''), skill, trait: d.trait, wage: Math.max(1, num(d.wage, 5000)), mood: Number.isFinite(d.mood) ? clamp(d.mood, 0, 100) : 60,
     look: { skin: color(l.skin, '#f3c398'), hair: color(l.hair, '#6b4226'), shirt: color(l.shirt, '#5aa7e8'), band: color(l.band, '#5aa7e8'), apron: color(l.apron, '#7a5638'), shoes: '#4e3527', bun: !!l.bun, long: !!l.long, hat: l.hat === 'straw' ? 'straw' : '' },
-    job: j && typeof j.k === 'string' ? { k: j.k, id: typeof j.id === 'string' ? j.id : '' } : null, asks: num(d.asks, 5000), denied: num(d.denied, 5000), warned: !!d.warned, dayOff: !!d.dayOff, days: num(d.days),
+    job: j && typeof j.k === 'string' ? { k: j.k, id: typeof j.id === 'string' ? j.id : '' } : null, asks: num(d.asks, 5000), denied: num(d.denied, 5000), warned: !!d.warned, dayOff: !!d.dayOff, days: num(d.days), cars: !!d.cars,
     // Saves from before 3.2 know no ranks: whoever is good at something has worked for a while.
     exp: Number.isFinite(d.exp) ? clamp(d.exp, 0, 1e5) : Math.max(0, Math.max(...Object.values(skill)) - 3) * 2.6 * UNIT,
   };
@@ -8273,7 +8279,8 @@ function createUI(app) {
           ${w.has('wages') ? payRow(x) : ''}${skills(x, true)}
           <div class="rankline">${rankTag(x)}<span class="grow"><i style="width:${Math.round(rankPart(x) * 100)}%"></i></span><small>${rankOf(x) < 3 ? `Next: <b>${RANKS[rankOf(x) + 1].name}</b>. ${RANKS[rankOf(x) + 1].info}` : 'The best there is!'}</small></div>
           <div class="facts">${w.has('mood') ? `<div>${ico(x.moodIcon, 28)}<span><b>${moodText(x.mood)}</b><small>${x.warned ? 'Thinks about leaving!' : why}</small></span>${btn('dayOff', x.dayOff ? 'Work today' : 'Day off', { id }, 'small')}</div>` : ''}
-            <div>${ico(f.jobIcon(x), 28)}<span><b>${esc(jobName(f, x.job))}</b><small>${x.job ? fitWord(fit) : 'A fixed job is faster'}</small></span>${btn('assign', 'Give a job', { id }, 'go small')}</div></div>
+            <div>${ico(f.jobIcon(x), 28)}<span><b>${esc(jobName(f, x.job))}</b><small>${x.job ? fitWord(fit) : 'A fixed job is faster'}</small></span>${btn('assign', 'Give a job', { id }, 'go small')}</div>
+            ${x.canLoad && !w.guided ? `<div>${ico('truck', 28)}<span><b>Also loads order cars</b><small>${x.cars ? x.job?.k === 'till' ? 'The register has to wait meanwhile' : 'A waiting car comes first, then the usual job' : 'A second job, only when a car waits'}</small></span>${btn('carJob', x.cars ? 'On' : 'Off', { id }, `small${x.cars ? ' go' : ''}`)}</div>` : ''}</div>
           <div class="row wrap quiet">${btn('letGo', 'Let go', { id }, 'small')}</div>`,
       };
     },
@@ -8518,6 +8525,7 @@ function createUI(app) {
     hireOne: (d) => { const x = W().hire(+d.id); if (x) { audio.fanfare(); app.save(); app.assign(x); } },
     assign: (d) => app.assign(person(d.id)),
     pay: (d) => { W().setPay(person(d.id), +d.n); good(); render(); }, payNo: (d) => { W().refuse(person(d.id)); done(); },
+    carJob: (d) => { const x = person(d.id); x.cars = !x.cars; if (!x.load) { x.release(); x.task = null; x.think = 0; } W().mark('carJob'); done(); },
     dayOff: (d) => { const x = person(d.id); x.dayOff = !x.dayOff; if (x.dayOff) x.drop(F()); done(); },
     letGo: (d) => push('letGo', { id: d.id }), letGoYes: (d) => { W().letGo(person(d.id)); app.save(); swap('staff'); },
     addWorker: (d) => push('addWorker', { key: d.key }),
@@ -8889,7 +8897,8 @@ function tap(x, y, touch) { if (world?.show) { world.show.skip(); return; } if (
 /** A tap on a waiting car sends the nearest free helper. */
 function sendTo(car) {
   const h = world.trading && world.cars.call(car);
-  audio.click(); toast(h ? `${h.name} brings it` : world.farm.workers.length ? 'Everybody is busy. Bring it yourself!' : 'Carry the goods to the car!');
+  audio.click(); const often = h && !world.marks.has('carJob') && !world.farm.workers.some((x) => x.cars); if (often) world.mark(world.marks.has('carTap') ? 'carJob' : 'carTap');
+  toast(h ? often && world.marks.has('carJob') ? `${h.name} brings it. On a helper’s card, this can be a second job` : `${h.name} brings it` : world.farm.workers.length ? 'Everybody is busy. Bring it yourself!' : 'Carry the goods to the car!');
 }
 
 /* ---------------------------------------------------------- giving somebody a job */

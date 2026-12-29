@@ -35,14 +35,14 @@ export function candidate(world, level, want) {
 
 /* ----------------------------------------------------------------- worker */
 
-const SAVED = ['id', 'name', 'look', 'skill', 'trait', 'wage', 'mood', 'job', 'asks', 'denied', 'warned', 'dayOff', 'days', 'exp'];
+const SAVED = ['id', 'name', 'look', 'skill', 'trait', 'wage', 'mood', 'job', 'asks', 'denied', 'warned', 'dayOff', 'days', 'exp', 'cars'];
 
 /** A kitchen with two crates: what is missing most comes first, and a full crate waits for the other one. */
 const missing = (m, p) => (m.ports.length < 2 ? 0 : clamp((Math.min(...m.ports.filter((q) => q !== p).map((q) => q.count)) - p.count) * 0.3, -1.6, 1.2));
 export class Worker extends Actor {
   constructor(d, x, y) {
     super(x, y);
-    Object.assign(this, { job: null, asks: 0, denied: 0, warned: false, dayOff: false, days: 0, mood: 70, exp: 0 }, d);
+    Object.assign(this, { job: null, asks: 0, denied: 0, warned: false, dayOff: false, days: 0, mood: 70, exp: 0, cars: false }, d);
     Object.assign(this, { task: null, wait: 0, think: rand(0, 0.4), route: null, idleT: 0, busyT: 0, workT: 0, xp: { field: 0, kitchen: 0, shop: 0 }, picked: 0, atTill: false, happyT: 0, away: false, waveT: 0, waved: 0, five: null });
     this.rank = rankOf(this);
   }
@@ -110,6 +110,8 @@ export class Worker extends Actor {
   choose(w, job) {
     // Somebody sent them to a car: that comes first, until it is full or gone.
     if (this.sentTo) { if (!this.sentTo.open) this.sentTo = null; else { const t = w.world.cars.task(this, true, this.sentTo); if (t) return t; } }
+    // Order cars are their second job: a waiting car comes before the usual work.
+    if (this.cars) { const t = w.world.cars.task(this, true); if (t) return t; }
     let best = null, top = 0;
     const cap = this.capacity('field', w);
     this.errands(w, job, (type, to, kind, score, m) => {
@@ -157,7 +159,7 @@ export class Worker extends Actor {
     this.atTill = false;
     if (this.dayOff) this.goto(w, dt, this.homeX(w), this.homeY(w));
     else if (this.job?.k === 'angler' && w.pier) { this.task = null; w.pier.work(this, w, dt); }
-    else if (!this.load && w.tractor.calls(w, this)) { this.release(); this.task = null; if (this.goto(w, dt, w.tractor.x, w.tractor.y + 12)) w.tractor.start(w, this); }
+    else if (!this.load && w.tractor.calls(w, this) && !this.carFirst(w)) { this.release(); this.task = null; if (this.goto(w, dt, w.tractor.x, w.tractor.y + 12)) w.tractor.start(w, this); }
     else if (!this.task && !this.load && this.wantsTill(w, wasTill)) this.runTill(w, dt);
     else if (!this.task && !this.load) {
       this.think -= dt;
@@ -202,10 +204,14 @@ export class Worker extends Actor {
   homeX(w) { return 226 + (w.workers.indexOf(this) % 9) * 42; }
   homeY(w) { return 1058 + Math.floor(w.workers.indexOf(this) / 9) * 25; }
 
+  /** Somebody with the second job "order cars" sees a car they can bring something to. */
+  carFirst(w) { return this.cars && !this.dayOff && !!w.world.cars.task(this, true); }
+  /** Out on the water all day, there is no time for cars. */
+  get canLoad() { return this.job?.k !== 'angler'; }
   /** The register is a place to stand, not an errand. */
   wantsTill(w, was) {
-    if (this.sentTo?.open) return false;
-    const clerk = w.workers.find((h) => h.job?.k === 'till' && !h.dayOff);
+    if (this.sentTo?.open || this.carFirst(w)) return false;
+    const clerk = w.workers.find((h) => h.job?.k === 'till' && !h.dayOff && (h === this || !h.cars || !h.task));
     if (clerk) return clerk === this;
     if (w.workers.some((h) => h !== this && h.atTill)) return false;
     return !this.job && w.queue.length >= (was ? 1 : 2) && !w.register.helping(w);
