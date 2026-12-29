@@ -5595,15 +5595,15 @@ const STORY = {
       { id: 'bakery', name: 'Rose\'s old bakery', at: [840, 180], was: 'The first warm oven in the county.', miss: 'Rose', brings: 'Bread', steps: [{ name: 'Light the oven', cost: 18 }] },
       { id: 'school', name: 'Bread for the school children', short: 'the school oven', main: true, at: [1300, 210], sign: [1450, 262], icon: 'bread',
         was: 'They ate warm bread here every morning. Then the oven cracked.', miss: 'The school children', brings: 'More bread, and the school bus',
-        steps: [{ name: 'Mend the cracked oven', cost: 240 }, { name: 'Bring back the children\'s bench', cost: 340 }, { name: 'A new coat of paint', cost: 900 }],
+        steps: [{ name: 'Mend the cracked oven', cost: 240 }, { name: 'Bring back the children\'s bench', cost: 340 }, { name: 'A new coat of paint', cost: 1100 }],
         say: ['The whole class used to sit right here, with butter on their noses.', 'Listen! That is the school bus. They remember!'], photo: 'The first class photo' },
       { id: 'garden', name: 'Rose\'s garden', short: 'Rose\'s garden', main: true, at: [660, 690], sign: [780, 792], icon: 'tomato',
         was: 'Rose\'s ribbon tomatoes grew here. Now it is full of weeds.', miss: 'Rose and the neighbors', brings: 'Tomatoes to sell',
-        steps: [{ name: 'Mend the fence', cost: 220 }, { name: 'Pull out the weeds', cost: 320 }, { name: 'Plant the first tomatoes', cost: 850 }],
+        steps: [{ name: 'Mend the fence', cost: 220 }, { name: 'Pull out the weeds', cost: 320 }, { name: 'Plant the first tomatoes', cost: 1000 }],
         say: ['My tomatoes won a ribbon once. The weeds have won everything since.', 'Old Walter took one bite and tore up his MegaMart card!'], photo: 'Walter and the first tomato' },
       { id: 'milk', name: 'Milk from the red barn', short: 'the red barn', main: true, at: [316, 690], sign: [440, 795], icon: 'milk',
         was: 'The whole town got its milk here. Now rain comes through the roof.', miss: 'The whole town', brings: 'Cows and milk to sell',
-        steps: [{ name: 'Close the hole in the roof', cost: 320, at: [330, 230] }, { name: 'Hang the gate again', cost: 420 }, { name: 'Bring the cows home', cost: 1300 }],
+        steps: [{ name: 'Close the hole in the roof', cost: 320, at: [330, 230] }, { name: 'Hang the gate again', cost: 420 }, { name: 'Bring the cows home', cost: 1400 }],
         say: ['I can still hear the milk cans. The cows are at my cousin\'s, and she wants her kitchen back.', 'The milk cart! It has not been through that gate for twenty years.'], photo: 'The milk cart rolls again' },
       { id: 'orchard', name: 'The bridge to the orchard', short: 'the orchard', at: [350, 420], sign: [520, 505], icon: 'apple',
         was: 'Apple pie started on the other side of this bridge.', miss: 'Everybody who likes pie', brings: 'Apples to sell',
@@ -5617,7 +5617,7 @@ const STORY = {
         say: ['I left the kettle on the stove. It must be ready by now.', 'Home. And you even found my kettle.'], photo: 'Rose is home' },
       { id: 'meadow', name: 'The old fair meadow', short: 'the meadow', icon: 'flag', across: true, at: [1150, 1390], sign: [1330, 1420],
         was: 'The county fair stood here every summer.', miss: 'All of Iowa', brings: 'Room for rides, and for the fair',
-        steps: [{ name: 'Clear the meadow', cost: 900 }, { name: 'Put up the fair entrance', cost: 2600 }],
+        steps: [{ name: 'Clear the meadow', cost: 1500 }, { name: 'Put up the fair entrance', cost: 4200 }],
         say: ['The Ferris wheel stood right there. I was never sick on it. Hardly ever.', 'It is standing again! Now we only need a fair.'], photo: 'The old fair entrance' },
     ],
     fair: { name: 'The fair', say: ['When you are ready, dear. The fair has waited for twenty years, it can wait for one more market.', 'I had one blue ribbon. Now there are two.'] },
@@ -6503,8 +6503,8 @@ class Farm extends Builds {
   }
   /** The first shoppers already wait at the gate when the sign turns. */
   early() {
-    this.spawnT = 1.5;
-    for (let i = 0; i < 3; i++) { const wants = this.makeOrder(); if (wants) { const c = new Customer(this, DOOR_IN + (i - 1) * 40, 1120 + i * 14, wants); this.customers.push(c); } }
+    this.spawnT = 1;
+    for (let i = 0; i < 4; i++) { const wants = this.makeOrder(); if (wants) { const c = new Customer(this, DOOR_IN + (i % 2 ? 24 : -24), 780 + i * 44, wants); c.path = [{ x: c.lane, y: 560 }]; this.customers.push(c); } }
   }
   /** Closing time: everybody in line pays, the others put their things back, and all of them walk home. */
   close(quick) {
@@ -7819,7 +7819,7 @@ function createUI(app) {
     /** After the first fair: the ribbon, and the two photos side by side. */
     ribbon() {
       const p = app.photos.filter((x) => x.big).at(-1);
-      return { title: 'The blue ribbon', icon: 'trophy', wide: true, cls: 'ribbon', html: `<div class="twophotos"><figure><i data-rose="1"></i><figcaption>Rose's photo</figcaption></figure>${p ? `<figure><img src="${p.img}" alt=""><figcaption>You, today</figcaption></figure>` : ''}<span class="rosette">${ico('ribbon', 84)}</span></div><p class="big">The fair is back in Iowa, and you brought it home.</p><p>The road to Texas is open now, whenever you feel like it. But look at the lights first. Stay as long as you want, and hold as many fairs as you like.</p><div class="row">${btn('close', 'One more evening', {}, 'go')}</div>` };
+      return { title: 'The blue ribbon', icon: 'trophy', wide: true, cls: 'ribbon', html: `<div class="twophotos"><figure><i data-rose="1"></i><figcaption>Rose's photo</figcaption></figure>${p ? `<figure><img src="${p.img}" alt=""><figcaption>You, today</figcaption></figure>` : ''}<span class="rosette">${ico('ribbon', 84)}</span></div><p class="big">The fair is back in Iowa, and you brought it home.</p><p>Texas comes next, in the next part of the game. But look at the lights first. Stay as long as you want, and hold as many fairs as you like.</p><div class="row">${btn('close', 'One more evening', {}, 'go')}</div>` };
     },
 
     /* ------------------------------------------------ markets and evenings */
@@ -8783,7 +8783,7 @@ function updateHud(dt) {
   if (g) { set('goalN', g.note, (v) => { $('goalN').textContent = v; }); set('goalBar', Math.round(clamp(g.n / g.of, 0, 1) * 100), (v) => { $('goalFill').style.width = `${v}%`; if (v === 100) again($('goal'), 'done'); }); }
 
   // Buttons appear when there is a reason to want them.
-  for (const [id, on] of [['btnStaff', w.has('staff') && market], ['btnBoard', w.has('board') && market], ['btnPrices', w.has('prices') && market], ['btnShop', w.has('shop') && !w.guided], ['btnDeco', w.has('decorate') && calm], ['btnBook', w.has('book') && calm], ['btnPhoto', w.has('photo')], ['btnCam', w.has('camera')], ['btnMoon', w.phase === 'evening'], ['btnReceipt', w.phase === 'evening' && !!w.report && stripT <= 0], ['btnMenu', w.baked], ['btnMute', !phone && w.baked]]) set(id, !!on, (v) => { $(id).hidden = !v; });
+  for (const [id, on] of [['btnStaff', w.has('staff') && market], ['btnBoard', w.has('board') && market], ['btnPrices', w.has('prices') && market], ['btnShop', w.has('shop') && !w.guided], ['btnDeco', w.has('decorate') && calm], ['btnBook', w.has('book') && calm], ['btnPhoto', w.has('photo')], ['btnCam', w.has('camera')], ['btnMoon', w.phase === 'evening' && (w.day >= 3 || w.expert || w.fairs > 0)], ['btnReceipt', w.phase === 'evening' && !!w.report && stripT <= 0], ['btnMenu', w.baked], ['btnMute', !phone && w.baked]]) set(id, !!on, (v) => { $(id).hidden = !v; });
   set('moon', w.moon, (v) => { $('btnMoon').firstElementChild.replaceChildren(iconCanvas(v ? 'sun' : 'moon', 28)); });
   set('dot', f.workers.some((x) => x.asks || x.warned) || (!f.workers.length && w.money >= w.hireFee), (v) => { $('btnStaff').querySelector('.dot').hidden = !v; });
   // The old photo on the button shows the farm as it is now. Painting it takes a moment, so it waits for a change.

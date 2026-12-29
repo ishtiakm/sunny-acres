@@ -446,8 +446,8 @@ export class Farm extends Builds {
   }
   /** The first shoppers already wait at the gate when the sign turns. */
   early() {
-    this.spawnT = 1.5;
-    for (let i = 0; i < 3; i++) { const wants = this.makeOrder(); if (wants) { const c = new Customer(this, DOOR_IN + (i - 1) * 40, 1120 + i * 14, wants); this.customers.push(c); } }
+    this.spawnT = 1;
+    for (let i = 0; i < 4; i++) { const wants = this.makeOrder(); if (wants) { const c = new Customer(this, DOOR_IN + (i % 2 ? 24 : -24), 780 + i * 44, wants); c.path = [{ x: c.lane, y: 560 }]; this.customers.push(c); } }
   }
   /** Closing time: everybody in line pays, the others put their things back, and all of them walk home. */
   close(quick) {
