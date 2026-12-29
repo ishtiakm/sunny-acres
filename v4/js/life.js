@@ -7,8 +7,8 @@ import { LANE } from './vehicles.js';
 
 /** How far the day is, 0 to 1. A long event day has the same light, only slower. */
 /** What time it looks like, from 0 (sunrise) over 1 (sunset) to 1.2 (night). It glides, so the light never jumps. */
-const aim = (w) => (w.phase === 'evening' ? (w.moon ? 1.2 : 0.9) : w.phase === 'morning' ? 0.06 : w.guided ? 0.1 : w.eventOn ? 0.74 + 0.2 * w.t / w.dayLen : 0.03 + 0.87 * w.t / w.dayLen);
-const hour = (w) => w.life?.hour ?? aim(w);
+const aim = (w) => (w.show && w.farm.rest?.open ? 1.08 : w.phase === 'evening' ? (w.moon ? 1.2 : 0.9) : w.phase === 'morning' ? 0.06 : w.guided ? 0.1 : w.eventOn ? 0.74 + 0.2 * w.t / w.dayLen : 0.03 + 0.87 * w.t / w.dayLen);
+export const hour = (w) => w.life?.hour ?? aim(w);
 const ramp = (x, a, b) => clamp((x - a) / (b - a), 0, 1);
 /** The veil of color over the farm: a list of [css color]. Morning is golden, the evening orange, the night blue. */
 export function veil(w) {
@@ -114,6 +114,7 @@ export class Life {
     for (const g of f.greens) if (g.k === 'lamp') on.push([g.x, g.y - 62, 78]);
     for (const m of f.machines) if (m.kind === 'house') on.push([m.x - 38, m.y - 62, 40], [m.x + 38, m.y - 62, 40]); else if (m.kind === 'cow' || m.kind === 'coop') on.push([m.x - 60, m.y - 70, 44]);
     on.push([330, 214, 62], [f.register.x, f.register.y - 40, 84], [540, 1034, 40], [1150, 1006, 58], [1580, 1006, 58], [890, 420, 60], [1735, 420, 60], [1312, 340, 84]);
+    if (f.rest) on.push(...f.rest.lamps);
     on.push(...f.toys.lamps(), ...f.meadow.lamps());
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     on.forEach(([x, y, r], i) => { const k = ramp(h, LIGHT.lamps + i * 0.18 / on.length, LIGHT.lamps + i * 0.18 / on.length + 0.012); if (k) glow(ctx, x, y, r * (0.7 + 0.3 * k), (h > 1 ? 0.75 : 0.42) * k); });

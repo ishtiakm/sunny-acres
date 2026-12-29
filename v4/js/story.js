@@ -6,6 +6,7 @@ import { Moments } from './moments.js';
 import { rand } from './entities.js';
 import { CARS, CHALLENGES, CROWD, FAIR, GEAR, HOMES, PERSONAL, TOWN, TOYS } from './rules.js';
 import { Ride } from './vehicles.js';
+import { PEOPLE } from './texts.js';
 
 /** Everything in the photo of a state. Each `id` is also the building site of that name in levels.js, which has the price.
     `main`   one of Rose's three shops. Two of them bring the fair back.
@@ -46,7 +47,7 @@ export const STORY = {
   },
   florida: {
     who: 'rosa', lead: 'irrfan', first: 'grill', good: 'grill', bus: 'shack', picture: 'hotel', back: 'Another window lights up!', oven: ['The old grill is hot again', 'Your first kitchen'],
-    skip: ['fair'], titles: { earn: 'Rosa\'s record' },
+    site: 'square', skip: ['fair'], titles: { earn: 'Rosa\'s record' },
     says: {
       present: 'A good first day, Irrfan. Here, a little something for the pier. Put it wherever you like.',
       upgrade: 'See the little plus signs? They make a thing bigger. Start where the fish jump.',
@@ -59,6 +60,7 @@ export const STORY = {
       board: 'Four kinds of goods! This board shows what sells and what is missing.',
       crop: 'Did you see that? Now and then one of them turns to gold. Tap it quickly!',
       merchant: 'That is Barnaby. He buys what you have too much of. He even bought my old anchor.',
+      waiter: (w) => `Irrfan, slow down! Good people like ${w.pool[0]?.name || 'Cleo'} can carry plates, too. Tap the counter.`,
       bus: 'The beach camp is coming! Fill the shelves, children swim until they are starving.',
     },
     things: [
@@ -73,6 +75,10 @@ export const STORY = {
       { id: 'spice', name: 'The spice garden', at: [2250, 745], was: 'The pillow still smells of pepper.', miss: 'A lady who sneezes', brings: 'Spices', say: ['Red, yellow and green. I never learned which one is the hot one.', 'Achoo! Yes, that is the right place.'], photo: 'Three colors of spice' },
       { id: 'dock', name: 'Rosa\'s boat', at: [350, 780], was: 'The captain\'s room. It is the only one with a round window.', miss: 'The captain\'s crew', brings: 'Red snapper from the open sea, and shrimp and crabs too', say: ['She has waited at the pier longer than I have.', 'There she goes! I have something in my eye. It must be salt.'], photo: 'The boat sails again' },
       { id: 'crabhouse', name: 'The crab kitchen', main: true, at: [1760, 180], was: 'A famous singer stayed here once, and ate nothing but crab.', miss: 'A famous singer', brings: 'Spicy crab', say: ['Crab with fire. It made a mayor cry once.', 'Look at those flames! And look at that line!'], photo: 'Flames in the crab kitchen' },
+      { id: 'terrace', name: 'Irrfan\'s', at: [2945, 560], was: 'The old restaurant below still has chairs on the tables.', miss: 'Everybody who eats standing up', brings: 'Your own restaurant, with two tables and a view', say: ['The best view in Florida, and nobody has sat there for years.', 'Look up, Irrfan. That is your name.'], photo: 'Opening night' },
+      { id: 'table6', name: 'Six tables', at: [2855, 700], was: 'A long room, big enough for a whole birthday party.', miss: 'A birthday party for grandpa', brings: 'Room for more guests, and for a festival', say: ['Two tables are a start. Six tables are a restaurant.', 'Six! I had four in my best year. Do not tell anybody.'], photo: 'Six tables' },
+      { id: 'platter', name: 'Irrfan\'s platter', at: [3173, 350], was: 'A cookbook lies open here. The last page is empty.', miss: 'A lady who writes about food', brings: 'Your own recipe, only at the tables', say: ['You cook my recipes so well. What would yours be?', 'Fish, shrimp and crab on one plate! I am not crying. It is the pepper.'], photo: 'The first platter' },
+      { id: 'square', name: 'The festival square', at: [3640, 420], was: 'The biggest window. From here you could see the whole festival.', miss: 'All of Florida', brings: 'The seafood festival, and room for the big rides', say: ['Boats with lights, all over the water. That was the seafood festival.', 'There it is! Now you only pick the day. Look at the hotel when you are ready.'], photo: 'The festival square' },
     ],
     // Two short lines after a big step: Irrfan writes to Rose, and she answers.
     letters: {
@@ -82,6 +88,11 @@ export const STORY = {
       shack: ['Dear Rose, two kitchens! I gave my borrowed apron back. I have my own.', 'Dear Irrfan, keep the first stain on it. That one brings luck.'],
       dock: ['Dear Rose, today I sent out a boat. I waved until I could not see it. It came back after ten minutes.', 'Dear Irrfan, I still wave at my cows. They never go anywhere.'],
       crabhouse: ['Dear Rose, everybody eats standing up here. If I had tables, would anybody come and sit down?', 'Dear Irrfan, I would. Keep a chair for me.'],
+      terrace: ['Dear Rose, tonight a sign lit up, and it had my name on it. I read it four times.', 'Dear Irrfan, read it once more for me. I have a cake in the oven.'],
+      table6: ['Dear Rose, somebody asked for "the usual". I have a usual!', 'Dear Irrfan, now you are a restaurant. The rest is only chairs.'],
+      platter: ['Dear Rose, I put my own dish on the menu. A man closed his eyes and said nothing for a whole minute.', 'Dear Irrfan, that is the best thing anybody can say.'],
+      square: ['Dear Rose, I am planning a festival. Me! I still get lost in the garden.', 'Dear Irrfan, a festival is only dinner with more lights. You can do that.'],
+      festival: ['Dear Rose, she gave me her cap. It is a little too big.', 'Dear Irrfan, so was my apron. One day you look down, and it fits.'],
     },
   },
 };
@@ -134,18 +145,18 @@ export class Story extends Moments {
 
   get tale() { return STORY[this.state.id] || {}; }
   /** The entries of the challenge book that belong to this state. */
-  get book() { const p = this.state.prices; return CHALLENGES.filter((c) => (!c.state || c.state === this.state.id) && (!c.type || p[c.type])); }
+  get book() { const p = this.state.prices; return CHALLENGES.filter((c) => (!c.state || c.state === this.state.id) && (!c.type || p[c.type] || this.state.menu?.[c.type])); }
   /** How bright a window of Hotel Rosa is, from 0 to 1. */
-  lit(id) { if (this.farm?.unlocked.has(id)) return 1; const p = this.farm?.pads.find((x) => x.id === id); return p ? p.paid / p.def.cost : 0; }
+  lit(id) { if (id === 'festival') return this.fairs ? 1 : this.whole('square') ? 0.8 : 0; if (this.farm?.unlocked.has(id)) return 1; const p = this.farm?.pads.find((x) => x.id === id); return p ? p.paid / p.def.cost : 0; }
   get things() { return STORY[this.state.id]?.things || []; }
   thing(id) { return this.things.find((t) => t.id === id); }
   /** Whether it stands again. */
   whole(id) { return id === 'house' ? this.chest.own.house > 0 : !!this.farm?.unlocked.has(id); }
   /** How many of Rose's three shops are open. */
   get mainDone() { return this.farm.shops; }
-  get fairReady() { return this.whole('meadow'); }
+  get fairReady() { return this.whole(this.tale.site || 'meadow'); }
   /** The building site that is worth a look now: one with money in it, else the cheapest. */
-  get nextThing() { return this.farm.pads.filter((p) => this.thing(p.id)).sort((a, b) => (b.id === 'meadow') - (a.id === 'meadow') || (b.paid > 0) - (a.paid > 0) || a.remaining - b.remaining)[0] || null; }
+  get nextThing() { return this.farm.pads.filter((p) => this.thing(p.id)).sort((a, b) => (b.id === 'meadow') - (a.id === 'meadow') || (b.id === 'terrace') - (a.id === 'terrace') || (b.paid > 0) - (a.paid > 0) || a.remaining - b.remaining)[0] || null; }
   get storyCrowd() { return this.things.reduce((a, t) => a + (t.id === this.tale.first || t.home || !this.whole(t.id) ? 0 : CROWD.built), 0); }
 
   /** A site from the photo is paid for: somebody comes by who missed it. */
@@ -196,11 +207,20 @@ export class Story extends Moments {
     this.events.push({ type: 'fairPlan' });
     return true;
   }
+  /** After the first festival Rosa's cap belongs to Irrfan. */
+  wearCap() {
+    if (this.tale.lead !== 'irrfan') return;
+    const has = this.fairs > 0;
+    Object.assign(PEOPLE.irrfan.look, { hat: has ? 'cap' : '', band: has ? '#ffffff' : PEOPLE.irrfan.look.shirt }); PEOPLE.rosa.look.hat = has ? '' : 'cap';
+    if (this.player) this.player.look = { ...PEOPLE.irrfan.look };
+  }
   get fairPlanned() { return this.fairDay > this.day || (this.fairDay === this.day && this.phase === 'morning'); }
   /** After the fair. It cannot fail. A good one only makes the party bigger. */
   fairNight(d) {
     if (this.fairDay !== this.day) return null;
     this.fairs++;
+    if (this.fairs === 1 && this.tale.letters?.festival) this.mail.push('festival');
+    this.wearCap();
     const first = this.fairs === 1, prize = first ? FAIR.prize : FAIR.again;
     this.chest.fund += prize;
     this.events.push({ type: 'fairEnd', first, served: d.served });
@@ -211,8 +231,8 @@ export class Story extends Moments {
 
   /** The entries that can be reached on this farm. */
   get bookNow() {
-    const ok = { cars: this.day >= CARS.from, bus: this.day >= 2, harvest: this.has('harvest') || this.has('express'), rides: this.farm.today.tickets > 0 || !!this.best.tickets, boat: this.whole('dock') };
-    return this.book.filter((c) => this.stars[c.id] || this.best[c.id] !== undefined || ((!c.type || this.farm.shelves[c.type]) && (!c.last || this.farm.shelves[this.state.order.at(-1)]) && (!c.needs || ok[c.needs])));
+    const ok = { cars: this.day >= CARS.from, bus: this.day >= 2, harvest: this.has('harvest') || this.has('express'), rides: this.farm.today.tickets > 0 || !!this.best.tickets, boat: this.whole('dock'), terrace: this.whole('terrace'), drinks: this.whole('drinks'), platter: this.whole('platter') };
+    return this.book.filter((c) => this.stars[c.id] || this.best[c.id] !== undefined || ((!c.type || this.farm.shelves[c.type] || this.farm.rest?.station(c.type)) && (!c.last || this.farm.shelves[this.state.order.at(-1)]) && (!c.needs || ok[c.needs])));
   }
   /** The result of an entry in this market so far, or null when it does not count yet. */
   bookResult(c) {
@@ -222,8 +242,10 @@ export class Story extends Moments {
     if (c.k === 'kinds') return Object.values(d.sold).filter((n) => n >= 10).length;
     if (c.k === 'nine') { const all = f.def.order.map((t) => d.sold[t] || 0); return all.length < 9 ? 0 : Math.min(...all); }
     if (c.k === 'lost') return d.served >= c.served ? d.lost.empty + d.lost.queue + d.lost.price : null;
+    if (c.k === 'hungry') return d.tables >= c.tables ? d.tablesLost : null;
+    if (c.k === 'tableFast') return d.tableFast ? Math.ceil(d.tableFast) : null;
     if (c.k === 'fast') return d.carFast ? Math.ceil(d.carFast) : null;
-    return { serve: d.served, earn: d.earned, kids: d.kids || 0, powers: d.powers || 0, cars: d.carsFull, tickets: d.tickets, landed: d.landed, trips: this.sailed === this.day ? this.trips : 0 }[c.k] || 0;
+    return { serve: d.served, earn: d.earned, kids: d.kids || 0, powers: d.powers || 0, cars: d.carsFull, tickets: d.tickets, landed: d.landed, tables: d.tables, tips: d.tips, guests: d.guests, plates: d.plates, tablesFull: d.tablesFull, tablePay: d.tablePay, trips: this.sailed === this.day ? this.trips : 0 }[c.k] || 0;
   }
   /** Every entry counts in every market. Nobody has to choose anything. */
   watchBook(night) {

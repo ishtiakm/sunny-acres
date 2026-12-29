@@ -19,8 +19,8 @@ export const PLACES = {
 };
 /** In Florida the rides and all small things stand behind the garden shelves and on the beach to the right, not across the road. */
 const BEACH = Object.fromEntries([
-  ...[[2060, 262, 'Behind the garden shelves'], [2360, 262, 'Behind the garden shelves, right'], [2700, 650, 'Beach, in the middle'], [3060, 650, 'Beach, on the right'], [2700, 980, 'Beach, by the road'], [3060, 980, 'Beach, far corner']].map(([x, y, name], i) => ['m' + 'abcdef'[i], { x, y, name }]),
-  ...[[1960, 690], [1960, 860], [2210, 250], [2530, 480], [2530, 640], [2530, 810], [2530, 980], [2880, 330], [2880, 490], [2880, 650], [2880, 810], [2880, 970], [3200, 480], [3200, 810]].map(([x, y], i) => [`s${i + 1}`, { x, y, name: `Beach, spot ${i + 1}` }]),
+  ...[[2060, 262, 'Behind the garden shelves'], [2360, 262, 'Behind the garden shelves, right'], [3510, 725, 'Beach, in the middle'], [3870, 725, 'Beach, on the right'], [3510, 1010, 'Beach, by the road'], [3870, 1010, 'Beach, far corner']].map(([x, y, name], i) => ['m' + 'abcdef'[i], { x, y, name }]),
+  ...[[1960, 690], [1960, 860], [2210, 250], [3345, 480], [3345, 640], [3345, 810], [3345, 980], [3690, 600], [3690, 690], [3690, 780], [3690, 860], [3690, 970], [4010, 480], [4010, 810]].map(([x, y], i) => [`s${i + 1}`, { x, y, name: `Beach, spot ${i + 1}` }]),
 ].map(([k, p]) => [k, { ...p, across: false, beach: true }]));
 /** In Florida the sea and the third kitchen need some of these places, so the things stand elsewhere. */
 const MOVED = { florida: { ...BEACH, e: { x: 700, y: 1062, name: 'By the ice house' }, h: { x: 400, y: 588, name: 'On the beach' }, g: { x: 1790, y: 720, name: 'By the big wall' }, truck: { x: 455, y: 700, name: 'On the pier' } } };
@@ -208,7 +208,7 @@ export class Toys {
   /** A free point near home where nobody works. */
   near(p, r) {
     if (p.floor) return { x: clamp(p.x + rand(-r, r), 915, 1720), y: clamp(p.y + rand(-r, r) * 0.7, 500, 968) };
-    if (p.beach) return { x: clamp(p.x + rand(-r, r) * 0.5, 1930, 3230), y: clamp(p.y + rand(-r, r) * 0.15, 120, 1060) };
+    if (p.beach) return { x: clamp(p.x + rand(-r, r) * 0.5, 1930, 4260), y: clamp(p.y + rand(-r, r) * 0.15, p.x > 2560 ? 280 : 120, 1060) };
     if (p.across) return { x: clamp(p.x + rand(-r, r), 50, 1850), y: clamp(p.y + rand(-r, r) * 0.4, 1375, 1850) };
     return { x: clamp(p.x + rand(-r, r) * 0.45, 70, 1830), y: clamp(p.y + rand(-r, r) * 0.18, 120, 1040) };
   }
@@ -288,6 +288,10 @@ export class Toys {
     const p = this.own.parrot && this.move.parrot;
     if (p?.fly > 0) { ctx.save(); ctx.translate(p.x, p.y); ART.parrot(ctx, t, { fly: true, dir: p.dir }); ctx.restore(); }
     if (this.own.balloon) { const a = this.air(); if (a.up) { ctx.fillStyle = `rgba(58,48,16,${0.16 * a.up})`; ctx.beginPath(); ctx.ellipse(a.x, a.y, 34, 11, 0, 0, TAU); ctx.fill(); ctx.save(); ctx.translate(a.x, a.y - a.up * 70); ART.balloon(ctx, t, { fly: true }); ctx.restore(); } }
+    if (!w.rest?.party) this.drawBursts(ctx);
+  }
+  /** Rockets. Over a festival in the evening they are painted last, on top of the dark. */
+  drawBursts(ctx) {
     for (const b of this.bursts) {
       if (b.t < 0.6) { const k = b.t / 0.6; disc(ctx, '#fff1b8', b.x0 + (b.x - b.x0) * k, b.y0 + (b.y - b.y0) * k * (2 - k), 4); continue; }
       const k = (b.t - 0.6) / 1.3, r = 84 * (1 - (1 - k) ** 3);

@@ -97,7 +97,7 @@ export class Meadow {
   /** Whether anything stands across the road. */
   get open() { return !this.f.def.beach && (this.house > 0 || this.gifts.length > 0 || this.f.toys.across || (this.f.shops >= 2 && this.world.tale.picture === 'photo') || this.f.unlocked.has('meadow')); }
   /** Whether the beach behind the garden is open: as soon as something stands there. */
-  get beach() { return !!this.f.def.beach && (this.f.toys.beach || this.gifts.some((id) => this.spot(id).x > 1900)); }
+  get beach() { return !!this.f.def.beach && (this.f.unlocked?.has('square') || this.f.toys.beach || this.gifts.some((id) => this.spot(id).x > 1900)); }
   pop(id) { this.age[id] = 0; }
   update(dt) {
     for (const id in this.age) if ((this.age[id] += dt) > 1) delete this.age[id];

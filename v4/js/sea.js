@@ -78,7 +78,7 @@ export class Dock extends Machine {
     cap.release(); cap.task = null; cap.away = true;
     W.events.push({ type: 'boat', way: 'out', trip: W.trips });
   }
-  pack() { return this.out ? { out: Math.round(this.out * 10) / 10, long: this.long, load: { ...this.load }, where: this.where } : null; }
+  pack() { return this.out ? { out: Math.max(0.1, Math.round(this.out * 10) / 10), long: this.long, load: { ...this.load }, where: this.where } : null; }
   /** Goes on with a trip from a save. Without a captain the catch is simply ashore. */
   unpack(s, w) {
     if (!s || !TRIPS[s.where] || !(s.out > 0 && s.out < 60 && s.long >= s.out && s.long < 60) || !s.load || typeof s.load !== 'object') return;

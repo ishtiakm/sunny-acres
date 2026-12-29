@@ -3,7 +3,7 @@
 
 import { Market } from './market.js';
 import { WET } from './entities.js';
-import { EFFECT, GEAR, ICE, HOME_WALK, LEVEL_COST, UPGRADES } from './rules.js';
+import { EFFECT, GEAR, ICE, HOME_WALK, LEVEL_COST, REST, UPGRADES } from './rules.js';
 import { GOODS } from './levels.js';
 import { dress } from './looks.js';
 
@@ -15,12 +15,14 @@ export class Builds extends Market {
   keyOf(type) { return this.plots[type] ? type : this.machines.find((m) => m.makes === type || m.brings === type)?.id; }
   kindOf(key) {
     if (key === 'till') return 'till';
+    const r = this.rest?.building(key);
+    if (r) return r.kind;
     if (key.startsWith('shelf:')) return 'shelf';
     return this.plots[key] ? 'field' : this.machines.find((m) => m.id === key)?.kind;
   }
-  building(key) { return key === 'till' ? this.register : key.startsWith('shelf:') ? this.shelves[key.slice(6)] : this.plots[key] || this.machines.find((m) => m.id === key); }
+  building(key) { return key === 'till' ? this.register : this.rest?.building(key) ? this.rest.building(key) : key.startsWith('shelf:') ? this.shelves[key.slice(6)] : this.plots[key] || this.machines.find((m) => m.id === key); }
   /** Every key that can be upgraded. */
-  keys() { return [...Object.keys(this.plots), ...this.machines.map((m) => m.id), ...Object.keys(this.shelves).map((t) => `shelf:${t}`), 'till']; }
+  keys() { return [...Object.keys(this.plots), ...this.machines.map((m) => m.id), ...Object.keys(this.shelves).map((t) => `shelf:${t}`), 'till', ...(this.rest?.keys || [])]; }
 
   count(key, id) { let n = 0; for (const u of this.ups[key] || []) if (u === id) n++; return n; }
   /** Which list of improvements belongs to it. A pond works like a field, but has words of its own. */
@@ -70,7 +72,8 @@ export class Builds extends Market {
     if (kind === 'field') { b.crops.length = Math.min(b.crops.length, [6, 9, 12][Math.min(2, n('more'))]); b.resize(n('more')); }
     else if (kind === 'shelf') { b.cap = EFFECT.shelf + n('space') * EFFECT.space; b.count = Math.min(b.count, b.cap); b.waits = 1 + n('display') * 0.4; }
     else if (kind === 'till') { b.speed = 1 / EFFECT.scan ** n('scan'); b.lanes = 1 + n('twin'); b.waits = 1 + n('sweets') * 0.4; b.tips = n('tips') * EFFECT.tips; }
-    else if (kind !== 'dock' && kind !== 'ice') { b.speed = EFFECT.oven[n('more')]; b.thrift = n('thrift') * EFFECT.thrift; if (kind !== 'house') b.grow(n('more')); }
+    else if (kind === 'table' || kind === 'pass') return;
+    else if (kind !== 'dock' && kind !== 'ice') { b.speed = EFFECT.oven[n('more')]; b.thrift = n('thrift') * EFFECT.thrift; if (kind === 'cow' || kind === 'coop') b.grow(n('more')); }
   }
   growth(type, extra = 0) { return EFFECT.grow ** (this.count(type, 'fast') + extra) * this.world.gift('seeds') * (1 + (WET.has(type) ? 0 : this.gearBonus('sprinkler', 'grow'))) * (1 + this.charm('grow')); }
   /** What a machine that works all the time adds, for example 0.08 for 8% faster. */
@@ -98,6 +101,7 @@ export class Builds extends Market {
       thrift: `${n('thrift') ? 7 : 'About 1'} in ${n('thrift') ? 10 : 3} need no ${b.ports?.[0] ? GOODS[b.ports[0].needs] : 'goods'}`,
       space: `Holds ${b.cap} → ${b.cap + EFFECT.space}`, display: 'People wait 40% longer, pay 6% more', sign: '40% more people want it',
       scan: 'The line moves 40% faster', twin: `${b.lanes} → ${b.lanes + 1} people pay at the same time`, sweets: 'People wait in line 40% longer', tips: 'Every sale earns 5% more',
+      seats: 'Room for 2 → 4 guests', shade: `Guests wait ${Math.round((REST.shade - 1) * 100)}% longer`, candles: `Tips are ${Math.round(REST.candles * 100)}% of the bill higher`, pass: `Holds ${REST.hold[0]} → ${REST.hold[1]} plates of each kitchen. Waiters carry ${REST.tray[0]} → ${REST.tray[1]}`,
       engine: 'Every trip takes 18% less time', bait: 'Every trip brings home 20% more', room: `Holds ${ICE.small} → ${ICE.big} pieces`,
     }[id];
   }

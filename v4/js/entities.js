@@ -291,7 +291,7 @@ export class Actor {
   constructor(x, y) {
     Object.assign(this, { x, y, vx: 0, vy: 0, fx: 0, fy: 1, r: 15, walk: 0, moveAmt: 0, squash: 0, age: 0, phase: rand(0, 6), swx: 0, swv: 0, swy: 0, swvy: 0 });
     this.stack = [];
-    this.incoming = 0;
+    this.incoming = 0; this.air = [];      // on the way into the hands
     this.cap = 6;
     this.xfer = 0;
     this.streak = 0;
@@ -338,10 +338,10 @@ export class Actor {
   }
 
   receive(w, type, x, y, far) {
-    this.incoming++;
+    this.incoming++; this.air.push(type);
     const n = this.load;
     w.send(type, x, y, () => this.slot(this.stack.length), () => {
-      this.incoming--;
+      this.incoming--; this.air.splice(this.air.indexOf(type), 1);
       this.stack.push(type);
       this.squash = Math.min(1, this.squash + 0.45);
       w.sfx('pop', n - 1, far ? 0.18 : 1);
@@ -421,12 +421,13 @@ export class Player extends Actor {
     this.stillT = Math.hypot(this.vx, this.vy) > 14 || w.input.x || w.input.y || this.crop || this.xfer || w.world.trading && this.incoming ? 0 : this.stillT + dt;
     this.riding = w.tractor?.rider === this;
     // Outside the market nothing is picked up or put down by walking past.
+    w.rest?.rest(this);
     if (!w.world.trading) { this.release(); this.maxT = 0; return; }
     if (!this.riding) {
       const at = w.def.careful ? this.field(w) : undefined;
       if (at === null) this.release(); else this.harvest(w, dt, w.harvestRate, 98, at); // reaches a whole plot from its middle
     }
-    if (!this.xfer) this.transfer(w);
+    if (!w.rest?.player(this, dt) && !this.xfer) this.transfer(w);
     const full = this.stack.length >= this.cap;
     if (full && !this.maxT) w.sfx('full');
     this.maxT = full ? this.maxT + dt : 0;
@@ -451,13 +452,19 @@ export class Player extends Actor {
       if (s.space > 0 && s.near(this) && this.stack.includes(k)) { s.accept(w, this); this.xfer = step; return; }
     }
     for (const t of w.targets()) {
-      if (dist(this.x, this.y, t.inX, t.inY) < (t.reach || 52) && t.space > 0 && this.stack.includes(t.needs)) { t.accept(w, this); this.xfer = step; return; }
+      if (!t.plate && dist(this.x, this.y, t.inX, t.inY) < (t.reach || 52) && t.space > 0 && this.stack.includes(t.needs)) { t.accept(w, this); this.xfer = step; return; }
     }
     for (const m of w.machines) {
-      if (!this.full && m.output > 0 && dist(this.x, this.y, m.outX, m.outY) < 54) { m.give(w, this); this.xfer = step; return; }
+      if (m.kind !== 'drinks' && m.kind !== 'platter' && !this.full && m.output > 0 && dist(this.x, this.y, m.outX, m.outY) < 54) { m.give(w, this); this.xfer = step; return; }
     }
   }
-  draw(ctx, w) { if (this.riding) return; drawPerson(ctx, this, w?.teamLook ? w.teamLook(this.look) : this.look, this.stack.length > 0); this.drawStack(ctx); }
+  draw(ctx, w) {
+    if (this.riding) return;
+    const look = w?.teamLook ? w.teamLook(this.look) : this.look;
+    if (w?.rest?.drawRest(ctx, this, look)) return;
+    drawPerson(ctx, this, look, this.stack.length > 0);
+    if (!(this.x > 2560 && w?.rest?.open && w.rest.drawTray(ctx, this))) this.drawStack(ctx);
+  }
   drawOverlay(ctx) {
     this.drawRing(ctx);
     if (this.maxT) {

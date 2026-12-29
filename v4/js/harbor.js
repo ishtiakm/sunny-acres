@@ -159,7 +159,7 @@ Object.assign(LOOKS, { palm, spices, wetTop: waterTop, wetSoil: (c, b) => soil[b
 /* ------------------------------------------------------------- Hotel Rosa */
 
 /** Which building lights which window: row and column, from the ground up. The last four wait for the restaurant. */
-export const WINDOWS = ['lime', 'grill', 'shrimp', 'field', 'coconut', 'crab', 'ice', 'shack', 'spice', 'dock', 'crabhouse', 'terrace', 'tables', 'platter', 'festival'];
+export const WINDOWS = ['lime', 'grill', 'shrimp', 'field', 'coconut', 'crab', 'ice', 'shack', 'spice', 'dock', 'crabhouse', 'terrace', 'table6', 'platter', 'festival'];
 export const HOTEL = { x: 330, y: 268, w: 400, h: 250 };
 /** Where a window is, measured from the middle of the ground floor. */
 export const windowAt = (i) => ({ x: (i % 5 - 2) * 70, y: -56 - Math.floor(i / 5) * 58 });

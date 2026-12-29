@@ -9,6 +9,8 @@
 // `next`  marks states that come back in the next part of version 4. Their old levels are kept here until then.
 
 const M1 = [840, 200], M2 = [1300, 200], B = [660, 690], C = [350, 420], PEN = [316, 690];
+/** Tables 3 to 10 of the restaurant. The first two come with the terrace. */
+const TABLES = [[2680, 500], [3205, 500], [2680, 665], [2855, 665], [3030, 665], [3205, 665], [2680, 830], [3205, 830]];
 const BAKERY = ['#ffe6bb', '#b5533d', '#ea6a55'];
 
 export const STATES = [
@@ -92,10 +94,16 @@ export const STATES = [
       crabhouse: { name: 'The crab kitchen', kind: 'house', slot: 'M5', needs: ['crab', 'spice'], makes: 'scrab', rate: 2.8, look: ['#ffe9d2', '#a03c1c', '#e8503f'], hut: ['#8a3a2c', '#c25a40', '#3f3a44', '#5f5866'], flames: true },
       dock: { name: 'Rosa\'s boat', kind: 'dock', slot: 'DOCK', needs: [], makes: 'snapper' },
       ice: { name: 'Ice house', kind: 'ice', slot: 'ICE', needs: [], makes: 'ice' },
+      drinks: { name: 'The drinks machine', kind: 'drinks', slot: 'BAR', needs: ['lime', 'coconut'], makes: 'cooler', rate: 3.4 },
+      platter: { name: 'Irrfan\'s platter', kind: 'platter', slot: 'FIRE', needs: ['grill', 'shrimp', 'crab'], makes: 'platter', rate: 4.5 },
     },
+    // The restaurant to the right of the garden. What is only on the menu has a price of its own, everything else costs 50% more than on the shelf.
+    terrace: true, menu: { cooler: 9, platter: 60 },
+    // At noon everybody wants something to take away. The evening belongs to the tables.
+    rush: { base: 0.74, peaks: [[0.44, 0.95, 0.13], [0.86, 0.4, 0.075]] },
     sites: 3, main: ['grill', 'shack', 'crabhouse'],
     // Nothing stands across the road here. The lighthouse stands in the sea, and the beach goes on behind the garden for the rides and gifts.
-    beach: { right: 3290, gifts: [[78, 590], [2700, 330], [3060, 330]] },
+    beach: { right: 4330, gifts: [[78, 590], [4150, 420], [4150, 740]] },
     pads: [
       { id: 'lime', label: 'Lime trees', cost: 20, at: B, icon: 'lime', needs: [] },
       { id: 'grill', label: 'Rosa\'s old grill', cost: 45, at: [840, 300], icon: 'grill', needs: ['lime'] },
@@ -108,6 +116,12 @@ export const STATES = [
       { id: 'spice', label: 'Spice garden', cost: 450, at: [2250, 745], icon: 'spice', needs: ['field'] },
       { id: 'dock', label: 'Rosa\'s boat', cost: 1300, at: [440, 800], icon: 'boat', needs: ['crab'] },
       { id: 'crabhouse', label: 'The crab kitchen', cost: 2400, at: [1760, 300], icon: 'scrab', needs: ['crab', 'spice'] },
+      // The restaurant. These squares lie on the terrace and never push another one away.
+      { id: 'terrace', label: 'The old beach terrace', cost: 2400, at: [2945, 610], icon: 'table', needs: ['field'], shops: 2, free: true },
+      ...[400, 600, 800, 1000, 1300, 1600, 2000, 2400].map((cost, i) => ({ id: `table${i + 3}`, label: `Table ${i + 3}`, cost, at: TABLES[i], icon: 'table', needs: [i ? `table${i + 2}` : 'terrace'], free: true })),
+      { id: 'drinks', label: 'The drinks machine', cost: 900, at: [2952, 392], icon: 'cooler', needs: ['terrace', 'lime', 'coconut'], free: true },
+      { id: 'platter', label: 'Irrfan\'s platter', cost: 7000, at: [3173, 392], icon: 'platter', needs: ['terrace', 'grill', 'shrimp', 'crab'], shops: 3, free: true },
+      { id: 'square', label: 'The festival square', cost: 9000, at: [3205, 1000], icon: 'flag', needs: ['table6'], shops: 3, free: true },
     ],
     event: { name: 'Seafood festival', crowd: 1.9 },
     card: { title: 'Sunshine from Florida', text: 'The hotel windows shine on the water again.' },
@@ -120,7 +134,7 @@ export const STATES = [
 /** Plain names for goods, used in sentences. */
 export const GOODS = {
   wheat: 'wheat', bread: 'bread', tomato: 'tomatoes', milk: 'milk', apple: 'apples', egg: 'eggs', pizza: 'pizza', pie: 'pies', cake: 'cakes', corn: 'corn', tortilla: 'tortillas', cheese: 'cheese', chili: 'chilies',
-  orange: 'oranges', juice: 'juice', fish: 'fish', grill: 'grilled fish', lime: 'limes', shrimp: 'shrimp', coconut: 'coconuts', spice: 'spices', crab: 'crabs', cshrimp: 'coconut shrimp', scrab: 'spicy crab', snapper: 'red snapper', boat: 'the boat', ice: 'ice',
+  orange: 'oranges', juice: 'juice', fish: 'fish', grill: 'grilled fish', lime: 'limes', shrimp: 'shrimp', coconut: 'coconuts', spice: 'spices', crab: 'crabs', cshrimp: 'coconut shrimp', scrab: 'spicy crab', snapper: 'red snapper', cooler: 'lime coolers', platter: 'platters', boat: 'the boat', ice: 'ice',
 };
 /** 'Tomato' for 'tomatoes': used in names such as 'Tomato field'. */
 export const single = (t) => { const n = t === 'chili' ? 'chili' : GOODS[t]; return (n[0].toUpperCase() + n.slice(1)).replace(/oes$/, 'o').replace(/s$/, ''); };
