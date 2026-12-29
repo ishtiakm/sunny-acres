@@ -110,6 +110,17 @@ export class Tractor {
       if (!this.cargo[t]) delete this.cargo[t];
     }
   }
+  /** In the evening it rolls back to its place. */
+  idle(dt, w) {
+    this.lv = w.world.chest.own.tractor;
+    if (!this.lv) return;
+    this.age += dt;
+    const d = dist(this.x, this.y, PARK.x, PARK.y), k = Math.min(1, 170 * dt / Math.max(d, 0.001));
+    this.moving = d > 6;
+    if (!this.moving) { Object.assign(this, PARK); this.dir = 1; return; }
+    if (Math.abs(PARK.x - this.x) > 1) this.dir = PARK.x > this.x ? 1 : -1;
+    this.x += (PARK.x - this.x) * k; this.y += (PARK.y - this.y) * k; this.wheel += 170 * dt / 13;
+  }
   update(dt, w) {
     this.lv = w.world.chest.own.tractor;
     if (!this.lv) return;
@@ -164,10 +175,10 @@ export class Tractor {
     }
   }
   /** Closing time. */
-  park(w) {
+  park(w, quick = true) {
     this.rider = null;
-    for (const t in this.cargo) { const s = w.shelves[t]; if (s) s.count = Math.min(s.cap, s.count + this.cargo[t]); }
-    this.cargo = {}; this.done = 0; this.state = 'park'; this.path = []; this.plot = null; this.rest = 3; Object.assign(this, PARK); this.dir = 1;
+    for (const t in this.cargo) { const s = w.shelves[t]; if (s) { const n = Math.min(s.space, this.cargo[t]); s.count += n; s.back += this.cargo[t] - n; } }
+    this.cargo = {}; this.done = 0; this.state = 'park'; this.path = []; this.plot = null; this.rest = 3; if (quick) { Object.assign(this, PARK); this.dir = 1; }
     if (this.who) { this.who.driving = false; this.who = null; }
   }
 

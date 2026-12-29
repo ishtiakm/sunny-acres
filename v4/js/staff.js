@@ -1,15 +1,15 @@
 // Workers: people with a face, three skills, a trait, a wage, a mood and a job.
 
 import { Actor, SKINS, HAIR, SHIRTS, clamp, lerp, rand, pick, dist, drawPerson, drawIcon, disc, Shelf } from './entities.js';
-import { DAY, JOB_SKILL, MOOD, NAMES, RANK, RANKS, SKILLS, STAFF, TRAITS } from './rules.js';
+import { UNIT, JOB_SKILL, MOOD, NAMES, RANK, RANKS, SKILLS, STAFF, TRAITS } from './rules.js';
 
 const KINDS = Object.keys(SKILLS);
 export const sameJob = (a, b) => (!a && !b) || (!!a && !!b && a.k === b.k && a.id === b.id);
 
 /** 0 Beginner, 1 Trained, 2 Expert, 3 Master: how many whole days somebody has really worked. */
-export function rankOf(w) { let r = 0; while (RANKS[r + 1] && (w.exp || 0) >= RANKS[r + 1].days * DAY) r++; return r; }
+export function rankOf(w) { let r = 0; while (RANKS[r + 1] && (w.exp || 0) >= RANKS[r + 1].days * UNIT) r++; return r; }
 /** How far it is to the next rank, 0 to 1. */
-export function rankPart(w) { const r = rankOf(w), a = RANKS[r].days, b = RANKS[r + 1]?.days; return b ? clamp((w.exp / DAY - a) / (b - a), 0, 1) : 1; }
+export function rankPart(w) { const r = rankOf(w), a = RANKS[r].days, b = RANKS[r + 1]?.days; return b ? clamp((w.exp / UNIT - a) / (b - a), 0, 1) : 1; }
 /** Every rank has a hat and a badge of its own. */
 const RANK_HAT = [null, 'cap', 'cowboy', 'master'];
 export const rankLook = (w) => { const r = rankOf(w); return r ? { ...w.look, hat: RANK_HAT[r], badge: r } : w.look; };
@@ -129,6 +129,14 @@ export class Worker extends Actor {
     return this.walkTo(dt, x, y, this.walkSpeed);
   }
 
+  /** Outside the market everybody walks to their place and has a rest. */
+  idle(dt, w) {
+    this.vx = this.vy = 0; this.away = false; this.atTill = false; this.five = null; this.task = null;
+    this.happyT = Math.max(0, this.happyT - dt); this.walkSpeed = 150;
+    this.greet(w, dt);
+    this.goto(w, dt, this.homeX(w), this.homeY(w));
+    this.animate(dt);
+  }
   update(dt, w) {
     this.vx = this.vy = 0;
     if (this.away || this.driving) return;  // out at sea, or on the tractor
@@ -166,7 +174,7 @@ export class Worker extends Actor {
   practice(w, dt) {
     this.exp += dt;
     const r = this.rank;
-    if (r + 1 >= RANKS.length || this.exp < RANKS[r + 1].days * DAY) return;
+    if (r + 1 >= RANKS.length || this.exp < RANKS[r + 1].days * UNIT) return;
     this.rank = r + 1; this.happyT = 3;
     w.world.confetti(this.x, this.y - 50, 24); w.sfx('upgrade');
     w.float(`${RANKS[this.rank].name}!`, this.x, this.y - 96, '#e08a1e', 24);
@@ -275,7 +283,7 @@ export class Worker extends Actor {
     const won = [];
     for (const k of KINDS) {
       const before = this.stars(k), speed = this.trait === 'learner' ? 2 : this.trait === 'steady' ? 0.55 : 1;
-      this.skill[k] = Math.min(5, this.skill[k] + STAFF.growth * speed * (this.xp[k] / DAY) * (2 / Math.max(1, this.skill[k])));
+      this.skill[k] = Math.min(5, this.skill[k] + STAFF.growth * speed * (this.xp[k] / UNIT) * (2 / Math.max(1, this.skill[k])));
       if (this.stars(k) > before) won.push(k);
       this.xp[k] = 0;
     }

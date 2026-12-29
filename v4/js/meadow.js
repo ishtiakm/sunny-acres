@@ -77,17 +77,19 @@ const PROJECT = {
   },
 };
 /** A picture for the shop. */
-export function paintProject(c, id, w, h) {
-  const s = Math.min(w / 250, h / (id === 'lighthouse' || id === 'tower' ? 240 : 160)); c.save(); c.translate(w / 2, h - 8); c.scale(s, s); PROJECT[id](c, 0.5); c.restore();
+export function paintProject(c, id, w, h, t = 0.5) {
+  const s = Math.min(w / 250, h / (id === 'lighthouse' || id === 'tower' ? 240 : 160)); c.save(); c.translate(w / 2, h - 8); c.scale(s, s); PROJECT[id](c, t); c.restore();
 }
 
 export class Meadow {
   constructor(farm) { Object.assign(this, { f: farm, age: {} }); }
   get world() { return this.f.world; }
   get gifts() { return townOf(this.f.def.id).filter((id) => this.world.chest.town[id]); }
+  /** Where the gifts to the town stand. */
+  get gifted() { return townOf(this.f.def.id).map((id, i) => (this.world.chest.town[id] ? TOWN_AT[i] : null)).filter(Boolean); }
   get house() { return this.world.chest.own.house || 0; }
   /** Whether anything stands across the road. */
-  get open() { return this.house > 0 || this.gifts.length > 0 || this.f.toys.across; }
+  get open() { return this.house > 0 || this.gifts.length > 0 || this.f.toys.across || this.world.repairs?.meadow > 0; }
   pop(id) { this.age[id] = 0; }
   update(dt) {
     for (const id in this.age) if ((this.age[id] += dt) > 1) delete this.age[id];

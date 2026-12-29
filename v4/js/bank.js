@@ -1,36 +1,35 @@
-// Ms. Penny's payments. Each level lists what is due and when. World inherits from Bank.
-// Nobody gets stuck: after a miss there is one more day, and in the end she lets it go.
+// Ms. Penny's small loans. Nobody has to take one: she offers it when somebody wants something bigger than their
+// money. She waits when a payment is missed, and never takes anything away. World inherits from Bank.
 
 import { BANK } from './rules.js';
 
 export class Bank {
-  /** The level says what is due at least. From Texas on, a farm that does well pays its loan back
-      faster: every payment is a fixed share (smaller in the first two levels of a state) of the money the farm can have by then. `pace` is what it
-      earned per day in the level before. */
-  setupBills(level, money = 0, pace = 0) {
-    let gone = 0;
-    this.bills = level.pay.map(([day, least]) => {
-      const have = money + pace * day - gone, amount = level.abs > 5 && pace ? Math.max(least, Math.round(have * BANK.share[level.n > 2 ? 1 : 0] / 10) * 10) : least;
-      gone += amount;
-      return { day, amount, late: false, paid: false, tries: 0 };
-    });
-  }
+  setupBills() { this.bills = []; this.loans = 0; }
 
-  /** The payment that comes next, or null when everything is paid. */
+  /** The loan that is still open, or null. */
   get bill() { return this.bills.find((b) => !b.paid) || null; }
   get due() { return this.bill?.amount || 0; }
-  get daysLeft() { return this.bill ? Math.max(0, this.bill.day - this.day) : 0; }
-  /** Seconds until the payment is taken. */
-  get dueIn() { return this.bill ? Math.max(0, this.dayLen - this.t) + this.daysLeft * this.dayLen : 0; }
+  /** How many more sunsets until the payment, counted with the market that is open or comes next. */
+  get marketsLeft() { return this.bill ? Math.max(1, this.bill.day - this.day + (this.phase === 'evening' ? 0 : 1)) : 0; }
   /** Wages that will be paid tonight. */
-  get wagesTonight() { return this.wageBill(); }
-  /** 'ok', 'tight' or 'short', assuming the next days go like the last ones. */
-  get track() {
-    if (!this.bill) return 'ok';
-    const day = this.dailyProfit, have = this.money + this.farm.cash.value - this.wagesTonight, v = have + day * (this.daysLeft + 1 - this.t / this.dayLen) * 0.8;
-    return have >= this.due ? 'ok' : v >= this.due * 1.1 ? 'ok' : v >= this.due * 0.8 ? 'tight' : 'short';
+  get wagesTonight() { return this.wageBill(this.dayLen); }
+
+  /** What she would lend now: a small share of what one market really brings. The first loan is tiny. */
+  get loanOffer() {
+    const m = this.perMarket, share = this.loans ? BANK.later : BANK.first;
+    if (this.bill || this.eventOn || m < 60) return null;
+    const get = Math.max(20, Math.floor(m * share / 10) * 10);
+    return { get, back: get + Math.max(2, Math.round(get * BANK.price)), markets: BANK.markets };
   }
-  get missed() { return this.bills.some((b) => b.late); }
+  borrow() {
+    const o = this.loanOffer;
+    if (!o) return false;
+    this.loans++;
+    this.money += o.get;
+    this.bills = [{ day: this.day + o.markets - (this.phase === 'evening' ? 0 : 1), amount: o.back, late: false, paid: false, tries: 0 }];
+    this.events.push({ type: 'loan', ...o });
+    return true;
+  }
 
   /** Paying early is always possible. */
   payNow() {
@@ -47,17 +46,11 @@ export class Bank {
     const b = this.bill;
     if (!b || b.day > this.day) return null;
     if (this.money >= b.amount) { this.money -= b.amount; this.cleared(b); return { kind: 'paid', amount: b.amount }; }
-    if (!b.late) {
-      const fee = Math.max(2, Math.round(b.amount * BANK.fee));
-      b.late = true; b.amount += fee; b.day = this.day + 1;
-      this.events.push({ type: 'late', fee });
-      return { kind: 'late', amount: b.amount, fee };
-    }
-    // Still short: she takes what can be spared, and after a few tries she tears the bill up.
-    const part = Math.max(0, this.money - BANK.keep);
-    this.money -= part; b.amount -= part; b.day = this.day + 1;
-    if (++b.tries >= BANK.tries) { b.paid = true; this.events.push({ type: 'forgive' }); return { kind: 'forgive', amount: part }; }
-    this.events.push({ type: 'part' });
-    return { kind: 'part', amount: part };
+    b.day = this.day + 1;
+    if (++b.tries >= BANK.tries) { b.paid = true; this.events.push({ type: 'forgive' }); return { kind: 'forgive', amount: b.amount }; }
+    const fee = b.late ? 0 : Math.max(1, Math.round(b.amount * BANK.fee));
+    b.late = true; b.amount += fee;
+    this.events.push({ type: 'late', fee });
+    return { kind: 'late', amount: b.amount, fee };
   }
 }

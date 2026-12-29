@@ -118,8 +118,8 @@ export class Helpers {
   }
   /** Closing time: everything that is on the way arrives. */
   close() {
-    for (const id in this.belts) { for (const i of this.belts[id].items) { const s = this.f.shelves[i.type]; if (s) s.count = Math.min(s.cap, s.count + 1); } this.belts[id].items = []; }
-    const k = this.donkey, s = this.f.shelves[k.type]; if (s) s.count = Math.min(s.cap, s.count + k.load); Object.assign(k, { ...HOME, path: [], load: 0, rest: 2, run: false });
+    for (const id in this.belts) { for (const i of this.belts[id].items) { const s = this.f.shelves[i.type]; if (s) { if (s.space > 0) s.count++; else s.back++; } } this.belts[id].items = []; }
+    const k = this.donkey, s = this.f.shelves[k.type]; if (s) { const n = Math.min(s.space, k.load); s.count += n; s.back += k.load - n; } Object.assign(k, { ...HOME, path: [], load: 0, rest: 2, run: false });
     if (this.boat.state === 'out') { const d = this.f.machines.find((m) => m.kind === 'dock'); if (d) d.output += this.boat.load; } Object.assign(this.boat, { ...SEA, state: 'home', rest: 5, load: 0 });
   }
   collect(add, ctx) {

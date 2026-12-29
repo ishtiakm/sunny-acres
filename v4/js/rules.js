@@ -1,22 +1,25 @@
 // Every number that shapes the game, apart from the levels (levels.js). Data only, no logic.
 
-export const VERSION = '3.2.1';
+export const VERSION = '4.0';
 
 /* ------------------------------------------------------------------- time */
 
-export const DAY = 75;             // seconds
+/** How long a market is open, in seconds. Everything that asks "how much is that in one market" counts with this. */
+export const MARKET_TIME = 240;
+/** The fair, the rodeo and the festival are one long evening market. */
+export const FAIR_TIME = 360;
+/** The short day of the older versions. Speeds are still measured with it: shoppers, ranks, skills, powers. */
+export const UNIT = 75;
+/** Two busy times in every market: [when, how strong, how long]. The rest is calmer, so the average stays 1. */
+export const RUSH = { base: 0.74, peaks: [[0.46, 0.62, 0.1], [0.86, 0.72, 0.075]] };
+/** Rose's word gets around: how many shoppers come at first, and what brings more of them. */
+export const CROWD = { start: 0.74, word: [0, 0.14, 0.24, 0.3], building: 0.08, upgrade: 0.035, repair: 0.035, project: 0.1, idle: 0.35, most: 1.9 };
 export const LAST_CALL = 8;        // nobody new arrives this many seconds before sunset
-export const NIGHT = 4.2;          // how long the summary between two days stays
 
 /** The light of a day, as shares of its length: when the gold of the morning is gone, when the sky turns orange,
     and when the first lamp goes on. Then how much small life there is; `cars` is the time between two of them. */
 export const LIGHT = { morning: 0.2, sunset: 0.66, lamps: 0.74, butterflies: 7, birds: 4, fireflies: 34, cars: [5, 13] };
 
-/** The level from which each part of the game appears, counted across all states. */
-export const FEATURES = {
-  upgrade: 2, staff: 2, signs: 2, powers: 2, surprises: 2, board: 3, gear: 3, skills: 6, wages: 6, patience: 6, answers: 6, posters: 6, lots: 7, mood: 8,
-  boat: 11, weather: 11, news: 12, prices: 12, contracts: 13,
-};
 
 /* ------------------------------------------------------------------ staff */
 
@@ -167,7 +170,7 @@ export const PRICES = [
 /** How much more people accept when the news or the weather makes them want something. */
 export const CRAVE = { refuse: 0.4, boost: 2.4, crowd: 1.1, pay: 1.3 };
 /** Crates bought in when something is missing: how many, and their share of the price. Ordered a day ahead they cost less. */
-export const CRATES = { n: 10, cost: 0.8, ahead: 0.25, news: 30 };
+export const CRATES = { n: 10, cost: 0.8, ahead: 0.25, news: 90 };
 export const POSTERS = { crowd: 1.35, cost: 0.16 };
 export const SELL_BACK = 0.5;
 
@@ -181,16 +184,34 @@ export const POWERS = {
 /** How much both buttons fill up when a step of the goal is reached. */
 export const STEP_CHARGE = 0.35;
 /** `at` is when a surprise may come, `end` how long before sunset none begins, `crop` how long a plant glows. */
-export const SURPRISE = { kinds: ['bus', 'crop', 'merchant'], at: [21, 40], end: 16, crop: 22, deal: 24 };
+export const SURPRISE = { kinds: ['bus', 'crop', 'merchant'], first: [30, 50], gap: [55, 85], most: 3, end: 40, crop: 22, deal: 24 };
 /** `kids` on board: at least, and more for each shelf. `good` is the share to serve for the bonus. */
 export const BUS = { time: 36, kids: [7, 2], good: 0.7 };
 export const MERCHANT_DEAL = { most: 12, pay: 1.3 };
 /** The golden crop, by state. */
 export const PRIZE = [15, 45, 70];
+/** What Rose puts into the travel fund after the first fair, and after every other one. */
+export const FAIR = { prize: 500, again: 60 };
+/** A restaurant that needs something before sunset: the share of what the farm sells anyway, and what it pays on top. */
+export const ORDER = { who: ['Blue Plate Diner', 'Pizzeria Luigi', 'The Sunday Cafe', 'Hotel Prairie'], size: [0.7, 1], pay: 0.3, every: [70, 110] };
+/** Rose's challenge book. Every entry counts in one single market. `prize` goes into the travel fund. */
+export const CHALLENGES = [
+  { id: 'bread', name: 'The bread rush', k: 'sell', type: 'bread', n: 150, prize: 60, text: 'Sell 150 bread in one market.' },
+  { id: 'serve', name: 'A full house', k: 'serve', n: 120, prize: 60, text: 'Serve 120 shoppers in one market.' },
+  { id: 'kids', name: 'Butter on the nose', k: 'kids', n: 15, needs: 'bus', prize: 60, text: 'Serve 15 children from the school bus in one market.' },
+  { id: 'smile', name: 'Nobody leaves hungry', k: 'lost', n: 80, max: 5, prize: 80, text: 'Serve 80 shoppers, and at most 5 leave with nothing.' },
+  { id: 'powers', name: 'Busy hands', k: 'powers', n: 5, needs: 'harvest', prize: 60, text: 'Use Big Harvest and Express Checkout 5 times in one market.' },
+  { id: 'tomato', name: 'Better than MegaMart', k: 'sell', type: 'tomato', n: 100, prize: 80, text: 'Sell 100 tomatoes in one market.' },
+  { id: 'milk', name: 'Milk for the town', k: 'sell', type: 'milk', n: 100, prize: 80, text: 'Sell 100 milk in one market.' },
+  { id: 'apple', name: 'Pie weather', k: 'sell', type: 'apple', n: 80, prize: 90, text: 'Sell 80 apples in one market.' },
+  { id: 'kinds', name: 'A bit of everything', k: 'kinds', n: 5, prize: 90, text: 'Sell at least 10 of five different goods in one market.' },
+  { id: 'earn', name: 'Rose\'s record', k: 'earn', n: 3000, prize: 120, text: 'Earn $3,000 in one market.' },
+];
 
 /* ------------------------------------------------------------------- bank */
 
-export const BANK = { share: [0.3, 0.42], fee: 0.1, keep: 30, tries: 3 };
+/** A loan is a share of what one market brings. `price` is what she earns with it, `fee` is for a missed day. */
+export const BANK = { first: 0.2, later: 0.5, price: 0.1, fee: 0.05, markets: 2, tries: 4 };
 
 /** Rose's catalog. Pure fun, nobody needs any of it. `where` says which places a thing can have.
     A rare one is not in the catalog: only Barnaby the merchant sells it, for `cost`. */
@@ -253,7 +274,7 @@ export const TOWN = {
 
 /** A finished farm sends a small part of its usual day to the travel fund while the player is somewhere else.
     `rank` is what each rank of the manager adds, `days` how many of the last days count, `most` the largest postcard. */
-export const KEEP = { share: 0.1, rank: 0.03, days: 3, most: 160 };
+export const KEEP = { share: 0.1, rank: 0.03, days: 3, most: 480 };
 /** What a second and a third star put into Rose's travel fund, for each state. */
 export const STAR_FUND = [[30, 50], [60, 90], [90, 140]];
 
@@ -305,4 +326,4 @@ export const COLLECTION = 300;
 
 /* --------------------------------------------------------------- contracts */
 
-export const CONTRACT = { offers: 3, fine: 0.25, pay: [1.4, 2], days: [1, 3], size: 0.55 };
+export const CONTRACT = { offers: 3, fine: 0.25, pay: [1.4, 2], days: [1, 2], size: 0.55 };

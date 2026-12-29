@@ -1,10 +1,21 @@
 // People, lessons in words, help and short lines. Everything here is short on purpose.
 
-/** What Rose says at the grand opening of each state. */
-export const OPENING = {
-  iowa: ['My little stand! Look what you made of it.', 'Closer together, everybody. And smile!'],
-  texas: ['The biggest ranch party since my wedding!', 'Hats off, chins up. Say cheese!'],
-  florida: ['The sun, the sea and all of you. I am so proud!', 'Everybody ready? Say fish!'],
+/** What Rose says when the group photo of the fair is taken. */
+export const OPENING = { iowa: ['Closer together, everybody. Just like in the old photo!', 'Now smile. Twenty years is long enough!'], texas: ['Hats off, chins up. Say cheese!'], florida: ['Everybody ready? Say fish!'] };
+/** The very first minutes. Each entry is a small talk: who says what. */
+export const FIRST = {
+  start: [['rose', 'You came! This was my very first stand. It has been quiet for a long time.'], ['rose', 'Old Walter still waits here every morning. Shall we pick him some wheat?']],
+  oven: [['rose', 'Smoke from my chimney! Oh, I missed that smell.']],
+  photo: [['rose', 'I kept this photo all these years. That is my farm, back when the fair was still here.'], ['rose', 'Look! The bakery has its colors back.']],
+  evening: [['rose', 'What a first day! Walk around a little. The evening lasts as long as you like.']],
+};
+/** Around the county fair. */
+export const FAIRTALK = {
+  name: 'The county fair',
+  meadow: [['rose', 'Two of my old places are alive again! The county says yes to the fair.'], ['rose', 'Only the meadow across the road is still a jungle. There is a sign at the gate.']],
+  ready: [['rose', 'The entrance stands! Open the old photo and pick the fair, whenever you are ready.'], ['grubb', 'A fair? With homemade bread? MegaMart was not invited. I checked twice.']],
+  won: [['grubb', 'I only came for the parking. And for four slices of bread.'], ['rose', 'A ribbon for you, and mine right next to it. I am so proud, dear.']],
+  again: [['rose', 'Another fair, and I did not get sick on the wheel. Nearly.']],
 };
 export const PEOPLE = {
   rose:  { name: 'Grandma Rose', look: { skin: '#f8cda4', hair: '#d9d9e0', shirt: '#c06a9a', apron: '#fff6e0', shoes: '#5a4636', bun: true } },
@@ -14,26 +25,20 @@ export const PEOPLE = {
 
 /** Lines that Ms. Penny says when something happens. */
 export const PENNY = {
-  seed: 'I paid for your oven: ${n}, due at sunset. Sell some bread and you will have it.',
-  bill: 'Your next payment is ${n}. Please have it ready on day {d}.',
   paid: 'Thank you! Paid in full and on time.',
   paidLate: 'Thank you. Now we are even again.',
-  late: 'Not enough today? I give you one more day, for a small fee of ${n}.',
-  part: 'I took what you could spare. The rest can wait until tomorrow.',
+  late: 'Not enough today? No trouble. I wait one more market, for a small fee of {n}.',
+  wait: 'Take your time. I ask again after the next market.',
   forgive: 'Let us forget the rest. A fresh start will do you good.',
 };
 
-/** Said on the map before a level is played again. */
-export const REPLAY = (state) => `Starts from the beginning, with your team from back then.${state ? ` Your farm in ${state} stays as it is.` : ''}`;
-
-/** The evening card, when it is tapped. */
+/** The receipt of a market. */
 export const EVENING = {
   empty: (goods, n) => `No ${goods}, ${n} times.`,
   queue: (n) => `The line was too long for ${n} shoppers.`,
   price: (n) => `The price was too high ${n} times.`,
   fine: 'Nothing! What a day!',
-  star: (name, part) => `${name}, busy ${part}% of the day`,
-  next: 'Good morning!',
+  star: (name, part) => `${name}, busy ${part}% of the market`,
 };
 
 /** One line when a surprise begins. */
@@ -58,20 +63,21 @@ export const NEWS = [
 
 /** One picture and two or three sentences per topic. */
 export const HELP = [
-  { id: 'controls', icon: 'hand', name: 'Controls', text: 'Drag anywhere to walk, or use the arrow keys or WASD. Tap a building or a worker to open its card. Space pauses.' },
-  { id: 'goal', icon: 'trophy', name: 'Goals and stars', text: 'Every level has one goal. The first star is for the goal, the second for paying on time, the third for a small challenge. One star is enough to go on.' },
-  { id: 'catalog', icon: 'heart', name: 'Rose\'s catalog', feature: 'gear', text: 'Animals, rides, gardens and colors. Each thing helps a little while it stands on the farm: more shoppers, more patience or better tips. With only a few shelves, it helps less. "Decorate" stops the clock and shows every free place.' },
-  { id: 'town', icon: 'heart', name: 'House and town', feature: 'gear', text: 'Rose\'s farmhouse grows in four steps and keeps your photos and postcards. Every gift to the town changes the land across the road and brings a few more shoppers.' },
-  { id: 'farms', icon: 'deed', name: 'Farms you keep', feature: 'staff', text: 'A finished farm stays yours. Open the map, tap its picture and go back whenever you like. There are no goals and no payments there. Playing a level again never changes it.' },
-  { id: 'manager', icon: 'card', name: 'The manager', feature: 'staff', text: 'When you move to a new state, one worker stays as the manager. After every day you play elsewhere, they send a little money to the travel fund. Nothing can go wrong while you are away.' },
-  { id: 'photos', icon: 'camera', name: 'Photos', text: 'The camera button hides all boxes, shows the whole farm and saves a picture in the album. Try it at sunset!' },
-  { id: 'fund', icon: 'coin', name: 'Travel fund', text: 'When a state is finished, all the money that is left goes into Rose\'s travel fund. New second and third stars add to it too. It pays for things that travel with you, but never for buildings, wages or loans.' },
-  { id: 'bank', icon: 'bank', name: 'Payments', text: 'The payment is taken at sunset of the day shown. If you are short, Ms. Penny gives you one more day for a small fee.' },
+  { id: 'controls', icon: 'hand', name: 'Controls', text: 'Drag anywhere to walk, or use the arrow keys or WASD. Tap a building, a sign or a worker to open its card. Space pauses the market.' },
+  { id: 'day', icon: 'sun', name: 'The three parts of a day', text: 'In the morning and in the evening nothing runs away: walk, build, decorate, shop. The market opens when you turn the big sign, and it lasts four minutes. "Close" ends it early. You keep everything.' },
+  { id: 'rose', icon: 'camera', name: 'Rose\'s old photo', feature: 'photo', text: 'It shows your farm as it once was. Tap something brown to see what it was, who misses it and what it costs. When it is repaired, its colors come back. Two of the three things Rose misses most bring the fair home. The rest can wait forever.' },
+  { id: 'fair', icon: 'flag', name: 'The fair', feature: 'fair', text: 'When the old entrance stands again, you pick the day of the fair in the photo. It is one long market on your own land. It cannot go wrong.' },
+  { id: 'shop', icon: 'truck', name: 'The shop', feature: 'shop', text: 'Eight pictures, and behind each one everything of its kind. The heart on a card makes it your next wish, and a small bar shows how close you are. You pay one price: the travel fund goes first, the farm pays the rest.' },
+  { id: 'catalog', icon: 'heart', name: 'Decorating', feature: 'decorate', text: 'Animals, rides, gardens and colors make the farm yours. Each one also helps a little: more shoppers, more patience or better tips. "Decorate" shows every free place. Nothing here is ever needed.' },
+  { id: 'book', icon: 'book', name: 'The challenge book', feature: 'book', text: 'Only for fun. Choose one before a market. If it does not work out, nothing happens, and you can try again.' },
+  { id: 'bank', icon: 'bank', name: 'Ms. Penny\'s loans', feature: 'loan', text: 'You never need a loan. If you take one, the card shows what you pay back and after how many markets. If you are short, she waits one more market for a small fee. She never takes anything away.' },
+  { id: 'photos', icon: 'camera', name: 'Photos', feature: 'camera', text: 'The camera button hides all boxes, shows the whole farm and saves a picture in the album. Try it in the evening!' },
+  { id: 'fund', icon: 'coin', name: 'Travel fund', feature: 'shop', text: 'Prizes and gifts go into Rose\'s travel fund. It pays for things that travel with you, but never for buildings, wages or loans.' },
   { id: 'upgrades', icon: 'board', name: 'Making things bigger', feature: 'upgrade', text: 'Tap a building to improve it. A red sign on a building means that people leave because something is missing. Tap the sign to fix it.' },
   { id: 'jobs', icon: 'farmer', name: 'Workers and jobs', feature: 'staff', text: 'Tap a worker, then "Give a job", then a place. The happier the face, the better they fit. When their job is done, they help elsewhere.' },
   { id: 'ranks', icon: 'star', name: 'Beginner to Master', feature: 'staff', text: 'Whoever works gets better. Trained people carry 1 more, experts now and then bring one extra, and masters work faster. You see it by the hat and the badge.' },
-  { id: 'machines', icon: 'tractor', name: 'Machines', feature: 'gear', text: 'Rose\'s truck sells a tractor, sprinklers, a milking machine, belts, a donkey cart, and nets and a second boat for Florida. You buy each size once, and it rides along to every state. A worker drives the tractor, or you do.' },
-  { id: 'powers', icon: 'star', name: 'Special powers', feature: 'powers', text: 'Two round buttons fill up while you sell. Big Harvest picks a whole field. Express Checkout lets everybody in line pay at once, and a long line tips more.' },
+  { id: 'machines', icon: 'tractor', name: 'Machines', feature: 'shop', text: 'A tractor, sprinklers, a milking machine, belts and a donkey cart. You buy each size once, and it rides along to every state. A worker drives the tractor, or you do.' },
+  { id: 'powers', icon: 'star', name: 'Special powers', feature: 'express', text: 'The round buttons fill up while you sell. Big Harvest picks a whole field. Express Checkout lets everybody in line pay at once, and a long line tips more.' },
   { id: 'pay', icon: 'coin', name: 'Skills and pay', feature: 'wages', text: 'Stars show what people are good at, and they grow with practice. Wages are paid every evening. You can raise the pay on every worker card.' },
   { id: 'lots', icon: 'plot', name: 'Empty plots', feature: 'lots', text: 'There are more buildings than plots, so choose what fits your ranch. You can sell a building and get half the money back.' },
   { id: 'boat', icon: 'fish', name: 'The boat', feature: 'boat', text: 'With a captain, the boat sails three or four times a day. Set the plan with the boat button; it stays until you change it. Far away the fish are bigger and sell for more, but storms are dangerous. An angler on the pier catches fish all day. Fish must be sold the same day, unless you have an ice house.' },

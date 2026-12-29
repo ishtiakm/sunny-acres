@@ -8,15 +8,16 @@ import {
 } from './entities.js';
 import './goods.js';
 import { GROWN, drawWorks, dress } from './looks.js';
-import { GOODS, STATES, levelAt } from './levels.js';
-import { CHARM, DAY, GEAR, GIFTS, HOMES, MAX_STAFF, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TOWN, TOYS, TRAITS, TRIPS, UPGRADES } from './rules.js';
+import { GOODS, STATES } from './levels.js';
+import { CHARM, UNIT, GEAR, GIFTS, HOMES, LAST_CALL, MARKET_TIME, MAX_STAFF, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TOWN, TOYS, TRAITS, TRIPS, UPGRADES } from './rules.js';
 import { newDay } from './market.js';
 import { Worker } from './staff.js';
 import { Builds } from './upgrades.js';
 import { ATTRACTION, Lot, Perk, drawFlags, drawSign, drawTruck } from './places.js';
 import { BAY, Dock, Pier, Rod, coast, drawAir, drawWater } from './sea.js';
 import { Chest } from './chest.js';
-import { Moments } from './moments.js';
+import { Guide } from './guide.js';
+import { collectStory } from './broken.js';
 import { Tractor } from './gear.js';
 import { Opening } from './opening.js';
 import { veil } from './life.js';
@@ -48,7 +49,7 @@ const BARN = { x: 330, y: 250 };
 const PARKED = { x: 480, y: 1052 };                    // Rose's truck
 const SHOW = { x: 1590, y: 262 };                      // the attraction of a big event
 const PROP_SIZE = { hay: [66, 28], crates: [92, 34], barrel: [40, 20] };
-const PERK_AT = { sign: [1722, 1090], ice: [660, 730] };
+const PERK_AT = { windmill: [590, 250], sign: [1722, 1090], ice: [660, 730] };
 const NOTES = { ice: { name: 'Ice house', icon: 'ice' }, sign: { name: 'Roadside sign', icon: 'news' } };
 
 const THEMES = {
@@ -202,7 +203,7 @@ export class Farm extends Builds {
   refreshPads(instant) {
     const n = this.world.level.n, { def } = this;
     for (const d of def.pads || []) {
-      if (d.level > n || this.unlocked.has(d.id) || this.pads.some((p) => p.id === d.id)) continue;
+      if (d.story || d.level > n || this.unlocked.has(d.id) || this.pads.some((p) => p.id === d.id)) continue;
       if (d.needs.every((x) => this.unlocked.has(x))) this.pads.push(new Pad({ ...d, x: d.at[0], y: d.at[1] }, this.savedPaid?.[d.id] || 0, instant));
     }
     for (const l of def.lots || []) {
@@ -352,27 +353,45 @@ export class Farm extends Builds {
   join(d) { const w = new Worker(d, 560 + this.workers.length * 40, 812); this.workers.push(w); return w; }
   remove(w) { w.drop(this); this.workers = this.workers.filter((x) => x !== w); }
   /** Goods somebody had to put down go back to their shelf when there is room. */
-  putBack(type) { const s = this.shelves[type]; if (s && s.space > 0) s.count++; }
+  putBack(type) { const s = this.shelves[type]; if (s) { if (s.space > 0) s.count++; else s.back++; } }
 
   /* ----------------------------------------------------------------- update */
 
+  /** Outside the market everything that has to do with work and trade stands still. The farm only looks alive. */
+  idle(dt) {
+    for (const k in this.plots) { const p = this.plots[k]; p.age += dt; for (const c of p.crops) c.pop = Math.min(1, c.pop + dt / 0.6); }
+    for (const m of this.machines) m.idle(dt, this);
+    for (const k in this.shelves) { const s = this.shelves[k]; s.age += dt; s.bump = Math.max(0, s.bump - dt * 6); }
+    for (const h of this.workers) h.idle(dt, this);
+    for (const c of [...this.customers]) c.update(dt, this);
+    this.customers = this.customers.filter((c) => !c.gone);
+    this.tractor.idle(dt, this);
+    this.register.bump = Math.max(0, this.register.bump - dt * 4); this.compost.bump = 0;
+    for (const pad of this.pads) pad.idle(dt, this);
+    for (const l of this.lots) l.age += dt;
+  }
   update(dt) {
+    for (const p of this.perks) p.update(dt, this);
+    this.toys.update(dt); this.meadow.update(dt);
+    this.updateWorks(dt);
+    if (this.meadow.open !== this.wide) { this.wide = this.meadow.open; repaint(); }
+    if (this.world.trading) this.trade(dt); else this.idle(dt);
+  }
+  /** Everything that only runs while the market is open. */
+  trade(dt) {
     this.lookT -= dt;
     if (this.lookT <= 0) { this.lookT += 0.5; this.look(); this.diagnose(0.5); }
     for (const k in this.plots) this.plots[k].update(dt, this);
     for (const m of this.machines) m.update(dt, this);
-    for (const p of this.perks) p.update(dt, this);
     for (const k in this.shelves) this.shelves[k].update(dt, this);
     for (const h of this.workers) h.update(dt, this);
     this.updateCustomers(dt);
-    this.updateWorks(dt);
     this.register.update(dt, this);
     this.cash.update(dt, this);
     this.compost.update(dt, this);
     this.rod?.update(dt, this);
     this.tractor.update(dt, this);
-    this.toys.update(dt); this.meadow.update(dt); this.helpers.update(dt);
-    if (this.meadow.open !== this.wide) { this.wide = this.meadow.open; repaint(); }
+    this.helpers.update(dt);
     for (const k in this.signs) this.signs[k].age += dt;
     this.afterRush(dt);
     for (const pad of [...this.pads]) pad.update(dt, this);
@@ -416,7 +435,7 @@ export class Farm extends Builds {
     if (this.spawnT <= 0) {
       this.spawnT = rand(0.75, 1.25) / this.arrival();
       if (W.guided) this.spawnT = this.customers.length < 3 ? 1.6 : 1;
-      if (W.t < W.dayLen - 8 && this.customers.reduce((n, c) => n + !c.kid, 0) < (W.guided ? 4 : 40)) {
+      if (W.t < W.dayLen - LAST_CALL && this.customers.reduce((n, c) => n + (!c.kid && !(W.guided && this.shelves.bread && c.wants[0].type !== 'bread')), 0) < (W.guided ? 4 : 40)) {
         const wants = this.makeOrder();
         if (wants) this.customers.push(new Customer(this, DOOR_IN + rand(-24, 24), W.guided && this.stats.served < 3 ? 1040 : this.meadow.open ? MEADOW.bottom - 20 : 1372, wants));
         else { this.today.lost.empty++; W.lv.lost++; }
@@ -425,14 +444,20 @@ export class Farm extends Builds {
     for (const c of [...this.customers]) c.update(dt, this);
     this.customers = this.customers.filter((c) => !c.gone);
   }
-  /** Closing time: the line is still served, everyone else heads home. */
-  close() {
+  /** The first shoppers already wait at the gate when the sign turns. */
+  early() {
+    this.spawnT = 1.5;
+    for (let i = 0; i < 3; i++) { const wants = this.makeOrder(); if (wants) { const c = new Customer(this, DOOR_IN + (i - 1) * 40, 1120 + i * 14, wants); this.customers.push(c); } }
+  }
+  /** Closing time: everybody in line pays, the others put their things back, and all of them walk home. */
+  close(quick) {
     for (const c of this.queue.splice(0)) this.checkout(c);
-    this.customers = [];
-    this.tractor.park(this); this.helpers.close();
-    for (const t in this.shelves) this.shelves[t].back = 0;
-    this.register.prog = 0;
-    for (const w of this.workers) { w.away = false; w.drop(this); w.x = w.homeX(this); w.y = w.homeY(this); w.idleT = 0; w.atTill = false; }
+    for (const c of this.customers) if (c.state !== 'leave') { for (const t of c.stack.splice(0)) this.putBack(t); c.exit(this); }
+    if (quick) this.customers = [];
+    this.tractor.park(this, quick); this.helpers.close();
+    this.register.prog = 0; this.cash.sum = 0; this.cash.n = 0;
+    this.signs = {};
+    for (const w of this.workers) { w.away = false; w.drop(this); w.idleT = 0; w.atTill = false; if (quick) { w.x = w.homeX(this); w.y = w.homeY(this); } }
   }
 
   /* ---------------------------------------------------------- shared queries */
@@ -522,8 +547,7 @@ export class Farm extends Builds {
     this.register.drawFloor(ctx, this);
     this.cash.drawFloor(ctx);
     this.world.yard?.drawFloor(ctx);
-    for (const l of this.lots) l.draw(ctx, this);
-    for (const pad of this.pads) pad.draw(ctx, this);
+    if (!this.world.photoAll) { for (const l of this.lots) l.draw(ctx, this); for (const pad of this.pads) pad.draw(ctx, this); }
     this.rod?.draw(ctx, this);
     this.pier?.draw(ctx, this);
 
@@ -535,7 +559,7 @@ export class Farm extends Builds {
     for (const o of this.props) if (vis(o.x, o.y, 110)) add(o.y, () => sprite(ctx, `prop|${o.kind}|${o.fill}`, o.x, o.y, -56, -96, 116, 108, (c) => PROP_ART[o.kind](c, o.fill)));
     add(BARN.y, () => sprite(ctx, `barn|${this.def.id}`, BARN.x, BARN.y, -112, -150, 234, 172, (c) => drawBarn(c, 0, 0, this.def.order[0], ...th.barn)));
     add(PARKED.y, () => drawTruck(ctx, PARKED.x, PARKED.y, 1, 0, 1, truckTint(this.world)));
-    this.toys.collect(add, ctx, vis); this.meadow.collect(add, ctx, vis); this.helpers.collect(add, ctx);
+    this.toys.collect(add, ctx, vis); this.meadow.collect(add, ctx, vis); collectStory(add, ctx, this.world); this.helpers.collect(add, ctx);
     add(FENCE_Y, () => this.drawFrontFence(ctx, th));
     if (party) add(SHOW.y, () => ATTRACTION[this.def.id](ctx, SHOW.x, SHOW.y, time));
     this.greens.forEach((g) => { if (vis(g.x, g.y, 90)) add(g.y, () => sprite(ctx, `green|${g.k}|${g.v}|${g.gold}`, g.x, g.y, -24, -82, 48, 90, (c) => LOOKS.green(c, g))); });
@@ -688,7 +712,7 @@ export function readWorker(d) {
     look: { skin: color(l.skin, '#f3c398'), hair: color(l.hair, '#6b4226'), shirt: color(l.shirt, '#5aa7e8'), band: color(l.band, '#5aa7e8'), apron: color(l.apron, '#7a5638'), shoes: '#4e3527', bun: !!l.bun, long: !!l.long, hat: l.hat === 'straw' ? 'straw' : '' },
     job: j && typeof j.k === 'string' ? { k: j.k, id: typeof j.id === 'string' ? j.id : '' } : null, asks: num(d.asks, 5000), denied: num(d.denied, 5000), warned: !!d.warned, dayOff: !!d.dayOff, days: num(d.days),
     // Saves from before 3.2 know no ranks: whoever is good at something has worked for a while.
-    exp: Number.isFinite(d.exp) ? clamp(d.exp, 0, 1e5) : Math.max(0, Math.max(...Object.values(skill)) - 3) * 2.6 * DAY,
+    exp: Number.isFinite(d.exp) ? clamp(d.exp, 0, 1e5) : Math.max(0, Math.max(...Object.values(skill)) - 3) * 2.6 * UNIT,
   };
 }
 const numbers = (a) => Object.fromEntries(Object.entries(a || {}).filter(([, v]) => Number.isFinite(v)));
@@ -724,7 +748,7 @@ export function paintPhoto(ctx, world, v, w, h) {
   ctx.restore();
 }
 
-export class World extends Moments {
+export class World extends Guide {
   /** What the evening card tells when it is tapped: the best seller, what slowed the farm down most, and who worked hardest. */
   review(d) {
     const f = this.farm, top = (o) => Object.entries(o).filter(([t, n]) => n > 0 && GOODS[t]).sort((a, b) => b[1] - a[1])[0], best = top(d.sold), out = top(d.missed);
@@ -735,18 +759,14 @@ export class World extends Moments {
   }
   /** Plays the level `key`. `from` is the farm as it was at its start, `gifts` are Rose's gifts,
       `save` is a level somebody left in the middle. */
-  constructor(key, { from = null, gifts = [], workers = [], save = null, chest = null, kept = null, post = null, canOpen = null } = {}) {
+  constructor(key, { from = null, gifts = [], workers = [], save = null, chest = null, post = null, expert = false } = {}) {
     super();
     this.chest = chest || new Chest();
-    this.kept = !!kept;         // a finished farm that the player came back to
     this.post = post;           // asks the journey for postcards from the other farms
-    this.canOpen = canOpen;     // whether this state still waits for its grand opening
     this.show = null;           // the grand opening, while it runs
-    this.toys = kept ? kept.toys : this.chest.toys;    // where the things from the catalog stand here
-    this.first = true;          // the goal of this level was never reached before
-    this.tab = [];              // machines bought in this level, in case it is given up
-    this.level = levelAt(key);
-    this.state = STATES[this.level.state];
+    this.toys = this.chest.toys;    // where the things from the catalog stand here
+    this.state = STATES.find((x) => x.id === key);
+    this.level = { key, state: STATES.indexOf(this.state), n: 9 };
     this.gifts = arr(gifts).filter((g) => GIFTS[g]);
     Object.assign(this, { time: 0, money: 0, input: { x: 0, y: 0 }, up: { speed: 0, carry: 0, harvest: 0 }, fly: [], floats: [], particles: [], shake: 0, calm: false });
     this.events = [];           // { type, ... } drained by main.js for the page
@@ -754,14 +774,16 @@ export class World extends Moments {
     this.marks = new Set();     // things the player has done at least once in this level
     this.nextId = 1;
     this.talking = false;       // somebody is telling a story
-    this.reached = false;
     this.player = new Player(800, 560);
     this.setupDays();
     this.setupPlans();
     this.setupMoments();
+    this.setupStory();
+    this.setupGuide();
+    this.expert = expert;
     const s = save || from;
     this.money = s ? num(s.money) : this.state.money;
-    this.setupBills(this.level, this.money, save ? 0 : num(s?.pace));
+    this.setupBills();
     for (const k in this.up) this.up[k] = num(s?.up?.[k], PERSONAL[k].cost.length);
     this.farm = null;
     this.nextId = 1 + Math.max(0, ...arr(s?.farm?.workers).map((w) => num(w?.id)), ...workers.map((w) => num(w.id)));
@@ -771,7 +793,6 @@ export class World extends Moments {
       this.farm.today = newDay(); this.farm.yesterday = null; this.farm.miss = {};
       this.farm.cash.bank(this.farm);
       for (const d of workers.map(readWorker).filter(Boolean)) { const w = this.farm.join({ ...d, id: this.nextId++, job: null, asks: 0, denied: 0, mood: Math.max(70, d.mood) }); if (!this.has('mood')) w.wage = this.fair(w); }
-      if (this.level.abs === 11) { const best = [...this.farm.workers].sort((a, b) => b.skill.field - a.skill.field)[0]; if (best) this.farm.assign(best, 'machine:dock'); this.marks.clear(); }
       this.refreshPool();
       this.newSky();
       this.newOffers();
@@ -798,21 +819,18 @@ export class World extends Moments {
 
   /** Machines that are useful in this state. */
   get gearHere() { const kinds = Object.values(this.state.machines || {}).map((m) => m.kind), ok = { fields: true, boat: this.sea, cow: kinds.includes('cow'), house: kinds.includes('house'), pen: kinds.includes('cow') || kinds.includes('dock') }; return Object.keys(GEAR).filter((k) => ok[GEAR[k].needs]); }
-  /** Pays for something that belongs to the whole journey: from the fund, or from this farm the first
-      time a level is played. On a second visit the farm's money was counted before. */
-  affords(cost, from) { return from === 'fund' ? this.chest.fund >= cost : (this.first || this.kept) && this.money >= cost; }
-  pay(cost, from) { if (!this.affords(cost, from)) return false; if (from === 'fund') this.chest.fund -= cost; else this.spend(cost); return true; }
-  /** Which money can pay for something that belongs to the journey: the fund first, then the farm. */
-  purse(cost) { return ['fund', 'farm'].find((from) => this.affords(cost, from)) || null; }
+  /** Things that travel along have one price. The travel fund pays first, the farm pays the rest. */
+  get wallet() { return this.chest.fund + this.money; }
+  /** How a price would be split: { fund, farm }, or null when there is not enough money. */
+  split(cost) { const fund = Math.min(this.chest.fund, cost); return cost <= this.wallet ? { fund, farm: cost - fund } : null; }
+  pay(cost) { const p = this.split(cost); if (!p) return false; this.chest.fund -= p.fund; if (p.farm) this.spend(p.farm); this.paidWith = p; return true; }
   /** Whether something from the catalog was bought. It may be put away. */
   owns(id) { return this.chest.toys[id] !== undefined; }
-  buyToy(id, from) {
-    if (!TOYS[id] || this.owns(id) || !this.pay(TOYS[id].cost, from)) return false;
+  buyToy(id) {
+    if (!TOYS[id] || this.owns(id) || !this.pay(TOYS[id].cost)) return false;
     // Bought once, it is there for every farm. On a kept farm it takes a place of its own.
     this.chest.toys[id] = freePlaces(this.chest.toys, id)[0] || '';
-    if (this.kept) this.toys[id] = freePlaces(this.toys, id)[0] || '';
     if (isStyle(id)) repaint();
-    this.tab.push({ kind: 'toy', id, level: 1, cost: TOYS[id].cost, from });
     this.farm.toys.pop(id);
     return true;
   }
@@ -826,24 +844,24 @@ export class World extends Moments {
     return true;
   }
   /** The next step of Rose's farmhouse. */
-  buyHouse(from) {
+  buyHouse() {
     const { own } = this.chest, next = HOMES[own.house];
-    if (!next || !this.pay(next.cost, from)) return false;
-    own.house++; this.tab.push({ kind: 'house', level: own.house, cost: next.cost, from }); this.farm.meadow.pop('house'); this.farm.sfx('fanfare');
+    if (!next || !this.pay(next.cost)) return false;
+    own.house++; this.farm.meadow.pop('house'); this.farm.sfx('fanfare');
     return true;
   }
   /** A gift to the town of this state. */
-  buyTown(id, from) {
+  buyTown(id) {
     const p = TOWN[this.state.id][id];
-    if (!p || this.chest.town[id] || !this.pay(p.cost, from)) return false;
-    this.chest.town[id] = true; this.tab.push({ kind: 'town', id, level: 1, cost: p.cost, from }); this.farm.meadow.pop(id); this.farm.sfx('fanfare');
+    if (!p || this.chest.town[id] || !this.pay(p.cost)) return false;
+    this.chest.town[id] = true; this.farm.meadow.pop(id); this.farm.sfx('fanfare');
     return true;
   }
-  buyGear(kind, from) {
+  buyGear(kind) {
     const { own } = this.chest, f = this.farm, next = GEAR[kind]?.levels[own[kind]];
-    if (!next || !this.pay(next.cost, from)) return false;
+    if (!next || !this.pay(next.cost)) return false;
     own[kind]++;
-    this.tab.push({ kind, level: own[kind], cost: next.cost, from });
+   
     this.mark('gear');
     if (kind === 'tractor') {
       const t = f.tractor;
@@ -863,29 +881,27 @@ export class World extends Moments {
   /** The south end of the land. The meadow across the road opens when something stands there. */
   get bottom() { return this.farm?.meadow.open ? MEADOW.bottom : FARM_H; }
   /** Rose cuts a ribbon. `look` is what she looks like. */
-  open(look) { this.landAll(); this.show = new Opening(this, look); }
-  /** Every site and plot is used, and every building is as good as it can be. */
-  get full() { const f = this.farm; return !f.pads.length && !f.lots.length && f.keys().every((k) => k.startsWith('shelf') || f.upLevel(k) >= 3); }
+  startParty(look) { this.landAll(); this.show = new Opening(this, look); }
 
   update(dt) {
     this.time += dt;
     if (this.show && !this.show.update(dt, this)) { this.show = null; this.events.push({ type: 'showEnd' }); }
-    if (this.running && this.staying && (this.fullT = (this.fullT || 0) - dt) <= 0) { this.fullT = 1; if (!this.farm.works.length && this.canOpen?.() && this.full) this.events.push({ type: 'opening' }); }
     this.shake = this.calm ? 0 : Math.max(0, this.shake - dt * 3);
     if (this.running) {
       this.played += dt;
       this.player.update(dt, this.farm);
       this.collide(this.player, dt);
       this.farm.update(dt);
-      this.updateMoments(dt);
-    } else if (this.phase === 'night' && !this.paused) this.night(dt);
+      if (this.trading) this.updateMoments(dt); else this.idleMoments(dt);
+    }
     for (const list of [this.fly, this.floats, this.particles]) {
       let n = 0;
       // Compact in place. New entries may be appended while an item lands.
       for (let i = 0; i < list.length; i++) if (list[i].update(dt, this)) list[n++] = list[i];
       list.length = n;
     }
-    if (this.running) { this.tick(dt); this.checkGoal(); }
+    if (this.running) { this.updateStory(dt); this.updateGuide(dt); }
+    if (this.trading) this.tick(dt);
   }
   /** Everything in the air arrives at once, for closing time. */
   landAll() { for (let i = 0; i < this.fly.length; i++) this.fly[i].onLand(); this.fly.length = 0; }
@@ -941,30 +957,29 @@ export class World extends Moments {
 
   /** The farm as it is now, to start the next level with. */
   snapshot() {
-    this.landAll(); this.farm.close(); this.landAll(); this.farm.cash.bank(this.farm);
-    const usual = this.history.filter((d) => !this.isEvent(d.day)), days = (usual.length ? usual : this.history).slice(-2), pace = days.reduce((a, d) => a + d.earned - d.wages, 0) / (days.length || 1);
+    this.landAll(); this.farm.close(true); this.landAll(); this.farm.cash.bank(this.farm);
+    const days = this.history.slice(-2), pace = days.reduce((a, d) => a + d.earned - d.wages, 0) / (days.length || 1);
     return { money: this.money, pace: Math.max(0, Math.round(pace)), up: { ...this.up }, farm: this.farm.serialize() };
   }
   /** Roughly what a farm is worth, to compare two of them. */
   get worth() { const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0); return this.money + sum(this.farm.base) + sum(this.farm.spentOn) + this.farm.workers.length * 60; }
   serialize() {
     return {
-      key: this.level.key, gifts: [...this.gifts], money: this.money, up: { ...this.up }, day: this.day, t: this.t, phase: this.phase === 'done' ? this.wonIn : this.phase, won: this.won, played: Math.floor(this.played), marks: [...this.marks],
-      bills: this.bills, lv: this.lv, reached: this.reached, history: this.history, report: this.report, pool: this.pool, posters: this.posters, ordered: this.ordered,
-      skies: this.skies, news: this.news, trip: this.trip, tripDay: this.tripDay, sailed: this.sailed, trips: this.trips, offers: this.offers, contract: this.contract, nextId: this.nextId, first: this.first, tab: this.tab, fun: this.packMoments(), farm: this.farm.serialize(),
+      key: this.level.key, gifts: [...this.gifts], money: this.money, up: { ...this.up }, day: this.day, t: this.t, phase: this.phase, open: this.open, unlocks: [...this.unlocks], fairDay: this.fairDay, played: Math.floor(this.played), marks: [...this.marks],
+      bills: this.bills, loans: this.loans, lv: this.lv, history: this.history, report: this.report, pool: this.pool, posters: this.posters, ordered: this.ordered,
+      skies: this.skies, news: this.news, trip: this.trip, tripDay: this.tripDay, sailed: this.sailed, trips: this.trips, offers: this.offers, contract: this.contract, nextId: this.nextId, fun: this.packMoments(), story: this.packStory(), guide: this.packGuide(), farm: this.farm.serialize(),
     };
   }
   load(s) {
     this.day = Math.max(1, num(s.day, 999));
-    this.resumed = true; this.first = s.first !== false;
-    this.tab = arr(s.tab).filter((x) => x && (this.chest.own[x.kind] !== undefined || (x.kind === 'toy' && TOYS[x.id]) || (x.kind === 'town' && TOWN[this.state.id][x.id])) && Number.isFinite(x.level) && Number.isFinite(x.cost)).slice(0, 60);
-    this.t = Number.isFinite(s.t) ? clamp(s.t, 0, this.dayLen) : 0;
+    this.resumed = true; this.open = num(s.open); this.fairDay = num(s.fairDay, 9999);
+    this.unlocks = new Set(arr(s.unlocks).filter((x) => typeof x === 'string'));
+    this.t = Number.isFinite(s.t) ? clamp(s.t, 0, MARKET_TIME * 2) : 0;
     this.played = num(s.played);
     this.marks = new Set(arr(s.marks).filter((x) => typeof x === 'string'));
-    arr(s.bills).slice(0, this.bills.length).forEach((b, i) => { if (b) Object.assign(this.bills[i], { day: num(b.day, 999), amount: num(b.amount), late: !!b.late, paid: !!b.paid, tries: num(b.tries, 9) }); });
+    this.loans = num(s.loans, 999);
+    this.bills = arr(s.bills).filter((b) => b && Number.isFinite(b.amount)).slice(0, 1).map((b) => ({ day: num(b.day, 9999), amount: num(b.amount), late: !!b.late, paid: !!b.paid, tries: num(b.tries, 9) }));
     for (const k in this.lv) this.lv[k] = k === 'sold' ? numbers(s.lv?.sold) : num(s.lv?.[k]);
-    this.reached = !!s.reached;
-    this.won = num(s.won, 3); this.staying = this.won > 0;
     this.history = arr(s.history).filter((h) => h && Number.isFinite(h.earned) && Number.isFinite(h.wages)).slice(-10);
     this.pool = arr(s.pool).map(readWorker).filter(Boolean).slice(0, 3);
     this.posters = num(s.posters); this.ordered = numbers(s.ordered);
@@ -976,11 +991,13 @@ export class World extends Moments {
     this.contract = order(s.contract) ? s.contract : null;
     this.nextId = Math.max(this.nextId, num(s.nextId));
     this.report = s.report && typeof s.report === 'object' && Array.isArray(s.report.notes) ? s.report : null;
-    // Somebody who left during the short night starts with the next morning.
-    if (s.phase === 'night' && this.report) { this.phase = 'night'; this.morning(); }
+    // The game goes on in the same part of the day: in the evening it is still the same evening.
+    this.phase = ['morning', 'evening'].includes(s.phase) ? s.phase : 'day';
     if (!this.pool.length) this.refreshPool();
     this.newSky();
     this.loadMoments(s.fun);
+    this.loadStory(s.story);
+    this.loadGuide(s.guide);
   }
 
   /* ---------------------------------------------------------------- drawing */

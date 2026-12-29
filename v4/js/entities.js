@@ -414,6 +414,8 @@ export class Player extends Actor {
     this.x += this.vx * dt; this.y += this.vy * dt;
     this.animate(dt);
     this.riding = w.tractor?.rider === this;
+    // Outside the market nothing is picked up or put down by walking past.
+    if (!w.world.trading) { this.release(); this.maxT = 0; return; }
     if (!this.riding) this.harvest(w, dt, w.harvestRate, 98); // reaches a whole plot from its middle
     if (!this.xfer) this.transfer(w);
     const full = this.stack.length >= this.cap;
@@ -767,6 +769,8 @@ export class Machine {
     w.sfx('ding');
     w.puff(this.outX, this.outY - 18, 4, '#fff3d0');
   }
+  /** Outside the market: it stands there and settles. */
+  idle(dt) { this.age += dt; this.hop = Math.max(0, this.hop - dt * 3); }
   update(dt, w) {
     this.age += dt;
     this.hop = Math.max(0, this.hop - dt * 3);
@@ -826,6 +830,8 @@ export class House extends Machine {
     this.steamT -= dt;
     if (this.busy && this.steamT <= 0 && this.t) { this.steamT = 0.2; const [cx, cy] = LOOKS.chimney(this); w.steam(this.x + cx, this.y + cy); if (this.lv) w.steam(this.x - 50, this.y + cy + 8); }
   }
+  /** The oven stays warm in the evening. */
+  idle(dt, w) { super.idle(dt); if ((this.steamT -= dt) <= 0 && !this.work) { this.steamT = 0.55; const [cx, cy] = LOOKS.chimney(this); w.steam(this.x + cx, this.y + cy); } }
   drawFloor(ctx) { this.drawZones(ctx); }
   collect(add, ctx, w) {
     const s = elastic(this.age / 0.8);
@@ -861,8 +867,9 @@ export class Pen extends Machine {
     }
     this.animals.length = n;
   }
-  update(dt, w) {
-    super.update(dt, w);
+  update(dt, w) { super.update(dt, w); this.wander(dt); }
+  idle(dt) { super.idle(dt); this.wander(dt); }
+  wander(dt) {
     for (const c of this.animals) {
       const dx = c.tx - c.x, dy = c.ty - c.y, d = Math.hypot(dx, dy);
       c.s = 0;
@@ -1074,6 +1081,12 @@ export class Pad {
     Object.assign(this, { def, id: def.id, x: def.x, y: def.y, paid, age: instant ? 9 : -0.35, dwell: 0, acc: 0, coinT: 0, press: 0, draining: false, armed: false });
   }
   get remaining() { return this.def.cost - this.paid; }
+  /** Outside the market a site never takes money by itself. The page shows a button when the player stands on it. */
+  idle(dt, w) {
+    this.age += dt; this.dwell = 0; this.draining = false; this.armed = false;
+    this.near = this.age > 0.4 && Math.abs(w.player.x - this.x) < 74 && Math.abs(w.player.y - this.y) < 52;
+    this.press = lerp(this.press, this.near ? 1 : 0, 1 - Math.exp(-14 * dt));
+  }
   update(dt, w) {
     this.age += dt;
     const p = w.player, on = this.age > 0.4 && Math.abs(p.x - this.x) < 66 && Math.abs(p.y - this.y) < 44;

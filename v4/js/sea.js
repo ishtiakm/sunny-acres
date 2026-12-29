@@ -2,7 +2,7 @@
 // Sea is the boat of one farm. Plans adds weather, news and orders to the World.
 
 import { LOOKS, Machine, TAU, box, clamp, disc, dist, drawIcon, label, rand, sprite } from './entities.js';
-import { ANGLER, BOAT_REST, CATCH_SKILL, COLLECTION, CONTRACT, DAY, EFFECT, FINDS, GEAR, HAND_FISH, LANDING, TRIPS, WEATHER, WEATHER_BAG } from './rules.js';
+import { ANGLER, BOAT_REST, CATCH_SKILL, COLLECTION, CONTRACT, MARKET_TIME, EFFECT, FINDS, GEAR, HAND_FISH, LANDING, TRIPS, WEATHER, WEATHER_BAG } from './rules.js';
 import { BOTTLES, CLIENTS, NEWS } from './texts.js';
 import { Days } from './days.js';
 
@@ -37,7 +37,7 @@ export class Dock extends Machine {
       if (crew) w.shelves.fish.back += crew;
       this.output += this.load - crew; W.lv.fish = (W.lv.fish || 0) + this.load;
       for (let i = 0; i < this.load; i++) w.made('fish');
-      w.today.landed = (w.today.landed || 0) + this.load;
+      w.today.landed = (w.today.landed || 0) + this.load; (w.landings ||= []).push({ t: w.world.open, n: this.load });
       w.today.big = (w.today.big || 0) + this.load * (TRIPS[this.where]?.price || 0);
       this.rest = BOAT_REST;
       const c = w.workers.find((x) => x.away);
@@ -54,7 +54,7 @@ export class Dock extends Machine {
   plan(W) { return TRIPS[W.trip].fuel > W.money ? 'near' : W.trip; }
   /** How long one trip takes. */
   trip(w, id) { return TRIPS[id].time * EFFECT.engine ** w.count('dock', 'engine'); }
-  runs(w, id) { return Math.floor((DAY - 1 + BOAT_REST) / (this.trip(w, id) + BOAT_REST)); }
+  runs(w, id) { return Math.floor((MARKET_TIME - 1 + BOAT_REST) / (this.trip(w, id) + BOAT_REST)); }
   /** About how many fish a day the boat and the angler catch with this plan in good weather. */
   daily(w, id = w.world.trip) { return this.guess(w, id).calm * this.runs(w, id) + (w.pier?.daily(w) || 0); }
   captain(w) { return w.workers.find((x) => x.job?.k === 'machine' && x.job.id === 'dock'); }
@@ -201,7 +201,7 @@ export function drawBoat(ctx, x, y, t, dir = 1, b = {}, rough = 1) {
 /** The place on the pier where a worker fishes all day. */
 export class Pier {
   constructor() { Object.assign(this, { at: { x: 326, y: 786 }, float: { x: 296, y: 716 }, t: 0, next: 3, pull: 0, who: null, bring: false }); }
-  daily(w) { const x = w.workers.find((h) => h.job?.k === 'angler' && !h.dayOff); return x ? Math.round(DAY * 0.8 / ((ANGLER.wait[0] + ANGLER.wait[1]) / 2) * x.pace(w, 'field') * 1.1) : 0; }
+  daily(w) { const x = w.workers.find((h) => h.job?.k === 'angler' && !h.dayOff); return x ? Math.round(MARKET_TIME * 0.8 / ((ANGLER.wait[0] + ANGLER.wait[1]) / 2) * x.pace(w, 'field') * 1.1) : 0; }
   work(x, w, dt) {
     const d = w.machines.find((m) => m.kind === 'dock');
     this.who = null;

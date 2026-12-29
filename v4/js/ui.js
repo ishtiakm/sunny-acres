@@ -4,22 +4,21 @@
 
 import { audio } from './audio.js';
 import { ICONS, LOOKS, clamp, drawPerson } from './entities.js';
-import { GOODS, STATES, levelAt, single } from './levels.js';
-import { COLLECTION, CRATES, CRAVE, FINDS, GEAR, GIFTS, HOMES, PERKS, PERSONAL, POSTERS, PRICES, RANKS, SKILLS, TOWN, TOYS, TRAITS, TRIPS, VERSION } from './rules.js';
-import { HELP, PEOPLE } from './texts.js';
+import { GOODS, STATES, single } from './levels.js';
+import { CHALLENGES, COLLECTION, CRATES, CRAVE, FINDS, GEAR, HOMES, PERKS, PERSONAL, POSTERS, PRICES, RANKS, SKILLS, TOWN, TOYS, TRAITS, TRIPS, VERSION } from './rules.js';
+import { EVENING, HELP, PEOPLE } from './texts.js';
 import { rankLook, rankOf, rankPart } from './staff.js';
 import { answers, reason } from './advice.js';
-import { paintCard, paintPhotos } from './map.js';
-import { paintFarm } from './world.js';
+import { paintCard } from './map.js';
+import { ROSE_VIEW, TAPS, colorOf, paintRose } from './photo.js';
 import { paintGear } from './gear.js';
-import { PLACES, charmSum, charmText, isStyle, paintToy, placesFor, styleName } from './toys.js';
+import { charmText, isStyle, paintToy, placesFor, styleName } from './toys.js';
 import { paintHouse, paintProject } from './meadow.js';
 
 const $ = (id) => document.getElementById(id);
 export const usd = (n) => `${n < 0 ? '-' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
-const inDays = (n) => (n <= 0 ? 'tonight' : n === 1 ? 'tomorrow night' : `in ${n} days`);
 
 /* ----------------------------------------------------------------- pictures */
 
@@ -49,15 +48,6 @@ export function lookCanvas(farm, key, list, w, h) {
   LOOKS.preview(g, farm.building(key), farm.kindOf(key), list, w, h);
   return c;
 }
-/** The postcard of a finished state with two photos: the farm on the first day and today. */
-export function photoCanvas(state, before, after, width) {
-  const c = document.createElement('canvas'), k = Math.max(2, devicePixelRatio || 1);
-  c.width = width * k; c.height = width * k * 0.7; c.className = 'postcard';
-  const g = c.getContext('2d');
-  g.scale(width * k / 320, width * k / 320);
-  paintPhotos(g, state, (q, w, h) => paintFarm(q, before, w, h), (q, w, h) => paintFarm(q, after, w, h));
-  return c;
-}
 export function cardCanvas(state, got, width) {
   const c = document.createElement('canvas'), k = Math.max(2, devicePixelRatio || 1);
   c.width = width * k; c.height = width * k * 0.625; c.className = 'postcard';
@@ -66,9 +56,9 @@ export function cardCanvas(state, got, width) {
   paintCard(g, state, got);
   return c;
 }
-/** A machine at one of its sizes; size 0 is how the work is done without it. */
 /** Any small picture for a card. */
 function artCanvas(w, h, fn) { const c = document.createElement('canvas'), d = Math.min(3, devicePixelRatio || 1); c.width = w * d; c.height = h * d; c.className = 'look'; c.style.width = `${w}px`; c.style.height = `${h}px`; const g = c.getContext('2d'); g.scale(d, d); fn(g); return c; }
+/** A machine at one of its sizes; size 0 is how the work is done without it. */
 function gearCanvas(kind, lv, w, h) {
   const c = document.createElement('canvas'), k = Math.max(2, devicePixelRatio || 1);
   c.width = w * k; c.height = h * k; c.style.width = `${w}px`; c.style.height = `${h}px`; c.className = 'look';
@@ -91,14 +81,11 @@ const fitIcon = (fit) => (fit >= 3 ? 'smile' : fit >= 1.95 ? 'meh' : 'frown');
 const fitWord = (fit) => (fit >= 3 ? 'Great fit' : fit >= 1.95 ? 'Can do it' : 'Poor fit');
 const btn = (act, label, data = {}, cls = '') => `<button type="button" class="btn ${cls}" data-act="${act}"${Object.entries(data).map(([k, v]) => (v === false || v === undefined ? '' : k === 'disabled' ? ' disabled' : ` data-${k}="${esc(v)}"`)).join('')}>${label}</button>`;
 
-/** A goal or a challenge in words, with an icon. */
-export function goalText(g, level) {
-  return {
-    sell: () => [`Sell ${g.n} ${GOODS[g.type]}`, g.type], earn: () => [`Earn ${usd(g.n)}`, 'coin'], serve: () => [`Serve ${g.n} shoppers`, 'basket'],
-    contracts: () => [g.n === 1 ? 'Finish an order' : `Finish ${g.n} orders`, 'deed'], event: () => [`Serve ${g.n} at the ${level.event?.name.toLowerCase()}`, 'trophy'],
-    days: () => [`Finish by day ${g.n}`, 'clock'], lost: () => [`Lose at most ${g.n} shoppers`, 'smile'], up: () => [`Improve ${g.n} things`, 'board'], cash: () => [`Have ${usd(g.n)} in hand`, 'cash'],
-    kids: () => [`Serve ${g.n} children from the bus`, 'bus'],
-  }[g.k]();
+/** The picture of a wish, as big as an icon. */
+export function wishCanvas(h, size) {
+  if (h.kind === 'toy') return toyCanvas(h.id, '', size, size);
+  if (h.kind === 'gear') return gearCanvas(h.id, h.lv || 1, size, size);
+  return iconCanvas({ house: 'house', town: 'heart', thing: h.icon, up: 'board', pad: 'plot', me: PERSONAL[h.id]?.icon }[h.kind] || 'heart', size);
 }
 
 export function createUI(app) {
@@ -115,13 +102,6 @@ export function createUI(app) {
   const skillKeys = Object.keys(SKILLS);
   const skills = (w, bars) => (W() && !W().has('skills') ? '' : `<div class="skills">${skillKeys.map((k) => { const s = SKILLS[k], n = Math.floor(w.skill[k]); return `<div data-tip="${s.name}: ${s.info}">${ico(s.icon, 22)}<b>${s.name}</b>${starRow(n, `${s.name}: ${n} of 5 stars`)}${bars && n < 5 ? `<span class="grow" data-tip="Practice until the next star"><i style="width:${Math.round((w.skill[k] - n) * 100)}%"></i></span>` : ''}</div>`; }).join('')}</div>`);
   const bestSkill = (w) => skillKeys.reduce((a, b) => (w.skill[b] > w.skill[a] ? b : a));
-  /** Choosing the manager of a farm, with what a postcard is worth. */
-  const boss = (j, s, crew, id) => {
-    if (!s || !j.farms[s.id]) return '';
-    const list = j.team(s.id).filter((x) => !crew.includes(x.id)), on = list.find((x) => x.id === id) || list.find((x) => x.id === j.farms[s.id].manager) || list[0];
-    if (!list.length) return `<p class="soft">Nobody stays in ${s.name}, so Rose looks after the farm.</p>`;
-    return `<h3>Who runs ${s.name} while you are away?</h3><div class="crew">${list.map((x) => `<button type="button" class="person ${x === on ? 'mine' : ''}" data-act="boss" data-id="${x.id}" aria-pressed="${x === on}">${faceOf(x, 42)}<span class="who"><b>${esc(x.name)}</b><small>${RANKS[rankOf(x)].name}</small></span></button>`).join('')}</div><p class="soft">${esc(on.name)} sends a postcard with some money for the travel fund after every day you play somewhere else. Nothing can go wrong there.</p>`;
-  };
   let faces = [];
   const faceOf = (x, sz) => `<i data-face2="${faces.push(x) - 1}" data-sz="${sz}"></i>`;
   const wall = () => (app.photos.length ? `<h3>Your photos</h3><div class="photo-wall">${[...app.photos].reverse().map((p) => `<button type="button" data-act="photo" data-id="${p.id}"><img src="${p.img}" alt="">${esc(p.text)}</button>`).join('')}</div>` : '');
@@ -138,6 +118,59 @@ export function createUI(app) {
   };
 
   /* -------------------------------------------------------------------- cards */
+
+  /* ---------------------------------------------------------- what is for sale */
+
+  const tiny = (w) => Object.keys(w.toys).length;
+  /** The eight tiles of the shop front. `art` is the lively picture on it. */
+  const TILES = {
+    build: { name: 'Buildings', icon: 'board', art: (w) => ({ kind: 'up', id: w.farm.unlocked.has('bakery') ? 'bakery' : 'wheat' }), count: (w) => `${itemsOf(w, 'build').filter((x) => x.done !== undefined).length} on the farm` },
+    gear: { name: 'Machines', icon: 'tractor', art: () => ({ kind: 'gear', id: 'tractor', lv: 1 }) },
+    animals: { name: 'Animals', icon: 'heart', group: 'Animals', art: () => ({ kind: 'toy', id: 'dog' }) },
+    rides: { name: 'Rides and shows', icon: 'flag', group: 'Rides and shows', art: () => ({ kind: 'toy', id: 'ferris' }) },
+    garden: { name: 'Garden', icon: 'tomato', group: 'Garden', art: () => ({ kind: 'toy', id: 'fountain' }) },
+    styles: { name: 'Colors and styles', icon: 'heart', group: 'Colors and styles', art: () => ({ kind: 'toy', id: 'paint', at: 'blue' }) },
+    home: { name: 'House and town', icon: 'house', art: () => ({ kind: 'house', id: 'house', lv: 3 }) },
+    you: { name: 'You', icon: 'boots', art: () => ({ kind: 'me', id: 'speed' }), count: (w) => `${Object.values(w.up).reduce((a, n) => a + n, 0)} of ${Object.values(PERSONAL).reduce((a, p) => a + p.cost.length, 0)}` },
+  };
+  const NEED = { cow: 'Needs cows', pen: 'Needs cows', house: 'Needs a kitchen', boat: 'Needs a boat, in Florida', fields: 'Needs a field' };
+  /** Every item is { kind, id, name, cost, info, own, done, wait, fund }. `fund`: the travel fund pays too. */
+  function findItem(w, kind, id) {
+    const f = w.farm, o = w.chest.own;
+    if (kind === 'toy') { const t = TOYS[id]; if (!t) return null; const own = w.owns(id); return { kind, id, name: t.name, cost: t.cost, info: `${t.info}.`, gain: cap(charmText(id)), own, done: own, note: isStyle(id) ? 'Yours' : w.toys[id] ? 'On the farm' : 'Put away', fund: true, icon: 'heart', wait: !own && t.rare ? 'Only Barnaby has it' : '' }; }
+    if (kind === 'gear') { const g = GEAR[id], lv = o[id], n = g.levels[lv], top = !n; return { kind, id, lv: top ? lv : lv + 1, name: (n || g.levels[lv - 1]).name, cost: n?.cost || 0, info: `${(n || g.levels[lv - 1]).info}.`, own: lv > 0, done: top, note: top ? 'The best' : '', fund: true, icon: g.icon, wait: top || w.gearHere.includes(id) ? '' : NEED[g.needs], step: lv && !top ? `You have: ${g.levels[lv - 1].name}` : '' }; }
+    if (kind === 'house') { const n = HOMES[o.house], x = n || HOMES[o.house - 1]; return { kind, id: 'house', lv: n ? o.house + 1 : o.house, name: `Rose's ${x.name.toLowerCase()}`, cost: n?.cost || 0, info: `${x.info}.`, own: o.house > 0, done: !n, fund: true, icon: 'house' }; }
+    if (kind === 'town') { const p = TOWN[w.state.id]?.[id]; return p && { kind, id, name: p.name, cost: p.cost, info: `${p.info}.`, gain: `${Math.round(TOWN.crowd * 100)}% more shoppers`, own: !!w.chest.town[id], done: !!w.chest.town[id], fund: true, icon: 'heart', verb: 'Give' }; }
+    if (kind === 'me') { const p = PERSONAL[id], l = w.up[id], c = p?.cost[l]; return p && { kind, id, name: p.name, cost: c || 0, info: `${p.info}.`, own: l > 0, done: c === undefined, note: 'The best', icon: p.icon, step: `${l} of ${p.cost.length}` }; }
+    if (kind === 'pad') { const p = f.pads.find((x) => x.id === id); return p && { kind, id, name: p.def.label, cost: p.remaining, info: 'A new place for your farm.', icon: p.def.icon }; }
+    if (kind === 'up') { const c = f.cheapest(id); return f.building(id) && { kind, id, name: keyName(f, id), cost: c || 0, own: false, done: !c, note: 'The best' }; }
+    if (kind === 'thing') { const t = w.thing(id), s = t && w.repair(id); return s && { kind, id, name: t.name, cost: s.cost, wait: w.mayRepair(id) ? '' : 'Two old places first', icon: t.icon }; }
+    return null;
+  }
+  function itemsOf(w, tile) {
+    const f = w.farm, t = TILES[tile], out = [];
+    if (tile === 'build') { for (const k of [...Object.keys(f.plots), ...f.machines.map((m) => m.id), ...Object.keys(f.shelves).map((s) => `shelf:${s}`), 'till']) out.push(['up', k]); for (const p of f.pads) out.push(['pad', p.id]); if (w.has('repairs')) for (const q of w.things) if (!q.home && q.id !== 'bakery' && !w.whole(q.id)) out.push(['thing', q.id]); }
+    else if (tile === 'gear') out.push(...Object.keys(GEAR).map((k) => ['gear', k]));
+    else if (tile === 'home') out.push(['house', 'house'], ...Object.keys(TOWN[w.state.id] || {}).map((k) => ['town', k]));
+    else if (tile === 'you') out.push(...Object.keys(PERSONAL).map((k) => ['me', k]));
+    else out.push(...Object.keys(TOYS).filter((k) => TOYS[k].group === t.group).map((k) => ['toy', k]));
+    const rank = (x) => (x.wait ? 2 : x.done ? 1 : 0);
+    return out.map(([k, id]) => findItem(w, k, id)).filter(Boolean).sort((a, b) => rank(a) - rank(b) || a.cost - b.cost);
+  }
+  /** At most three things that can be paid for and help today. */
+  function niceNow(w) {
+    const f = w.farm, out = [], can = (x) => x && !x.wait && !x.done && x.cost > 0 && x.cost <= (x.fund ? w.wallet : w.money), add = (x) => { if (can(x) && out.length < 3 && !out.some((y) => y.kind === x.kind && y.id === x.id)) out.push(x); };
+    if (w.nextThing && w.has('repairs')) add({ ...findItem(w, 'thing', w.nextThing.id), name: w.repair(w.nextThing.id).name });
+    if (w.has('upgrade')) for (const s of Object.values(f.signs)) if (f.building(s.key)) add(findItem(w, 'up', s.key));
+    const gear = itemsOf(w, 'gear').filter(can)[0]; if (gear && (gear.id !== 'tractor' || Object.keys(f.plots).length > 1 || w.expert)) add(gear);
+    add(Object.keys(TOYS).map((id) => findItem(w, 'toy', id)).filter((x) => can(x) && x.cost > w.wallet * 0.12).sort((a, b) => a.cost - b.cost)[tiny(w) % 3]);
+    add(itemsOf(w, 'you').filter((x) => x.cost <= w.money * 0.3)[0]);
+    return out;
+  }
+  const isWish = (w, x) => w.wish?.kind === x.kind && w.wish.id === x.id;
+  const heart = (w, x) => `<button type="button" class="btn small heartb ${isWish(w, x) ? 'on' : ''}" data-act="heart" data-kind="${x.kind}" data-id="${esc(x.id)}" aria-pressed="${isWish(w, x)}">${ico('heart', 22)} ${isWish(w, x) ? 'My next wish' : 'Make it my next wish'}</button>`;
+  /** A picture of anything that can be bought. `live` ones move. */
+  const artOf = (x, w, h, live) => `<i data-art="${x.kind}" data-id="${esc(x.id)}" data-lv="${x.lv ?? ''}" data-at="${x.at || ''}" data-w="${w}" data-h="${h}"${live ? ' data-live="1"' : ''}></i>`;
 
   const VIEWS = {
     /* -------------------------------------------------------------- people */
@@ -187,17 +220,17 @@ export function createUI(app) {
     building({ key }) {
       const f = F(), w = W(), perk = f.perks.find((p) => p.id === key), b = f.building(key);
       if (perk) return { title: perk.name, icon: perk.icon, html: `<p class="big">${PERKS[key]?.info || { ice: 'Fish keeps overnight here', sign: '15% more shoppers' }[key]}.</p>${sellRow(f, key)}` };
-      if (key === 'tractor') return VIEWS.shop();
-      if (!b) return VIEWS.board();
+      if (key === 'tractor') return VIEWS.item({ kind: 'gear', id: 'tractor' });
+      if (!b) return VIEWS.shop();
       const type = f.typeOf(key), shelf = key.startsWith('shelf:'), make = !shelf && key !== 'till', dock = key === 'dock', day = f.today;
       const here = f.workers.filter((x) => f.jobKey(x.job) === f.jobKey(f.jobFor(key))), lv = f.upLevel(key), opts = w.has('upgrade') ? f.options(key)[lv] : null;
-      const stat = dock ? `The boat went out ${w.sailed === w.day ? w.trips : 0} times today and caught <b>${day.landed || 0}</b> fish.${day.angled ? ` The angler caught ${day.angled}.` : ''}` : make ? `Makes up to <b>${f.capacity(type)}</b> a day. ${day.made[type] || 0} made today.` : shelf ? `<b>${day.sold[type] || 0}</b> sold today. Holds ${b.cap}.` : `<b>${day.served}</b> shoppers paid today.`;
+      const stat = dock ? `The boat went out ${w.sailed === w.day ? w.trips : 0} times today and caught <b>${day.landed || 0}</b> fish.${day.angled ? ` The angler caught ${day.angled}.` : ''}` : make ? `Makes up to <b>${f.capacity(type)}</b> per market. ${day.made[type] || 0} made today.` : shelf ? `<b>${day.sold[type] || 0}</b> sold today. Holds ${b.cap}.` : `<b>${day.served}</b> shoppers paid today.`;
       const box = (o) => { const cost = f.upCost(key, o.id), poor = w.money < cost; return `<button type="button" class="opt" data-act="upgrade" data-key="${key}" data-id="${o.id}"${poor ? ' disabled' : ''}><span class="nowafter" aria-hidden="true"><i data-look="${key}"></i><em>→</em><i data-look="${key}" data-next="${o.id}"></i></span><b>${o.name}</b><small>${f.effect(key, o.id)}</small><span>${usd(cost)}${poor ? `<em> ${usd(cost - w.money)} more to earn</em>` : ''}</span></button>`; };
       return {
         title: keyName(f, key), icon: type || 'cash', topic: 'upgrades', cls: 'buildcard',
         html: `<p>${stat}</p>${opts ? `<div class="grid2">${opts.map(box).join('')}</div>` : w.has('upgrade') ? `<div class="line glad">${ico('trophy')}<p>This is as good as it gets!</p></div>` : ''}
           ${lv ? `<p class="soft got">${f.ups[key].map((id, i) => `✓ ${f.options(key)[i].find((o) => o.id === id).name}`).join('  ')}</p>` : ''}
-          ${w.has('staff') ? `<div class="line">${here.length ? here.map((x) => `<button type="button" class="mini" data-act="worker" data-id="${x.id}" aria-label="${esc(x.name)}">${face(x, 36)}</button>`).join('') + `<p>${here.map((x) => esc(x.name)).join(', ')}</p>` : `${ico('farmer')}<p>Nobody works here all day.</p>`}${btn('addWorker', here.length ? 'Change' : 'Add worker', { key }, 'small')}</div>` : ''}${dock ? `<div class="line">${ico('bottle')}<p>Rare things from the sea: ${Object.keys(FINDS).filter((k) => w.chest.finds[k]).length} of ${Object.keys(FINDS).length}</p>${btn('finds', 'Look', {}, 'small')}</div>` : ''}${sellRow(f, key)}`,
+          ${w.has('staff') ? `<div class="line">${here.length ? here.map((x) => `<button type="button" class="mini" data-act="worker" data-id="${x.id}" aria-label="${esc(x.name)}">${face(x, 36)}</button>`).join('') + `<p>${here.map((x) => esc(x.name)).join(', ')}</p>` : `${ico('farmer')}<p>Nobody works here all the time.</p>`}${btn('addWorker', here.length ? 'Change' : 'Add worker', { key }, 'small')}</div>` : ''}${dock ? `<div class="line">${ico('bottle')}<p>Rare things from the sea: ${Object.keys(FINDS).filter((k) => w.chest.finds[k]).length} of ${Object.keys(FINDS).length}</p>${btn('finds', 'Look', {}, 'small')}</div>` : ''}${opts ? `<div class="row">${heart(w, { kind: 'up', id: key })}</div>` : ''}${sellRow(f, key)}`,
       };
     },
     /** The rare things from the sea. */
@@ -216,8 +249,8 @@ export function createUI(app) {
     pad({ key }) {
       const f = F(), w = W(), p = f.pads.find((x) => x.id === key);
       if (!p) return VIEWS.building({ key });
-      const m = f.def.machines[key], what = m ? `Turns ${m.needs.map((t) => GOODS[t]).join(' and ')} into ${GOODS[m.makes]}. Each sells for ${usd(f.price(m.makes))}.` : key === 'sign' ? '15% more shoppers will find you.' : key === 'ice' ? 'Fish keeps overnight, so nothing spoils.' : `Grows ${GOODS[key]}. Each sells for ${usd(f.price(key))}.`;
-      return { title: p.def.label, icon: p.def.icon, html: `<p class="big">${what}</p>${w.money - p.remaining < w.due && w.daysLeft === 0 && w.money >= p.remaining ? `<div class="line bad">${ico('bank')}<p>The payment of ${usd(w.due)} is due tonight.</p></div>` : ''}<div class="row">${btn('close', 'Not now')}${btn('buyPad', `Build ${usd(p.remaining)}`, { key, disabled: w.money < p.remaining || undefined }, 'go')}</div>` };
+      const m = f.def.machines[key], what = key === 'bakery' ? 'The oven has been cold for twenty years. Warm it up, and there is bread again.' : m ? `Turns ${m.needs.map((t) => GOODS[t]).join(' and ')} into ${GOODS[m.makes]}. Each sells for ${usd(f.price(m.makes))}.` : key === 'sign' ? '15% more shoppers will find you.' : key === 'ice' ? 'Fish keeps overnight, so nothing spoils.' : `Grows ${GOODS[key]}. Each sells for ${usd(f.price(key))}.`;
+      return { title: p.def.label, icon: p.def.icon, html: `<p class="big">${what}</p><div class="row">${btn('close', 'Not now')}${btn('buyPad', `Build ${usd(p.remaining)}`, { key, disabled: w.money < p.remaining || undefined }, 'go')}</div><div class="row">${heart(w, { kind: 'pad', id: key })}</div>` };
     },
 
     /* ------------------------------------------------ problems and answers */
@@ -238,7 +271,7 @@ export function createUI(app) {
         const want = day.want[t] || 0, sold = day.sold[t] || 0, miss = day.missed[t] || 0, dear = day.pricey[t] || 0, wd = (n) => `width:${n / top * 100}%`;
         return `<div class="brow"><div class="bmain">${ico(t, 32)}<span class="who"><b>${cap(GOODS[t])}</b><span class="stackbar" data-tip="Wanted ${want}, sold ${sold}, missing ${miss}${dear ? `, too expensive ${dear}` : ''}"><i class="g" style="${wd(sold)}"></i><i class="r" style="${wd(miss)}"></i><i class="y" style="${wd(dear)}"></i></span></span><span class="nums"><b>${sold}</b> of ${want}</span>${miss > 5 ? btn('fixIt', 'Fix', { type: t }, 'small go') : ''}</div></div>`;
       };
-      return { title: old ? 'Sold yesterday' : 'Sold today', icon: 'board', topic: 'upgrades', html: `<p class="legend"><i class="g"></i>sold <i class="r"></i>missing${w.has('prices') ? ' <i class="y"></i>too expensive' : ''}</p>${types.map(row).join('')}${postersRow(w)}` };
+      return { title: old ? 'Sold at the last market' : 'Sold today', icon: 'board', topic: 'upgrades', html: `<p class="legend"><i class="g"></i>sold <i class="r"></i>missing${w.has('prices') ? ' <i class="y"></i>too expensive' : ''}</p>${types.map(row).join('')}${postersRow(w)}` };
     },
     prices() {
       const f = F(), word = (r) => (r < 0.08 ? ['smile', 'Fine for everyone'] : r < 0.35 ? ['meh', 'Some will leave'] : ['frown', 'Many will leave']);
@@ -273,103 +306,132 @@ export function createUI(app) {
     /* ---------------------------------------------------------------- bank */
 
     bank() {
-      const w = W(), b = w.bill;
+      const w = W(), b = w.bill, o = w.loanOffer, n = w.marketsLeft, when = (k) => (k <= 1 ? 'after the next market' : `after ${k} markets`);
       return {
         title: 'Ms. Penny', pic: '<i data-who="penny" data-sz="48"></i>', topic: 'bank',
-        html: b ? `<div class="pay ${w.track}"><div class="paybig"><span>To pay ${inDays(w.daysLeft)}</span><b>${usd(b.amount)}</b></div><div class="meter"><i style="width:${clamp(w.money / b.amount * 100, 0, 100)}%"></i></div><p>You have ${usd(w.money)}.${w.wagesTonight ? ` Wages tonight: ${usd(w.wagesTonight)}.` : ''}</p></div>${w.bills.filter((x) => !x.paid && x !== b).map((x) => `<p class="soft">Then ${usd(x.amount)} on day ${x.day}.</p>`).join('')}<div class="row">${btn('payNow', `Pay ${usd(b.amount)} now`, { disabled: w.money < b.amount || undefined }, 'go')}</div>` : `<div class="line glad">${ico('trophy')}<p>Everything is paid. Wonderful!</p></div>`,
+        html: b ? `<p class="big">You pay back <b>${usd(b.amount)}</b> ${w.phase === 'day' && n <= 1 ? 'at sunset' : when(n)}.</p><div class="meter"><i style="width:${clamp(w.money / b.amount * 100, 0, 100)}%"></i></div><p class="soft">If you are short, she waits one more market for a small fee. She never takes anything away.</p><div class="row">${btn('payNow', `Pay ${usd(b.amount)} now`, { disabled: w.money < b.amount || undefined }, 'go')}</div>`
+          : o ? `<p class="big">"A small loan, dear? Only if you like."</p><div class="sums"><div><small>You get now</small><b>${usd(o.get)}</b></div><div class="total"><small>You pay back</small><b>${usd(o.back)}</b></div><div><small>After</small><b>${o.markets} markets</b></div></div><div class="row">${btn('close', 'No, thanks')}${btn('borrow', `Take ${usd(o.get)}`, {}, 'go')}</div>` : '<p class="big">"Nothing to do today. Lovely farm you have."</p>',
       };
     },
 
-    /* --------------------------------------------------------- the journey */
+    /* --------------------------------------------------------------- photos */
 
-    /** Who looks after a farm while the player is somewhere else. */
-    manager({ id }) {
-      const s = STATES.find((x) => x.id === id), j = app.journey;
-      return { title: `${s.name} while you are away`, icon: 'card', wide: true, html: `${boss(j, s, [], j.farms[id].manager)}<div class="row">${btn('close', 'Done', {}, 'go')}</div>` };
-    },
-    setup({ key, crew, gift, manager }) {
-      const l = levelAt(key), s = STATES[l.state], list = app.choosable();
-      return {
-        title: `Off to ${s.name}!`, icon: 'truck', wide: true, cls: 'setup',
-        html: `<h3>A gift from Rose's truck, for the whole journey</h3><div class="builds three">${s.gifts.map((g) => `<button type="button" class="opt build ${gift === g ? 'mine' : ''}" data-act="gift" data-id="${g}">${ico(GIFTS[g].icon, 36)}<b>${GIFTS[g].name}</b><small class="up">${GIFTS[g].info}</small></button>`).join('')}</div>
-          ${list.length ? `<h3>Who comes along? Choose ${Math.min(s.bring, list.length)}</h3><div class="crew">${list.map((x) => `<button type="button" class="person ${crew.includes(x.id) ? 'mine' : ''}" data-act="crew" data-id="${x.id}">${face(x, 42)}<span class="who"><b>${esc(x.name)}</b><small>${skillKeys.map((k) => `<span data-tip="${SKILLS[k].name}">${ico(SKILLS[k].icon, 16)}${Math.floor(x.skill[k])}</span>`).join('')}</small></span></button>`).join('')}</div>` : ''}
-          ${boss(app.journey, STATES[l.state - 1], crew, manager)}
-          <div class="row">${btn('close', 'Not yet')}${btn('setupGo', 'Drive on', { disabled: !gift || crew.length < Math.min(s.bring, list.length) || undefined }, 'go')}</div>`,
-      };
-    },
-    win({ stars, best, last, state, level, paid, extra, extraText, gift, end, banked, name, next, replay }) {
-      const left = Math.floor(W().money + F().cash.value), more = Math.max(0, left - banked);
-      const money = `${gift ? `<p class="fundplus">${ico('star', 24)}<span>New stars: <b>+${usd(gift)}</b> for Rose's travel fund</span></p>` : ''}${end ? `<p class="fundplus">${ico('coin', 24)}<span>${banked ? `This farm already gave ${usd(banked)}. Now it adds <b>${usd(more)}</b>.` : `When you leave, all <b>${usd(left)}</b> goes into Rose's travel fund.`}</span></p>` : ''}${end ? `<p class="fundplus keep">${ico('heart', 24)}<span>${replay ? `This was only for the stars. Your own farm in ${name} did not change.` : `This farm is yours now. Come back whenever you like.`}</span></p>` : ''}`;
-      return {
-        title: state ? `${state.name} is finished!` : 'Level done!', icon: 'trophy', fixed: true, cls: 'win',
-        html: `<div class="winstars">${[1, 2, 3].map((i) => `<i class="${i <= stars ? 'on' : ''}" style="--i:${i}">${ico(i <= stars ? 'star' : 'starOff', 62)}</i>`).join('')}</div>${state ? '<div class="newcard" data-photos="1"></div>' : ''}
-          <ul class="checks"><li class="ok">${ico('star', 22)}${goalText(level.goal, level)[0]}</li><li class="${paid ? 'ok' : ''}">${ico(paid ? 'star' : 'starOff', 22)}Every payment on time</li><li class="${extra ? 'ok' : ''}">${ico(extra ? 'star' : 'starOff', 22)}${extraText}</li></ul>${best > stars ? `<p class="soft">Your best is still ${best} stars.</p>` : ''}
-          ${money}<div class="row">${btn('again', 'Play again', {}, 'small')}${btn('stay', end && !replay ? `Stay in ${name}` : 'Stay a while')}${btn('onward', last ? 'To the map' : end ? `Drive to ${next}` : 'Next stop', {}, 'go')}</div>`,
-      };
-    },
-    album() { return { title: 'Rose\'s postcard album', icon: 'card', wide: true, html: `<div class="album">${STATES.map((s) => `<div data-card="${s.id}" aria-label="${s.name}"></div>`).join('')}</div><p class="soft">Finish a state to win its postcard.</p>${wall()}` }; },
+    album() { return { title: 'Your album', icon: 'camera', wide: true, html: `${wall() || '<p>Your photos will hang here.</p>'}<h3>Postcards</h3><div class="album">${STATES.map((s) => `<div data-card="${s.id}" aria-label="${s.name}"></div>`).join('')}</div>` }; },
     photo({ id }) { const p = app.photos.find((x) => x.id === id); return p ? { title: esc(p.text), icon: 'card', wide: true, html: `<img class="bigphoto" src="${p.img}" alt="${esc(p.text)}"><div class="row">${btn('photoGone', 'Throw away', { id }, 'danger small')}${btn('photoSave', 'Save picture', { id }, 'go')}</div>` } : { title: 'Gone', html: '' }; },
 
-    /* --------------------------------------------------------- Rose's truck */
+    /* --------------------------------------------------------- the shop */
 
+    /** The shop front: eight big pictures. */
     shop() {
-      const w = W(), { fund, own } = w.chest;
-      const one = (kind) => {
-        const g = GEAR[kind], lv = own[kind], next = g.levels[lv];
-        if (!next) return `<div class="gear full"><span class="nowafter"><i data-gear="${kind}" data-lv="${lv}"></i></span><div><b>${g.levels[lv - 1].name}</b><small class="up">The best there is!</small></div></div>`;
-        return `<div class="gear"><span class="nowafter" aria-hidden="true"><i data-gear="${kind}" data-lv="${lv}"></i><em>→</em><i data-gear="${kind}" data-lv="${lv + 1}"></i></span><div><b>${next.name}</b><small class="up">${next.info}</small>${payRow2(w, 'gear', kind, next.cost)}</div></div>`;
-      };
-      return { title: 'Rose\'s truck', icon: 'truck', topic: 'machines', cls: 'shop', html: `${fundLine(w)}<div class="row left shoptabs">${btn('catalog', 'Rose\'s catalog', {}, 'small go')}${btn('home', 'House and town', {}, 'small')}${btn('deco', 'Decorate', {}, 'small')}</div>${w.gearHere.map(one).join('')}<p class="soft">Machines stay with you for the whole journey.${w.first ? '' : ' On a second visit only the travel fund pays for them.'}</p>` };
+      const w = W(), nice = niceNow(w);
+      return { title: 'The shop', icon: 'truck', topic: 'shop', cls: 'shopfront', html: `${nice.length ? `<div class="nice"><h3>Nice for you now</h3><div>${nice.map((x) => `<button type="button" data-act="item" data-kind="${x.kind}" data-id="${esc(x.id)}">${artOf(x, 46, 40)}<span><b>${x.name}</b><small>${usd(x.cost)}</small></span></button>`).join('')}</div></div>` : ''}
+        <div class="tiles">${Object.entries(TILES).map(([id, t]) => { const list = itemsOf(w, id), own = list.reduce((a, x) => a + (x.own ? 1 : 0), 0), a = t.art(w); return `<button type="button" class="tile" data-act="tile" data-id="${id}">${artOf(a, 104, 64, true)}<b>${t.name}</b><small>${id === 'build' || id === 'you' ? t.count(w) : `${own} of ${list.length}`}</small></button>`; }).join('')}</div>` };
     },
-
-    /** Rose's farmhouse and the gifts to the town. */
-    home() {
-      const w = W(), lv = w.chest.own.house, next = HOMES[lv], town = TOWN[w.state.id];
-      const row = (art, name, text, end) => `<div class="gear toyrow">${art}<div><b>${name}</b><small>${text}</small>${end}</div></div>`;
-      return { title: 'House and town', icon: 'heart', topic: 'town', cls: 'shop', html: `${fundLine(w)}<h3>Rose's farmhouse</h3>${row(`<i data-house="${next ? lv + 1 : lv}"></i>`, next ? next.name : HOMES[lv - 1].name, next ? next.info : 'The nicest house far and wide', next ? payRow2(w, 'house', lv, next.cost) : '')}${lv ? `<div class="row left">${btn('album', 'Photos and postcards', {}, 'small')}</div>` : ''}<h3>Gifts to ${w.state.name}</h3>${Object.entries(town).map(([id, p]) => row(`<i data-project="${id}"></i>`, p.name, `${p.info}<em class="charm">${Math.round(TOWN.crowd * 100)}% more shoppers</em>`, w.chest.town[id] ? '<b class="plus">Built</b>' : payRow2(w, 'town', id, p.cost))).join('')}<p class="soft">They stand across the road. You can walk there.</p>` };
+    /** Everything of one kind: pictures with a name and a price, the cheapest first. */
+    tile({ id }) {
+      const w = W(), t = TILES[id], list = itemsOf(w, id);
+      return { title: t.name, icon: t.icon, topic: { build: 'upgrades', gear: 'machines' }[id] || 'catalog', cls: 'shop', html: `${fundLine(w)}<div class="goodsgrid">${list.map((x) => `<button type="button" class="good ${x.own ? 'own' : ''} ${x.wait ? 'wait' : ''}" data-act="item" data-kind="${x.kind}" data-id="${esc(x.id)}">${artOf(x, 104, 78)}<b>${x.name}</b><small>${x.wait ? x.wait : x.own ? (x.note || 'Yours') : usd(x.cost)}</small>${isWish(w, x) ? `<em>${ico('heart', 20)}</em>` : ''}</button>`).join('')}</div>` };
     },
-    /** Everything Rose sells for the farm, one group at a time. */
-    catalog({ group }) {
-      const w = W(), own = w.chest.toys, groups = [...new Set(Object.values(TOYS).map((t) => t.group))], g = groups.includes(group) ? group : groups[0], ids = Object.keys(TOYS).filter((id) => TOYS[id].group === g && (!TOYS[id].rare || w.owns(id))), many = (id) => (isStyle(id) ? 'Change' : w.toys[id] ? 'Move' : 'Put it up'), sum = (k) => Math.round(charmSum(w.toys, k) * 100);
-      return { title: 'Rose\'s catalog', icon: 'heart', topic: 'catalog', cls: 'shop', html: `${fundLine(w)}<p class="soft charms">Now: <b>+${sum('crowd')}%</b> shoppers, <b>+${sum('patience')}%</b> patience, <b>+${sum('tip')}%</b> tips</p><div class="seg groups" role="group">${groups.map((x) => `<button type="button" data-act="group" data-group="${esc(x)}" class="${x === g ? 'on' : ''}" aria-pressed="${x === g}">${x === 'Colors and styles' ? 'Colors' : x === 'Rides and shows' ? 'Rides' : x}</button>`).join('')}</div>${ids.map((id) => `<div class="gear toyrow"><i data-toy="${id}" data-at="${w.toys[id] || own[id] || ''}"></i><div><b>${TOYS[id].name}</b><small>${TOYS[id].info}<em class="charm">${charmText(id)}</em></small>${w.owns(id) ? btn('place', many(id), { id }, `small ${w.toys[id] || isStyle(id) ? '' : 'go'}`) : payRow2(w, 'toy', id, TOYS[id].cost)}</div></div>`).join('')}<p class="soft">Everything helps a little while it stands on the farm. No goal needs any of it.</p>` };
+    /** One thing: it moves, it says what it does, and there is one button. */
+    item({ kind, id }) {
+      const w = W(), x = findItem(w, kind, id);
+      if (!x) return VIEWS.shop();
+      const poor = x.cost && x.cost > (x.fund ? w.wallet : w.money), have = x.fund ? w.wallet : w.money, split = x.fund && !poor && x.cost ? w.split(x.cost) : null;
+      const pay = x.wait ? `<p class="soft">${x.wait}</p>` : x.done ? '' : btn('buyItem', poor ? `${usd(x.cost)}` : `${x.verb || 'Buy'} ${usd(x.cost)}`, { kind, id, disabled: poor || undefined }, 'go wideb');
+      return { title: x.name, icon: x.icon || 'truck', cls: 'item', html: `<div class="itempic">${artOf(x, 250, 170, true)}</div><p class="big">${x.info}</p>${x.gain ? `<p class="gain">${ico('heart', 22)} ${x.gain}</p>` : ''}${x.step ? `<p class="soft">${x.step}</p>` : ''}
+        ${pay}${poor && !x.wait ? `<div class="meter"><i style="width:${clamp(have / x.cost * 100, 2, 100)}%"></i></div><p class="soft">${usd(x.cost - have)} more to save.</p>` : ''}${split && split.fund ? `<p class="soft">${usd(split.fund)} from the travel fund${split.farm ? `, ${usd(split.farm)} from the farm` : ''}</p>` : ''}
+        <div class="row">${x.done && kind === 'toy' ? btn('place', isStyle(id) ? 'Choose' : w.toys[id] ? 'Move it' : 'Put it up', { id }, 'go') : ''}${x.done || x.wait ? '' : heart(w, x)}</div>` };
     },
     /** A color for the truck, or a hat for the team. */
     style({ id }) {
       const at = W().toys[id] || '';
-      return { title: TOYS[id].name, icon: 'heart', html: `<div class="styles">${placesFor(id).map((p) => `<button type="button" class="opt ${p === at ? 'mine' : ''}" data-act="styled" data-id="${id}" data-at="${p}" aria-pressed="${p === at}"><i data-toy="${id}" data-at="${p}"></i><small>${styleName(id, p)}</small></button>`).join('')}</div><div class="row">${at ? btn('styled', 'As it was before', { id, at: '' }, 'small') : ''}</div>` };
+      return { title: TOYS[id].name, icon: 'heart', html: `<div class="styles">${placesFor(id).map((p) => `<button type="button" class="opt ${p === at ? 'mine' : ''}" data-act="styled" data-id="${id}" data-at="${p}" aria-pressed="${p === at}"><i data-toy="${id}" data-at="${p}"></i><small>${styleName(id, p)}</small></button>`).join('')}</div><div class="row">${at ? btn('styled', 'As it was before', { id, at: '' }, 'small') : ''}${btn('close', 'Done', {}, 'go')}</div>` };
     },
+    /** The player's own next wish. */
+    wish() { const h = W().wishNow; return h ? (h.kind === 'thing' ? VIEWS.thing({ id: h.id }) : h.kind === 'up' ? VIEWS.building({ key: h.id }) : VIEWS.item(h)) : VIEWS.shop(); },
+    /** Rose's first present: something to put up. */
+    present() {
+      const opt = (id) => `<button type="button" class="good" data-act="gift" data-id="${id}">${artOf({ kind: 'toy', id }, 120, 90, true)}<b>${{ bench: 'A bench', sunflower: 'A flower bed' }[id]}</b><small>A present</small></button>`;
+      return { title: 'A present from Rose', pic: '<i data-who="rose" data-sz="48"></i>', html: `<p class="big">"For your first evening, dear. Which one do you like?"</p><div class="goodsgrid">${opt('bench')}${opt('sunflower')}</div><div class="row">${btn('close', 'Later', {}, 'small')}</div>` };
+    },
+
+    /* --------------------------------------------------- Rose's old photo */
+
+    rose({ first }) {
+      const w = W(), one = (id) => { const [x, y] = TAPS[id], v = ROSE_VIEW, k = colorOf(w, id), name = id === 'fair' ? 'The fair' : w.thing(id).name; return `<button type="button" class="spotb ${k >= 1 ? 'ok' : ''}" data-act="thing" data-id="${id}" style="left:${(x - v.x) / v.w * 100}%;top:${(y - v.y) / v.h * 100}%" aria-label="${esc(name)}${k >= 1 ? ', repaired' : ''}"></button>`; };
+      const main = w.things.filter((t) => t.main), open = w.has('repairs');
+      return { title: 'Rose\'s old photo', icon: 'camera', topic: 'rose', wide: true, cls: 'rosecard', html: `<div class="roseframe"><i data-rose="1"></i>${open ? w.things.map((t) => one(t.id)).join('') + one('fair') : ''}</div>
+        ${first ? '<p class="big">This is how it was. Bring it back, in your own way.</p>' : !open ? '<p class="big">So much is still brown. One thing after the other, dear.</p>' : w.fairReady || w.fairs ? `<p class="big">${w.fairPlanned ? 'The fair opens with the next market!' : w.fairs ? 'The fair can come back whenever you like.' : 'Everything is ready for the fair. When you are ready, too.'}</p>` : `<div class="miss"><h3>What Rose misses most <small>any two bring the fair back</small></h3>${main.map((t) => `<button type="button" class="missing ${w.whole(t.id) ? 'ok' : ''}" data-act="thing" data-id="${t.id}">${ico(t.icon, 28)}<b>${t.name}</b><span class="pips">${t.steps.map((_, i) => `<i class="${i < w.stepsDone(t.id) ? 'on' : ''}"></i>`).join('')}</span></button>`).join('')}${w.mainDone >= 2 ? `<button type="button" class="missing" data-act="thing" data-id="meadow">${ico('flag', 28)}<b>The old fair meadow</b><span class="pips">${w.thing('meadow').steps.map((_, i) => `<i class="${i < w.stepsDone('meadow') ? 'on' : ''}"></i>`).join('')}</span></button>` : ''}</div>`}
+        <div class="row">${w.fairReady && !w.fairPlanned && w.phase !== 'day' ? btn('fair', w.fairs ? 'Hold the fair again' : 'Bring the fair home', {}, 'go') : btn('close', first ? 'Thank you, Rose' : 'Close', {}, first ? 'go' : '')}</div>` };
+    },
+    /** Something in the photo: what it was, who misses it, what it costs and what it brings. */
+    thing({ id }) {
+      const w = W();
+      if (id === 'fair') return { title: 'The county fair', icon: 'flag', html: `<p class="big">It stood across the road every summer. Then it stopped coming.</p><ul class="facts2"><li>${ico('smile', 26)}<span><small>Who misses it</small><b>All of Iowa</b></span></li></ul><p>${w.fairs ? 'It is back! You can hold it again whenever you like.' : w.fairReady ? 'The entrance stands. You choose the day.' : w.mainDone >= 2 ? 'Clear the meadow first, and put up the old entrance.' : 'It wants to come home when two of the three things Rose misses most are back.'}</p><div class="row">${w.fairReady && !w.fairPlanned && w.phase !== 'day' ? btn('fair', 'Hold the fair', {}, 'go') : btn('back', 'Good')}</div>` };
+      if (id === 'house') { const n = w.chest.own.house; return n && !HOMES[n] ? { title: 'Rose\'s farmhouse', icon: 'house', html: '<p class="big">The nicest house far and wide.</p>' } : VIEWS.item({ kind: 'house', id: 'house' }); }
+      const t = w.thing(id), s = w.repair(id), n = w.stepsDone(id), can = w.mayRepair(id), poor = s && w.money < s.cost;
+      return { title: t.name, icon: t.icon || 'bread', cls: 'thing', topic: 'rose', html: `<p class="big">${t.was}</p><ul class="facts2"><li>${ico('smile', 26)}<span><small>Who misses it</small><b>${t.miss}</b></span></li><li>${ico('heart', 26)}<span><small>What it brings</small><b>${t.brings}</b></span></li></ul>
+        <div class="steps2">${t.steps.map((q, i) => `<div class="${i < n ? 'ok' : i === n ? 'now' : ''}"><i>${i < n ? '✓' : i + 1}</i><b>${q.name}</b><span>${i < n ? '' : usd(q.cost)}</span></div>`).join('')}</div>
+        ${!s ? '<p class="gain">It is back, and everybody loves it.</p>' : !can ? '<p class="soft">First bring back two of the three things Rose misses most.</p>' : poor ? `<div class="meter"><i style="width:${clamp(w.money / s.cost * 100, 2, 100)}%"></i></div><p class="soft">${usd(s.cost - w.money)} more to save. Nobody is in a hurry.</p>` : ''}
+        ${s && can ? btn('fixThing', poor ? usd(s.cost) : `${s.name} ${usd(s.cost)}`, { id, disabled: poor || undefined }, 'go wideb') : ''}
+        <div class="row">${id === 'bakery' ? '' : btn('visit', 'Show me', { id }, 'small')}${s && can ? heart(w, { kind: 'thing', id }) : ''}${poor && can && w.has('loan') && w.loanOffer && w.money + w.loanOffer.get >= s.cost ? btn('bank', 'Ask Ms. Penny', {}, 'small') : ''}</div>` };
+    },
+    /** After the first fair: the ribbon, and the two photos side by side. */
+    ribbon() {
+      const p = app.photos.filter((x) => x.big).at(-1);
+      return { title: 'The blue ribbon', icon: 'trophy', wide: true, cls: 'ribbon', html: `<div class="twophotos"><figure><i data-rose="1"></i><figcaption>Rose's photo</figcaption></figure>${p ? `<figure><img src="${p.img}" alt=""><figcaption>You, today</figcaption></figure>` : ''}<span class="rosette">${ico('ribbon', 84)}</span></div><p class="big">The fair is back in Iowa, and you brought it home.</p><p>The road to Texas is open now, whenever you feel like it. But look at the lights first. Stay as long as you want, and hold as many fairs as you like.</p><div class="row">${btn('close', 'One more evening', {}, 'go')}</div>` };
+    },
+
+    /* ------------------------------------------------ markets and evenings */
+
+    /** The full report of the last market. */
+    receipt() {
+      const w = W(), r = w.report;
+      if (!r) return { title: 'No market yet', icon: 'receipt', html: '' };
+      const m = r.more || {}, line = (name, v, cls = '') => `<div class="rline ${cls}"><span>${name}</span><b>${v}</b></div>`, rest = [];
+      if (r.deal) rest.push(`${r.deal.who} got ${r.deal.got} of ${r.deal.n}. No harm done.`);
+      if (r.fair) rest.push(`A present from the county: ${usd(r.fair.prize)} for the travel fund.`);
+      if (r.pay?.kind === 'paid') rest.push(`Ms. Penny got ${usd(r.pay.amount)}.`);
+      if (r.pay?.kind === 'late') rest.push(`Ms. Penny waits one more market for ${usd(r.pay.amount)}.`);
+      for (const n of r.notes) if (n.kind === 'star') rest.push(`${esc(n.name)} got better at ${SKILLS[n.skill].name.toLowerCase()}.`);
+      for (const p of r.posts || []) rest.push(`A postcard: ${usd(p.n)} for the travel fund.`);
+      if (r.spoiled) rest.push(`${r.spoiled} fish went to the cats.`);
+      return { title: r.early ? 'Closed early' : `Market ${r.day}`, icon: 'receipt', cls: 'receipt', html: `<div class="paper">${line('Shoppers', r.served)}${line('Earned', usd(r.earned), 'plus')}${r.wages ? line('Wages', `-${usd(r.wages)}`) : ''}${r.spent ? line('Spent on the farm', `-${usd(r.spent)}`) : ''}${line('Money now', usd(w.money), 'total')}</div>
+        ${m.best ? `<div class="line">${ico(m.best.type, 30)}<p><b>Best seller:</b> ${m.best.n} ${GOODS[m.best.type]}</p></div>` : ''}<div class="line">${ico(!m.slow ? 'smile' : m.slow.kind === 'queue' ? 'clock' : m.slow.icon, 30)}<p><b>What was missing:</b> ${!m.slow ? EVENING.fine : m.slow.kind ? EVENING[m.slow.kind](m.slow.n) : `${EVENING.empty(GOODS[m.slow.icon], m.slow.n)} ${m.slow.why}`}</p></div>${m.star ? `<div class="line">${ico('star', 30)}<p>${esc(EVENING.star(m.star.name, Math.round(m.star.part * 100)))}</p></div>` : ''}${rest.map((t) => `<p class="soft">${t}</p>`).join('')}` };
+    },
+    closeAsk() { return { title: 'Close the market now?', icon: 'moon', html: `<p class="big">You keep all your money and all your goods.</p><div class="row">${btn('close', 'Stay open')}${btn('closeEarly', 'Close', {}, 'go')}</div>` }; },
+    /** An order that was accepted. */
+    orderCard() { const o = W().order; return o ? { title: esc(o.who), icon: o.type, html: `<p class="big">${o.n} ${GOODS[o.type]} before sunset: ${usd(o.pay)} on top.</p><div class="meter"><i style="width:${o.got / o.n * 100}%"></i></div><p>${o.got} of ${o.n} are sold. If it does not work out, nothing happens.</p><div class="row">${btn('close', 'Good', {}, 'go')}</div>` } : VIEWS.rose({}); },
+    /** The challenge book. Only for fun. */
+    book() {
+      const w = W(), list = CHALLENGES.filter((c) => (!c.type || F().shelves[c.type]) && (!c.needs || w.has(c.needs))), market = w.phase === 'day', more = CHALLENGES.length - list.length;
+      return { title: 'The challenge book', icon: 'book', topic: 'book', html: `<p>Only for fun. ${market ? 'You can choose one before a market.' : 'Choose one for the next market, or none.'}</p><div class="entries">${list.map((c) => { const on = w.challenge?.id === c.id; return `<button type="button" class="entry ${on ? 'on' : ''}" data-act="challenge" data-id="${c.id}"${market ? ' disabled' : ''} aria-pressed="${on}">${ico(w.stars[c.id] ? 'star' : 'starOff', 28)}<span><b>${c.name}</b><small>${c.text}${on && market ? ` Now: ${Math.round(w.challenge.got)}.` : ''}</small></span><em>${on ? 'Chosen' : usd(w.stars[c.id] ? Math.round(c.prize / 5) : c.prize)}</em></button>`; }).join('')}</div>${more ? `<p class="soft">${more} more wait for other goods.</p>` : ''}<p class="soft">Prizes go into the travel fund.</p>` };
+    },
+    /** Before the first farm: new here, or an old friend. */
+    start() { return { title: 'Welcome!', pic: '<i data-who="rose" data-sz="48"></i>', html: `<p class="big">Rose shows you everything, one thing at a time.</p><div class="menu">${btn('begin', 'Start', {}, 'go')}${btn('beginExpert', 'I know this game')}</div><p class="soft">"I know this game" skips the hints and shows every button early.</p>` }; },
 
     /* ---------------------------------------------------------- everything else */
 
-    me() {
-      const w = W();
-      return { title: 'You', icon: 'boots', topic: 'controls', html: Object.entries(PERSONAL).map(([id, p]) => { const l = w.up[id], c = p.cost[l]; return `<div class="line">${ico(p.icon, 30)}<p><b>${p.name}</b><br><small>${p.info}</small> <span class="pips">${p.cost.map((_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span></p>${c === undefined ? '<b class="plus">Done</b>' : btn('personal', usd(c), { id, disabled: w.money < c || undefined }, 'small go')}</div>`; }).join('') };
-    },
     help({ id }) {
       const list = HELP.filter((h) => !h.feature || !W() || W().has(h.feature)), h = list.find((x) => x.id === id);
       if (!h) return { title: 'How to play', icon: 'trophy', badge: `Version ${VERSION}`, html: `<div class="grid2 topics">${list.map((x) => btn('help', `${ico(x.icon, 28)}<b>${x.name}</b>`, { id: x.id }, 'pickme')).join('')}</div>` };
       return { title: h.name, html: `<div class="helppic">${ico(h.icon, 92)}</div><p class="big">${h.text}</p><div class="row">${btn('helpAll', 'All topics')}</div>` };
     },
     menu() {
-      return { title: 'Menu', icon: 'deed', badge: `Version ${VERSION}`, html: `<div class="menu">${W() ? (W().staying && !W().kept ? btn('onward', 'Next stop', {}, 'go') : '') + btn('toMap', 'To the map', {}, W().staying && !W().kept ? '' : 'go') + (W().kept ? '' : btn('restartAsk', 'Start this level again')) : ''}${btn('mute', audio.muted ? 'Turn sound and music on' : 'Turn sound and music off')}${btn('album', 'Postcards and photos')}${btn('help', 'How to play')}${btn('feedback', 'Send feedback')}${btn('resetAsk', 'Erase the whole journey', {}, 'danger')}</div><p class="soft">Your game saves itself.</p>` };
+      const w = W();
+      return { title: 'Menu', icon: 'deed', badge: `Version ${VERSION}`, html: `<div class="menu">${w && w.has('staff') && w.phase !== 'day' ? btn('staff', 'Your team', {}, 'go') : ''}${w && w.has('loan') ? btn('bank', w.bill ? `Ms. Penny: ${usd(w.bill.amount)} to pay back` : 'Ms. Penny from the bank') : ''}${w && !w.guided ? btn('toMap', 'To the map') : ''}${btn('mute', audio.muted ? 'Turn sound and music on' : 'Turn sound and music off')}${btn('album', 'Photos and postcards')}${btn('help', 'How to play')}${btn('feedback', 'Send feedback')}${btn('resetAsk', 'Erase the whole journey', {}, 'danger')}</div><p class="soft">Your game saves itself.</p>` };
     },
-    restartAsk() { return { title: 'Start this level again?', icon: 'clock', html: `<p>The farm goes back to how it was at the start of this level.</p><div class="row">${btn('back', 'Keep playing')}${btn('restart', 'Start again', {}, 'go')}</div>` }; },
-    resetAsk() { return { title: 'Erase everything?', icon: 'sad', html: `<p>This erases all levels, stars and postcards of version 3. It cannot be undone. Versions 1 and 2 are not touched.</p><div class="row">${btn('back', 'Keep playing')}${btn('reset', 'Erase', {}, 'danger')}</div>` }; },
+    resetAsk() { return { title: 'Erase everything?', icon: 'sad', html: `<p>This erases your farm and your photos in version 4. It cannot be undone. Versions 1, 2 and 3 are not touched.</p><div class="row">${btn('back', 'Keep playing')}${btn('reset', 'Erase', {}, 'danger')}</div>` }; },
     feedback() {
       return { title: 'Your feedback', icon: 'heart', html: `<label for="fbText">Where did you get stuck? What was fun, boring or broken?</label><textarea id="fbText" rows="5" maxlength="4000"></textarea><p class="details"><b>Added to your message:</b> <span id="fbInfo">${esc(app.feedbackInfo())}</span></p><p id="fbDone" role="status" aria-live="polite" hidden></p><div class="row">${navigator.share && matchMedia('(pointer: coarse)').matches ? btn('fbShare', 'Share') : ''}${btn('fbCopy', 'Copy feedback', {}, 'go')}</div>` };
     },
   };
   const sellRow = (f, key) => (f.worth(key) ? `<div class="row wrap quiet">${btn('sellAsk', `Sell for ${usd(f.worth(key))}`, { key }, 'small')}</div>` : '');
   const fundLine = (w) => `<div class="line fund">${ico('coin', 30)}<p><b>Travel fund: ${usd(w.chest.fund)}</b><br><small>It rides along to every state.</small></p></div>`;
-  /** Two ways to pay for things that belong to the whole journey. */
-  function payRow2(w, act, id, cost) {
-    const { fund } = w.chest, best = w.first || w.kept ? Math.max(fund, w.money) : fund;
-    return best < cost ? `<span class="cost">${usd(cost)} <em>${usd(cost - best)} more to save</em></span>` : `<span class="paybtns">${fund >= cost ? btn(act, `Fund ${usd(cost)}`, { id, from: 'fund' }, 'small go') : ''}${w.affords(cost, 'farm') ? btn(act, `Farm ${usd(cost)}`, { id, from: 'farm' }, `small ${fund >= cost ? '' : 'go'}`) : ''}</span>`;
-  }
   function postersRow(w) {
     if (!w.has('posters')) return '';
     const on = w.posters > w.day, cost = w.posterCost;
-    return `<div class="line">${ico('news')}<p><b>Posters.</b> ${Math.round((POSTERS.crowd - 1) * 100)}% more shoppers tomorrow.</p>${on ? '<b class="plus">Planned</b>' : btn('posters', usd(cost), { disabled: w.money < cost || undefined }, 'small go')}</div>`;
+    return `<div class="line">${ico('news')}<p><b>Posters.</b> ${Math.round((POSTERS.crowd - 1) * 100)}% more shoppers at the next market.</p>${on ? '<b class="plus">Planned</b>' : btn('posters', usd(cost), { disabled: w.money < cost || undefined }, 'small go')}</div>`;
   }
 
   /* ------------------------------------------------------------------ actions */
@@ -408,30 +470,55 @@ export function createUI(app) {
     sign: (d) => { if (W().sign(+d.i)) { good(); close(true); } }, first: (d) => { W().contract.first = !!d.v; done(); }, packShelf: () => { W().packShelf(); good(); if (W().contract) render(); else close(true); },
     payNow: () => { if (W().payNow()) { good(); close(true); } },
     finds: () => push('finds'),
-    catalog: () => push('catalog'),
-    toy: (d) => { if (W().buyToy(d.id, d.from)) { audio.fanfare(); app.save(); if (PLACES[W().toys[d.id]] || (!isStyle(d.id) && TOYS[d.id].where !== 'lights')) { close(true); app.place(d.id); } else { render(); push('style', { id: d.id }); } } },
+    tile: (d) => push('tile', { id: d.id }), item: (d) => (d.kind === 'up' ? push('building', { key: d.id }) : d.kind === 'thing' ? push('thing', { id: d.id }) : d.kind === 'pad' ? push('pad', { key: d.id }) : push('item', { kind: d.kind, id: d.id })),
+    heart: (d) => { W().setWish(d.kind, d.id); audio.pop(6); app.save(); render(); },
+    buyItem: ({ kind, id }) => {
+      const w = W();
+      if (kind === 'toy') { if (!w.buyToy(id)) return; audio.fanfare(); app.save(); if (isStyle(id)) { render(); push('style', { id }); } else if (TOYS[id].where === 'lights') { close(true); app.showOff({ x: 1310, y: 800 }); } else { close(true); app.place(id, true); } }
+      else if (kind === 'gear') { if (w.buyGear(id)) { app.save(); close(true); } }
+      else if (kind === 'house') { if (w.buyHouse()) { app.save(); close(true); app.look('house'); } }
+      else if (kind === 'town') { if (w.buyTown(id)) { app.save(); close(true); app.look(id); } }
+      else if (kind === 'me' && w.buyPersonal(id)) { good(); render(); }
+    },
+    gift: (d) => { const w = W(); if (!w.owns(d.id)) { w.chest.toys[d.id] = ''; w.farm.toys.pop(d.id); } audio.fanfare(); app.save(); close(true); app.place(d.id, true); },
+    thing: (d) => push('thing', { id: d.id }), visit: (d) => { close(true); app.visit(d.id); },
+    fixThing: (d) => { if (W().fix(d.id)) { app.save(); close(true); } },
+    fair: () => { if (W().planFair()) { audio.fanfare(); app.save(); close(true); } },
+    challenge: (d) => { if (W().tryChallenge(d.id)) done(); }, closeEarly: () => { close(true); app.close(); },
+    bank: () => push('bank'), borrow: () => { if (W().borrow()) { app.save(); close(true); } },
+    begin: () => { close(true); app.start(false); }, beginExpert: () => { close(true); app.start(true); },
     place: (d) => { if (isStyle(d.id)) push('style', { id: d.id }); else { close(true); app.place(d.id); } },
     styled: (d) => { if (W().moveToy(d.id, d.at)) { if (d.id === 'horn' && d.at) audio.honk(d.at); else good(); app.save(); render(); } },
-    home: () => push('home'), deco: () => { close(true); app.place(null); },
-    group: (d) => { stack.at(-1).args.group = d.group; audio.click(); render(true); },
-    house: (d) => { if (W().buyHouse(d.from)) { app.save(); close(true); app.look('house'); } },
-    town: (d) => { if (W().buyTown(d.id, d.from)) { app.save(); close(true); app.look(d.id); } },
-    gear: (d) => { if (W().buyGear(d.id, d.from)) { app.save(); close(true); } },
-    personal: (d) => { if (W().buyPersonal(d.id)) { good(); render(); } },
-    gift: (d) => { stack.at(-1).args.gift = d.id; audio.click(); render(); },
-    crew: (d) => { const a = stack.at(-1).args, id = +d.id, max = STATES[levelAt(a.key).state].bring; a.crew = a.crew.includes(id) ? a.crew.filter((x) => x !== id) : [...a.crew, id].slice(-max); audio.click(); render(); },
-    stay: () => { close(true); app.stay(); },
-    boss: (d) => { const t = stack.at(-1); if (t.name === 'manager') { app.journey.setManager(t.args.id, +d.id); app.save(); } else t.args.manager = +d.id; audio.click(); render(); },
+    deco: () => { close(true); app.place(null); },
     photo: (d) => push('photo', { id: d.id }), photoGone: (d) => { app.dropPhoto(d.id); back(); }, photoSave: (d) => app.savePhoto(d.id),
-    setupGo: () => app.setup(stack.at(-1).args), onward: () => { close(true); app.onward(); }, again: () => { close(true); app.restart(); },
     help: (d) => push('help', { id: d.id }), helpAll: () => swap('help', {}), album: () => push('album'),
     mute: () => { app.toggleMute(); render(); }, feedback: () => push('feedback'),
-    toMap: () => { close(true); app.toMap(); }, restartAsk: () => push('restartAsk'), restart: () => { close(true); app.restart(); }, resetAsk: () => push('resetAsk'), reset: () => { close(true); app.reset(); },
+    toMap: () => { close(true); app.toMap(); }, resetAsk: () => push('resetAsk'), reset: () => { close(true); app.reset(); },
     fbCopy: () => app.copyFeedback(), fbShare: () => app.shareFeedback(),
   };
 
   /* --------------------------------------------------------------- the machine */
 
+  /** Pictures that move while their card is open. */
+  const live = [], still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let liveT = 0;
+  const frame = () => { if (sheet.hidden || !live.length) { liveT = 0; return; } const t = performance.now() / 1000; for (const l of live) l.draw(t); liveT = requestAnimationFrame(frame); };
+  /** One picture of something that can be bought. `draw(t)` paints it again. */
+  function art({ art: kind, id, lv, at, w, h }) {
+    w = +w; h = +h;
+    const el = document.createElement('canvas'), k = Math.min(3, devicePixelRatio || 1), g = el.getContext('2d'), f = F();
+    el.width = w * k; el.height = h * k; el.className = 'look'; el.style.width = `${w}px`; el.style.height = `${h}px`;
+    const bounce = (t) => Math.abs(Math.sin(t * 2.4)) * 4, ic = (name, size) => (t) => { g.translate(w / 2, h / 2 + 2 - bounce(t) + 2); const s = Math.min(size, h * 0.8) / 30; g.scale(s, s); ICONS[name](g); };
+    const paint = {
+      toy: (t) => paintToy(g, id, at, w, h, id === 'cat' ? 0 : t), gear: (t) => { g.translate(0, kindMoves(id) ? -bounce(t * 1.6) * 0.5 : 0); paintGear(g, id, +lv || 1, w, h); },
+      town: (t) => paintProject(g, id, w, h, t), house: () => { const n = +lv || 1, s = Math.min(w / [170, 215, 260, 330][n - 1], h / [150, 180, 235, 290][n - 1]); g.translate(w / 2, h - 6); g.scale(s, s); paintHouse(g, n); },
+      up: () => (id === 'till' ? ic('cash', 60)(0) : LOOKS.preview(g, f.building(id), f.kindOf(id), f.ups[id] || [], w, h)), me: ic(PERSONAL[id]?.icon || 'boots', 74), pad: ic(f.pads.find((p) => p.id === id)?.def.icon || 'plot', 60), thing: ic(W().thing(id)?.icon || 'heart', 60),
+    }[kind];
+    const draw = (t) => { g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); g.save(); paint(t); g.restore(); };
+    draw(0.4);
+    return { el, draw };
+  }
+  const kindMoves = (id) => id === 'tractor' || id === 'donkey';
   function hydrate(root) {
     for (const i of root.querySelectorAll('[data-ic]')) i.replaceWith(iconCanvas(i.dataset.ic, +i.dataset.sz));
     for (const i of root.querySelectorAll('[data-face]')) { const x = person(i.dataset.face); i.replaceWith(faceCanvas(rankLook(x), +i.dataset.sz, x.mood < 25)); }
@@ -440,23 +527,22 @@ export function createUI(app) {
     for (const i of root.querySelectorAll('[data-who]')) i.replaceWith(faceCanvas(PEOPLE[i.dataset.who].look, +i.dataset.sz));
     for (const i of root.querySelectorAll('[data-look]')) { const f = F(), key = i.dataset.look, next = i.dataset.next, now = f.ups[key] || []; i.replaceWith(lookCanvas(f, key, next ? [...now, next] : now, next ? 82 : 56, next ? 70 : 48)); }
     for (const i of root.querySelectorAll('[data-toy]')) i.replaceWith(toyCanvas(i.dataset.toy, i.dataset.at, 86, 78));
-    for (const i of root.querySelectorAll('[data-house]')) i.replaceWith(artCanvas(110, 96, (c) => { const lv = +i.dataset.house, s = Math.min(0.62, [0.62, 0.52, 0.42, 0.33][lv - 1]); c.translate(55, lv > 2 ? 80 : 86); c.scale(s, s); paintHouse(c, lv); }));
-    for (const i of root.querySelectorAll('[data-project]')) i.replaceWith(artCanvas(110, 96, (c) => paintProject(c, i.dataset.project, 110, 96)));
-    for (const i of root.querySelectorAll('[data-gear]')) { const now = i.nextElementSibling?.tagName === 'EM'; i.replaceWith(gearCanvas(i.dataset.gear, +i.dataset.lv, now ? 58 : 104, now ? 54 : 78)); }
-    for (const i of root.querySelectorAll('[data-photos]')) i.append(photoCanvas(W().state, app.firstDay(), F(), 320));
-    for (const i of root.querySelectorAll('[data-card]')) { const s = STATES.find((x) => x.id === i.dataset.card); i.append(cardCanvas(s, app.journey.finished(s), 300)); }
+    live.length = 0;
+    for (const i of root.querySelectorAll('[data-art]')) { const d = i.dataset, c = art(d); if (d.live && !still()) live.push(c); i.replaceWith(c.el); }
+    for (const i of root.querySelectorAll('[data-rose]')) { const c = document.createElement('canvas'), k = Math.min(2, devicePixelRatio || 1), w = innerWidth < 700 ? 420 : 640; c.width = w * k; c.height = Math.round(w * k * ROSE_VIEW.h / ROSE_VIEW.w); c.className = 'rosephoto'; paintRose(c, W()); app.repaint(); i.replaceWith(c); }
+    for (const i of root.querySelectorAll('[data-card]')) { const s = STATES.find((x) => x.id === i.dataset.card); i.append(cardCanvas(s, (app.journey.farms[s.id]?.story?.fairs || (W()?.state === s && W().fairs)) > 0, 300)); }
   }
-  const PLAIN = new Set(['win', 'setup', 'manager', 'photo', 'album', 'help', 'feedback', 'menu', 'resetAsk', 'restartAsk']);
+  const PLAIN = new Set(['start', 'ribbon', 'present', 'receipt', 'closeAsk', 'photo', 'album', 'help', 'feedback', 'menu', 'resetAsk']);
   function render(fresh) {
     const { name, args } = stack[stack.length - 1], v = VIEWS[name](args), y = card.querySelector('.body')?.scrollTop || 0, f = document.activeElement, was = card.contains(f) && { ...f.dataset };
     card.className = `card ${v.wide ? 'wide' : ''} ${v.cls || ''} ${fresh ? 'fresh' : ''}`;
     card.innerHTML = `<header>${stack.length > 1 ? '<button class="close back" type="button" data-act="back" aria-label="Back">&#8249;</button>' : ''}${v.pic || (v.icon ? ico(v.icon, 34) : '')}<h2 id="sheetTitle" tabindex="-1">${v.title}</h2>${v.badge ? `<span class="badge">${v.badge}</span>` : ''}${PLAIN.has(name) ? '' : `<span class="wallet">${usd(W().money)}</span>`}${v.topic && name !== 'help' ? `<button class="close q" type="button" data-act="help" data-id="${v.topic}" aria-label="Help">?</button>` : ''}${v.fixed ? '' : '<button class="close" type="button" data-act="close" aria-label="Close">&times;</button>'}</header><div class="body">${v.html}</div>`;
-    hydrate(card);
+    hydrate(card); if (live.length && !liveT) liveT = requestAnimationFrame(frame);
     card.querySelector('.body').scrollTop = fresh ? 0 : y;
     const again = was && was.act && [...card.querySelectorAll('[data-act]')].find((b) => !b.disabled && Object.keys(was).every((k) => b.dataset[k] === was[k]));
     (again || $('sheetTitle')).focus({ preventScroll: true });
   }
-  const MARKS = { board: 'openBoard', plan: 'openPlan', shop: 'openShop' };
+  const MARKS = { board: 'openBoard', plan: 'openPlan', shop: 'openShop', thing: 'openThing', rose: 'openRose' };
   function show(name) { if (MARKS[name] && W()) W().mark(MARKS[name]); render(true); if (name === 'feedback') $('fbText').focus(); }
   function open(name, args = {}) {
     if (sheet.hidden) { lastFocus = document.activeElement; audio.click(); }

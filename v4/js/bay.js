@@ -201,7 +201,7 @@ export class Orders extends Plans {
   }
   /** Closing time: whatever is still on board is put on the shelves. */
   clearRoad() {
-    for (const v of [this.visit, ...this.road]) for (const t of v?.goods?.splice(0) || []) { const s = this.farm.shelves[t]; if (s && s.count < s.cap) s.count++; }
+    for (const v of [this.visit, ...this.road]) for (const t of v?.goods?.splice(0) || []) { const s = this.farm.shelves[t]; if (s) { if (s.count < s.cap) s.count++; else s.back++; } }
     this.road = this.road.filter((v) => v.who);
   }
 }

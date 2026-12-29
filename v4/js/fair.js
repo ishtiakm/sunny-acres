@@ -1,7 +1,7 @@
 // The pictures of the bigger catalog: rides, a stage, a pond, garden things and animals.
 // Everything stands with its feet at (0, 0). `t` is the time, `o` tells what it is doing.
 
-import { TAU, box, disc, drawIcon, drawPerson, shadow, sprite } from './entities.js';
+import { TAU, box, disc, drawIcon, drawPerson, shadow } from './entities.js';
 import { pony } from './places.js';
 
 export const line = (c, color, w, ...p) => { c.strokeStyle = color; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; c.beginPath(); p.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); };

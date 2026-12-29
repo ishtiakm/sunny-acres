@@ -132,9 +132,9 @@ function bulbs(c, x0, y0, x1, y1, t, glow) {
 }
 const STRINGS = { shop: [[880, 520, 1310, 500], [1310, 500, 1745, 520], [880, 985, 1085, 975], [1215, 975, 1515, 975], [1645, 975, 1745, 985]], fields: [[505, 290, 850, 290], [505, 552, 850, 552], [505, 838, 850, 838]], road: [[430, 1052, 760, 1052], [760, 1052, 1085, 1052], [1215, 1052, 1515, 1052], [1645, 1052, 1850, 1052]] };
 /** A picture for the catalog. */
-export function paintToy(c, id, at, w, h) {
+export function paintToy(c, id, at, w, h, t) {
   const s = ({ fountain: 0.62, balloon: 0.56, goose: 0.86, pinwheels: 0.82, fireworks: 0.96, dog: 1.25, cat: 1.4, hats: 1.05, paint: 0.62, lights: 0.72, ferris: 0.29, carousel: 0.34, train: 0.38, stage: 0.36, pond: 0.38, bench: 0.95, picnic: 0.82, tree: 0.6, sunflower: 0.78, beehive: 0.9, butterfly: 0.72, bubbles: 0.5, popcorn: 0.74, kite: 0.42, trampoline: 0.62, scarecrow: 0.82, parrot: 0.8, pony: 0.82, outfits: 1.05, horn: 1.05, roofs: 0.86, signs: 0.86, fences: 0.9, paths: 0.95 }[id] || 0.6) * Math.min(w, h) / 74;
-  c.save(); c.translate(w / 2, h - 7); c.scale(s, s); ART[id](c, id === 'cat' ? 0 : 0.4, { at }); c.restore();
+  c.save(); c.translate(w / 2, h - 7); c.scale(s, s); ART[id](c, t ?? (id === 'cat' ? 0 : 0.4), { at }); c.restore();
 }
 
 /* ------------------------------------------------------------- on the farm */
@@ -142,6 +142,8 @@ export function paintToy(c, id, at, w, h) {
 export class Toys {
   constructor(w) { Object.assign(this, { w, move: {}, bursts: [], burstT: 0, pops: {}, splash: 0, flight: 8 }); tidyToys(w.world.toys); }
   get own() { return this.w.world.toys; }
+  /** Where everything stands that has a place. */
+  get places() { return Object.values(this.own).map((at) => PLACES[at]).filter(Boolean); }
   spot(id) { return PLACES[this.own[id]]; }
   pop(id) { this.pops[id] = 0; }
   /** Whether something from the catalog stands across the road. */

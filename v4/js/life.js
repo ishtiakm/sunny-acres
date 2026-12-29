@@ -6,15 +6,18 @@ import { LIGHT } from './rules.js';
 import { LANE } from './vehicles.js';
 
 /** How far the day is, 0 to 1. A long event day has the same light, only slower. */
-const hour = (w) => (w.phase === 'night' ? 1.2 : w.phase === 'done' ? Math.min(0.6, w.t / w.dayLen) : w.t / w.dayLen);
+/** What time it looks like, from 0 (sunrise) over 1 (sunset) to 1.2 (night). It glides, so the light never jumps. */
+const aim = (w) => (w.phase === 'evening' ? (w.moon ? 1.2 : 0.9) : w.phase === 'morning' ? 0.06 : w.guided ? 0.1 : w.eventOn ? 0.74 + 0.2 * w.t / w.dayLen : 0.03 + 0.87 * w.t / w.dayLen);
+const hour = (w) => w.life?.hour ?? aim(w);
 const ramp = (x, a, b) => clamp((x - a) / (b - a), 0, 1);
 /** The veil of color over the farm: a list of [css color]. Morning is golden, the evening orange, the night blue. */
 export function veil(w) {
   const h = hour(w), out = [], gold = 1 - ramp(h, 0.02, LIGHT.morning), red = ramp(h, LIGHT.sunset, 1), dusk = ramp(h, 0.9, 1.0);
-  if (h > 1) return ['rgba(24,30,84,.52)'];
+  const night = ramp(h, 1, 1.2);
   if (gold > 0) out.push(`rgba(255,206,110,${(0.24 * gold).toFixed(3)})`);
-  if (red > 0) out.push(`rgba(242,120,48,${(0.34 * red).toFixed(3)})`);
-  if (dusk > 0) out.push(`rgba(70,50,130,${(0.17 * dusk).toFixed(3)})`);
+  if (red > 0) out.push(`rgba(242,120,48,${(0.34 * red * (1 - night)).toFixed(3)})`);
+  if (dusk > 0) out.push(`rgba(70,50,130,${(0.17 * dusk * (1 - night)).toFixed(3)})`);
+  if (night > 0) out.push(`rgba(24,30,84,${(0.52 * night).toFixed(3)})`);
   return out;
 }
 
@@ -31,13 +34,15 @@ const WINGS = ['#ff9f5a', '#8fc7f5', '#fff2a8', '#f59ac0', '#fff'];
 
 export class Life {
   constructor(world) {
-    this.w = world; this.t = rand(0, 50); this.cars = []; this.carT = 3;
+    this.w = world; this.hour = aim(world); this.t = rand(0, 50); this.cars = []; this.carT = 3;
     this.butterflies = Array.from({ length: LIGHT.butterflies }, (_, i) => ({ x: rand(100, 1800), y: rand(130, 1050), p: rand(0, 9), c: WINGS[i % WINGS.length], to: null, rest: 0 }));
     this.birds = Array.from({ length: LIGHT.birds }, (_, i) => ({ on: false, wait: 1 + i * 2.4, c: ['#5b7fb8', '#c96f4a', '#6d6a75'][i % 3], x: 0, y: 0, p: rand(0, 9), hop: 0 }));
     this.flies = Array.from({ length: LIGHT.fireflies }, () => ({ x: rand(60, 1840), y: rand(120, 1080), p: rand(0, 20), v: rand(0.5, 1.1) }));
   }
   update(dt) {
-    const w = this.w; if (w.calm) dt *= 0.25;
+    const w = this.w, to = aim(w), step = dt * (to < this.hour ? 1.6 : 0.3);
+    this.hour += clamp(to - this.hour, -step, step);
+    if (w.calm) dt *= 0.25;
     this.t += dt;
     for (const b of this.butterflies) {
       if (b.rest > 0) { b.rest -= dt; continue; }
@@ -59,7 +64,7 @@ export class Life {
   /** Cars drive by, and stop when somebody wants to cross the road. */
   traffic(dt) {
     const w = this.w;
-    if ((this.carT -= dt) <= 0) { this.carT = rand(...LIGHT.cars); if (!w.rides.length && this.cars.length < 3 && w.phase !== 'done') { const [a, b] = pick(CARS); this.cars.push({ x: -140, v: 0, a, b, top: rand(210, 300), kind: Math.random() < 0.3 ? 'pickup' : 'car' }); } }
+    if ((this.carT -= dt) <= 0) { this.carT = rand(...LIGHT.cars); if (!w.rides.length && this.cars.length < 3 ) { const [a, b] = pick(CARS); this.cars.push({ x: -140, v: 0, a, b, top: rand(210, 300), kind: Math.random() < 0.3 ? 'pickup' : 'car' }); } }
     let ahead = Infinity;
     for (const c of this.cars) {
       let stop = ahead - 170;

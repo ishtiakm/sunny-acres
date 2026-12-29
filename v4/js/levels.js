@@ -1,13 +1,10 @@
-// The journey: every state with its farm, its story and its levels. This file is data only.
+// The journey: every state with its farm. This file is data only.
 // To add a state, copy a block, give it a new id and a place on the map, and remove `soon`.
 //
 // Farm:   `order` is the order of the shelves. Positions are measured on one farm (see SLOTS in world.js).
-//         `pads` are building sites with a fixed place, `lots` are empty plots where the player chooses.
-// Level:  `goal` and `extra` are { k, n, type }. Goals: sell, serve, earn, contracts, event.
-//         Extras: days, lost, cash, sell, up, kids. `steps` are the two marks on the way to the goal (thirds when
-//         left out), and `bring` names the surprise that each of them brings: bus, crop or merchant. `pay` lists [day, amount]. `crowd` scales the number of shoppers.
-//         `event` turns some days into a big celebration. `want` makes some goods more popular.
-// Story:  at most two bubbles before and two after a level, two short sentences each.
+//         `pads` are building sites with a fixed place. A pad with `story` is not for sale by itself: it belongs to
+//         something in Rose's photo (see story.js). `event` is the big celebration of the state.
+// `next`  marks states that come back in the next part of version 4. Their old levels are kept here until then.
 
 const M1 = [840, 200], M2 = [1300, 200], B = [660, 690], C = [350, 420], PEN = [316, 690];
 const BAKERY = ['#ffe6bb', '#b5533d', '#ea6a55'];
@@ -23,33 +20,17 @@ export const STATES = [
       cow: { name: 'Cow pen', kind: 'cow', slot: 'PEN', needs: ['wheat'], makes: 'milk', rate: 2.2 },
     },
     pads: [
-      { id: 'bakery', label: 'Bakery',        cost: 18,  at: M1,  icon: 'bread',  needs: [], level: 1 },
+      { id: 'bakery', label: 'Light the oven', cost: 18, at: [840, 300],  icon: 'bread',  needs: [], level: 1 },
       { id: 'sign',   label: 'Roadside sign', cost: 30,  at: [1650, 590], icon: 'news', needs: ['bakery'], level: 1 },
-      { id: 'tomato', label: 'Tomato field',  cost: 60,  at: B,   icon: 'tomato', needs: ['bakery'], level: 3 },
-      { id: 'cow',    label: 'Cow pen',       cost: 110, at: PEN, icon: 'milk',   needs: ['tomato'], level: 4 },
-      { id: 'apple',  label: 'Apple orchard', cost: 130, at: C,   icon: 'apple',  needs: ['cow'], level: 5 },
+      { id: 'tomato', label: 'Tomato field',  cost: 60,  at: B,   icon: 'tomato', needs: ['bakery'], story: 'garden' },
+      { id: 'cow',    label: 'Cow pen',       cost: 110, at: PEN, icon: 'milk',   needs: ['bakery'], story: 'milk' },
+      { id: 'apple',  label: 'Apple orchard', cost: 130, at: C,   icon: 'apple',  needs: ['bakery'], story: 'orchard' },
     ],
-    levels: [
-      { name: 'The old stand', goal: { k: 'sell', type: 'bread', n: 28 }, pay: [[1, 40]], extra: { k: 'days', n: 3 }, crowd: 0.58, guided: true, want: { bread: 1.1 },
-        before: [['rose', 'Welcome to Iowa, dear! My very first stand stood right here.']],
-        after: [['rose', 'Fresh bread in Iowa again! I can smell it from my kitchen.'], ['grubb', 'What a cute little stand. MegaMart will buy it for ten dollars.']] },
-      { name: 'The bread rush', goal: { k: 'sell', type: 'bread', n: 150 }, steps: [40, 90], bring: ['bus', 'merchant'], pay: [[2, 80]], extra: { k: 'kids', n: 15 }, crowd: 1.1, want: { bread: 2.2 },
-        before: [['rose', 'The whole town is talking about your bread. One oven will not be enough!']],
-        after: [['rose', 'You did not sell to Mr. Grubb. Good! I never did either.']] },
-      { name: 'Tomato season', goal: { k: 'sell', type: 'tomato', n: 115 }, bring: ['crop', 'merchant'], pay: [[2, 120]], extra: { k: 'up', n: 3 }, crowd: 1, want: { tomato: 1.5 },
-        before: [['grubb', 'My tomatoes last three months. They taste of nothing, but who cares?'], ['rose', 'Your shoppers care, dear. Plant some real ones.']],
-        after: [['rose', 'Did you see his face? Nobody buys tomatoes at MegaMart now.']] },
-      { name: 'Milk for the town', goal: { k: 'sell', type: 'milk', n: 120 }, bring: ['bus', 'crop'], pay: [[3, 420]], extra: { k: 'lost', n: 15 }, crowd: 1, want: { milk: 1.6 },
-        before: [['rose', 'The school needs fresh milk. We need cows, and somebody at the register.']],
-        after: [['grubb', 'Hmpf. The county fair will show who feeds Iowa.'], ['rose', 'The winner gets the blue ribbon. I won it once, long ago.']] },
-      { name: 'The county fair', goal: { k: 'event', n: 105 }, pay: [[2, 750]], extra: { k: 'sell', type: 'apple', n: 50 }, crowd: 1, event: { from: 3, days: 1, length: 2, crowd: 1.9, name: 'County fair' },
-        before: [['rose', 'The fair comes in two days, and all of Iowa with it. Fill the shelves and make things bigger!']],
-        after: [['rose', 'The blue ribbon! Iowa has its stand back, and I have my first postcard.'], ['grubb', 'Beginner\'s luck. In Texas nobody will help you.']] },
-    ],
+    event: { name: 'County fair', crowd: 1.9 },
     card: { title: 'Greetings from Iowa', text: 'The blue ribbon hangs above the oven again.' },
   },
   {
-    id: 'texas', name: 'Texas', farm: 'Lone Star Ranch', theme: 'summer', money: 300, tune: 1, bring: 2, gifts: ['oven', 'bell', 'boots'],
+    id: 'texas', name: 'Texas', next: true, farm: 'Lone Star Ranch', theme: 'summer', money: 300, tune: 1, bring: 2, gifts: ['oven', 'bell', 'boots'],
     crops: { corn: { slot: 'A', grow: 5 }, chili: { grow: 7, cost: 190, info: 'Grows chili peppers', down: 'Needs someone to pick' } },
     prices: { corn: 4, tortilla: 9, milk: 9, cheese: 17, chili: 8 },
     order: ['corn', 'tortilla', 'milk', 'cheese', 'chili'],
@@ -82,7 +63,7 @@ export const STATES = [
     card: { title: 'Howdy from Texas', text: 'The whole rodeo ate at our stand.' },
   },
   {
-    id: 'florida', name: 'Florida', farm: 'Rose\'s Pier', theme: 'beach', money: 260, tune: 2, bring: 2, gifts: ['seeds', 'basket', 'horn'],
+    id: 'florida', name: 'Florida', next: true, farm: 'Rose\'s Pier', theme: 'beach', money: 260, tune: 2, bring: 2, gifts: ['seeds', 'basket', 'horn'],
     crops: { orange: { slot: 'A', grow: 6 }, lime: { slot: 'C', grow: 8 } },
     prices: { orange: 6, juice: 13, fish: 10, grill: 22, lime: 10 },
     order: ['orange', 'fish', 'juice', 'grill', 'lime'],
@@ -121,9 +102,6 @@ export const STATES = [
   { id: 'alaska', name: 'Alaska', soon: true },
   { id: 'newyork', name: 'New York', soon: true },
 ];
-
-export const LEVELS = STATES.flatMap((s, si) => (s.levels || []).map((l, i) => ({ ...l, state: si, n: i + 1, abs: si * 5 + i + 1, key: `${s.id}${i + 1}` })));
-export const levelAt = (key) => LEVELS.find((l) => l.key === key);
 
 /** Plain names for goods, used in sentences. */
 export const GOODS = {

@@ -1,7 +1,7 @@
 // The illustrated map of the United States: land, road, stops, the truck, and the postcards.
 
 import { FONT, TAU, box, clamp, disc, drawIcon, label, rr } from './entities.js';
-import { LEVELS, STATES } from './levels.js';
+import { STATES } from './levels.js';
 import { drawTruck } from './places.js';
 
 /** Size of the map in its own units. */
@@ -41,9 +41,9 @@ const PLACES = {
   florida: [[826, 562], [908, 574], [958, 612], [978, 664], [990, 718]],
   california: [[142, 380]], alaska: [[72, 176]], newyork: [[1024, 290]],
 };
-export const DOTS = LEVELS.map((l) => ({ key: l.key, x: PLACES[STATES[l.state].id][l.n - 1][0], y: PLACES[STATES[l.state].id][l.n - 1][1] }));
+export const DOTS = STATES.filter((s) => !s.soon).map((s) => ({ id: s.id, x: PLACES[s.id][2][0], y: PLACES[s.id][2][1] }));
 export const SOON = STATES.filter((s) => s.soon).map((s) => ({ id: s.id, name: s.name, x: PLACES[s.id][0][0], y: PLACES[s.id][0][1] }));
-export const NAMES = STATES.filter((s) => !s.soon).map((s) => ({ id: s.id, name: s.name, ...{ iowa: { x: 716, y: 246 }, texas: { x: 452, y: 582 }, florida: { x: 866, y: 652 } }[s.id] }));
+export const NAMES = STATES.filter((s) => !s.soon).map((s) => ({ id: s.id, name: s.name, next: !!s.next, ...{ iowa: { x: 716, y: 246 }, texas: { x: 452, y: 582 }, florida: { x: 866, y: 652 } }[s.id] }));
 
 /** Where the picture of a kept farm hangs. */
 export const FARMS = { iowa: { x: 838, y: 250 }, texas: { x: 404, y: 492 }, florida: { x: 1096, y: 606 } };

@@ -2,7 +2,7 @@
 // and at each level the player picks one of two options. Farm inherits from Builds.
 
 import { Market } from './market.js';
-import { DAY, EFFECT, GEAR, LEVEL_COST, UPGRADES } from './rules.js';
+import { MARKET_TIME, EFFECT, GEAR, LEVEL_COST, UPGRADES } from './rules.js';
 import { GOODS } from './levels.js';
 import { dress } from './looks.js';
 
@@ -60,20 +60,20 @@ export class Builds extends Market {
   /** What a machine that works all the time adds, for example 0.08 for 8% faster. */
   gearBonus(kind, what) { return GEAR[kind].levels[this.world.chest.own[kind] - 1]?.[what] || 0; }
   /** Everything that makes kitchens and pens faster. */
-  hurry(m) { return m.speed * this.world.gift('oven') * (this.perk('windmill') ? 1.4 : 1) * (m.kind === 'cow' ? 1 + this.gearBonus('milker', 'speed') : 1); }
+  hurry(m) { return m.speed * this.world.gift('oven') * (m.id === 'bakery' ? this.world.ovenHelp : 1) * (this.perk('windmill') ? 1.4 : 1) * (m.kind === 'cow' ? 1 + this.gearBonus('milker', 'speed') : 1); }
 
   /** The most a field or machine could make in one day, now or after one more improvement. */
   capacity(type, plus) {
     const s = this.source(type), key = this.keyOf(type);
     if (!s) return 0;
-    if (s.crops) return Math.round((plus === 'more' ? [9, 12, 12][Math.min(2, this.count(key, 'more'))] : s.crops.length) * DAY / (s.grow / this.growth(type, plus === 'fast' ? 1 : 0) + 1.6));
+    if (s.crops) return Math.round((plus === 'more' ? [9, 12, 12][Math.min(2, this.count(key, 'more'))] : s.crops.length) * MARKET_TIME / (s.grow / this.growth(type, plus === 'fast' ? 1 : 0) + 1.6));
     const now = this.count(key, 'more'), k = this.hurry(s) * (plus === 'more' ? EFFECT.oven[Math.min(2, now + 1)] / EFFECT.oven[now] : 1);
-    return Math.round(DAY / s.rate * k);
+    return Math.round(MARKET_TIME / s.rate * k);
   }
   /** What an option changes, in one short line. */
   effect(key, id) {
     const type = this.typeOf(key), n = (x) => this.count(key, x), b = this.building(key);
-    if (id === 'more' || id === 'fast') return `${this.capacity(type)} → ${this.capacity(type, id)} ${GOODS[type]} a day`;
+    if (id === 'more' || id === 'fast') return `${this.capacity(type)} → ${this.capacity(type, id)} ${GOODS[type]} per market`;
     if (id === 'quality') { const a = this.price(type), z = this.price(type, undefined, 1); return a === z ? '15% more for every sale' : `Sells for $${a} → $${z}`; }
     return {
       thrift: `${n('thrift') ? 7 : 'About 1'} in ${n('thrift') ? 10 : 3} need no ${b.ports?.[0] ? GOODS[b.ports[0].needs] : 'goods'}`,
