@@ -697,12 +697,14 @@ const STATES = [
       ice: { name: 'Ice house', kind: 'ice', slot: 'ICE', needs: [], makes: 'ice' },
     },
     sites: 3, main: ['grill', 'shack', 'crabhouse'],
+    // Nothing stands across the road here. The lighthouse stands in the sea, and the beach goes on behind the garden for the rides and gifts.
+    beach: { right: 3290, gifts: [[78, 590], [2700, 330], [3060, 330]] },
     pads: [
       { id: 'lime', label: 'Lime trees', cost: 20, at: B, icon: 'lime', needs: [] },
       { id: 'grill', label: 'Rosa\'s old grill', cost: 45, at: [840, 300], icon: 'grill', needs: ['lime'] },
       { id: 'shrimp', label: 'Shrimp pond', cost: 110, at: C, icon: 'shrimp', needs: ['grill'] },
       { id: 'ice', label: 'Ice house', cost: 550, at: [650, 975], icon: 'ice', needs: ['shrimp'] },
-      { id: 'field', label: 'The old garden', cost: 1600, at: [1775, 800], icon: 'plot', needs: ['shrimp'] },
+      { id: 'field', label: 'The old garden', cost: 1600, at: [1775, 750], icon: 'plot', needs: ['shrimp'] },
       { id: 'crab', label: 'Crab traps', cost: 480, at: [470, 950], icon: 'crab', needs: ['shrimp'] },
       { id: 'coconut', label: 'Coconut palms', cost: 350, at: [2250, 965], icon: 'coconut', needs: ['field'] },
       { id: 'shack', label: 'The shrimp shack', cost: 950, at: [1300, 300], icon: 'cshrimp', needs: ['coconut'] },
@@ -4545,9 +4547,14 @@ const PLACES = {
   ...Object.fromEntries([[1040, 1400], [1262, 1400], [1480, 1400], [760, 1400], [1690, 1375], [430, 1400], [90, 1400], [1850, 1375], [1040, 1715], [1262, 1715], [1480, 1715], [720, 1715], [400, 1715], [1700, 1690]].map(([x, y], i) => [`s${i + 1}`, { x, y, name: `Meadow, spot ${i + 1}`, across: true }])),
   shop: { x: 1300, y: 560, name: 'Over the market' }, fields: { x: 660, y: 560, name: 'Over the fields' }, road: { x: 1300, y: 1050, name: 'Along the road' },
 };
+/** In Florida the rides and all small things stand behind the garden shelves and on the beach to the right, not across the road. */
+const BEACH = Object.fromEntries([
+  ...[[2060, 262, 'Behind the garden shelves'], [2360, 262, 'Behind the garden shelves, right'], [2700, 650, 'Beach, in the middle'], [3060, 650, 'Beach, on the right'], [2700, 980, 'Beach, by the road'], [3060, 980, 'Beach, far corner']].map(([x, y, name], i) => ['m' + 'abcdef'[i], { x, y, name }]),
+  ...[[1960, 690], [1960, 860], [2210, 250], [2530, 480], [2530, 640], [2530, 810], [2530, 980], [2880, 330], [2880, 490], [2880, 650], [2880, 810], [2880, 970], [3200, 480], [3200, 810]].map(([x, y], i) => [`s${i + 1}`, { x, y, name: `Beach, spot ${i + 1}` }]),
+].map(([k, p]) => [k, { ...p, across: false, beach: true }]));
 /** In Florida the sea and the third kitchen need some of these places, so the things stand elsewhere. */
-const MOVED = { florida: { e: { x: 700, y: 1062, name: 'By the ice house' }, h: { x: 400, y: 588, name: 'On the beach' }, g: { x: 1790, y: 720, name: 'By the big wall' }, truck: { x: 455, y: 700, name: 'On the pier' } } };
-const HERE = Object.fromEntries(['e', 'g', 'h', 'truck'].map((k) => [k, { ...PLACES[k] }]));
+const MOVED = { florida: { ...BEACH, e: { x: 700, y: 1062, name: 'By the ice house' }, h: { x: 400, y: 588, name: 'On the beach' }, g: { x: 1790, y: 720, name: 'By the big wall' }, truck: { x: 455, y: 700, name: 'On the pier' } } };
+const HERE = Object.fromEntries(Object.keys(MOVED.florida).map((k) => [k, { ...PLACES[k], beach: false }]));
 function layPlaces(state) { for (const k in HERE) Object.assign(PLACES[k], HERE[k], MOVED[state]?.[k]); }
 const FLOOR = ['a', 'b', 'c', 'd'], OUT = ['f', 'e', 'g', 'h'], SMALL = Object.keys(PLACES).filter((k) => /^s\d/.test(k)), BIG = Object.keys(PLACES).filter((k) => PLACES[k].big);
 const PAINTS = { red: ['#c9543f', '#ee7a5f'], blue: ['#2f6fae', '#5aa7e8'], green: ['#3f8a4d', '#7cc77f'], pink: ['#c2447c', '#ff8fb5'], purple: ['#6a4bb0', '#9d7be0'], yellow: ['#cf8f0d', '#ffc93d'] };
@@ -4678,6 +4685,8 @@ class Toys {
   pop(id) { this.pops[id] = 0; }
   /** Whether something from the catalog stands across the road. */
   get across() { for (const id in this.own) if (PLACES[this.own[id]]?.across) return true; return false; }
+  /** Whether something stands on the beach behind the garden. */
+  get beach() { for (const id in this.own) if (PLACES[this.own[id]]?.beach) return true; return false; }
   charm(kind) { return charmSum(this.own, kind); }
   /** Big rides sell tickets while the market is open. */
   sellTickets(dt) {
@@ -4729,6 +4738,7 @@ class Toys {
   /** A free point near home where nobody works. */
   near(p, r) {
     if (p.floor) return { x: clamp(p.x + rand(-r, r), 915, 1720), y: clamp(p.y + rand(-r, r) * 0.7, 500, 968) };
+    if (p.beach) return { x: clamp(p.x + rand(-r, r) * 0.5, 1930, 3230), y: clamp(p.y + rand(-r, r) * 0.15, 120, 1060) };
     if (p.across) return { x: clamp(p.x + rand(-r, r), 50, 1850), y: clamp(p.y + rand(-r, r) * 0.4, 1375, 1850) };
     return { x: clamp(p.x + rand(-r, r) * 0.45, 70, 1830), y: clamp(p.y + rand(-r, r) * 0.18, 120, 1040) };
   }
@@ -4834,6 +4844,8 @@ const MEADOW = { y: 1300, bottom: 1880 };
 const HOUSE_AT = { x: 240, y: 1560 };
 /** Where the three gifts of a state stand, in the order of TOWN. */
 const TOWN_AT = [{ x: 620, y: 1530 }, { x: 905, y: 1530 }, { x: 1365, y: 1530 }];
+/** Some states keep everything on this side of the road: see `beach` in levels.js. */
+const giftAt = (def, i) => (def.beach ? { x: def.beach.gifts[i][0], y: def.beach.gifts[i][1] } : TOWN_AT[i]);
 const townOf = (state) => Object.keys(TOWN[state]);
 
 const win = (c, x, y, w = 22, h = 24) => { box(c, '#fff6e6', x - 3, y - 3, w + 6, h + 6, 4); box(c, '#9fd8ee', x, y, w, h, 3); box(c, 'rgba(255,255,255,.6)', x + 3, y + 3, 5, h - 6, 2); box(c, '#fff6e6', x + w / 2 - 1.5, y, 3, h, 0); };
@@ -4859,6 +4871,8 @@ function paintHouse(c, lv) {
     picket(c, l - 28, mid - 34, 32); picket(c, mid + 34, (lv === 4 ? 128 : -l) + 24, 32);
   }
 }
+/** Rocks and white water around the foot of the lighthouse. */
+const foam = (c, t) => { const k = Math.sin(t * 1.4) * 3; disc(c, 'rgba(255,255,255,.75)', 0, -2, 76 + k, 24 + k * 0.4); disc(c, '#8eeadf', 0, -3, 71, 20); for (const [x, y, r] of [[-54, 2, 13], [-30, 9, 11], [44, 7, 14], [62, -2, 10]]) { disc(c, '#8f877c', x, y, r, r * 0.7); disc(c, '#b8b0a4', x - 2, y - 3, r * 0.7, r * 0.4); } };
 const PROJECT = {
   school(c) {
     shadow(c, 0, 2, 110, 14); wall(c, -100, -84, 200, 86, '#f7d9a8', '#dfb97c'); roof(c, -100, -80, 200, 44, '#2f8f6d', '#52b88f'); for (const x of [-84, -50, 28, 62]) win(c, x, -58); door(c, 0, 1);
@@ -4910,12 +4924,15 @@ class Meadow {
   constructor(farm) { Object.assign(this, { f: farm, age: {} }); }
   get world() { return this.f.world; }
   get gifts() { return townOf(this.f.def.id).filter((id) => this.world.chest.town[id]); }
+  spot(id) { return id === 'house' ? HOUSE_AT : giftAt(this.f.def, townOf(this.f.def.id).indexOf(id)); }
   /** Where the gifts to the town stand. */
-  get gifted() { return townOf(this.f.def.id).map((id, i) => (this.world.chest.town[id] ? TOWN_AT[i] : null)).filter(Boolean); }
+  get gifted() { return townOf(this.f.def.id).map((id, i) => (this.world.chest.town[id] ? giftAt(this.f.def, i) : null)).filter(Boolean); }
   /** Rose's house stands in Iowa. What it gives to the workers counts everywhere. */
   get house() { return this.world.tale.picture === 'photo' ? this.world.chest.own.house || 0 : 0; }
   /** Whether anything stands across the road. */
-  get open() { return this.house > 0 || this.gifts.length > 0 || this.f.toys.across || (this.f.shops >= 2 && this.world.tale.picture === 'photo') || this.f.unlocked.has('meadow'); }
+  get open() { return !this.f.def.beach && (this.house > 0 || this.gifts.length > 0 || this.f.toys.across || (this.f.shops >= 2 && this.world.tale.picture === 'photo') || this.f.unlocked.has('meadow')); }
+  /** Whether the beach behind the garden is open: as soon as something stands there. */
+  get beach() { return !!this.f.def.beach && (this.f.toys.beach || this.gifts.some((id) => this.spot(id).x > 1900)); }
   pop(id) { this.age[id] = 0; }
   update(dt) {
     for (const id in this.age) if ((this.age[id] += dt) > 1) delete this.age[id];
@@ -4926,18 +4943,18 @@ class Meadow {
     if (this.open === this.was && this.sum === this.gifts.length * 9 + this.house) return this.list;
     this.was = this.open; this.sum = this.gifts.length * 9 + this.house; this.list = [];
     if (this.house) this.list.push({ x: HOUSE_AT.x - 100, y: HOUSE_AT.y - 70, w: 200, h: 72 });
-    townOf(this.f.def.id).forEach((id, i) => { if (this.world.chest.town[id]) this.list.push({ x: TOWN_AT[i].x - 90, y: TOWN_AT[i].y - 44, w: 180, h: 46 }); });
+    townOf(this.f.def.id).forEach((id, i) => { if (this.world.chest.town[id]) this.list.push({ x: giftAt(this.f.def, i).x - 90, y: giftAt(this.f.def, i).y - 44, w: 180, h: 46 }); });
     return this.list;
   }
   collect(add, ctx, vis) {
     const t = this.world.calm ? 0.4 : this.f.time, at = (p, id, fn) => { if (vis(p.x, p.y - 80, 260)) add(p.y, () => { const s = this.age[id] === undefined ? 1 : elastic(this.age[id]); ctx.save(); ctx.translate(p.x, p.y); ctx.scale(s, s); fn(); ctx.restore(); }); };
     if (this.house) at(HOUSE_AT, 'house', () => sprite(ctx, `rosehouse|${this.house}`, 0, 0, -170, -270, 340, 312, (c) => paintHouse(c, this.house)));
-    townOf(this.f.def.id).forEach((id, i) => { if (this.world.chest.town[id]) at(TOWN_AT[i], id, () => PROJECT[id](ctx, t)); });
+    townOf(this.f.def.id).forEach((id, i) => { if (this.world.chest.town[id]) at(giftAt(this.f.def, i), id, () => { if (id === 'lighthouse') foam(ctx, t); PROJECT[id](ctx, t); }); });
   }
   lamps() {
     const out = [], { x, y } = HOUSE_AT;
     if (this.house) out.push([x - 40, y - 40, 60], [x + 40, y - 40, 60]); if (this.house > 2) out.push([x - 20, y - 106, 84]);
-    townOf(this.f.def.id).forEach((id, i) => { if (this.world.chest.town[id]) out.push([TOWN_AT[i].x, TOWN_AT[i].y - 40, 90]); });
+    townOf(this.f.def.id).forEach((id, i) => { if (this.world.chest.town[id]) out.push([giftAt(this.f.def, i).x, giftAt(this.f.def, i).y - (id === 'lighthouse' ? 190 : 40), 90]); });
     return out;
   }
 }
@@ -7004,7 +7021,7 @@ const EDGE = 62, TOP = 92, BOTTOM = 1074;
 const MARKET = { x: 870, y: 300, w: 976, h: 730 }, BACK = { x: 1830, y: 300, w: 576, h: 300 };
 const DOOR_IN = 1580, DOOR_OUT = 1150, FENCE_Y = 1096, ROAD_Y = 1200;
 /** The front fence, piece by piece. */
-const front = (right) => { const [a, b] = GATE(LOTS[0]), [c, d] = GATE(LOTS[1]); return [[40, DOOR_OUT - 62], [DOOR_OUT + 62, DOOR_IN - 62], [DOOR_IN + 62, a], ...(right > FARM_W ? [[b, c], [d, right - 40]] : [[b, right - 40]])]; };
+const front = (right, two = right > FARM_W) => { const [a, b] = GATE(LOTS[0]), [c, d] = GATE(LOTS[1]); return [[40, DOOR_OUT - 62], [DOOR_OUT + 62, DOOR_IN - 62], [DOOR_IN + 62, a], ...(two ? [[b, c], [d, right - 40]] : [[b, right - 40]])]; };
 const FRONT = (right) => front(right).map(([a, b]) => ({ x: a, y: FENCE_Y - 8, w: b - a, h: 10 }));
 /** Farmhands cross between the fields, the back of the shelves and the market floor here. */
 const NORTH = { x: 858, y: 352 }, SOUTH = { x: 858, y: 588 };
@@ -7062,6 +7079,8 @@ const decor = (() => {
   // The same for the back field. It only shows when the fence is open.
   for (let i = 0; i < 90; i++) { const x = FARM_W + r() * (FIELD_W - FARM_W), y = r() * MEADOW.bottom; if ((y > BACK.y - 24 && y < BACK.y + BACK.h + 24 && x < BACK.x + BACK.w + 20) || (y > ROAD_Y - 90 && y < ROAD_Y + 70)) continue; tufts.push({ x, y, k: r() < 0.3 ? 1 : 0, c: ['#fff', '#ffe27a', '#ffb3c8'][(r() * 3) | 0] }); }
   for (let x = FARM_W + 20; x < FIELD_W; x += 88 + r() * 40) trees.push({ x, y: 48 + r() * 16, s: 0.85 + r() * 0.35, v: (r() * 3) | 0 }, { x: x + 40, y: 1308 + r() * 10, s: 0.8 + r() * 0.3, v: (r() * 3) | 0 });
+  for (let i = 0; i < 90; i++) { const x = FIELD_W + r() * 750, y = r() * FARM_H; if (y > ROAD_Y - 90 && y < ROAD_Y + 70) continue; tufts.push({ x, y, k: r() < 0.3 ? 1 : 0, c: ['#fff', '#ffe27a', '#ffb3c8'][(r() * 3) | 0] }); }
+  for (let x = FIELD_W + 20; x < 3290; x += 88 + r() * 40) trees.push({ x, y: 48 + r() * 16, s: 0.85 + r() * 0.35, v: (r() * 3) | 0 }, { x: x + 40, y: 1308 + r() * 10, s: 0.8 + r() * 0.3, v: (r() * 3) | 0 });
   for (const [x, y] of [[890, 1012], [1080, 1050], [1222, 1050], [1508, 1050], [1652, 1050]]) bushes.push({ x, y });
   return { tufts, trees, bushes };
 })();
@@ -7125,7 +7144,9 @@ class Farm extends Builds {
   get shops() { return (this.def.main || []).filter((id) => this.unlocked.has(id)).length; }
   /** Rose's back field, and how far the land goes. */
   get fieldOpen() { return this.unlocked.has('field') || (!!this.world.photoAll && !!this.world.things.length); }
-  get right() { return this.fieldOpen ? FIELD_W : FARM_W; }
+  get right() { return this.meadow?.beach ? this.def.beach.right : this.fieldOpen ? FIELD_W : FARM_W; }
+  /** All the land there can be, for choosing a place. */
+  get whole() { const b = this.def.beach; return b ? { w: b.right, h: FARM_H } : { w: this.right, h: MEADOW.bottom }; }
 
   /* ------------------------------------------------------ shared with World */
 
@@ -7274,7 +7295,7 @@ class Farm extends Builds {
   /** The old fence falls, and the land behind it wakes up. */
   openField() {
     const W = this.world;
-    for (let y = 130; y < 1080; y += 95) { W.dust(FARM_W - 40, y, 6); this.send('plank', FARM_W - 40, y, { x: FARM_W + rand(60, 300), y: y + rand(-40, 60) }, () => {}, { dur: rand(0.6, 1.1), h: rand(80, 170), delay: y / 1600 }); }
+    if (!this.meadow.beach) for (let y = 130; y < 1080; y += 95) { W.dust(FARM_W - 40, y, 6); this.send('plank', FARM_W - 40, y, { x: FARM_W + rand(60, 300), y: y + rand(-40, 60) }, () => {}, { dur: rand(0.6, 1.1), h: rand(80, 170), delay: y / 1600 }); }
     for (let i = 0; i < 5; i++) W.confetti(FARM_W + 90 + i * 110, 300 + (i % 2) * 260, 30);
   }
   /** A new building: noise, dust, confetti and cheering. */
@@ -7389,7 +7410,7 @@ class Farm extends Builds {
     this.toys.update(dt); this.meadow.update(dt);
     this.updateWorks(dt); this.spots.update(dt);
     for (const pad of [...this.pads]) pad.update(dt, this, pour, STILL);
-    if (this.meadow.open !== this.wide) { this.wide = this.meadow.open; repaint(); }
+    if (this.meadow.open !== this.wide || this.meadow.beach !== this.long) { this.wide = this.meadow.open; this.long = this.meadow.beach; repaint(); }
     if (this.world.trading) this.trade(dt); else this.idle(dt);
   }
   /** Everything that only runs while the market is open. */
@@ -7641,7 +7662,7 @@ class Farm extends Builds {
 
   drawFrontFence(ctx, th) {
     const name = this.def.name.toUpperCase(), W = name.length * 15 + 46;
-    for (const [a, b] of front(this.right)) drawFenceH(ctx, a, b, FENCE_Y);
+    for (const [a, b] of front(this.right, this.fieldOpen)) drawFenceH(ctx, a, b, FENCE_Y);
     const x = (DOOR_IN + DOOR_OUT) / 2;
     const tint = SIGNS[this.world.toys.signs];
     sprite(ctx, `sign|${this.def.id}|${tint}`, x, FENCE_Y, -W / 2 - 4, -88, W + 8, 94, (c) => {
@@ -7939,7 +7960,7 @@ class World extends Guide {
     if (e.there) return;
     // Look for a way at the start, and again when something is in the way.
     e.stuck = Math.hypot(p.vx, p.vy) < 30 ? e.stuck + dt : 0;
-    if (!e.path || e.stuck > 0.6) { const wide = this.farm.meadow.open; e.stuck = 0; e.path = route(wide ? [...this.farm.solids, ...FRONT(this.width), ...this.farm.meadow.solids] : this.farm.solids, { l: EDGE, t: TOP, r: this.width - EDGE, b: wide ? MEADOW.bottom - 40 : BOTTOM }, p.x, p.y, at.x, at.y); }
+    if (!e.path || e.stuck > 0.6) { const wide = this.farm.meadow.open; e.stuck = 0; e.path = route(wide ? [...this.farm.solids, ...FRONT(this.width), ...this.farm.meadow.solids] : this.farm.meadow.beach ? [...this.farm.solids, ...this.farm.meadow.solids] : this.farm.solids, { l: EDGE, t: TOP, r: this.width - EDGE, b: wide ? MEADOW.bottom - 40 : BOTTOM }, p.x, p.y, at.x, at.y); }
     const q = e.path[0], d = Math.hypot(q.x - p.x, q.y - p.y);
     if (d < 16 && e.path.length > 1) { e.path.shift(); return; }
     const k = Math.min(1, d / 40); this.input.x = (q.x - p.x) / d * k; this.input.y = (q.y - p.y) / d * k;
@@ -7981,7 +8002,7 @@ class World extends Guide {
   /** Circle vs. rectangles, plus the outer edge. */
   collide(c, dt) {
     const wide = this.farm.meadow.open;
-    for (const s of wide ? [...this.farm.solids, ...FRONT(this.width), ...this.farm.meadow.solids] : this.farm.solids) {
+    for (const s of wide ? [...this.farm.solids, ...FRONT(this.width), ...this.farm.meadow.solids] : this.farm.meadow.beach ? [...this.farm.solids, ...this.farm.meadow.solids] : this.farm.solids) {
       const nx = clamp(c.x, s.x, s.x + s.w), ny = clamp(c.y, s.y, s.y + s.h);
       const dx = c.x - nx, dy = c.y - ny, d2 = dx * dx + dy * dy;
       if (d2 >= c.r * c.r) continue;
@@ -9139,7 +9160,7 @@ const { DOTS, MAP_H, MAP_W, NAMES, SOON, paintMap, paintTruck, road } = M.map;
 const { bookName, createUI, faceCanvas, iconCanvas, toyCanvas, usd, wishCanvas } = M.ui;
 const { paintMini } = M.photo;
 const { PLACES, isStyle, placesFor, truckTint } = M.toys;
-const { HOUSE_AT, TOWN_AT, townOf } = M.meadow;
+const { HOUSE_AT } = M.meadow;
 
 /* All versions live at the same web address, so every key here has its own name. */
 /** For tests: ?test=florida starts a new farm in Florida. It has a save of its own and never touches the real one. */
@@ -9218,7 +9239,7 @@ function resize(force) {
   }
   if (shoot) { const v = world.area; Object.assign(overview, { x: v.x + v.w / 2, y: v.y + v.h / 2, scale: Math.min(vw / v.w, vh / v.h) }); cam.scale = overview.scale; setPixelScale(cam.scale * dpr); return; }
   // Show roughly 1180 x 730 world units, more in a low laptop window, or one whole farm while choosing a job.
-  if (assigning?.deco) { overview.scale = clamp(Math.min(vw / world.width, (vh - 170) / 1880), phone ? 0.36 : 0.3, 1); panDeco(0, 0); }
+  if (assigning?.deco) { overview.scale = clamp(Math.min(vw / world.farm.whole.w, (vh - 170) / world.farm.whole.h), phone ? 0.36 : 0.3, 1); panDeco(0, 0); }
   else if (assigning) {
     const js = world.farm.jobs(), xs = js.map((j) => j.x), ys = js.map((j) => j.y), [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     overview.x = (l + r) / 2; overview.y = (t + b) / 2;
@@ -9418,7 +9439,7 @@ function showDeco() {
 }
 /** While decorating, a drag moves the view over the land. */
 function panDeco(dx, dy) {
-  const { scale } = overview, W = world.farm.width || world.width, H = 1880, w = vw / scale, h = vh / scale, pad = 60 / scale;
+  const { scale } = overview, { w: W, h: H } = world.farm.whole, w = vw / scale, h = vh / scale, pad = 60 / scale;
   overview.x = w > W ? W / 2 : clamp(overview.x - dx / scale, w / 2 - pad, W - w / 2 + pad); overview.y = h > H + 2 * pad ? H / 2 : clamp(overview.y - dy / scale, h / 2 - pad * 2, H - h / 2 + pad * 2);
 }
 function endAssign() {
@@ -9455,8 +9476,8 @@ const app = {
   get journey() { return journey; },
   save, toggleMute, feedbackInfo, copyFeedback, shareFeedback, toast,
   assign: startAssign, place: startPlace, repaint: () => setPixelScale(cam.scale * dpr),
-  /** Shows what was just built across the road. */
-  look: (id) => { const p = id === 'house' ? HOUSE_AT : TOWN_AT[townOf(world.state.id).indexOf(id)]; world.confetti(p.x, p.y - 90, 50); lookAt({ x: p.x, y: p.y - 70 }, 3.2, true); },
+  /** Shows the house, or a gift to the town that was just built. */
+  look: (id) => { const p = world.farm.meadow.spot(id); world.confetti(p.x, p.y - 90, 50); lookAt({ x: p.x, y: p.y - 70 }, 3.2, true); },
   onOpen() { dropInput(); document.body.classList.add('modal-open'); $('tip').hidden = true; },
   onClose() { document.body.classList.remove('modal-open'); save(); },
   get photos() { return photos; },

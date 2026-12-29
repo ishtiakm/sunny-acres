@@ -43,7 +43,7 @@ const EDGE = 62, TOP = 92, BOTTOM = 1074;
 const MARKET = { x: 870, y: 300, w: 976, h: 730 }, BACK = { x: 1830, y: 300, w: 576, h: 300 };
 const DOOR_IN = 1580, DOOR_OUT = 1150, FENCE_Y = 1096, ROAD_Y = 1200;
 /** The front fence, piece by piece. */
-const front = (right) => { const [a, b] = GATE(LOTS[0]), [c, d] = GATE(LOTS[1]); return [[40, DOOR_OUT - 62], [DOOR_OUT + 62, DOOR_IN - 62], [DOOR_IN + 62, a], ...(right > FARM_W ? [[b, c], [d, right - 40]] : [[b, right - 40]])]; };
+const front = (right, two = right > FARM_W) => { const [a, b] = GATE(LOTS[0]), [c, d] = GATE(LOTS[1]); return [[40, DOOR_OUT - 62], [DOOR_OUT + 62, DOOR_IN - 62], [DOOR_IN + 62, a], ...(two ? [[b, c], [d, right - 40]] : [[b, right - 40]])]; };
 const FRONT = (right) => front(right).map(([a, b]) => ({ x: a, y: FENCE_Y - 8, w: b - a, h: 10 }));
 /** Farmhands cross between the fields, the back of the shelves and the market floor here. */
 const NORTH = { x: 858, y: 352 }, SOUTH = { x: 858, y: 588 };
@@ -101,6 +101,8 @@ const decor = (() => {
   // The same for the back field. It only shows when the fence is open.
   for (let i = 0; i < 90; i++) { const x = FARM_W + r() * (FIELD_W - FARM_W), y = r() * MEADOW.bottom; if ((y > BACK.y - 24 && y < BACK.y + BACK.h + 24 && x < BACK.x + BACK.w + 20) || (y > ROAD_Y - 90 && y < ROAD_Y + 70)) continue; tufts.push({ x, y, k: r() < 0.3 ? 1 : 0, c: ['#fff', '#ffe27a', '#ffb3c8'][(r() * 3) | 0] }); }
   for (let x = FARM_W + 20; x < FIELD_W; x += 88 + r() * 40) trees.push({ x, y: 48 + r() * 16, s: 0.85 + r() * 0.35, v: (r() * 3) | 0 }, { x: x + 40, y: 1308 + r() * 10, s: 0.8 + r() * 0.3, v: (r() * 3) | 0 });
+  for (let i = 0; i < 90; i++) { const x = FIELD_W + r() * 750, y = r() * FARM_H; if (y > ROAD_Y - 90 && y < ROAD_Y + 70) continue; tufts.push({ x, y, k: r() < 0.3 ? 1 : 0, c: ['#fff', '#ffe27a', '#ffb3c8'][(r() * 3) | 0] }); }
+  for (let x = FIELD_W + 20; x < 3290; x += 88 + r() * 40) trees.push({ x, y: 48 + r() * 16, s: 0.85 + r() * 0.35, v: (r() * 3) | 0 }, { x: x + 40, y: 1308 + r() * 10, s: 0.8 + r() * 0.3, v: (r() * 3) | 0 });
   for (const [x, y] of [[890, 1012], [1080, 1050], [1222, 1050], [1508, 1050], [1652, 1050]]) bushes.push({ x, y });
   return { tufts, trees, bushes };
 })();
@@ -164,7 +166,9 @@ export class Farm extends Builds {
   get shops() { return (this.def.main || []).filter((id) => this.unlocked.has(id)).length; }
   /** Rose's back field, and how far the land goes. */
   get fieldOpen() { return this.unlocked.has('field') || (!!this.world.photoAll && !!this.world.things.length); }
-  get right() { return this.fieldOpen ? FIELD_W : FARM_W; }
+  get right() { return this.meadow?.beach ? this.def.beach.right : this.fieldOpen ? FIELD_W : FARM_W; }
+  /** All the land there can be, for choosing a place. */
+  get whole() { const b = this.def.beach; return b ? { w: b.right, h: FARM_H } : { w: this.right, h: MEADOW.bottom }; }
 
   /* ------------------------------------------------------ shared with World */
 
@@ -313,7 +317,7 @@ export class Farm extends Builds {
   /** The old fence falls, and the land behind it wakes up. */
   openField() {
     const W = this.world;
-    for (let y = 130; y < 1080; y += 95) { W.dust(FARM_W - 40, y, 6); this.send('plank', FARM_W - 40, y, { x: FARM_W + rand(60, 300), y: y + rand(-40, 60) }, () => {}, { dur: rand(0.6, 1.1), h: rand(80, 170), delay: y / 1600 }); }
+    if (!this.meadow.beach) for (let y = 130; y < 1080; y += 95) { W.dust(FARM_W - 40, y, 6); this.send('plank', FARM_W - 40, y, { x: FARM_W + rand(60, 300), y: y + rand(-40, 60) }, () => {}, { dur: rand(0.6, 1.1), h: rand(80, 170), delay: y / 1600 }); }
     for (let i = 0; i < 5; i++) W.confetti(FARM_W + 90 + i * 110, 300 + (i % 2) * 260, 30);
   }
   /** A new building: noise, dust, confetti and cheering. */
@@ -428,7 +432,7 @@ export class Farm extends Builds {
     this.toys.update(dt); this.meadow.update(dt);
     this.updateWorks(dt); this.spots.update(dt);
     for (const pad of [...this.pads]) pad.update(dt, this, pour, STILL);
-    if (this.meadow.open !== this.wide) { this.wide = this.meadow.open; repaint(); }
+    if (this.meadow.open !== this.wide || this.meadow.beach !== this.long) { this.wide = this.meadow.open; this.long = this.meadow.beach; repaint(); }
     if (this.world.trading) this.trade(dt); else this.idle(dt);
   }
   /** Everything that only runs while the market is open. */
@@ -680,7 +684,7 @@ export class Farm extends Builds {
 
   drawFrontFence(ctx, th) {
     const name = this.def.name.toUpperCase(), W = name.length * 15 + 46;
-    for (const [a, b] of front(this.right)) drawFenceH(ctx, a, b, FENCE_Y);
+    for (const [a, b] of front(this.right, this.fieldOpen)) drawFenceH(ctx, a, b, FENCE_Y);
     const x = (DOOR_IN + DOOR_OUT) / 2;
     const tint = SIGNS[this.world.toys.signs];
     sprite(ctx, `sign|${this.def.id}|${tint}`, x, FENCE_Y, -W / 2 - 4, -88, W + 8, 94, (c) => {
@@ -978,7 +982,7 @@ export class World extends Guide {
     if (e.there) return;
     // Look for a way at the start, and again when something is in the way.
     e.stuck = Math.hypot(p.vx, p.vy) < 30 ? e.stuck + dt : 0;
-    if (!e.path || e.stuck > 0.6) { const wide = this.farm.meadow.open; e.stuck = 0; e.path = route(wide ? [...this.farm.solids, ...FRONT(this.width), ...this.farm.meadow.solids] : this.farm.solids, { l: EDGE, t: TOP, r: this.width - EDGE, b: wide ? MEADOW.bottom - 40 : BOTTOM }, p.x, p.y, at.x, at.y); }
+    if (!e.path || e.stuck > 0.6) { const wide = this.farm.meadow.open; e.stuck = 0; e.path = route(wide ? [...this.farm.solids, ...FRONT(this.width), ...this.farm.meadow.solids] : this.farm.meadow.beach ? [...this.farm.solids, ...this.farm.meadow.solids] : this.farm.solids, { l: EDGE, t: TOP, r: this.width - EDGE, b: wide ? MEADOW.bottom - 40 : BOTTOM }, p.x, p.y, at.x, at.y); }
     const q = e.path[0], d = Math.hypot(q.x - p.x, q.y - p.y);
     if (d < 16 && e.path.length > 1) { e.path.shift(); return; }
     const k = Math.min(1, d / 40); this.input.x = (q.x - p.x) / d * k; this.input.y = (q.y - p.y) / d * k;
@@ -1020,7 +1024,7 @@ export class World extends Guide {
   /** Circle vs. rectangles, plus the outer edge. */
   collide(c, dt) {
     const wide = this.farm.meadow.open;
-    for (const s of wide ? [...this.farm.solids, ...FRONT(this.width), ...this.farm.meadow.solids] : this.farm.solids) {
+    for (const s of wide ? [...this.farm.solids, ...FRONT(this.width), ...this.farm.meadow.solids] : this.farm.meadow.beach ? [...this.farm.solids, ...this.farm.meadow.solids] : this.farm.solids) {
       const nx = clamp(c.x, s.x, s.x + s.w), ny = clamp(c.y, s.y, s.y + s.h);
       const dx = c.x - nx, dy = c.y - ny, d2 = dx * dx + dy * dy;
       if (d2 >= c.r * c.r) continue;

@@ -17,7 +17,7 @@ import { DOTS, MAP_H, MAP_W, NAMES, SOON, paintMap, paintTruck, road } from './m
 import { bookName, createUI, faceCanvas, iconCanvas, toyCanvas, usd, wishCanvas } from './ui.js';
 import { paintMini } from './photo.js';
 import { PLACES, isStyle, placesFor, truckTint } from './toys.js';
-import { HOUSE_AT, TOWN_AT, townOf } from './meadow.js';
+import { HOUSE_AT } from './meadow.js';
 
 /* All versions live at the same web address, so every key here has its own name. */
 /** For tests: ?test=florida starts a new farm in Florida. It has a save of its own and never touches the real one. */
@@ -96,7 +96,7 @@ function resize(force) {
   }
   if (shoot) { const v = world.area; Object.assign(overview, { x: v.x + v.w / 2, y: v.y + v.h / 2, scale: Math.min(vw / v.w, vh / v.h) }); cam.scale = overview.scale; setPixelScale(cam.scale * dpr); return; }
   // Show roughly 1180 x 730 world units, more in a low laptop window, or one whole farm while choosing a job.
-  if (assigning?.deco) { overview.scale = clamp(Math.min(vw / world.width, (vh - 170) / 1880), phone ? 0.36 : 0.3, 1); panDeco(0, 0); }
+  if (assigning?.deco) { overview.scale = clamp(Math.min(vw / world.farm.whole.w, (vh - 170) / world.farm.whole.h), phone ? 0.36 : 0.3, 1); panDeco(0, 0); }
   else if (assigning) {
     const js = world.farm.jobs(), xs = js.map((j) => j.x), ys = js.map((j) => j.y), [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     overview.x = (l + r) / 2; overview.y = (t + b) / 2;
@@ -296,7 +296,7 @@ function showDeco() {
 }
 /** While decorating, a drag moves the view over the land. */
 function panDeco(dx, dy) {
-  const { scale } = overview, W = world.farm.width || world.width, H = 1880, w = vw / scale, h = vh / scale, pad = 60 / scale;
+  const { scale } = overview, { w: W, h: H } = world.farm.whole, w = vw / scale, h = vh / scale, pad = 60 / scale;
   overview.x = w > W ? W / 2 : clamp(overview.x - dx / scale, w / 2 - pad, W - w / 2 + pad); overview.y = h > H + 2 * pad ? H / 2 : clamp(overview.y - dy / scale, h / 2 - pad * 2, H - h / 2 + pad * 2);
 }
 function endAssign() {
@@ -333,8 +333,8 @@ const app = {
   get journey() { return journey; },
   save, toggleMute, feedbackInfo, copyFeedback, shareFeedback, toast,
   assign: startAssign, place: startPlace, repaint: () => setPixelScale(cam.scale * dpr),
-  /** Shows what was just built across the road. */
-  look: (id) => { const p = id === 'house' ? HOUSE_AT : TOWN_AT[townOf(world.state.id).indexOf(id)]; world.confetti(p.x, p.y - 90, 50); lookAt({ x: p.x, y: p.y - 70 }, 3.2, true); },
+  /** Shows the house, or a gift to the town that was just built. */
+  look: (id) => { const p = world.farm.meadow.spot(id); world.confetti(p.x, p.y - 90, 50); lookAt({ x: p.x, y: p.y - 70 }, 3.2, true); },
   onOpen() { dropInput(); document.body.classList.add('modal-open'); $('tip').hidden = true; },
   onClose() { document.body.classList.remove('modal-open'); save(); },
   get photos() { return photos; },

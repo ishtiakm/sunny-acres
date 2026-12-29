@@ -8,6 +8,7 @@ After playing Florida for the first time.
 
 - **The ice house carries nothing by itself.** What lay inside used to fly to the shelves and kitchens, also right after you had put it there. Now helpers fetch it when something runs low, or you do: come with free hands and stand still.
 - **No more picking up in passing.** In Florida you scoop only when you step up to a pond or a field. On the paths between them your hands stay free.
+- In Florida nothing stands across the road any more. The lighthouse stands in the sea, and the rides, the gifts to the town and the small things stand behind the garden shelves and on a new beach to the right. What you already own moves there by itself.
 - **Red snapper.** The boat no longer brings the same fish as the pond. Its snapper sells for $14 on a shelf of its own.
 - **Bigger prices.** New places in Florida cost more, from the shrimp pond ($110) to the crab kitchen ($2,400). What you already built stays yours.
 - **Fits on a laptop.** A pinch on the trackpad no longer zooms the page out of shape, and a low window shows more of the farm.

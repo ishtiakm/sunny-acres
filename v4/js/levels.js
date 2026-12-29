@@ -94,12 +94,14 @@ export const STATES = [
       ice: { name: 'Ice house', kind: 'ice', slot: 'ICE', needs: [], makes: 'ice' },
     },
     sites: 3, main: ['grill', 'shack', 'crabhouse'],
+    // Nothing stands across the road here. The lighthouse stands in the sea, and the beach goes on behind the garden for the rides and gifts.
+    beach: { right: 3290, gifts: [[78, 590], [2700, 330], [3060, 330]] },
     pads: [
       { id: 'lime', label: 'Lime trees', cost: 20, at: B, icon: 'lime', needs: [] },
       { id: 'grill', label: 'Rosa\'s old grill', cost: 45, at: [840, 300], icon: 'grill', needs: ['lime'] },
       { id: 'shrimp', label: 'Shrimp pond', cost: 110, at: C, icon: 'shrimp', needs: ['grill'] },
       { id: 'ice', label: 'Ice house', cost: 550, at: [650, 975], icon: 'ice', needs: ['shrimp'] },
-      { id: 'field', label: 'The old garden', cost: 1600, at: [1775, 800], icon: 'plot', needs: ['shrimp'] },
+      { id: 'field', label: 'The old garden', cost: 1600, at: [1775, 750], icon: 'plot', needs: ['shrimp'] },
       { id: 'crab', label: 'Crab traps', cost: 480, at: [470, 950], icon: 'crab', needs: ['shrimp'] },
       { id: 'coconut', label: 'Coconut palms', cost: 350, at: [2250, 965], icon: 'coconut', needs: ['field'] },
       { id: 'shack', label: 'The shrimp shack', cost: 950, at: [1300, 300], icon: 'cshrimp', needs: ['coconut'] },
