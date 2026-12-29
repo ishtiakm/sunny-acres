@@ -252,7 +252,9 @@ const LIGHT = { morning: 0.2, sunset: 0.66, lamps: 0.74, butterflies: 7, birds: 
 
 /* ------------------------------------------------------------------ staff */
 
-const MAX_STAFF = 6;
+/** How many can work here: `start` with two goods, one more for every further good up to `most`, and one more
+    for every step of Rose's house. */
+const TEAM = { start: 6, goods: 2, most: 13, ever: 19 };
 const SKILLS = {
   field:   { name: 'Field',   info: 'Picking and fishing', good: 'Good at picking', icon: 'farmer' },
   kitchen: { name: 'Kitchen', info: 'Kitchens and animals', good: 'Good in the kitchen', icon: 'pan' },
@@ -558,7 +560,7 @@ const COLLECTION = 300;
 
 const CONTRACT = { offers: 3, fine: 0.25, pay: [1.4, 2], days: [1, 2], size: 0.55 };
 
-return { VERSION, MARKET_TIME, GROWING, FAIR_TIME, UNIT, RUSH, CROWD, LAST_CALL, LIGHT, MAX_STAFF, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, RANKS, RANK, MOOD, UPGRADES, EFFECT, LEVEL_COST, PERSONAL, GIFTS, GEAR, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, POWERS, SURPRISE, BUS, MERCHANT_DEAL, PRIZE, FAIR, ORDER, CHALLENGES, BANK, TOYS, CHARM, HOMES, TOWN, KEEP, PERKS, TRIPS, BOAT_REST, ANGLER, LANDING, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, FINDS, COLLECTION, CONTRACT };
+return { VERSION, MARKET_TIME, GROWING, FAIR_TIME, UNIT, RUSH, CROWD, LAST_CALL, LIGHT, TEAM, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, RANKS, RANK, MOOD, UPGRADES, EFFECT, LEVEL_COST, PERSONAL, GIFTS, GEAR, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, POWERS, SURPRISE, BUS, MERCHANT_DEAL, PRIZE, FAIR, ORDER, CHALLENGES, BANK, TOYS, CHARM, HOMES, TOWN, KEEP, PERKS, TRIPS, BOAT_REST, ANGLER, LANDING, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, FINDS, COLLECTION, CONTRACT };
 })();
 
 /* levels.js */
@@ -2822,8 +2824,8 @@ class Worker extends Actor {
     if (!f.hit && this.goto(w, dt, f.x + f.side * 15, f.y)) { this.fx = -f.side * 0.8; this.fy = 0.2; f.there = true; if (f.with.five?.there && f.with.five.with === this) { f.hit = f.with.five.hit = true; f.t = f.with.five.t = 0.7; w.sfx('pop', 9); w.float('★', f.x, f.y - 74, '#f2a81d', 26); } }
     if (f.t <= 0) this.five = null;
   }
-  homeX(w) { return 592 + (w.workers.indexOf(this) % 6) * 46; }
-  homeY(w) { return 1012 + Math.floor(w.workers.indexOf(this) / 6) * 25; }
+  homeX(w) { return 226 + (w.workers.indexOf(this) % 9) * 42; }
+  homeY(w) { return 1058 + Math.floor(w.workers.indexOf(this) / 9) * 25; }
 
   /** The register is a place to stand, not an errand. */
   wantsTill(w, was) {
@@ -3273,7 +3275,7 @@ const { Bank } = M.bank;
 const { clamp } = M.entities;
 const { newDay } = M.market;
 const { candidate, fairWage } = M.staff;
-const { CRATES, FAIR_TIME, GROWING, MARKET_TIME, MAX_STAFF, MOOD, PERKS, POSTERS, STAFF, UNIT } = M.rules;
+const { CRATES, FAIR_TIME, GROWING, MARKET_TIME, MOOD, PERKS, POSTERS, STAFF, TEAM, UNIT } = M.rules;
 
 /** Parts of the game that cost money are never locked. Rose only waits with the explanation. */
 const FREE = {
@@ -3327,23 +3329,26 @@ class Days extends Bank {
   /** Wages are for the minutes that the market was really open. */
   wageBill(open = this.t) { return Math.round(this.farm.workers.reduce((a, w) => a + this.wageOf(w), 0) * open / UNIT); }
   fair(w) { return fairWage(w.skill, w.trait); }
-  get maxStaff() { return MAX_STAFF + (this.farm.perk('bunkhouse') ? PERKS.bunkhouse.staff : 0); }
+  /** More goods need more hands, and every step of Rose's house has one more bed. */
+  get maxStaff() { return Math.min(TEAM.most, TEAM.start + Math.max(0, Object.keys(this.farm.shelves).length - TEAM.goods)) + (this.chest?.own.house || 0) + (this.farm.perk('bunkhouse') ? PERKS.bunkhouse.staff : 0); }
   get hireFee() { return this.has('wages') ? 40 : 40 + 25 * this.farm.workers.length; }
   /** Three new faces. Nobody shares a first name with anyone else around. */
   refreshPool() {
     this.pool = [];
-    const kinds = ['field', 'kitchen', 'shop'], level = STAFF.talent[0] + STAFF.talent[1] * this.fame;
-    for (const k of kinds) this.pool.push(candidate(this, level, k));
+    for (const k of ['field', 'kitchen', 'shop']) this.pool.push(this.newFace(k));
   }
+  newFace(kind) { return candidate(this, STAFF.talent[0] + STAFF.talent[1] * this.fame, kind); }
   /** Better people hear about a farm that has been open for a while. */
   get fame() { return Math.min(5, 2 + this.day / 5); }
   hire(id) {
     const c = this.pool.find((x) => x.id === id);
     if (!c || this.farm.workers.length >= this.maxStaff || this.money < this.hireFee) return null;
     this.spend(this.hireFee);
-    this.pool.splice(this.pool.indexOf(c), 1);
+    const at = this.pool.indexOf(c), best = Object.keys(c.skill).sort((a, b) => c.skill[b] - c.skill[a])[0], x = this.farm.join(c);
     this.mark('hired');
-    return this.farm.join(c);
+    // The next applicant is already waiting at the gate.
+    this.pool.splice(at, 1); this.pool.splice(at, 0, this.newFace(best));
+    return x;
   }
   letGo(w) { this.spend(Math.min(this.money, Math.round(this.wageOf(w) * this.t / UNIT) * (this.phase === 'day'))); this.farm.remove(w); }
 
@@ -6231,7 +6236,7 @@ const {
 
 const { GROWN, drawWorks, dress } = M.looks;
 const { GOODS, STATES } = M.levels;
-const { CHARM, UNIT, GEAR, GIFTS, HOMES, LAST_CALL, FAIR_TIME, MAX_STAFF, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TOWN, TOYS, TRAITS, TRIPS, UPGRADES } = M.rules;
+const { CHARM, UNIT, GEAR, GIFTS, HOMES, LAST_CALL, FAIR_TIME, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TEAM, TOWN, TOYS, TRAITS, TRIPS, UPGRADES } = M.rules;
 const { newDay } = M.market;
 const { Worker } = M.staff;
 const { Builds } = M.upgrades;
@@ -6786,7 +6791,7 @@ class Farm extends Builds {
     for (const k in this.shelves) { const [n, b] = arr(s.shelves?.[k]); this.shelves[k].count = num(n, this.shelves[k].cap); this.shelves[k].back = num(b, 60); if (s.level?.[k] !== undefined) this.level[k] = num(s.level[k], PRICES.length - 1); this.miss[k] = num(s.miss?.[k], 99); }
     for (const k in this.plots) this.plots[k].crops.forEach((c, i) => { const g = arr(s.crops?.[k])[i]; if (Number.isFinite(g)) c.g = clamp(g, 0, 1); });
     for (const m of this.machines) { const [o, ...p] = arr(s.machines?.[m.id]); m.output = num(o, m.outCap); m.ports.forEach((q, i) => { q.count = num(p[i], m.inCap); }); }
-    for (const d of arr(s.workers).map(readWorker).filter(Boolean).slice(0, MAX_STAFF + 2)) { const w = this.join(d); if (w.job && !this.findJob(this.jobKey(w.job))) w.job = null; }
+    for (const d of arr(s.workers).map(readWorker).filter(Boolean).slice(0, TEAM.ever)) { const w = this.join(d); if (w.job && !this.findJob(this.jobKey(w.job))) w.job = null; }
     this.machines.find((m) => m.kind === 'dock')?.unpack(s.boat, this);
     this.today = readDay(s.today) || this.today;
     this.yesterday = readDay(s.yesterday);
@@ -7677,7 +7682,7 @@ M.ui = (() => {
 const { audio } = M.audio;
 const { ICONS, LOOKS, clamp, drawPerson } = M.entities;
 const { GOODS, STATES, single } = M.levels;
-const { CHALLENGES, COLLECTION, CRATES, CRAVE, FINDS, GEAR, HOMES, PERKS, PERSONAL, POSTERS, PRICES, RANKS, SKILLS, TOWN, TOYS, TRAITS, TRIPS, VERSION } = M.rules;
+const { CHALLENGES, COLLECTION, CRATES, CRAVE, FINDS, GEAR, HOMES, PERKS, PERSONAL, POSTERS, PRICES, RANKS, SKILLS, TEAM, TOWN, TOYS, TRAITS, TRIPS, VERSION } = M.rules;
 const { EVENING, HELP, PEOPLE } = M.texts;
 const { rankLook, rankOf, rankPart } = M.staff;
 const { answers, reason } = M.advice;
@@ -7781,6 +7786,8 @@ function createUI(app) {
   const rankTag = (x) => `<span class="rank r${rankOf(x)}" data-tip="${RANKS.slice(1, rankOf(x) + 1).map((r) => r.info).join('. ') || RANKS[0].info}">${RANKS[rankOf(x)].name}</span>`;
   const moodText = (m) => (m > 66 ? 'Happy' : m > 33 ? 'Fine' : m > 20 ? 'Unhappy' : 'Very unhappy');
   const tabs = (list, on) => `<div class="tabs">${list.map(([id, name, act]) => `<button type="button" data-act="${act}" class="${id === on ? 'on' : ''}">${name}</button>`).join('')}</div>`;
+  /** "Team 7 of 9. One more with every new product." */
+  const teamLine = () => { const w = W(), n = Object.keys(F().shelves).length, more = n < F().def.order.length && n < TEAM.goods + TEAM.most - TEAM.start; return `<p class="teamline">${ico('farmer', 26)}<span><b>Team ${F().workers.length} of ${w.maxStaff}.</b> ${more ? 'One more with every new product.' : w.chest.own.house < HOMES.length ? 'One more with every step of Rose\'s house.' : 'That is everybody!'}</span></p>`; };
   const people = () => tabs([['team', `Team ${F().workers.length}/${W().maxStaff}`, 'staff'], ['hire', 'Hire', 'hire']], stack.at(-1).name === 'hire' ? 'hire' : 'team');
   /** Asks for a raise, or remembers what happened last time. */
   const payRow = (x) => {
@@ -7851,7 +7858,7 @@ function createUI(app) {
       const f = F(), w = W(), team = f.workers, open = f.jobs().filter((j) => j.k !== 'stock' && !team.some((x) => f.jobKey(x.job) === f.jobKey(j)));
       return {
         title: 'Your team', icon: 'farmer', topic: 'jobs',
-        html: `${people()}${team.length ? '' : '<p>Nobody works here yet.</p>'}
+        html: `${people()}${team.length ? teamLine() : '<p>Nobody works here yet.</p>'}
           <div class="people">${team.map((x) => `<button type="button" class="person" data-act="worker" data-id="${x.id}">${face(x)}<span class="who"><b>${esc(x.name)}</b>${rankTag(x)}${w.has('skills') ? `<small>${skillKeys.map((k) => `<span data-tip="${SKILLS[k].name}">${ico(SKILLS[k].icon, 16)}${Math.floor(x.skill[k])}</span>`).join('')}</small>` : ''}</span>${w.has('mood') ? `<span data-tip="${x.asks ? 'Asks for more pay' : moodText(x.mood)}">${ico(x.asks ? 'coin' : x.warned ? 'frown' : x.moodIcon, 24)}</span>` : ''}<span class="jobchip ${x.idleT > 14 ? 'idle' : ''}">${ico(x.idleT > 14 ? 'zzz' : f.jobIcon(x), 22)}<span>${x.dayOff ? 'Day off' : x.idleT > 14 ? 'Nothing to do' : esc(jobName(f, x.job))}</span></span></button>`).join('')}</div>
           ${team.length && open.length ? `<h3>Jobs without a worker</h3><div class="chips">${open.map((j) => `<button type="button" class="chip" data-act="addWorker" data-key="${f.jobKey(j)}">${ico(j.icon, 22)}<span>${jobName(f, j)}</span><b>+</b></button>`).join('')}</div>` : ''}`,
       };
@@ -7861,7 +7868,7 @@ function createUI(app) {
       const one = (c) => { const b = bestSkill(c); return `<div class="cand"><div class="candtop">${face(c, 58)}<span><b>${esc(c.name)}</b>${w.has('skills') ? `<small><em>${TRAITS[c.trait].name}.</em> ${TRAITS[c.trait].info}</small>` : `<small>${ico(SKILLS[b].icon, 20)} ${SKILLS[b].good}</small>`}</span></div>${skills(c)}<div class="candend"><span>${w.has('wages') ? `<b>${usd(w.wageOf(c))}</b> a day` : ''}</span>${btn('hireOne', `Hire ${usd(fee)}`, { id: c.id, disabled: full || w.money < fee || undefined }, 'go')}</div></div>`; };
       return {
         title: 'Hire someone', icon: 'farmer', topic: w.has('skills') ? 'pay' : 'jobs', wide: true,
-        html: `${people()}${full ? '<p>Your team is full.</p>' : ''}${w.pool.length ? `<div class="cands">${w.pool.map(one).join('')}</div>` : '<p>Nobody else today.</p>'}<p class="soft">New people come every morning.</p>`,
+        html: `${people()}${teamLine()}${w.pool.length ? `<div class="cands">${w.pool.map(one).join('')}</div>` : '<p>Nobody else today.</p>'}<p class="soft">New people come every morning, and right after you hire someone.</p>`,
       };
     },
     worker({ id }) {

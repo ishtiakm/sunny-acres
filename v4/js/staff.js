@@ -196,8 +196,8 @@ export class Worker extends Actor {
     if (!f.hit && this.goto(w, dt, f.x + f.side * 15, f.y)) { this.fx = -f.side * 0.8; this.fy = 0.2; f.there = true; if (f.with.five?.there && f.with.five.with === this) { f.hit = f.with.five.hit = true; f.t = f.with.five.t = 0.7; w.sfx('pop', 9); w.float('★', f.x, f.y - 74, '#f2a81d', 26); } }
     if (f.t <= 0) this.five = null;
   }
-  homeX(w) { return 592 + (w.workers.indexOf(this) % 6) * 46; }
-  homeY(w) { return 1012 + Math.floor(w.workers.indexOf(this) / 6) * 25; }
+  homeX(w) { return 226 + (w.workers.indexOf(this) % 9) * 42; }
+  homeY(w) { return 1058 + Math.floor(w.workers.indexOf(this) / 9) * 25; }
 
   /** The register is a place to stand, not an errand. */
   wantsTill(w, was) {

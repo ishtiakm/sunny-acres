@@ -9,7 +9,7 @@ import {
 import './goods.js';
 import { GROWN, drawWorks, dress } from './looks.js';
 import { GOODS, STATES } from './levels.js';
-import { CHARM, UNIT, GEAR, GIFTS, HOMES, LAST_CALL, FAIR_TIME, MAX_STAFF, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TOWN, TOYS, TRAITS, TRIPS, UPGRADES } from './rules.js';
+import { CHARM, UNIT, GEAR, GIFTS, HOMES, LAST_CALL, FAIR_TIME, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TEAM, TOWN, TOYS, TRAITS, TRIPS, UPGRADES } from './rules.js';
 import { newDay } from './market.js';
 import { Worker } from './staff.js';
 import { Builds } from './upgrades.js';
@@ -564,7 +564,7 @@ export class Farm extends Builds {
     for (const k in this.shelves) { const [n, b] = arr(s.shelves?.[k]); this.shelves[k].count = num(n, this.shelves[k].cap); this.shelves[k].back = num(b, 60); if (s.level?.[k] !== undefined) this.level[k] = num(s.level[k], PRICES.length - 1); this.miss[k] = num(s.miss?.[k], 99); }
     for (const k in this.plots) this.plots[k].crops.forEach((c, i) => { const g = arr(s.crops?.[k])[i]; if (Number.isFinite(g)) c.g = clamp(g, 0, 1); });
     for (const m of this.machines) { const [o, ...p] = arr(s.machines?.[m.id]); m.output = num(o, m.outCap); m.ports.forEach((q, i) => { q.count = num(p[i], m.inCap); }); }
-    for (const d of arr(s.workers).map(readWorker).filter(Boolean).slice(0, MAX_STAFF + 2)) { const w = this.join(d); if (w.job && !this.findJob(this.jobKey(w.job))) w.job = null; }
+    for (const d of arr(s.workers).map(readWorker).filter(Boolean).slice(0, TEAM.ever)) { const w = this.join(d); if (w.job && !this.findJob(this.jobKey(w.job))) w.job = null; }
     this.machines.find((m) => m.kind === 'dock')?.unpack(s.boat, this);
     this.today = readDay(s.today) || this.today;
     this.yesterday = readDay(s.yesterday);

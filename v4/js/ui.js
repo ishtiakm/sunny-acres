@@ -5,7 +5,7 @@
 import { audio } from './audio.js';
 import { ICONS, LOOKS, clamp, drawPerson } from './entities.js';
 import { GOODS, STATES, single } from './levels.js';
-import { CHALLENGES, COLLECTION, CRATES, CRAVE, FINDS, GEAR, HOMES, PERKS, PERSONAL, POSTERS, PRICES, RANKS, SKILLS, TOWN, TOYS, TRAITS, TRIPS, VERSION } from './rules.js';
+import { CHALLENGES, COLLECTION, CRATES, CRAVE, FINDS, GEAR, HOMES, PERKS, PERSONAL, POSTERS, PRICES, RANKS, SKILLS, TEAM, TOWN, TOYS, TRAITS, TRIPS, VERSION } from './rules.js';
 import { EVENING, HELP, PEOPLE } from './texts.js';
 import { rankLook, rankOf, rankPart } from './staff.js';
 import { answers, reason } from './advice.js';
@@ -109,6 +109,8 @@ export function createUI(app) {
   const rankTag = (x) => `<span class="rank r${rankOf(x)}" data-tip="${RANKS.slice(1, rankOf(x) + 1).map((r) => r.info).join('. ') || RANKS[0].info}">${RANKS[rankOf(x)].name}</span>`;
   const moodText = (m) => (m > 66 ? 'Happy' : m > 33 ? 'Fine' : m > 20 ? 'Unhappy' : 'Very unhappy');
   const tabs = (list, on) => `<div class="tabs">${list.map(([id, name, act]) => `<button type="button" data-act="${act}" class="${id === on ? 'on' : ''}">${name}</button>`).join('')}</div>`;
+  /** "Team 7 of 9. One more with every new product." */
+  const teamLine = () => { const w = W(), n = Object.keys(F().shelves).length, more = n < F().def.order.length && n < TEAM.goods + TEAM.most - TEAM.start; return `<p class="teamline">${ico('farmer', 26)}<span><b>Team ${F().workers.length} of ${w.maxStaff}.</b> ${more ? 'One more with every new product.' : w.chest.own.house < HOMES.length ? 'One more with every step of Rose\'s house.' : 'That is everybody!'}</span></p>`; };
   const people = () => tabs([['team', `Team ${F().workers.length}/${W().maxStaff}`, 'staff'], ['hire', 'Hire', 'hire']], stack.at(-1).name === 'hire' ? 'hire' : 'team');
   /** Asks for a raise, or remembers what happened last time. */
   const payRow = (x) => {
@@ -179,7 +181,7 @@ export function createUI(app) {
       const f = F(), w = W(), team = f.workers, open = f.jobs().filter((j) => j.k !== 'stock' && !team.some((x) => f.jobKey(x.job) === f.jobKey(j)));
       return {
         title: 'Your team', icon: 'farmer', topic: 'jobs',
-        html: `${people()}${team.length ? '' : '<p>Nobody works here yet.</p>'}
+        html: `${people()}${team.length ? teamLine() : '<p>Nobody works here yet.</p>'}
           <div class="people">${team.map((x) => `<button type="button" class="person" data-act="worker" data-id="${x.id}">${face(x)}<span class="who"><b>${esc(x.name)}</b>${rankTag(x)}${w.has('skills') ? `<small>${skillKeys.map((k) => `<span data-tip="${SKILLS[k].name}">${ico(SKILLS[k].icon, 16)}${Math.floor(x.skill[k])}</span>`).join('')}</small>` : ''}</span>${w.has('mood') ? `<span data-tip="${x.asks ? 'Asks for more pay' : moodText(x.mood)}">${ico(x.asks ? 'coin' : x.warned ? 'frown' : x.moodIcon, 24)}</span>` : ''}<span class="jobchip ${x.idleT > 14 ? 'idle' : ''}">${ico(x.idleT > 14 ? 'zzz' : f.jobIcon(x), 22)}<span>${x.dayOff ? 'Day off' : x.idleT > 14 ? 'Nothing to do' : esc(jobName(f, x.job))}</span></span></button>`).join('')}</div>
           ${team.length && open.length ? `<h3>Jobs without a worker</h3><div class="chips">${open.map((j) => `<button type="button" class="chip" data-act="addWorker" data-key="${f.jobKey(j)}">${ico(j.icon, 22)}<span>${jobName(f, j)}</span><b>+</b></button>`).join('')}</div>` : ''}`,
       };
@@ -189,7 +191,7 @@ export function createUI(app) {
       const one = (c) => { const b = bestSkill(c); return `<div class="cand"><div class="candtop">${face(c, 58)}<span><b>${esc(c.name)}</b>${w.has('skills') ? `<small><em>${TRAITS[c.trait].name}.</em> ${TRAITS[c.trait].info}</small>` : `<small>${ico(SKILLS[b].icon, 20)} ${SKILLS[b].good}</small>`}</span></div>${skills(c)}<div class="candend"><span>${w.has('wages') ? `<b>${usd(w.wageOf(c))}</b> a day` : ''}</span>${btn('hireOne', `Hire ${usd(fee)}`, { id: c.id, disabled: full || w.money < fee || undefined }, 'go')}</div></div>`; };
       return {
         title: 'Hire someone', icon: 'farmer', topic: w.has('skills') ? 'pay' : 'jobs', wide: true,
-        html: `${people()}${full ? '<p>Your team is full.</p>' : ''}${w.pool.length ? `<div class="cands">${w.pool.map(one).join('')}</div>` : '<p>Nobody else today.</p>'}<p class="soft">New people come every morning.</p>`,
+        html: `${people()}${teamLine()}${w.pool.length ? `<div class="cands">${w.pool.map(one).join('')}</div>` : '<p>Nobody else today.</p>'}<p class="soft">New people come every morning, and right after you hire someone.</p>`,
       };
     },
     worker({ id }) {

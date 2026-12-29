@@ -25,7 +25,9 @@ export const LIGHT = { morning: 0.2, sunset: 0.66, lamps: 0.74, butterflies: 7, 
 
 /* ------------------------------------------------------------------ staff */
 
-export const MAX_STAFF = 6;
+/** How many can work here: `start` with two goods, one more for every further good up to `most`, and one more
+    for every step of Rose's house. */
+export const TEAM = { start: 6, goods: 2, most: 13, ever: 19 };
 export const SKILLS = {
   field:   { name: 'Field',   info: 'Picking and fishing', good: 'Good at picking', icon: 'farmer' },
   kitchen: { name: 'Kitchen', info: 'Kitchens and animals', good: 'Good in the kitchen', icon: 'pan' },

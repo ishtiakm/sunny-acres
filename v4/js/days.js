@@ -8,7 +8,7 @@ import { Bank } from './bank.js';
 import { clamp } from './entities.js';
 import { newDay } from './market.js';
 import { candidate, fairWage } from './staff.js';
-import { CRATES, FAIR_TIME, GROWING, MARKET_TIME, MAX_STAFF, MOOD, PERKS, POSTERS, STAFF, UNIT } from './rules.js';
+import { CRATES, FAIR_TIME, GROWING, MARKET_TIME, MOOD, PERKS, POSTERS, STAFF, TEAM, UNIT } from './rules.js';
 
 /** Parts of the game that cost money are never locked. Rose only waits with the explanation. */
 const FREE = {
@@ -62,23 +62,26 @@ export class Days extends Bank {
   /** Wages are for the minutes that the market was really open. */
   wageBill(open = this.t) { return Math.round(this.farm.workers.reduce((a, w) => a + this.wageOf(w), 0) * open / UNIT); }
   fair(w) { return fairWage(w.skill, w.trait); }
-  get maxStaff() { return MAX_STAFF + (this.farm.perk('bunkhouse') ? PERKS.bunkhouse.staff : 0); }
+  /** More goods need more hands, and every step of Rose's house has one more bed. */
+  get maxStaff() { return Math.min(TEAM.most, TEAM.start + Math.max(0, Object.keys(this.farm.shelves).length - TEAM.goods)) + (this.chest?.own.house || 0) + (this.farm.perk('bunkhouse') ? PERKS.bunkhouse.staff : 0); }
   get hireFee() { return this.has('wages') ? 40 : 40 + 25 * this.farm.workers.length; }
   /** Three new faces. Nobody shares a first name with anyone else around. */
   refreshPool() {
     this.pool = [];
-    const kinds = ['field', 'kitchen', 'shop'], level = STAFF.talent[0] + STAFF.talent[1] * this.fame;
-    for (const k of kinds) this.pool.push(candidate(this, level, k));
+    for (const k of ['field', 'kitchen', 'shop']) this.pool.push(this.newFace(k));
   }
+  newFace(kind) { return candidate(this, STAFF.talent[0] + STAFF.talent[1] * this.fame, kind); }
   /** Better people hear about a farm that has been open for a while. */
   get fame() { return Math.min(5, 2 + this.day / 5); }
   hire(id) {
     const c = this.pool.find((x) => x.id === id);
     if (!c || this.farm.workers.length >= this.maxStaff || this.money < this.hireFee) return null;
     this.spend(this.hireFee);
-    this.pool.splice(this.pool.indexOf(c), 1);
+    const at = this.pool.indexOf(c), best = Object.keys(c.skill).sort((a, b) => c.skill[b] - c.skill[a])[0], x = this.farm.join(c);
     this.mark('hired');
-    return this.farm.join(c);
+    // The next applicant is already waiting at the gate.
+    this.pool.splice(at, 1); this.pool.splice(at, 0, this.newFace(best));
+    return x;
   }
   letGo(w) { this.spend(Math.min(this.money, Math.round(this.wageOf(w) * this.t / UNIT) * (this.phase === 'day'))); this.farm.remove(w); }
 
