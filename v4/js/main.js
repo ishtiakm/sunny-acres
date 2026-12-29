@@ -95,17 +95,21 @@ function resize(force) {
     if (!world) layoutMap();
   }
   if (shoot) { const v = world.area; Object.assign(overview, { x: v.x + v.w / 2, y: v.y + v.h / 2, scale: Math.min(vw / v.w, vh / v.h) }); cam.scale = overview.scale; setPixelScale(cam.scale * dpr); return; }
-  // Show roughly 1180 x 730 world units, or one whole farm while choosing a job.
+  // Show roughly 1180 x 730 world units, more in a low laptop window, or one whole farm while choosing a job.
   if (assigning?.deco) { overview.scale = clamp(Math.min(vw / world.width, (vh - 170) / 1880), phone ? 0.36 : 0.3, 1); panDeco(0, 0); }
   else if (assigning) {
     const js = world.farm.jobs(), xs = js.map((j) => j.x), ys = js.map((j) => j.y), [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     overview.x = (l + r) / 2; overview.y = (t + b) / 2;
     overview.scale = Math.min((vw - 84) / Math.max(300, r - l), (vh - (vh > 500 ? 330 : 235)) / Math.max(200, b - t), 1);
   }
-  cam.scale = assigning ? overview.scale : Math.max(Math.min(vw / 1180, vh / 730), vw / 1900, vh / FARM_H, 0.55);
+  cam.scale = assigning ? overview.scale : Math.max(Math.min(vw / 1180, vh / (!phone && vh < 760 ? 860 : 730)), vw / 1900, vh / FARM_H, 0.55);
   headroom = bars().t / cam.scale; footroom = bars().b / cam.scale;
   setPixelScale(cam.scale * dpr);
 }
+
+/* A pinch on a trackpad would zoom the whole page, and then nothing fits any more. Cmd and + still work. */
+addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+for (const t of ['gesturestart', 'gesturechange']) addEventListener(t, (e) => e.preventDefault(), { passive: false });
 
 /* ------------------------------------------------------------------- input */
 

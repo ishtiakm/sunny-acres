@@ -84,10 +84,11 @@ export class Worker extends Actor {
     for (const m of w.machines) {
       if (!(all || (k === 'machine' && job.id === m.id))) continue;
       for (const p of m.ports) if (p.space > 2) add(p.needs, p, 'kitchen', missing(m, p) + 1.5 + (1 - Math.min(1, (m.output + p.count) / 8)) * 1.6 + (w.short(m.makes) ? 1.8 : 0), m);
+      for (const p of m.ports) this.fromIce(w, p.needs, 'kitchen', add, m);
       this.offer(w, m.makes, 'kitchen', add, m);
     }
     if (all || k === 'stock') { const c = w.world.cars.task(this, false); if (c) add(c.type, c.to, 'shop', 3.6, null); }
-    if (all || k === 'stock') for (const type in w.shelves) { this.toShelf(w, type, 'shop', add, null); this.toYard(w, type, 'shop', add, null); }
+    if (all || k === 'stock') for (const type in w.shelves) { this.fromIce(w, type, 'shop', add, null); this.toShelf(w, type, 'shop', add, null); this.toYard(w, type, 'shop', add, null); }
   }
   toShelf(w, type, kind, add, m) {
     const s = w.shelves[type];
@@ -107,9 +108,18 @@ export class Worker extends Actor {
     this.toShelf(w, type, kind, add, m);
     this.toYard(w, type, kind, add, m);
     for (const o of w.machines) for (const p of o.ports) if (p.needs === type && p.space > 2) add(type, p, kind, missing(o, p) + (o.ports.length > 1 ? 1.6 : 1.2) + (1 - Math.min(1, (o.output + p.count) / 8)) * 1.5 + (w.short(o.makes) ? 1.5 : 0), m);
+    this.fromIce(w, type, kind, add, m);
     // A pond that is nearly full: the rest goes into the ice house, but only when nobody needs it.
     const b = w.ice?.bin(type), p = w.plots[type];
     if (b && p && b.space > 2 && p.ripeCount >= p.crops.length * 0.6) add(type, b, kind, 0.25, m);
+  }
+
+  /** What waits in the ice house goes to a kitchen or a shelf that is running low. */
+  fromIce(w, type, kind, add, m) {
+    const b = w.ice?.bin(type), s = w.shelves[type], low = (q) => q.count + q.incoming < 4 && !w.workers.some((h) => h !== this && h.task?.to === q);
+    if (!b?.count) return;
+    if (s && low(s)) add(type, s, kind, 1.9 + (w.short(type) ? 1.7 : 0), m, b);
+    for (const o of w.machines) for (const p of o.ports) if (p.needs === type && low(p)) add(type, p, kind, 2.1 + (w.short(o.makes) ? 1.2 : 0), m, b);
   }
 
   choose(w, job) {
@@ -119,13 +129,13 @@ export class Worker extends Actor {
     if (this.cars) { const t = w.world.cars.task(this, true); if (t) return t; }
     let best = null, top = 0;
     const cap = this.capacity('field', w);
-    this.errands(w, job, (type, to, kind, score, m) => {
-      const n = to.car ? to.space : w.supply(type);
+    this.errands(w, job, (type, to, kind, score, m, ice) => {
+      const n = ice ? ice.count : to.car ? to.space : w.supply(type);
       if (!n) return;
       for (const h of w.workers) if (h !== this && h.task) { if (h.task.to === to) score -= 0.9; else if (h.task.type === type) score -= 0.45; }
       if (!job) score += (this.skill[kind] - 2.5) * 0.35;      // people drift to what they are good at
       score += Math.min(n, cap) * 0.09 - dist(this.x, this.y, to.x ?? to.inX, to.y ?? to.inY) * 0.0002;
-      if (score > top) { top = score; best = { type, to, kind, m, focused: !!job }; }
+      if (score > top) { top = score; best = { type, to, kind, m, ice, focused: !!job }; }
     });
     return best;
   }
@@ -233,6 +243,12 @@ export class Worker extends Actor {
     const { type, to } = this.task, plot = w.plots[type];
     if (!w.exists(to)) { this.release(); this.task = null; return; }           // it was sold
     if (this.full || (this.load && this.load >= to.space)) { this.release(); if (!this.incoming) { this.step = 'deliver'; this.wait = 0; } return; }
+    const b = this.task.ice;
+    if (b) {
+      if (!b.count) { if (!this.incoming) { if (this.stack.length) { this.step = 'deliver'; this.wait = 0; } else this.task = null; } return; }
+      if (this.goto(w, dt, b.inX, b.inY + 14) && !this.xfer) { b.give(w, this); this.xfer = 0.2; }
+      return;
+    }
     // Goods for a car come from the crate, the shelf or the field.
     const from = to.car && !this.crop ? to.source(w, this.task.sent) : null;
     if (from === 's') {

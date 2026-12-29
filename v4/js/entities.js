@@ -420,14 +420,36 @@ export class Player extends Actor {
     this.riding = w.tractor?.rider === this;
     // Outside the market nothing is picked up or put down by walking past.
     if (!w.world.trading) { this.release(); this.maxT = 0; return; }
-    if (!this.riding) this.harvest(w, dt, w.harvestRate, 98); // reaches a whole plot from its middle
+    if (!this.riding) {
+      const at = w.def.careful ? this.field(w, dt) : undefined;
+      if (at === null) this.release(); else this.harvest(w, dt, w.harvestRate, 98, at); // reaches a whole plot from its middle
+    }
     if (!this.xfer) this.transfer(w);
     const full = this.stack.length >= this.cap;
     if (full && !this.maxT) w.sfx('full');
     this.maxT = full ? this.maxT + dt : 0;
   }
+  /** The field the player works in, or null. Only one at a time, and walking past does not count. */
+  field(w, dt) {
+    let at = null, best = 46;
+    for (const k in w.plots) {
+      const p = w.plots[k], d = Math.hypot(Math.max(0, Math.abs(this.x - p.x) - p.w / 2), Math.max(0, Math.abs(this.y - p.y) - p.h / 2));
+      if (d < best) { best = d; at = k; }
+    }
+    this.atT = at && at === this.atField ? this.atT + dt : 0; this.atField = at;
+    const walking = (w.input.x || w.input.y) && Math.hypot(this.vx, this.vy) > 60;
+    return at && (!walking || best < 14 && this.atT > 0.9) ? at : null;
+  }
+  /** At the ice house you put down what you bring. Come with free hands and stand still, and you take something out. */
+  atIce(w) {
+    const bins = w.ice?.bins || [], b = bins.reduce((a, q) => (dist(this.x, this.y, q.inX, q.inY) < dist(this.x, this.y, a.inX, a.inY) ? q : a), bins[0]);
+    if (!b || dist(this.x, this.y, b.inX, b.inY) > 62) { this.iceTake = null; return null; }
+    this.iceTake ??= !this.stack.some((t) => w.ice.bin(t));
+    return b;
+  }
   transfer(w) {
-    const step = 0.085;
+    const step = 0.085, bin = this.atIce(w);
+    if (bin && this.iceTake) { if (this.stillT > 0.25 && bin.count && !this.full) { bin.give(w, this); this.xfer = 0.14; } return; }
     for (const k in w.shelves) {
       const s = w.shelves[k];
       if (s.space > 0 && s.near(this) && this.stack.includes(k)) { s.accept(w, this); this.xfer = step; return; }
@@ -963,7 +985,7 @@ export class Pen extends Machine {
 
 export const SHELF_TINT = {
   wheat: '#e6b23c', tomato: '#e8604c', bread: '#cf8240', milk: '#5b9fdf', apple: '#d2405a', egg: '#d9a86c', pizza: '#d9713a', pie: '#c9803a', cake: '#ec7fa6', corn: '#eab92f', tortilla: '#d99a48',
-  cheese: '#f0b429', chili: '#d9382c', shrimp: '#f08a6e', coconut: '#9a6b45', spice: '#e0a02c', crab: '#d9482f', cshrimp: '#f2a04c', scrab: '#c93a24', orange: '#f59a35', juice: '#f0832a', fish: '#3f97b0', grill: '#c9702a', lime: '#7fc241',
+  cheese: '#f0b429', chili: '#d9382c', shrimp: '#f08a6e', coconut: '#9a6b45', spice: '#e0a02c', crab: '#d9482f', cshrimp: '#f2a04c', scrab: '#c93a24', orange: '#f59a35', juice: '#f0832a', fish: '#3f97b0', grill: '#c9702a', lime: '#7fc241', snapper: '#d8475a',
 };
 
 export class Shelf {

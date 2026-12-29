@@ -107,20 +107,20 @@ export class Helpers {
     if (b.shop || !west(b)) { if (b.y < 330 && !b.shop) out.push({ x: WAY, y: NORTH }); else out.push({ x: WAY, y: GATE.y }, GATE, { x: GATE.x, y: BEHIND }); } else out.push({ x: WAY, y: b.y });
     out.push({ x: b.x, y: b.y }); return out;
   }
-  /** Captain Pepe sails around the bay and comes home with a few fish. */
+  /** Captain Pepe sails around the bay and comes home with a few snapper. */
   runBoat(dt) {
     const f = this.f, b = this.boat, dock = f.machines.find((m) => m.kind === 'dock'), W = f.world;
     if (!dock) return;
     if (b.state === 'home') { b.rest -= dt; if (b.rest <= 0 && W.t < W.dayLen - 24) { b.state = 'out'; b.t = 0; } return; }
     b.t += dt; const q = b.t / 21, x = b.x; b.x = SEA.x - Math.sin(q * Math.PI) * 330; b.y = SEA.y + Math.sin(q * TAU) * 34; b.dir = b.x < x ? -1 : 1; if (q > 0.5) b.load = this.spec('skiff').fish;
     if (q < 1) return;
-    const n = b.load; Object.assign(b, { ...SEA, state: 'home', rest: 6, load: 0, dir: -1 }); for (let i = 0; i < n; i++) { f.made('fish'); f.stow('fish', b.x + 30, b.y - 20, i * 0.06); } W.lv.catch = (W.lv.catch || 0) + n; f.today.landed += n; W.float(`+${n}`, b.x, b.y - 100, '#2f7f96', 24); f.sfx('pop', 6, 0.7);
+    const n = b.load; Object.assign(b, { ...SEA, state: 'home', rest: 6, load: 0, dir: -1 }); for (let i = 0; i < n; i++) { f.made('snapper'); f.stow('snapper', b.x + 30, b.y - 20, i * 0.06); } W.lv.catch = (W.lv.catch || 0) + n; f.today.landed += n; W.float(`+${n}`, b.x, b.y - 100, '#2f7f96', 24); f.sfx('pop', 6, 0.7);
   }
   /** Closing time: everything that is on the way arrives. */
   close() {
     for (const id in this.belts) { for (const i of this.belts[id].items) { const s = this.f.shelves[i.type]; if (s) { if (s.space > 0) s.count++; else s.back++; } } this.belts[id].items = []; }
     const k = this.donkey, s = this.f.shelves[k.type]; if (s) { const n = Math.min(s.space, k.load); s.count += n; s.back += k.load - n; } Object.assign(k, { ...HOME, path: [], load: 0, rest: 2, run: false });
-    if (this.boat.state === 'out') for (let i = 0; i < this.boat.load; i++) { this.f.made('fish'); this.f.stow('fish', this.boat.x, this.boat.y); } Object.assign(this.boat, { ...SEA, state: 'home', rest: 5, load: 0 });
+    if (this.boat.state === 'out') for (let i = 0; i < this.boat.load; i++) { this.f.made('snapper'); this.f.stow('snapper', this.boat.x, this.boat.y); } Object.assign(this.boat, { ...SEA, state: 'home', rest: 5, load: 0 });
   }
   collect(add, ctx) {
     const f = this.f, t = f.world.calm ? 0.4 : f.time, { own } = this, at = (x, y, fn, o = 0) => add(y + o, () => { ctx.save(); ctx.translate(x, y); fn(); ctx.restore(); });

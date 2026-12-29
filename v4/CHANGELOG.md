@@ -2,6 +2,16 @@
 
 Version 4 has its own saved games. Everybody starts from the beginning, and versions 1, 2 and 3 stay as they are.
 
+## 4.2.1
+
+After playing Florida for the first time.
+
+- **The ice house carries nothing by itself.** What lay inside used to fly to the shelves and kitchens, also right after you had put it there. Now helpers fetch it when something runs low, or you do: come with free hands and stand still.
+- **No more picking up in passing.** In Florida you scoop only where you stop, or where you stay for a moment, and only one kind at a time. On the way to the shrimp and the crabs your hands stay free.
+- **Red snapper.** The boat no longer brings the same fish as the pond. Its snapper sells for $14 on a shelf of its own.
+- **Bigger prices.** New places in Florida cost more, from the shrimp pond ($110) to the crab kitchen ($2,400). What you already built stays yours.
+- **Fits on a laptop.** A pinch on the trackpad no longer zooms the page out of shape, and a low window shows more of the farm.
+
 ## 4.2
 
 Florida opens. Iowa stays as it is, and saved games go on: Florida is one more farm in the same save.

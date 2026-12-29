@@ -56,6 +56,8 @@ const SLOTS = {
   E: { x: 2270, y: 745, w: 270, h: 176 }, TRAPS: { x: 285, y: 966, w: 236, h: 150 }, ICE: { x: 650, y: 965 }, M5: { x: 1760, y: 240 },
 };
 const SHELF_X = [970, 1135, 1300, 1465, 1630, 1782, 1960, 2125, 2290], SHELF_Y = 420;
+/** Florida sells ten goods: its shelves stand closer in the garden, and the floor is wider there. */
+const SHELF_TEN = [...SHELF_X.slice(0, 6), 1927, 2072, 2217, 2362], WIDER = { floor: 70, way: 40 };
 const POND = { x: 300, y: 965, rx: 150, ry: 66 };
 const BARN = { x: 330, y: 250 };
 const PARKED = { x: 128, y: 1068 }, PARKED_BAY = { x: 505, y: 1070 };                    // Rose's truck
@@ -195,8 +197,9 @@ export class Farm extends Builds {
   addPlot(type, s, instant, g = 0.75) {
     this.plots[type] = new CropPlot(type, s.x, s.y, s.w || 236, s.h || 176, this.def.crops[type].grow, g, 0, instant);
   }
+  get ten() { return this.def.order.length > 9; }
   addShelf(type, instant) {
-    const s = new Shelf(type, SHELF_X[this.def.order.indexOf(type)], SHELF_Y, instant);
+    const s = new Shelf(type, (this.ten ? SHELF_TEN : SHELF_X)[this.def.order.indexOf(type)], SHELF_Y, instant);
     this.shelves[type] = s;
     this.solids.push(s.solid);
   }
@@ -535,7 +538,7 @@ export class Farm extends Builds {
     if (a + b === 1) return [N];
     if (a + b === 2) return [S];
     // Around the shelves on the shorter side.
-    if (this.fieldOpen && NORTH2.x * 2 - x0 - x1 < x0 + x1 - NORTH.x * 2) { const n = { ...NORTH2 }, s2 = { ...SOUTH2 }; return a === 1 ? [n, s2] : [s2, n]; }
+    if (this.fieldOpen && NORTH2.x * 2 - x0 - x1 < x0 + x1 - NORTH.x * 2) { const k = this.ten ? WIDER.way : 0, n = { x: NORTH2.x + k, y: NORTH2.y }, s2 = { x: SOUTH2.x + k, y: SOUTH2.y }; return a === 1 ? [n, s2] : [s2, n]; }
     return a === 1 ? [N, S] : [S, N];
   }
   /** Everything that takes a delivery, apart from shelves. */
@@ -719,7 +722,7 @@ export class Farm extends Builds {
     if (this.bay) this.paintBay(ctx); else this.paintPond(ctx);
 
     // Market floor, and its second part in the back field.
-    const m = MARKET, right = this.right, parts = this.fieldOpen ? [m, BACK] : [m], shape = (d, dy = 0, r = 18) => { ctx.beginPath(); for (const q of parts) ctx.roundRect(q.x - d, q.y - d + dy, q.w + d * 2, q.h + d * 2, r); };
+    const m = MARKET, right = this.right, parts = this.fieldOpen ? [m, this.ten ? { ...BACK, w: BACK.w + WIDER.floor } : BACK] : [m], shape = (d, dy = 0, r = 18) => { ctx.beginPath(); for (const q of parts) ctx.roundRect(q.x - d, q.y - d + dy, q.w + d * 2, q.h + d * 2, r); };
     ctx.fillStyle = 'rgba(70,60,20,.16)'; shape(10, 12, 28); ctx.fill();
     ctx.fillStyle = th.trim; shape(10, 0, 26); ctx.fill();
     ctx.save();

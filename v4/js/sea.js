@@ -26,7 +26,7 @@ export const deepSea = (traps) => [
 /** Rosa's boat. With a captain it sails again and again until sunset. What it brings goes where it is needed most. */
 export class Dock extends Machine {
   constructor(id, def, x, y, instant) {
-    super({ id, kind: 'dock', name: def.name, x, y, makes: 'boat', rate: 2, outX: x + 45, outY: y - 6, outCap: 0 }, instant);
+    super({ id, kind: 'dock', name: def.name, x, y, makes: 'boat', brings: 'snapper', rate: 2, outX: x + 45, outY: y - 6, outCap: 0 }, instant);
     this.solid = { x: x - 44, y: y - 46, w: 40, h: 26 };
     this.rest = 0;                   // seconds until the crew is ready again
     this.out = 0;                    // seconds left of this trip
@@ -82,7 +82,7 @@ export class Dock extends Machine {
   /** Goes on with a trip from a save. Without a captain the catch is simply ashore. */
   unpack(s, w) {
     if (!s || !TRIPS[s.where] || !(s.out > 0 && s.out < 60 && s.long >= s.out && s.long < 60) || !s.load || typeof s.load !== 'object') return;
-    const load = Object.fromEntries(Object.keys(TRIPS.near.catch).concat('shrimp', 'crab').filter((t) => w.shelves[t] && Number.isInteger(s.load[t]) && s.load[t] > 0 && s.load[t] < 200).map((t) => [t, s.load[t]]));
+    const load = Object.fromEntries(['snapper', 'fish', 'shrimp', 'crab'].filter((t) => w.shelves[t] && Number.isInteger(s.load[t]) && s.load[t] > 0 && s.load[t] < 200).map((t) => [t, s.load[t]]));
     const cap = this.captain(w);
     Object.assign(this, { out: s.out, long: s.long, load, where: s.where });
     if (cap) cap.away = true;
@@ -137,7 +137,7 @@ const ROUTE = {
 export function drawNet(ctx, x, y, lv, fill, t, s = 1) {
   const [rope, rim, W] = [['#b9a07a', '#8c5a2d', 26], ['#4b7f96', '#a5753f', 34], ['#3f8f6a', '#e8503f', 44], ['#d99a22', '#2f6fae', 54]][lv];
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  if (fill) for (let i = 0; i < 4 + lv * 3; i++) drawIcon(ctx, 'fish', Math.sin(i * 2.4) * W * 0.62, 6 - (i % 3) * 9 + Math.sin(t * 9 + i * 1.7) * 5, 0.75, Math.sin(t * 7 + i) * 0.5);
+  if (fill) for (let i = 0; i < 4 + lv * 3; i++) drawIcon(ctx, 'snapper', Math.sin(i * 2.4) * W * 0.62, 6 - (i % 3) * 9 + Math.sin(t * 9 + i * 1.7) * 5, 0.75, Math.sin(t * 7 + i) * 0.5);
   ctx.strokeStyle = rope; ctx.lineWidth = 2.2; ctx.beginPath();
   for (let i = -3; i <= 3; i++) { ctx.moveTo(i * W / 3, -18); ctx.quadraticCurveTo(i * W / 3.2, 16, i * 3, 28); }
   for (let j = 0; j < 4; j++) { const r = W * (1 - j * 0.17); ctx.moveTo(-r, -8 + j * 10); ctx.quadraticCurveTo(0, 2 + j * 11, r, -8 + j * 10); }
