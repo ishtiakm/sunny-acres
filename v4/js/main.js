@@ -7,12 +7,11 @@ import { Life, veil } from './life.js';
 import { clamp, dist, lerp, setPixelScale } from './entities.js';
 import { FINDS, LAST_CALL, POWERS, RANKS, TOYS, TRIPS, VERSION } from './rules.js';
 import { GOODS } from './levels.js';
-import { FAIRTALK, FIRST, OPENING, PEOPLE, PENNY, SURPRISES } from './texts.js';
+import { BOOK, FAIRTALK, FIRST, OPENING, PEOPLE, PENNY, SURPRISES } from './texts.js';
 import { MERCHANT } from './vehicles.js';
 import { YARD } from './bay.js';
 import { STATES } from './levels.js';
 import { Journey, playable } from './journey.js';
-import { CHALLENGES } from './rules.js';
 import { currentLesson } from './lessons.js';
 import { DOTS, MAP_H, MAP_W, NAMES, SOON, paintMap, paintTruck, road } from './map.js';
 import { createUI, faceCanvas, iconCanvas, toyCanvas, usd, wishCanvas } from './ui.js';
@@ -214,7 +213,7 @@ function hit(sx, sy, touch) {
 }
 /** The golden crop can be tapped from anywhere. */
 function tapGold(sx, sy) { const c = world?.trading && world.surprise?.k === 'crop' && world.surprise.c; return !!c && dist(view.x + sx / cam.scale, view.y + sy / cam.scale, c.x, c.y - 24) < 62 && world.takeGold(); }
-function tap(x, y, touch) { if (world?.show) { world.show.skip(); return; } if (tapGold(x, y)) return; const car = world?.cars.at(x, y); if (car) { sendTo(car); return; } const h = hit(x, y, touch); if (h) ui.open(...h); }
+function tap(x, y, touch) { if (world?.show) { world.show.skip(); return; } if (tapGold(x, y)) return; const car = world?.cars.at(view.x + x / cam.scale, view.y + y / cam.scale); if (car) { sendTo(car); return; } const h = hit(x, y, touch); if (h) ui.open(...h); }
 /** A tap on a waiting car sends the nearest free helper. */
 function sendTo(car) {
   const h = world.trading && world.cars.call(car);
@@ -441,7 +440,6 @@ press('btnCam', startShot);
 press('btnBoat', () => { const d = dockOf(); if (!d) return; audio.click(); lookAt(BOAT_AT, 6, true); tripsOpen = !tripsOpen; });
 press('btnShop', () => ui.open('shop'));
 press('btnDeco', () => { audio.click(); startPlace(null); });
-press('btnBook', () => ui.open('book'));
 press('btnPhoto', () => ui.open('rose'));
 press('goal', () => { const g = goalNow(); if (g?.car) lookAt({ x: g.car.x - 40, y: g.car.y - 60 }, 3, true); else if (g) ui.open(...g.card); });
 press('btnReceipt', () => ui.open('receipt'));
@@ -505,15 +503,17 @@ press('btnMute', toggleMute);
 
 /* Short messages wait for their turn: never over a card, and never as a third box. */
 const toasts = [];
-let toastT = 0;
-function toast(text) { if (toasts.at(-1) !== text) toasts.push(text); if (toasts.length > 3) toasts.shift(); }
+let toastT = 0, toastCard = null;
+$('toast').addEventListener('click', () => { if (toastCard && toastT > 0) { toastT = 0.01; ui.open(...toastCard); } });
+/** `card` opens when the message is tapped. */
+function toast(text, card) { if (toasts.at(-1)?.text !== text) toasts.push({ text, card }); if (toasts.length > 3) toasts.shift(); }
 /** The boxes that are open right now, apart from the bars and the message itself. */
 const boxes = () => ['sheet', 'strip', 'bubble', 'trips', 'deal'].filter((id) => !$(id).hidden).length + (bannerT > 0 ? 1 : 0);
 const busy = () => boxes() - ($('bubble').hidden ? 0 : 1) > 1;
 function updateToast(dt) {
   const el = $('toast'), room = $('sheet').hidden && $('strip').hidden && bannerT <= 0 && boxes() < 2;
   if (toastT > 0 && ((toastT -= dt) <= 0 || !room)) { toastT = 0; el.classList.remove('show'); return; }
-  if (toastT <= 0 && toasts.length && room && !assigning) { el.textContent = toasts.shift(); el.classList.add('show'); toastT = toasts.length ? 1.5 : 2.3; }
+  if (toastT <= 0 && toasts.length && room && !assigning) { const m = toasts.shift(); el.textContent = m.text; toastCard = m.card; el.classList.toggle('link', !!m.card); el.classList.add('show'); toastT = m.card ? 3.4 : toasts.length ? 1.5 : 2.3; }
 }
 
 let shownMoney = 0;
@@ -545,7 +545,7 @@ function readEvents() {
     else if (e.type === 'carIn') { if (!e.first) toast(`A car: ${e.wants.map((o) => `${o.n} ${GOODS[o.type]}`).join(', ')}`); }
     else if (e.type === 'carDone') { audio.fanfare(); world.mark('carDone'); toast(e.tip ? `Full! +${usd(e.pay)}, and ${usd(e.tip)} for being quick` : `Full! +${usd(e.pay)}`); }
     else if (e.type === 'carLeft') { if (world.phase === 'day') toast(e.pay ? `The car had to go. It paid ${usd(e.pay)}` : 'The car had to go. Another one will come'); }
-    else if (e.type === 'bookEnd') { const c = CHALLENGES.find((x) => x.id === e.id); if (e.ok) { audio.fanfare(); banner('Challenge done!', c.name); } else toast(`${c.name}: not this time. Try again whenever you like`); }
+    else if (e.type === 'star') { audio.fanfare(); world.confetti(world.player.x, world.player.y - 80, 30); toast(`${'★'.repeat(e.n)} ${BOOK[e.id][0]}! +${usd(e.prize)}`, ['book', { id: e.id }]); }
     else if (e.type === 'sunset') sunset();
     else if (e.type === 'open') { free = false; stripT = 0; save(); if (world.eventOn) { banner('Tonight, on your own land', FAIRTALK.name); audio.fanfare(); } }
     else if (e.type === 'morning') { if (world.toys.horn) audio.honk(world.toys.horn); free = false; save(); }
@@ -576,7 +576,7 @@ const gearSpot = (kind) => { const f = world.farm, m = f.machines.find((x) => (k
 function handPhoto() { story(FIRST.photo, () => ui.open('rose', { first: true })); }
 /** What the player should look at when something new appears. */
 const POINT = {
-  staff: () => ({ ui: ['#btnStaff'] }), express: () => ({ ui: ['#power-express'] }), harvest: () => ({ ui: ['#power-harvest'] }), shop: () => ({ ui: ['#btnShop'] }), camera: () => ({ ui: ['#btnCam'] }), board: () => ({ ui: ['#btnBoard'] }), book: () => ({ ui: ['#btnBook'] }), fair: () => ({ ui: ['#btnPhoto'] }),
+  staff: () => ({ ui: ['#btnStaff'] }), express: () => ({ ui: ['#power-express'] }), harvest: () => ({ ui: ['#power-harvest'] }), shop: () => ({ ui: ['#btnShop'] }), camera: () => ({ ui: ['#btnCam'] }), board: () => ({ ui: ['#btnBoard'] }), fair: () => ({ ui: ['#btnPhoto'] }),
   upgrade: (w) => { const b = w.farm.building(w.slowKey || 'bakery'); return b && { x: b.x, y: b.y, h: b.kind === 'house' ? 150 : 85 }; },
   repairs: (w) => { const p = w.nextThing; return p && { x: p.x, y: p.y, h: 70 }; },
   car: (w) => { const c = w.cars.waiting; return c && { x: c.x, y: c.y, h: 150 }; },
@@ -690,11 +690,10 @@ $('deal').addEventListener('click', (e) => {
   save();
 });
 
-/** The one goal that shows during a market: a waiting car, a challenge, the pinned wish, or one thing in the photo. */
+/** The one goal that shows during a market: a waiting car, the pinned wish, or one thing in the photo. */
 function goalNow() {
-  const w = world, o = w.phase === 'day' && w.cars.waiting, c = w.challenge && CHALLENGES.find((x) => x.id === w.challenge.id), h = w.wishNow, t = w.nextThing;
+  const w = world, o = w.phase === 'day' && w.cars.waiting, h = w.wishNow, t = w.nextThing;
   if (o) { const q = o.wants.find((x) => x.got < x.n) || o.wants[0]; return { icon: iconCanvas(q.type, 30), key: `car${q.type}${o.spot}`, text: 'A car waits', n: o.got, of: o.total, note: `${o.got}/${o.total}`, car: o }; }
-  if (c) return { icon: iconCanvas('book', 30), key: c.id, text: c.name, n: w.challenge.got, of: c.n, note: `${short(w.challenge.got)}/${short(c.n)}`, card: ['book', {}] };
   if (h) return { icon: wishCanvas(h, 34), key: h.kind + h.id, text: h.name, n: h.have, of: h.cost, note: h.have >= h.cost ? 'Yours!' : usd(h.cost), card: ['wish', {}] };
   if (t) return { icon: iconCanvas(t.def.icon, 30), key: t.id, text: t.def.label, n: Math.min(t.def.cost, w.money + t.paid), of: t.def.cost, note: w.money >= t.remaining ? 'Ready!' : usd(t.remaining), card: ['thing', { id: t.id }] };
   return null;
@@ -737,7 +736,7 @@ function updateHud(dt) {
   if (g) { set('goalN', g.note, (v) => { $('goalN').textContent = v; }); set('goalBar', Math.round(clamp(g.n / g.of, 0, 1) * 100), (v) => { $('goalFill').style.width = `${v}%`; if (v === 100) again($('goal'), 'done'); }); }
 
   // Buttons appear when there is a reason to want them.
-  for (const [id, on] of [['btnStaff', w.has('staff')], ['btnBoard', w.has('board') && market], ['btnPrices', w.has('prices') && market], ['btnShop', w.has('shop') && !w.guided], ['btnDeco', w.has('decorate') && calm], ['btnBook', w.has('book') && calm], ['btnPhoto', w.has('photo')], ['btnCam', w.has('camera')], ['btnMoon', w.phase === 'evening' && (w.day >= 3 || w.expert || w.fairs > 0)], ['btnReceipt', w.phase === 'evening' && !!w.report && stripT <= 0], ['btnMenu', w.baked], ['btnMute', !phone && w.baked]]) set(id, !!on, (v) => { $(id).hidden = !v; });
+  for (const [id, on] of [['btnStaff', w.has('staff')], ['btnBoard', w.has('board') && market], ['btnPrices', w.has('prices') && market], ['btnShop', w.has('shop') && !w.guided], ['btnDeco', w.has('decorate') && calm], ['btnPhoto', w.has('photo')], ['btnCam', w.has('camera')], ['btnMoon', w.phase === 'evening' && (w.day >= 3 || w.expert || w.fairs > 0)], ['btnReceipt', w.phase === 'evening' && !!w.report && stripT <= 0], ['btnMenu', w.baked], ['btnMute', !phone && w.baked]]) set(id, !!on, (v) => { $(id).hidden = !v; });
   set('moon', w.moon, (v) => { $('btnMoon').firstElementChild.replaceChildren(iconCanvas(v ? 'sun' : 'moon', 28)); });
   set('dot', f.workers.some((x) => x.asks || x.warned) || (!f.workers.length && w.money >= w.hireFee), (v) => { $('btnStaff').querySelector('.dot').hidden = !v; });
   // The old photo on the button shows the farm as it is now. Painting it takes a moment, so it waits for a change.

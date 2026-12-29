@@ -4,7 +4,7 @@
 
 import { Moments } from './moments.js';
 import { rand } from './entities.js';
-import { CHALLENGES, CROWD, FAIR, GEAR, HOMES, PERSONAL, TOWN, TOYS } from './rules.js';
+import { CARS, CHALLENGES, CROWD, FAIR, GEAR, HOMES, PERSONAL, TOWN, TOYS } from './rules.js';
 import { Ride } from './vehicles.js';
 
 /** Everything in the photo of a state. Each `id` is also the building site of that name in levels.js, which has the price.
@@ -68,17 +68,20 @@ export class Story extends Moments {
   setupStory() {
     this.fairs = 0;
     this.wish = null;                // { kind, id }: the player's own next wish
-    this.challenge = null;           // the entry of the challenge book that runs in the next market
-    this.stars = {};                 // entries that were done
+    this.stars = {};                 // the challenge book: how many stars each entry has
+    this.best = {};                  // and the best result so far
+    this.newStars = [];              // the stars of this market
+    this.bookT = 0;
     this.scene = null;               // a happy moment after something came back
   }
-  packStory() { const { fairs, wish, challenge, stars } = this; return { fairs, wish, challenge, stars }; }
+  packStory() { const { fairs, wish, stars, best, newStars } = this; return { fairs, wish, stars, best, newStars }; }
   loadStory(s = {}) {
     const n = (v, m) => (Number.isFinite(v) ? Math.min(m, Math.max(0, Math.floor(v))) : 0);
     this.fairs = n(s.fairs, 9999);
     this.wish = typeof s.wish?.kind === 'string' && s.wish.kind !== 'thing' ? { kind: s.wish.kind, id: s.wish.id } : null;
-    this.challenge = CHALLENGES.some((c) => c.id === s.challenge?.id) ? { ...s.challenge } : null;
-    for (const c of CHALLENGES) if (s.stars?.[c.id]) this.stars[c.id] = true;
+    // A star from version 4.0 was just `true`.
+    for (const c of CHALLENGES) { const v = s.stars?.[c.id], b = s.best?.[c.id]; if (v) this.stars[c.id] = v === true ? 1 : n(v, 3); if (Number.isFinite(b)) this.best[c.id] = b; }
+    this.newStars = (Array.isArray(s.newStars) ? s.newStars : []).filter((id) => CHALLENGES.some((c) => c.id === id)).slice(0, 60);
   }
 
   /* ------------------------------------------------------------- Rose's photo */
@@ -155,31 +158,39 @@ export class Story extends Moments {
 
   /* ----------------------------------------------------- the challenge book */
 
-  /** Starts an entry for the next market. It can be tried as often as the player likes. */
-  tryChallenge(id) {
-    if (this.phase === 'day') return false;
-    this.challenge = this.challenge?.id === id ? null : { id, got: 0 };
-    return true;
+  /** The entries that can be reached on this farm. */
+  get bookNow() {
+    const ok = { cars: this.day >= CARS.from, bus: this.day >= 2, harvest: this.has('harvest') || this.has('express'), rides: this.farm.today.tickets > 0 || !!this.best.tickets };
+    return CHALLENGES.filter((c) => this.stars[c.id] || this.best[c.id] !== undefined || ((!c.type || this.farm.shelves[c.type]) && (!c.needs || ok[c.needs])));
   }
-  challengeNow(c) {
+  /** The result of an entry in this market so far, or null when it does not count yet. */
+  bookResult(c) {
     const f = this.farm, d = f.today;
     if (c.k === 'sell') return d.sold[c.type] || 0;
     if (c.k === 'kinds') return Object.values(d.sold).filter((n) => n >= 10).length;
-    return { serve: d.served, earn: d.earned, kids: d.kids || 0, powers: d.powers || 0, lost: d.served }[c.k] || 0;
+    if (c.k === 'nine') { const all = f.def.order.map((t) => d.sold[t] || 0); return all.length < 9 ? 0 : Math.min(...all); }
+    if (c.k === 'lost') return d.served >= c.served ? d.lost.empty + d.lost.queue + d.lost.price : null;
+    if (c.k === 'fast') return d.carFast ? Math.ceil(d.carFast) : null;
+    return { serve: d.served, earn: d.earned, kids: d.kids || 0, powers: d.powers || 0, cars: d.carsFull, tickets: d.tickets }[c.k] || 0;
   }
-  watchChallenge() {
-    const a = this.challenge, c = a && CHALLENGES.find((x) => x.id === a.id);
-    if (!c) return;
-    a.got = Math.min(c.n, this.challengeNow(c));
-    if (c.k === 'lost' && this.farm.today.lost.empty + this.farm.today.lost.queue > c.max) { this.challenge = null; this.events.push({ type: 'bookEnd', id: c.id, ok: false }); return; }
-    if (a.got >= c.n) this.endChallenge(c, true);
+  /** Every entry counts in every market. Nobody has to choose anything. */
+  watchBook(night) {
+    for (const c of CHALLENGES) {
+      const v = c.night && !night ? null : this.bookResult(c);
+      if (!v && !(c.low && v === 0)) continue;
+      const best = this.best[c.id];
+      if (best === undefined || (c.low ? v < best : v > best)) this.best[c.id] = v;
+      const at = this.stars[c.id] || 0, next = c.n[at];
+      if (next === undefined || (c.low ? v > next : v < next)) continue;
+      this.stars[c.id] = at + 1;
+      this.newStars.push(c.id);
+      this.toFund(c.prize * (at + 1), { x: this.farm.register.x, y: this.farm.register.y - 60 });
+      this.events.push({ type: 'star', id: c.id, n: at + 1, prize: c.prize * (at + 1) });
+      return;                         // one cheer at a time
+    }
   }
-  endChallenge(c, ok) {
-    this.challenge = null;
-    if (ok) { const first = !this.stars[c.id]; this.stars[c.id] = true; this.toFund(first ? c.prize : Math.round(c.prize / 5), { x: this.farm.register.x, y: this.farm.register.y - 60 }); }
-    this.events.push({ type: 'bookEnd', id: c.id, ok });
-  }
-  bookNight() { const a = this.challenge, c = a && CHALLENGES.find((x) => x.id === a.id); if (c) this.endChallenge(c, false); }
+  /** Sunset: the last entries are decided. Returns the stars of the day. */
+  bookNight() { for (let i = 0; i < 60; i++) { const n = this.newStars.length; this.watchBook(true); if (this.newStars.length === n) break; } const list = this.newStars; this.newStars = []; return list; }
 
-  updateStory(dt) { this.updateScene(dt); if (this.trading) { this.watchChallenge(); } }
+  updateStory(dt) { this.updateScene(dt); if (this.trading && !this.guided && (this.bookT -= dt) <= 0) { this.bookT = 0.5; this.watchBook(); } }
 }

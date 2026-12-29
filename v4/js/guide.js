@@ -22,7 +22,6 @@ export const INTROS = [
   { id: 'merchant', when: 'market', late: 7, need: (w) => w.day >= 5 && w.t > 100, found: (w) => w.marks.has('merchant'), say: 'That is Barnaby, an old friend. He buys what you have too much of.' },
   { id: 'bus', when: 'market', gives: ['bus'], late: 7, need: (w) => w.whole('cake') && w.t > 25, say: 'Children on the way! Fill the shelves, they are quick and hungry.' },
   { id: 'loan', when: 'calm', late: 99, need: (w) => w.day >= 3 && !!w.loanOffer && w.money < w.perMarket * 0.35, found: (w) => w.loans > 0, say: 'Ms. Penny from the bank says hello. If you ever want a small loan, ask her. You do not have to.' },
-  { id: 'book', when: 'calm', gives: ['book'], late: 6, need: (w) => w.day >= 5, say: 'My old challenge book! Only for fun, and only when you feel like it.' },
   { id: 'car', when: 'market', need: (w) => !!w.cars.waiting, found: (w) => w.marks.has('carDone'), say: 'A car! Carry it the goods from its bubble. Or tap it to send a helper.' },
 ];
 /** What a player who knows the game gets at once. */

@@ -380,3 +380,5 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .nice small + em { font-style: normal; font-weight: 600; font-size: 12px; color: #7d6450; line-height: 1.15; } .nice button span { display: grid; }
 .helps .line { align-items: center; margin-bottom: 8px; } .helps .line p { margin: 0; line-height: 1.35; } .helps em { font-style: normal; color: #23854a; margin-left: 4px; } .helps small { color: #7d6450; }
 .gain { text-align: center; } .rline.sub { font-size: 13px; color: #7d6450; }
+#toast.link { pointer-events: auto; cursor: pointer; }
+.entry { cursor: default; } .threestars { flex: none !important; display: flex !important; gap: 0 !important; } .starline { width: 100%; border: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; min-height: 48px; }

@@ -204,18 +204,28 @@ export const FAIR = { prize: 500, again: 60 };
     `base`, `goods` and `hands` say how many pieces it wants, `share` how much of what the farm makes in that time.
     `pay` is what it pays on top, `tip` for a car that is full with more than `quick` of its time left. `two` goods bring a second place. */
 export const CARS = { from: 2, first: [16, 26], gap: [14, 26], last: 38, time: 75, each: 5, small: 8, van: 15, base: 4, goods: 0.9, hands: 0.4, most: 20, share: 0.22, pay: 0.3, tip: 0.15, quick: 0.5, two: 7 };
-/** Rose's challenge book. Every entry counts in one single market. `prize` goes into the travel fund. */
+/** Rose's challenge book. Every entry counts in every market, and has three stars: `n` is what each one takes.
+    `low` means that less is better, `night` that it is decided at sunset. `prize` goes into the travel fund, once, twice
+    and three times. `type` and `needs` say what must be on the farm first. The names are in texts.js. */
 export const CHALLENGES = [
-  { id: 'bread', name: 'The bread rush', k: 'sell', type: 'bread', n: 150, prize: 60, text: 'Sell 150 bread in one market.' },
-  { id: 'serve', name: 'A full house', k: 'serve', n: 120, prize: 60, text: 'Serve 120 shoppers in one market.' },
-  { id: 'kids', name: 'Butter on the nose', k: 'kids', n: 15, needs: 'bus', prize: 60, text: 'Serve 15 children from the school bus in one market.' },
-  { id: 'smile', name: 'Nobody leaves hungry', k: 'lost', n: 80, max: 5, prize: 80, text: 'Serve 80 shoppers, and at most 5 leave with nothing.' },
-  { id: 'powers', name: 'Busy hands', k: 'powers', n: 5, needs: 'harvest', prize: 60, text: 'Use Big Harvest and Express Checkout 5 times in one market.' },
-  { id: 'tomato', name: 'Better than MegaMart', k: 'sell', type: 'tomato', n: 100, prize: 80, text: 'Sell 100 tomatoes in one market.' },
-  { id: 'milk', name: 'Milk for the town', k: 'sell', type: 'milk', n: 100, prize: 80, text: 'Sell 100 milk in one market.' },
-  { id: 'apple', name: 'Pie weather', k: 'sell', type: 'apple', n: 80, prize: 90, text: 'Sell 80 apples in one market.' },
-  { id: 'kinds', name: 'A bit of everything', k: 'kinds', n: 5, prize: 90, text: 'Sell at least 10 of five different goods in one market.' },
-  { id: 'earn', name: 'Rose\'s record', k: 'earn', n: 3000, prize: 120, text: 'Earn $3,000 in one market.' },
+  { id: 'bread', k: 'sell', type: 'bread', n: [30, 70, 130], prize: 20 },
+  { id: 'serve', k: 'serve', n: [40, 90, 160], prize: 20 },
+  { id: 'smile', k: 'lost', n: [10, 5, 2], low: true, night: true, served: 40, prize: 30 },
+  { id: 'car', k: 'fast', n: [30, 20, 12], low: true, needs: 'cars', prize: 30 },
+  { id: 'cars', k: 'cars', n: [2, 4, 6], needs: 'cars', prize: 30 },
+  { id: 'kids', k: 'kids', n: [5, 10, 15], needs: 'bus', prize: 20 },
+  { id: 'powers', k: 'powers', n: [2, 4, 6], needs: 'harvest', prize: 20 },
+  { id: 'tomato', k: 'sell', type: 'tomato', n: [30, 70, 120], prize: 20 },
+  { id: 'egg', k: 'sell', type: 'egg', n: [20, 45, 80], prize: 20 },
+  { id: 'milk', k: 'sell', type: 'milk', n: [20, 45, 80], prize: 20 },
+  { id: 'pizza', k: 'sell', type: 'pizza', n: [15, 35, 60], prize: 30 },
+  { id: 'apple', k: 'sell', type: 'apple', n: [25, 60, 100], prize: 30 },
+  { id: 'pie', k: 'sell', type: 'pie', n: [10, 25, 45], prize: 40 },
+  { id: 'cake', k: 'sell', type: 'cake', n: [10, 25, 40], prize: 40 },
+  { id: 'kinds', k: 'kinds', n: [3, 5, 7], prize: 30 },
+  { id: 'nine', k: 'nine', n: [1, 5, 10], type: 'cake', prize: 50 },
+  { id: 'tickets', k: 'tickets', n: [50, 200, 400], needs: 'rides', prize: 40 },
+  { id: 'earn', k: 'earn', n: [500, 1500, 4000], prize: 40 },
 ];
 
 /* ------------------------------------------------------------------- bank */

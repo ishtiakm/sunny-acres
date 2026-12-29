@@ -41,6 +41,28 @@ export const EVENING = {
   star: (name, part) => `${name}, busy ${part}% of the market`,
 };
 
+/** The challenge book: the name of each entry, and what a star takes. */
+export const BOOK = {
+  bread: ['The bread rush', (n) => `Sell ${n} bread in one market.`],
+  serve: ['A full house', (n) => `Serve ${n} shoppers in one market.`],
+  smile: ['Nobody leaves hungry', (n) => `Serve 40 shoppers, and at most ${n} leave with nothing.`],
+  car: ['Hop in, it is full!', (n) => `Fill an order car in under ${n} seconds.`],
+  cars: ['The loading team', (n) => `Fill ${n} order cars in one market.`],
+  kids: ['Butter on the nose', (n) => `Serve ${n} children from the school bus.`],
+  powers: ['Busy hands', (n) => `Use your big buttons ${n} times in one market.`],
+  tomato: ['Better than MegaMart', (n) => `Sell ${n} tomatoes in one market.`],
+  egg: ['The early bird', (n) => `Sell ${n} eggs in one market.`],
+  milk: ['Milk for the town', (n) => `Sell ${n} milk in one market.`],
+  pizza: ['Friday is pizza day', (n) => `Sell ${n} pizzas in one market.`],
+  apple: ['Pie weather', (n) => `Sell ${n} apples in one market.`],
+  pie: ['Rose\'s recipe', (n) => `Sell ${n} pies in one market.`],
+  cake: ['Cream on the nose', (n) => `Sell ${n} cakes in one market.`],
+  kinds: ['A bit of everything', (n) => `Sell at least 10 of ${n} different goods.`],
+  nine: ['All nine', (n) => (n > 1 ? `Sell at least ${n} of all nine goods in one market.` : 'Sell all nine goods in one market.')],
+  tickets: ['Tickets, please!', (n) => `Sell tickets for $${n} in one market.`],
+  earn: ['Rose\'s record', (n) => `Earn $${n.toLocaleString('en-US')} in one market.`],
+};
+
 /** One line when a surprise begins. */
 export const SURPRISES = {
   bus: 'The school bus is here! Hungry children!',
@@ -69,7 +91,7 @@ export const HELP = [
   { id: 'fair', icon: 'flag', name: 'The fair', feature: 'fair', text: 'When the old entrance stands again, you pick the day of the fair in the photo. It is one long market on your own land. It cannot go wrong.' },
   { id: 'shop', icon: 'truck', name: 'The shop', feature: 'shop', text: 'Eight pictures, and behind each one everything of its kind. The heart on a card makes it your next wish, and a small bar shows how close you are. You pay one price: the travel fund goes first, the farm pays the rest.' },
   { id: 'catalog', icon: 'heart', name: 'Decorating', feature: 'decorate', text: 'Animals, rides, gardens and colors make the farm yours. Animals make shoppers wait longer, the garden brings tips, and rides bring more shoppers. The card shows the numbers before you buy. Colors and styles are just for fun.' },
-  { id: 'book', icon: 'book', name: 'The challenge book', feature: 'book', text: 'Only for fun. Choose one before a market. If it does not work out, nothing happens, and you can try again.' },
+  { id: 'book', icon: 'book', name: 'The challenge book', feature: 'market', text: 'It fills up by itself while you play. Every entry has three stars, and each one puts a prize into the travel fund. It also keeps your best results.' },
   { id: 'bank', icon: 'bank', name: 'Ms. Penny\'s loans', feature: 'loan', text: 'You never need a loan. If you take one, the card shows what you pay back and after how many markets. If you are short, she waits one more market for a small fee. She never takes anything away.' },
   { id: 'photos', icon: 'camera', name: 'Photos', feature: 'camera', text: 'The camera button hides all boxes, shows the whole farm and saves a picture in the album. Try it in the evening!' },
   { id: 'fund', icon: 'coin', name: 'Travel fund', feature: 'shop', text: 'Prizes and gifts go into Rose\'s travel fund. It pays for things that travel with you, but never for buildings, wages or loans.' },
