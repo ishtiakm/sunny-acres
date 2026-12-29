@@ -2,6 +2,10 @@
 
 Version 4 has its own saved games. Everybody starts from the beginning, and versions 1, 2 and 3 stay as they are.
 
+## 4.1.1
+
+- **Fixed:** the plus sign of the apple orchard lay inside the fence, so an upgrade only started after moving around a little. It now stands beside the field.
+
 ## 4.1
 
 After playing 4.0: more to do on the first day, and more to build. Saved games go on. A finished repair becomes the building that replaces it, and money from other repairs comes back.

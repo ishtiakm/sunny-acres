@@ -227,7 +227,7 @@ return { audio };
 M.rules = (() => {
 // Every number that shapes the game, apart from the levels (levels.js). Data only, no logic.
 
-const VERSION = '4.1';
+const VERSION = '4.1.1';
 
 /* ------------------------------------------------------------------- time */
 
@@ -3169,6 +3169,8 @@ class Spots {
     const f = this.f, b = f.building(key), k = f.kindOf(key);
     if (k === 'till') return [b.x + 114, b.y - 100];
     if (k === 'shelf') return [b.x - 82, b.y - 48];
+    // The orchard lies right at the front fence, so its sign stands beside it.
+    if (k === 'field' && b.y + b.h / 2 > 1040) return [b.x + b.w / 2 + 34, b.y + b.h / 2 - 74];
     if (k === 'field') return [b.x + b.w / 2 - 24, b.y + b.h / 2 + 22];
     return k === 'house' ? [b.x + 4, b.y + 52] : [b.x - 60, b.y + 112];
   }
