@@ -2,12 +2,12 @@
 // and at each level the player picks one of two options. Farm inherits from Builds.
 
 import { Market } from './market.js';
-import { MARKET_TIME, EFFECT, GEAR, LEVEL_COST, UPGRADES } from './rules.js';
+import { EFFECT, GEAR, HOME_WALK, LEVEL_COST, UPGRADES } from './rules.js';
 import { GOODS } from './levels.js';
 import { dress } from './looks.js';
 
 export class Builds extends Market {
-  setupBuilds() { this.ups = {}; this.spentOn = {}; }
+  setupBuilds() { this.ups = {}; this.spentOn = {}; this.upPaid = {}; this.upPick = {}; }
 
   /** What makes `type`: a field or a machine. */
   source(type) { return this.plots[type] || this.machines.find((m) => m.makes === type); }
@@ -28,17 +28,30 @@ export class Builds extends Market {
     const u = UPGRADES[this.kindOf(key)], level = this.upLevel(key), opt = u.levels[level]?.find((x) => x.id === id);
     return opt ? Math.round(u.cost * LEVEL_COST[level] * opt.cost * this.k / 5) * 5 : 0;
   }
-  /** The cheapest next improvement of a building, or null. */
-  cheapest(key) { const l = this.options(key)[this.upLevel(key)]; return l ? Math.min(...l.map((x) => this.upCost(key, x.id))) : null; }
+  option(key, id) { return this.options(key)[this.upLevel(key)]?.find((x) => x.id === id); }
+  /** What can be chosen for the next step: one thing at first, then one of two. Empty at the top. */
+  offers(key) { return (this.options(key)[this.upLevel(key)] || []).filter((x) => !x.old); }
+  /** The next step, when it is clear which one: the only one, or the one that was chosen. */
+  nextUp(key) { const l = this.offers(key); return l.length === 1 ? l[0].id : l.some((x) => x.id === this.upPick[key]) ? this.upPick[key] : null; }
+  /** What is still to pay for the next improvement of a building, or null at the top. */
+  cheapest(key) { const l = this.offers(key), id = this.nextUp(key); return l.length ? Math.max(1, Math.min(...l.filter((x) => !id || x.id === id).map((x) => this.upCost(key, x.id))) - (this.upPaid[key] || 0)) : null; }
+  /** Pays for a step in one go. The game itself lets the farmer walk there instead: see spots.js. */
   upgrade(key, id) {
-    const cost = this.upCost(key, id);
-    if (!cost || this.world.money < cost) return false;
-    this.world.spend(cost);
-    this.spentOn[key] = (this.spentOn[key] || 0) + cost;
-    const b = this.building(key);
+    const cost = this.upCost(key, id), left = Math.max(0, cost - (this.upPaid[key] || 0));
+    if (!cost || this.world.money < left) return false;
+    this.world.spend(left);
+    return this.finishUp(key, id);
+  }
+  /** A step is paid for: the thing grows. */
+  finishUp(key, id) {
+    this.spentOn[key] = (this.spentOn[key] || 0) + this.upCost(key, id);
+    delete this.upPaid[key]; delete this.upPick[key];
+    const b = this.building(key), had = b.crops?.length;
     b.work ||= 0.001;               // the crew hammers for a moment before the new look pops up
     (this.ups[key] ||= []).push(id);
     this.applyUps(key);
+    // New plants pop up one after the other.
+    if (had) b.crops.slice(had).forEach((c, i) => { c.pop = -1 - i * 0.28; c.g = 0.7; });
     this.world.lv.up++;
     const type = this.typeOf(key);
     if (type) this.miss[type] = 0;
@@ -53,22 +66,24 @@ export class Builds extends Market {
     if (!b.work) dress(b, this.ups[key]);
     if (kind === 'field') { b.crops.length = Math.min(b.crops.length, [6, 9, 12][Math.min(2, n('more'))]); b.resize(n('more')); }
     else if (kind === 'shelf') { b.cap = EFFECT.shelf + n('space') * EFFECT.space; b.count = Math.min(b.count, b.cap); b.waits = 1 + n('display') * 0.4; }
-    else if (kind === 'till') { b.speed = 1 / EFFECT.scan ** n('scan'); b.waits = 1 + n('sweets') * 0.4; b.tips = n('tips') * EFFECT.tips; }
+    else if (kind === 'till') { b.speed = 1 / EFFECT.scan ** n('scan'); b.lanes = 1 + n('twin'); b.waits = 1 + n('sweets') * 0.4; b.tips = n('tips') * EFFECT.tips; }
     else if (kind !== 'dock') { b.speed = EFFECT.oven[n('more')]; b.thrift = n('thrift') * EFFECT.thrift; if (kind !== 'house') b.grow(n('more')); }
   }
-  growth(type, extra = 0) { return EFFECT.grow ** (this.count(type, 'fast') + extra) * this.world.gift('seeds') * (1 + this.gearBonus('sprinkler', 'grow')); }
+  growth(type, extra = 0) { return EFFECT.grow ** (this.count(type, 'fast') + extra) * this.world.gift('seeds') * (1 + this.gearBonus('sprinkler', 'grow')) * (1 + this.charm('grow')); }
   /** What a machine that works all the time adds, for example 0.08 for 8% faster. */
+  /** Rose's house makes everybody quick on their feet. */
+  get homeWalk() { return 1 + HOME_WALK * (this.world.chest.own.house || 0); }
   gearBonus(kind, what) { return GEAR[kind].levels[this.world.chest.own[kind] - 1]?.[what] || 0; }
   /** Everything that makes kitchens and pens faster. */
-  hurry(m) { return m.speed * this.world.gift('oven') * (m.id === 'bakery' ? this.world.ovenHelp : 1) * (this.perk('windmill') ? 1.4 : 1) * (m.kind === 'cow' ? 1 + this.gearBonus('milker', 'speed') : 1); }
+  hurry(m) { return m.speed * this.world.gift('oven') * (this.perk('windmill') ? 1.4 : 1) * (m.kind === 'cow' ? 1 + this.gearBonus('milker', 'speed') : 1); }
 
-  /** The most a field or machine could make in one day, now or after one more improvement. */
+  /** The most a field or machine could make in one market, now or after one more improvement. */
   capacity(type, plus) {
     const s = this.source(type), key = this.keyOf(type);
     if (!s) return 0;
-    if (s.crops) return Math.round((plus === 'more' ? [9, 12, 12][Math.min(2, this.count(key, 'more'))] : s.crops.length) * MARKET_TIME / (s.grow / this.growth(type, plus === 'fast' ? 1 : 0) + 1.6));
+    if (s.crops) return Math.round((plus === 'more' ? [9, 12, 12][Math.min(2, this.count(key, 'more'))] : s.crops.length) * this.world.dayLen / (s.grow / this.growth(type, plus === 'fast' ? 1 : 0) + 1.6));
     const now = this.count(key, 'more'), k = this.hurry(s) * (plus === 'more' ? EFFECT.oven[Math.min(2, now + 1)] / EFFECT.oven[now] : 1);
-    return Math.round(MARKET_TIME / s.rate * k);
+    return Math.round(this.world.dayLen / s.rate * k);
   }
   /** What an option changes, in one short line. */
   effect(key, id) {
@@ -78,7 +93,7 @@ export class Builds extends Market {
     return {
       thrift: `${n('thrift') ? 7 : 'About 1'} in ${n('thrift') ? 10 : 3} need no ${b.ports?.[0] ? GOODS[b.ports[0].needs] : 'goods'}`,
       space: `Holds ${b.cap} → ${b.cap + EFFECT.space}`, display: 'People wait 40% longer, pay 6% more', sign: '40% more people want it',
-      scan: 'The line moves 40% faster', sweets: 'People wait in line 40% longer', tips: 'Every sale earns 5% more',
+      scan: 'The line moves 40% faster', twin: `${b.lanes} → ${b.lanes + 1} people pay at the same time`, sweets: 'People wait in line 40% longer', tips: 'Every sale earns 5% more',
       engine: 'Every trip takes 18% less time', hull: 'A storm costs only half as much',
     }[id];
   }

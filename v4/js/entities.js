@@ -3,6 +3,7 @@
 // Sounds go through w.sfx(), which stays silent for farms the player is not on.
 
 import { EFFECT } from './rules.js';
+import { GOODS } from './levels.js';
 
 /** How buildings look at each stage. looks.js fills this in. */
 export const LOOKS = {};
@@ -405,7 +406,7 @@ export class Player extends Actor {
   constructor(x, y) {
     super(x, y);
     this.look = { skin: '#f8cda4', hair: '#7a4a28', shirt: '#e8503f', apron: '#4579c4', shoes: '#6b4430', hat: 'straw', band: '#d8503f' };
-    this.maxT = 0;
+    this.maxT = 0; this.stillT = 0;
   }
   update(dt, w) {
     this.cap = 6 + w.up.carry * 2;
@@ -413,6 +414,8 @@ export class Player extends Actor {
     this.vx = lerp(this.vx, w.input.x * sp, k); this.vy = lerp(this.vy, w.input.y * sp, k);
     this.x += this.vx * dt; this.y += this.vy * dt;
     this.animate(dt);
+    // Seconds of standing still with nothing else to do.
+    this.stillT = Math.hypot(this.vx, this.vy) > 14 || w.input.x || w.input.y || this.crop || this.xfer || w.world.trading && this.incoming ? 0 : this.stillT + dt;
     this.riding = w.tractor?.rider === this;
     // Outside the market nothing is picked up or put down by walking past.
     if (!w.world.trading) { this.release(); this.maxT = 0; return; }
@@ -429,7 +432,7 @@ export class Player extends Actor {
       if (s.space > 0 && s.near(this) && this.stack.includes(k)) { s.accept(w, this); this.xfer = step; return; }
     }
     for (const t of w.targets()) {
-      if (dist(this.x, this.y, t.inX, t.inY) < 52 && t.space > 0 && this.stack.includes(t.needs)) { t.accept(w, this); this.xfer = step; return; }
+      if (dist(this.x, this.y, t.inX, t.inY) < (t.reach || 52) && t.space > 0 && this.stack.includes(t.needs)) { t.accept(w, this); this.xfer = step; return; }
     }
     for (const m of w.machines) {
       if (!this.full && m.output > 0 && dist(this.x, this.y, m.outX, m.outY) < 54) { m.give(w, this); this.xfer = step; return; }
@@ -541,7 +544,7 @@ export class Customer extends Actor {
     this.atSpot = this.walkTo(dt, s.x, s.y, this.speed) && !this.incoming;
     if (!this.atSpot) return;
     this.fx = lerp(this.fx, -1, dt * 9); this.fy = lerp(this.fy, 0.25, dt * 9);
-    if (i === 0 && w.register.prog > 0) return;                      // being served right now
+    if ((i === 0 && w.register.prog > 0) || this.paid > 0) return;   // being served right now
     this.lose(dt / (1.35 * w.register.waits), w);
     if (this.pat > 0) return;
     w.queue.splice(i, 1);
@@ -627,12 +630,13 @@ class Crop {
   update(dt) {
     const was = this.stage;
     if (this.g < 1) this.g = Math.min(1, this.g + dt / this.grow);
-    if (this.stage !== was) this.pop = 0;
+    if (this.stage !== was && this.pop > 0) this.pop = 0;
     this.pop = Math.min(1, this.pop + dt / 0.6);
   }
   get stage() { return this.g < 0.38 ? 0 : this.g < 1 ? 1 : 2; }
 
   draw(ctx, w) {
+    if (this.pop < 0) return;       // not planted yet
     const { x, y } = this, s = 0.55 + 0.45 * elastic(this.pop), st = this.stage;
     const near = clamp(1 - dist(x, y, w.player.x, w.player.y) / 40, 0, 1);
     const lean = Math.sin(w.time * 1.8 + this.sway) * 0.045 + (x < w.player.x ? -1 : 1) * near * 0.28;
@@ -775,6 +779,7 @@ export class Machine {
     this.age += dt;
     this.hop = Math.max(0, this.hop - dt * 3);
     for (const p of this.ports) p.bump = Math.max(0, p.bump - dt * 5);
+    this.lackT = this.output < this.outCap - 1 && this.ports.some((p) => !p.count) ? (this.lackT || 0) + dt : 0;
     if (!this.busy) { this.t = Math.min(this.t, 0.5); return; }
     this.t += dt / this.rate * w.hurry(this);
     if (this.t < 1) return;
@@ -812,6 +817,17 @@ export class Machine {
       for (let i = 0; i < Math.min(n, 15); i++) drawIcon(ctx, type, x - 17 + (i % 3) * 17 + (Math.floor(i / 3) % 2) * 3, y - 20 - Math.floor(i / 3) * 10, 0.86);
       ctx.fillStyle = 'rgba(255,255,255,.22)'; rr(ctx, x - 28, y - 17, 56, 5, 3); ctx.fill();
     });
+  }
+  /** The ingredient that has been missing for a while, or null. */
+  get lacks() { return this.lackT > 2.5 ? this.ports.find((p) => !p.count)?.needs || null : null; }
+  /** Says clearly what the building waits for. */
+  drawLack(ctx, w) {
+    const type = this.lacks;
+    if (!type || !w.world.trading) return;
+    const text = `Needs ${GOODS[type]}`; ctx.font = `800 15px ${FONT}`;
+    const tw = ctx.measureText(text).width + 52, x = this.x, y = this.y - (this.kind === 'house' ? 62 : 46) + Math.sin(w.time * 4) * 2;
+    box(ctx, 'rgba(58,48,16,.22)', x - tw / 2, y - 14, tw, 34, 17); box(ctx, '#fffaf0', x - tw / 2, y - 17, tw, 34, 17);
+    drawIcon(ctx, type, x - tw / 2 + 20, y, 0.9); label(ctx, text, x + 14, y + 1, 15, '#b0503a');
   }
   bar(ctx, x, y) {
     if (!this.t) return;
@@ -858,9 +874,9 @@ export class Pen extends Machine {
     this.animals = [];
     this.grow(0);
   }
-  /** Each "more" upgrade adds a cow. */
+  /** Each "more" upgrade adds a cow, or two hens. */
   grow(more) {
-    const { x, y } = this, n = 2 + more;
+    const { x, y } = this, n = this.kind === 'coop' ? 5 + more * 2 : 2 + more;
     while (this.animals.length < n) {
       const i = this.animals.length, ax = x + rand(-80, 80), ay = y + rand(-20, 60);
       this.animals.push({ x: ax, y: ay, tx: ax, ty: ay, d: i % 2 ? 1 : -1, p: i * 1.7, s: 0 });
@@ -885,9 +901,20 @@ export class Pen extends Machine {
   collect(add, ctx, w) {
     const s = elastic(this.age / 0.8), { x, y } = this, wrap = (fn) => () => scaled(ctx, x, y, s, s, fn);
     add(y - 80, wrap(() => sprite(ctx, `penB|${lk(this)}`, x, y, ...LOOKS.penSize, (c) => LOOKS.penBack(c, this))));
-    for (const c of this.animals) add(c.y, wrap(() => this.cow(ctx, c, w)));
+    for (const c of this.animals) add(c.y, wrap(() => (this.kind === 'coop' ? this.hen(ctx, c, w) : this.cow(ctx, c, w))));
     add(y + 85, wrap(() => { sprite(ctx, `penF|${lk(this)}`, x, y, ...LOOKS.penSize, (c) => LOOKS.penFront(c, this)); this.bar(ctx, x, y + 99); }));
     this.collectCrates(add, ctx, wrap);
+  }
+  hen(ctx, c, w) {
+    const peck = c.s ? 0 : Math.max(0, Math.sin(w.time * 5 + c.p)) * 5, hop = Math.sin(this.hop * Math.PI) * 8 + Math.abs(Math.sin(c.p)) * 2 * c.s;
+    shadow(ctx, c.x, c.y, 15, 5);
+    ctx.save(); ctx.translate(c.x, c.y - hop); ctx.scale(c.d, 1);
+    ctx.strokeStyle = '#e59a2c'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-4, -8); ctx.lineTo(-4, 0); ctx.moveTo(4, -8); ctx.lineTo(4, 0); ctx.stroke();
+    disc(ctx, '#e6d3b8', -13, -21, 6, 8); disc(ctx, '#fff8ea', -1, -16, 14, 11); disc(ctx, '#ecdcc0', -3, -15, 7, 5.5);
+    disc(ctx, '#e8412f', 11, -35 + peck, 4, 4.5); disc(ctx, '#fff8ea', 10, -27 + peck, 8, 8.5);
+    ctx.fillStyle = '#f0a22e'; ctx.beginPath(); ctx.moveTo(17, -29 + peck); ctx.lineTo(24, -26 + peck); ctx.lineTo(17, -24 + peck); ctx.fill();
+    disc(ctx, '#e8412f', 15, -21 + peck, 2.4, 3.4); disc(ctx, '#2e221c', 12.5, -29 + peck, 1.6, 2);
+    ctx.restore();
   }
   cow(ctx, c, w) {
     const b = Math.sin(c.p) * 1.4 * c.s, chew = c.s ? 0 : Math.sin(w.time * 4 + c.p) * 1.5, hop = Math.sin(this.hop * Math.PI) * 7;
@@ -911,7 +938,7 @@ export class Pen extends Machine {
 /* =================================================================== market */
 
 export const SHELF_TINT = {
-  wheat: '#e6b23c', tomato: '#e8604c', bread: '#cf8240', milk: '#5b9fdf', apple: '#d2405a', corn: '#eab92f', tortilla: '#d99a48',
+  wheat: '#e6b23c', tomato: '#e8604c', bread: '#cf8240', milk: '#5b9fdf', apple: '#d2405a', egg: '#d9a86c', pizza: '#d9713a', pie: '#c9803a', cake: '#ec7fa6', corn: '#eab92f', tortilla: '#d99a48',
   cheese: '#f0b429', chili: '#d9382c', orange: '#f59a35', juice: '#f0832a', fish: '#3f97b0', grill: '#c9702a', lime: '#7fc241',
 };
 
@@ -950,20 +977,31 @@ export class Shelf {
 
 export class Register {
   constructor(x, y) {
-    Object.assign(this, { x, y, prog: 0, bump: 0, speed: 1, waits: 1, tips: 0 });
+    Object.assign(this, { x, y, prog: 0, more: [], bump: 0, speed: 1, lanes: 1, waits: 1, tips: 0 });
     this.solid = { x: x - 62, y: y - 24, w: 124, h: 50 };
   }
   helping(w) { return dist(w.player.x, w.player.y, this.x, this.y - 50) < 92; }
   manned(w) { return !!w.cashier || this.helping(w); }
   update(dt, w) {
     this.bump = Math.max(0, this.bump - dt * 4);
+    const you = this.helping(w) ? 1 / 0.8 : 0, clerk = w.cashier ? w.cashier.tillSpeed(w) / 1.75 : 0, go = this.manned(w) ? dt * Math.max(you, clerk) * this.speed : 0;
+    // One more register: the next people in line pay at the same time.
+    for (let i = this.lanes - 1; i > 0; i--) {
+      const c = w.queue[i];
+      if (!c?.atSpot || !go) { c && (c.paid = 0); continue; }
+      if ((c.paid = (c.paid || 0) + go) >= 1) this.sell(w, i);
+    }
     const c = w.queue[0];
-    if (!c?.atSpot || !this.manned(w)) { this.prog = Math.max(0, this.prog - dt * 2); return; }
-    const you = this.helping(w) ? 1 / 0.8 : 0, clerk = w.cashier ? w.cashier.tillSpeed(w) / 1.75 : 0;
-    this.prog += dt * Math.max(you, clerk) * this.speed;
+    if (!c?.atSpot || !go) { this.prog = Math.max(0, this.prog - dt * 2); return; }
+    if (c.paid) { this.prog = Math.max(this.prog, c.paid); c.paid = 0; }
+    this.prog += go;
     if (this.prog < 1) return;
-    this.prog = 0; this.bump = 1;
-    w.queue.shift();
+    this.prog = 0;
+    this.sell(w, 0);
+  }
+  sell(w, i) {
+    const c = w.queue.splice(i, 1)[0];
+    this.bump = 1;
     w.checkout(c);
     c.exit(w);
     w.sfx('chime');
@@ -1078,35 +1116,18 @@ export class Compost {
 
 export class Pad {
   constructor(def, paid, instant) {
-    Object.assign(this, { def, id: def.id, x: def.x, y: def.y, paid, age: instant ? 9 : -0.35, dwell: 0, acc: 0, coinT: 0, press: 0, draining: false, armed: false });
+    Object.assign(this, { def, id: def.id, x: def.x, y: def.y, paid, age: instant ? 9 : -0.35, press: 0, armed: false });
   }
   get remaining() { return this.def.cost - this.paid; }
-  /** Outside the market a site never takes money by itself. The page shows a button when the player stands on it. */
-  idle(dt, w) {
-    this.age += dt; this.dwell = 0; this.draining = false; this.armed = false;
-    this.near = this.age > 0.4 && Math.abs(w.player.x - this.x) < 74 && Math.abs(w.player.y - this.y) < 52;
-    this.press = lerp(this.press, this.near ? 1 : 0, 1 - Math.exp(-14 * dt));
-  }
-  update(dt, w) {
+  /** Works the same in the market and in the calm time: whoever stands still on it pays. `pour` moves the coins (spots.js). */
+  update(dt, w, pour, still) {
     this.age += dt;
     const p = w.player, on = this.age > 0.4 && Math.abs(p.x - this.x) < 66 && Math.abs(p.y - this.y) < 44;
-    // A pad that appears under the player waits until they step off it first.
+    // A site that appears under the player waits until they step off it first.
     if (!on && this.age > 0.4) this.armed = true;
     this.press = lerp(this.press, on ? 1 : 0, 1 - Math.exp(-14 * dt));
-    this.dwell = on && this.armed ? this.dwell + dt : 0;
-    // A short dwell avoids spending money when merely running across.
-    this.draining = this.dwell > 0.18 && w.money > 0;
-    if (!this.draining) { this.acc = 0; return; }
-    this.acc += dt * Math.max(45, this.def.cost * 0.75);
-    const n = Math.min(Math.floor(this.acc), w.money, this.remaining);
-    this.acc -= Math.floor(this.acc);
-    w.money -= n; this.paid += n;
-    this.coinT -= dt;
-    if (this.coinT <= 0) {
-      this.coinT = 0.045;
-      w.send('coin', p.x + rand(-8, 8), p.y - 34, { x: this.x + rand(-34, 34), y: this.y + rand(-18, 18) }, () => {}, { dur: 0.34, h: 56, s: 0.72 });
-    }
-    w.sfx('tick', this.paid / this.def.cost);
+    if (!on || !this.armed || p.stillT < still || w.money <= 0) return;
+    this.paid += pour(w, this, this.x, this.y, this.def.cost, this.remaining, dt);
     if (this.remaining <= 0) w.unlockPad(this);
   }
   draw(ctx, w) {
@@ -1127,6 +1148,14 @@ export class Pad {
       const tw = ctx.measureText(text).width + 26;
       box(ctx, 'rgba(50,36,24,.2)', x - tw / 2, y + 31, tw, 30, 15); box(ctx, '#fffaf0', x - tw / 2, y + 28, tw, 30, 15);
       label(ctx, text, x, y + 44, 16, can ? '#23854a' : '#4a3526');
+      // The sign of a shop shows its recipe: egg + milk = cake.
+      const r = this.def.recipe;
+      if (r) {
+        const rw = 34 * (r.length + 1) + 18 * r.length + 14; let q = x - rw / 2 + 24;
+        box(ctx, 'rgba(50,36,24,.2)', x - rw / 2, y - 93, rw, 36, 12); box(ctx, '#fff3d8', x - rw / 2, y - 96, rw, 36, 12);
+        r.forEach((t, i) => { if (i) { label(ctx, '+', q - 26, y - 77, 18, '#8c5a2d'); } drawIcon(ctx, t, q, y - 78, 0.95); q += 52; });
+        label(ctx, '=', q - 26, y - 77, 18, '#8c5a2d'); drawIcon(ctx, this.def.icon, q, y - 78, 1.05);
+      }
     });
   }
 }

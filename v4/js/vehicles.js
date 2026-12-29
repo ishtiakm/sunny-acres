@@ -27,6 +27,14 @@ const PAINT = {
     box(c, a, -62, -68, 88, 58, 9); box(c, b, -62, -70, 88, 48, 9); box(c, a, 18, -56, 42, 46, 12); box(c, b, 18, -58, 40, 42, 12); box(c, GLASS, 28, -52, 24, 19, 6); box(c, 'rgba(255,255,255,.35)', -56, -67, 76, 6, 3);
     disc(c, '#fff', -20, -45, 17); if (o.icon) drawIcon(c, o.icon, -20, -45, 1); disc(c, '#ffe58a', 58, -26, 4); box(c, '#98a1ad', -64, -15, 128, 6, 3);
   },
+  car(c, o) {
+    const [a, b] = o.tint;
+    c.fillStyle = a; c.beginPath(); c.moveTo(-34, -34); c.quadraticCurveTo(-26, -62, -8, -62); c.lineTo(12, -62); c.quadraticCurveTo(26, -60, 34, -34); c.fill();
+    c.fillStyle = GLASS; c.beginPath(); c.moveTo(-25, -36); c.quadraticCurveTo(-20, -55, -8, -55); c.lineTo(0, -55); c.lineTo(0, -36); c.fill(); c.beginPath(); c.moveTo(5, -36); c.lineTo(5, -55); c.lineTo(11, -55); c.quadraticCurveTo(20, -53, 26, -36); c.fill();
+    box(c, a, -56, -38, 114, 30, 11); box(c, b, -56, -40, 114, 24, 11); box(c, 'rgba(255,255,255,.35)', -48, -37, 96, 5, 2.5); disc(c, '#ffe58a', 53, -27, 4); box(c, '#98a1ad', -56, -14, 114, 6, 3);
+    // The lid of the trunk stands open.
+    c.save(); c.translate(-44, -38); c.rotate(-0.5); box(c, a, -30, -7, 32, 8, 4); c.restore();
+  },
   food(c, o) {
     const [a, b] = o.tint;
     PAINT.van(c, { ...o, icon: null }); box(c, '#5b3a2a', -52, -52, 58, 22, 4); drawIcon(c, o.icon || 'pan', -36, -40, 0.78); drawIcon(c, 'juice', -12, -40, 0.74);
@@ -43,8 +51,8 @@ const PAINT = {
     box(c, a, -178, -88, 128, 76, 7); box(c, b, -178, -90, 128, 66, 7); box(c, '#fff', -170, -66, 112, 18, 6); label(c, o.sign || 'BIG ORDER', -114, -56, 14, a); box(c, '#5d6573', -52, -22, 30, 6, 2); box(c, '#98a1ad', -180, -15, 132, 6, 3);
   },
 };
-const WHEELS = { bus: [[-68, 13], [66, 13]], wagon: [[-40, 15], [28, 15]], van: [[-38, 12], [38, 12]], food: [[-38, 12], [38, 12]], lorry: [[-74, 13], [-44, 13], [62, 13]], trailer: [[-154, 13], [-124, 13], [2, 13], [32, 13], [138, 13]] };
-const SIZE = { bus: [-116, -104, 232, 112], wagon: [-82, -112, 174, 120], van: [-70, -80, 138, 88], food: [-70, -98, 138, 106], lorry: [-108, -102, 204, 110], trailer: [-184, -102, 360, 110] };
+const WHEELS = { car: [[-32, 11], [34, 11]], bus: [[-68, 13], [66, 13]], wagon: [[-40, 15], [28, 15]], van: [[-38, 12], [38, 12]], food: [[-38, 12], [38, 12]], lorry: [[-74, 13], [-44, 13], [62, 13]], trailer: [[-154, 13], [-124, 13], [2, 13], [32, 13], [138, 13]] };
+const SIZE = { car: [-84, -76, 150, 82], bus: [-116, -104, 232, 112], wagon: [-82, -112, 174, 120], van: [-70, -80, 138, 88], food: [-70, -98, 138, 106], lorry: [-108, -102, 204, 110], trailer: [-184, -102, 360, 110] };
 const DRIVER = { skin: '#d9a071', hair: '#3a2a20', shirt: '#5aa7e8', shoes: '#4e3527', hat: 'cap', band: '#e8503f' };
 export const MERCHANT = { name: 'Barnaby', look: { skin: '#f3c398', hair: '#8d8d96', shirt: '#8d55b3', shoes: '#4e3527', hat: 'straw', band: '#2f9e8f' } };
 
@@ -61,7 +69,7 @@ export class Ride {
     this.t += dt; this.bump = Math.max(0, this.bump - dt * 5);
     const x0 = this.x;
     if (this.state === 'in') { this.x += clamp((this.stop - this.x) * 2.2, 75, 620) * dt; if (this.x >= this.stop - 1) { this.x = this.stop; this.state = 'stop'; this.t = 0; } }
-    else if (this.state === 'out') { this.v = Math.min(560, this.v + 260 * dt); this.x += this.v * dt; if (this.x > 2400) this.state = 'gone'; }
+    else if (this.state === 'out') { this.v = Math.min(560, this.v + 260 * dt); this.x += this.v * dt; if (this.x > 2800) this.state = 'gone'; }
     this.wheel += (this.x - x0) / 13;
   }
   draw(ctx, w) {
@@ -71,7 +79,7 @@ export class Ride {
     if (kind === 'bus') this.children(ctx, w, hop);
     else {
       // The driver leans out and waves on the way off.
-      const px = x + { van: 40, food: 40, lorry: 68, trailer: 144, wagon: 70 }[kind], py = y - { van: 22, food: 22, lorry: 30, trailer: 30, wagon: 14 }[kind];
+      const px = x + { car: 14, van: 40, food: 40, lorry: 68, trailer: 144, wagon: 70 }[kind], py = y - { car: 20, van: 22, food: 22, lorry: 30, trailer: 30, wagon: 14 }[kind];
       ctx.save(); ctx.translate(px, py); ctx.scale(0.62, 0.62);
       if (kind !== 'wagon') { ctx.beginPath(); ctx.rect(-19, -58, 38, 37); ctx.clip(); }
       drawPerson(ctx, { x: 0, y: 0, vx: 0, vy: 0, fx: 0.35, fy: 0.4, walk: 0, moveAmt: 0, squash: 0, age: 9 + w.time, phase: 1 }, kind === 'wagon' ? MERCHANT.look : { ...DRIVER, band: this.o.tint[0], shirt: this.o.tint[1] }, kind === 'wagon' && this.stopped);

@@ -32,11 +32,11 @@ export function answers(f, type) {
   };
   if (type === 'till') {
     crew('till', 'Someone at the register');
-    const id = f.options('till')[f.upLevel('till')]?.[0].id;
-    if (id) out.push({ act: 'upgrade', key: 'till', id, label: f.options('till')[f.upLevel('till')][0].name, info: f.effect('till', id), cost: f.upCost('till', id), down: 'Still needs a person' });
+    const id = f.offers('till')[0]?.id;
+    if (id) out.push({ act: 'upgrade', key: 'till', id, label: f.offers('till')[0].name, info: f.effect('till', id), cost: f.upCost('till', id), down: 'Still needs a person' });
     return out.slice(0, 3);
   }
-  const c = f.cause(type), now = f.options(c.key)[f.upLevel(c.key)] || [], up = now.find((o) => ['more', 'fast', 'engine'].includes(o.id)) || now.find((o) => o.id === 'thrift');
+  const c = f.cause(type), now = f.offers(c.key), up = now.find((o) => ['more', 'fast', 'engine'].includes(o.id)) || now.find((o) => o.id === 'thrift');
   const bigger = () => { if (up) out.push({ act: 'upgrade', key: c.key, id: up.id, label: up.name, info: f.effect(c.key, up.id), cost: f.upCost(c.key, up.id), down: f.source(f.typeOf(c.key)).ports?.length ? `Uses more ${GOODS[f.source(f.typeOf(c.key)).ports[0].needs]}` : 'Needs more carrying' }); };
   if (c.why === 'carry' || c.why === 'feed') { if (w.has('staff')) crew(c.key, 'Give someone this job'); bigger(); } else { bigger(); if (c.why === 'boat' && w.trip !== 'deep') out.push({ act: 'trip', id: w.trip === 'near' ? 'reef' : 'deep', label: `Next trip: ${TRIPS[w.trip === 'near' ? 'reef' : 'deep'].name.toLowerCase()}`, info: 'A bigger catch', cost: 0, down: `${usd(TRIPS[w.trip === 'near' ? 'reef' : 'deep'].fuel)} fuel, and a storm hurts more` }); else if (!up && w.has('staff')) crew(c.key, 'Give someone this job'); }
   // Crates always work, so there is always an answer that can be paid for soon.

@@ -1,19 +1,17 @@
 // Boot, game loop, input, camera, the HUD, the map, story bubbles, guidance and saving.
 
 import { audio } from './audio.js';
-import { FARM_H, FARM_W, paintPhoto } from './world.js';
+import { FARM_H, paintPhoto } from './world.js';
 import { STAGE } from './opening.js';
 import { Life, veil } from './life.js';
 import { clamp, dist, lerp, setPixelScale } from './entities.js';
 import { FINDS, LAST_CALL, POWERS, RANKS, TOYS, TRIPS, VERSION } from './rules.js';
 import { GOODS } from './levels.js';
-import { FAIRTALK, FIRST, OPENING, PEOPLE, PENNY, SURPRISES } from './texts.js';
+import { BOOK, FAIRTALK, FIRST, OPENING, PEOPLE, PENNY, SURPRISES } from './texts.js';
 import { MERCHANT } from './vehicles.js';
 import { YARD } from './bay.js';
 import { STATES } from './levels.js';
 import { Journey, playable } from './journey.js';
-import { CHALLENGES } from './rules.js';
-import { NEAR, thingAt } from './story.js';
 import { currentLesson } from './lessons.js';
 import { DOTS, MAP_H, MAP_W, NAMES, SOON, paintMap, paintTruck, road } from './map.js';
 import { createUI, faceCanvas, iconCanvas, toyCanvas, usd, wishCanvas } from './ui.js';
@@ -184,7 +182,7 @@ function readInput() {
   }
   const d = Math.hypot(x, y);
   if (d > 1) { x /= d; y /= d; }
-  if (d > 0.1) focus = null;
+  if (d > 0.1) { focus = null; world.errand = null; }
   world.input.x = x; world.input.y = y;
 }
 
@@ -196,17 +194,17 @@ function hit(sx, sy, touch) {
   const inside = (b, l, t, r, bb) => x > b.x + l && x < b.x + r && y > b.y + t && y < b.y + bb;
   const pad = f.pads.find((p) => inside(p, -78, -52, 78, 62)), lot = f.lots.find((p) => inside(p, -82, -58, 82, 60));
   if (pad) return ['pad', { key: pad.id }];
-  const broken = thingAt(world, x, y, touch ? 58 : 46);
-  if (broken) return ['thing', { id: broken.id }];
   if (lot) return ['lot', { id: lot.id }];
   const r = touch ? 46 : 32, near = f.workers.filter((w) => !w.away && dist(x, y, w.x, w.y - 32) < r).sort((a, b) => dist(x, y, a.x, a.y - 32) - dist(x, y, b.x, b.y - 32))[0];
   if (near) return ['worker', { id: near.id }];
-  if (!world.has('upgrade')) return null;
+  if (world.guided) return null;
+  const plus = f.spots.at(x, y, touch ? 44 : 30);
+  if (plus) return ['building', { key: plus }];
   for (const t in f.shelves) if (inside(f.shelves[t], -62, -90, 62, 32)) return ['building', { key: `shelf:${t}` }];
   if (inside(f.register, -68, -60, 68, 32)) return ['building', { key: 'till' }];
   for (const m of f.machines) if (m.kind === 'house' ? inside(m, -92, -150, 92, 14) : m.kind === 'dock' ? inside(m, -240, -95, 20, 60) : inside(m, -122, -90, 122, 95)) return ['building', { key: m.id }];
   if (f.tractor.lv && f.tractor.state === 'park' && !f.tractor.rider && dist(x, y, f.tractor.x, f.tractor.y - 30) < 46) return ['shop', {}];
-  if (world.has('shop') && dist(x, y, 480, 1022) < 62) { if (touch !== undefined && world.toys.horn) audio.honk(world.toys.horn); return ['shop', {}]; }
+  if (world.has('shop') && dist(x, y, 128, 1040) < 62) { if (touch !== undefined && world.toys.horn) audio.honk(world.toys.horn); return ['shop', {}]; }
   if (f.meadow.house && Math.abs(x - HOUSE_AT.x) < 110 && y > HOUSE_AT.y - 190 && y < HOUSE_AT.y + 34) return ['album', {}];
   if (world.yard && inside(YARD, -96, -120, 96, 44)) return ['order', {}];
   for (const p of f.perks) if (inside(p, -100, -140, 100, 40)) return ['building', { key: p.id }];
@@ -215,7 +213,12 @@ function hit(sx, sy, touch) {
 }
 /** The golden crop can be tapped from anywhere. */
 function tapGold(sx, sy) { const c = world?.trading && world.surprise?.k === 'crop' && world.surprise.c; return !!c && dist(view.x + sx / cam.scale, view.y + sy / cam.scale, c.x, c.y - 24) < 62 && world.takeGold(); }
-function tap(x, y, touch) { if (world?.show) { world.show.skip(); return; } if (tapGold(x, y)) return; const h = hit(x, y, touch); if (h) ui.open(...h); }
+function tap(x, y, touch) { if (world?.show) { world.show.skip(); return; } if (tapGold(x, y)) return; const car = world?.cars.at(view.x + x / cam.scale, view.y + y / cam.scale); if (car) { sendTo(car); return; } const h = hit(x, y, touch); if (h) ui.open(...h); }
+/** A tap on a waiting car sends the nearest free helper. */
+function sendTo(car) {
+  const h = world.trading && world.cars.call(car);
+  audio.click(); toast(h ? `${h.name} brings it` : world.farm.workers.length ? 'Everybody is busy. Bring it yourself!' : 'Carry the goods to the car!');
+}
 
 /* ---------------------------------------------------------- giving somebody a job */
 
@@ -333,9 +336,11 @@ const app = {
   toMap() { showMap(world.state.id); },
   reset() { store.del(SAVE_KEY); store.del(PHOTO_KEY); photos = []; journey = new Journey(null); world = null; showMap('iowa'); },
   start(expert) { journey.expert = expert; startFarm('iowa'); },
+  /** "Build it": the farmer walks there alone. */
+  build(kind, key, id) { world.sendFarmer(kind, key, id); save(); },
   close: closeEarly, next: nextMarket, showOff, toMorning: () => { if (world.morning()) { audio.click(); save(); } },
   /** The camera goes to something in the old photo. */
-  visit(id) { const t = world.thing(id), at = id === 'house' ? HOUSE_AT : { x: (t.sign || t.at)[0], y: (t.sign || t.at)[1] }; if (at.y > FARM_H && !world.farm.meadow.open) { lookAt({ x: at.x, y: FARM_H - 60 }, 2.4, true); return; } lookAt({ x: at.x, y: at.y - 40 }, 2.6, true); },
+visit(id) { const p = world.farm.pads.find((q) => q.id === id), t = world.thing(id), at = id === 'house' ? HOUSE_AT : p || { x: t.at[0], y: t.at[1] }; if (at.y > FARM_H && !world.farm.meadow.open) { lookAt({ x: at.x, y: FARM_H - 60 }, 2.4, true); return; } lookAt({ x: Math.min(at.x, world.width - 60), y: at.y - 40 }, 2.6, true); },
 };
 const ui = createUI(app);
 
@@ -366,8 +371,6 @@ let flipT = 0;
 function nextMarket() {
   if (!world || world.phase === 'day' || flipT > 0 || assigning || world.show) return;
   ui.close(true);
-  // The second morning has something new to show, so this one time the day begins with it.
-  if (world.phase === 'evening' && world.morningDue) { world.morning(); audio.click(); save(); return; }
   flipT = 0.55; again($('btnMarket'), 'flip'); audio.ding?.();
 }
 function closeEarly() { if (world?.sunset(true)) { ui.close(true); audio.click(); } }
@@ -437,16 +440,14 @@ press('btnCam', startShot);
 press('btnBoat', () => { const d = dockOf(); if (!d) return; audio.click(); lookAt(BOAT_AT, 6, true); tripsOpen = !tripsOpen; });
 press('btnShop', () => ui.open('shop'));
 press('btnDeco', () => { audio.click(); startPlace(null); });
-press('btnBook', () => ui.open('book'));
 press('btnPhoto', () => ui.open('rose'));
-press('goal', () => { const g = goalNow(); if (g) ui.open(...g.card); });
+press('goal', () => { const g = goalNow(); if (g?.car) lookAt({ x: g.car.x - 40, y: g.car.y - 60 }, 3, true); else if (g) ui.open(...g.card); });
 press('btnReceipt', () => ui.open('receipt'));
 press('btnMoon', () => { world.moon = !world.moon; audio.click(); });
 press('btnClose', () => ui.open('closeAsk'));
 press('btnMarket', nextMarket);
 $('btnMarket').addEventListener('animationend', (e) => { if (e.animationName === 'flip') $('btnMarket').classList.remove('flip'); });
 press('btnMorning', () => app.toMorning());
-press('btnHere', () => { const h = hereNow(); if (!h) return; if (h.pad) { if (world.farm.buyPad(h.pad)) save(); else ui.open('pad', { key: h.pad }); } else ui.open('thing', { id: h.thing }); });
 press('btnRide', () => { const t = world?.farm.tractor; if (!t || !world.running) return; if (t.rider) { t.dismount(world.farm); audio.click(); } else t.mount(world.farm); });
 press('btnMenu', () => ui.open('menu'));
 for (const s of document.querySelectorAll('[data-dock]')) s.append(iconCanvas(s.dataset.dock, 32));
@@ -502,15 +503,17 @@ press('btnMute', toggleMute);
 
 /* Short messages wait for their turn: never over a card, and never as a third box. */
 const toasts = [];
-let toastT = 0;
-function toast(text) { if (toasts.at(-1) !== text) toasts.push(text); if (toasts.length > 3) toasts.shift(); }
+let toastT = 0, toastCard = null;
+$('toast').addEventListener('click', () => { if (toastCard && toastT > 0) { toastT = 0.01; ui.open(...toastCard); } });
+/** `card` opens when the message is tapped. */
+function toast(text, card) { if (toasts.at(-1)?.text !== text) toasts.push({ text, card }); if (toasts.length > 3) toasts.shift(); }
 /** The boxes that are open right now, apart from the bars and the message itself. */
 const boxes = () => ['sheet', 'strip', 'bubble', 'trips', 'deal'].filter((id) => !$(id).hidden).length + (bannerT > 0 ? 1 : 0);
 const busy = () => boxes() - ($('bubble').hidden ? 0 : 1) > 1;
 function updateToast(dt) {
   const el = $('toast'), room = $('sheet').hidden && $('strip').hidden && bannerT <= 0 && boxes() < 2;
   if (toastT > 0 && ((toastT -= dt) <= 0 || !room)) { toastT = 0; el.classList.remove('show'); return; }
-  if (toastT <= 0 && toasts.length && room && !assigning) { el.textContent = toasts.shift(); el.classList.add('show'); toastT = toasts.length ? 1.5 : 2.3; }
+  if (toastT <= 0 && toasts.length && room && !assigning) { const m = toasts.shift(); el.textContent = m.text; toastCard = m.card; el.classList.toggle('link', !!m.card); el.classList.add('show'); toastT = m.card ? 3.4 : toasts.length ? 1.5 : 2.3; }
 }
 
 let shownMoney = 0;
@@ -524,7 +527,7 @@ function readEvents() {
   const p = world.player;
   for (const e of world.events.splice(0)) {
     if (e.type === 'unlock') {
-      if (e.id !== 'bakery') toast(`${e.label} built!`); save();
+      if (e.id !== 'bakery' && !world.thing(e.id)) toast(`${e.label} built!`); save();
       if (!world.calm && dist(e.at.x, e.at.y, p.x, p.y) > 230) focus = { ...e.at, y: e.at.y - 40, glide: true, look: true, until: performance.now() + 1500 };
       if (e.id === 'bakery') { story(FIRST.oven); banner('The oven is warm again', 'Rose\'s old bakery'); }
     } else if (e.type === 'toast') toast(e.text);
@@ -532,14 +535,17 @@ function readEvents() {
     else if (e.type === 'rank') toast(`${e.name} is now ${['', 'trained', 'an expert', 'a master'][e.rank]}! ${RANKS[e.rank].info}`);
     else if (e.type === 'lot') { if (!ui.isOpen && !assigning) ui.open('lot', { id: e.id }); }
     else if (e.type === 'baked') { later.push(handPhoto); save(); }
+    else if (e.type === 'choose') { if (!ui.isOpen && !assigning) ui.open('building', { key: e.key }); }
     else if (e.type === 'intro') introduce(e);
     else if (e.type === 'fixed') fixed(e);
     else if (e.type === 'loan') { audio.cash(4); world.coins(p.x, p.y - 40, 14); toast(`${usd(e.get)} from Ms. Penny`); save(); }
     else if (e.type === 'paid') { audio.chime(); world.coins(p.x, p.y - 40, 18); penny(e.late ? 'paidLate' : 'paid'); }
     else if (e.type === 'late') penny(e.fee ? 'late' : 'wait', { n: usd(e.fee) });
     else if (e.type === 'forgive') penny('forgive');
-    else if (e.type === 'orderDone') { audio.fanfare(); toast(`${e.who}: thank you! +${usd(e.pay)}`); }
-    else if (e.type === 'bookEnd') { const c = CHALLENGES.find((x) => x.id === e.id); if (e.ok) { audio.fanfare(); banner('Challenge done!', c.name); } else toast(`${c.name}: not this time. Try again whenever you like`); }
+    else if (e.type === 'carIn') { if (!e.first) toast(`A car: ${e.wants.map((o) => `${o.n} ${GOODS[o.type]}`).join(', ')}`); }
+    else if (e.type === 'carDone') { audio.fanfare(); world.mark('carDone'); toast(e.tip ? `Full! +${usd(e.pay)}, and ${usd(e.tip)} for being quick` : `Full! +${usd(e.pay)}`); }
+    else if (e.type === 'carLeft') { if (world.phase === 'day') toast(e.pay ? `The car had to go. It paid ${usd(e.pay)}` : 'The car had to go. Another one will come'); }
+    else if (e.type === 'star') { audio.fanfare(); world.confetti(world.player.x, world.player.y - 80, 30); toast(`${'★'.repeat(e.n)} ${BOOK[e.id][0].replace(/!$/, '')}! +${usd(e.prize)}`, ['book', { id: e.id }]); }
     else if (e.type === 'sunset') sunset();
     else if (e.type === 'open') { free = false; stripT = 0; save(); if (world.eventOn) { banner('Tonight, on your own land', FAIRTALK.name); audio.fanfare(); } }
     else if (e.type === 'morning') { if (world.toys.horn) audio.honk(world.toys.horn); free = false; save(); }
@@ -570,20 +576,21 @@ const gearSpot = (kind) => { const f = world.farm, m = f.machines.find((x) => (k
 function handPhoto() { story(FIRST.photo, () => ui.open('rose', { first: true })); }
 /** What the player should look at when something new appears. */
 const POINT = {
-  staff: () => ({ ui: ['#btnStaff'] }), express: () => ({ ui: ['#power-express'] }), harvest: () => ({ ui: ['#power-harvest'] }), shop: () => ({ ui: ['#btnShop'] }), camera: () => ({ ui: ['#btnCam'] }), board: () => ({ ui: ['#btnBoard'] }), book: () => ({ ui: ['#btnBook'] }), fair: () => ({ ui: ['#btnPhoto'] }),
+  staff: () => ({ ui: ['#btnStaff'] }), express: () => ({ ui: ['#power-express'] }), harvest: () => ({ ui: ['#power-harvest'] }), shop: () => ({ ui: ['#btnShop'] }), camera: () => ({ ui: ['#btnCam'] }), board: () => ({ ui: ['#btnBoard'] }), fair: () => ({ ui: ['#btnPhoto'] }),
   upgrade: (w) => { const b = w.farm.building(w.slowKey || 'bakery'); return b && { x: b.x, y: b.y, h: b.kind === 'house' ? 150 : 85 }; },
-  repairs: (w) => { const t = w.things.find((x) => x.main && !w.whole(x.id)); return t && { x: t.sign[0], y: t.sign[1], h: 80 }; },
+  repairs: (w) => { const p = w.nextThing; return p && { x: p.x, y: p.y, h: 70 }; },
+  car: (w) => { const c = w.cars.waiting; return c && { x: c.x, y: c.y, h: 150 }; },
   crop: (w) => w.surprise?.c && { x: w.surprise.c.x, y: w.surprise.c.y, h: 90 },
 };
-const DONE = { staff: (w) => w.farm.workers.length > 0, express: (w) => w.marks.has('express'), harvest: (w) => w.marks.has('harvest'), shop: (w) => w.marks.has('openShop'), board: (w) => w.marks.has('openBoard'), upgrade: (w) => w.marks.has('upgraded'), crop: (w) => w.surprise?.k !== 'crop', camera: () => !!shoot, repairs: (w) => w.marks.has('openThing') };
+const DONE = { car: (w) => w.marks.has('carDone') || !w.cars.waiting, staff: (w) => w.farm.workers.length > 0, express: (w) => w.marks.has('express'), harvest: (w) => w.marks.has('harvest'), shop: (w) => w.marks.has('openShop'), board: (w) => w.marks.has('openBoard'), upgrade: (w) => w.marks.has('upgraded'), crop: (w) => w.surprise?.k !== 'crop', camera: () => !!shoot, repairs: (w) => w.marks.has('openThing') };
 function introduce(e) {
   const market = world.phase === 'day', show = () => { hint = { id: `new-${e.id}`, hint: true, say: e.say, at: POINT[e.id], done: DONE[e.id], t: market ? 12 : 16 }; };
   audio.pop(7); save();
   if (market) { show(); return; }
   later.push(() => {
     if (e.id === 'present') { ui.open('present'); return; }
-    if (e.id === 'shop') { const t = { x: 480, y: 1010 }; audio.horn(); showOff(t, 2.6); }
-    if (e.id === 'repairs') tour(world.things.filter((t) => t.main));
+    if (e.id === 'shop') { const t = { x: 300, y: 1010 }; audio.horn(); showOff(t, 2.6); }
+    if (e.id === 'repairs') tour(world.farm.pads.filter((q) => world.thing(q.id)).slice(0, 3));
     show();
   });
 }
@@ -591,23 +598,23 @@ function introduce(e) {
 function tour(list) {
   const [t, ...rest] = list;
   if (!t || !world || world.phase === 'day' || Math.hypot(world.input.x, world.input.y) > 0.1) return;
-  lookAt({ x: t.at[0], y: t.at[1] }, 1.9, true);
+  lookAt({ x: t.x, y: t.y }, 1.9, true);
   setTimeout(() => tour(rest), 1900);
 }
-/** A repair is done: the camera shows it, and Rose has one line before and one after each project. */
+/** Something from the photo stands again: the camera shows it, somebody comes by, and Rose has one line. */
 function fixed(e) {
-  const t = world.thing(e.id);
-  save(); showOff({ x: e.at.x, y: e.at.y - 40 }, e.last ? 5 : 2.6);
-  if (e.last) {
-    banner('It is back!', t.name);
-    // The happy moment gets a photo of its own, when everybody is there.
-    setTimeout(() => { if (world?.thing(e.id) === t) momentPhoto(t); }, 3600);
-    later.push(() => story([['rose', t.say[1]]]));
-    if (e.id !== 'meadow' && world.mainDone === 2 && t.main) later.push(() => story(FAIRTALK.meadow));
-    if (e.id === 'meadow') later.push(() => story(FAIRTALK.ready));
-  } else if (e.step === 1) later.push(() => story([['rose', t.say[0]]]));
+  const t = world.thing(e.id), big = e.id === 'field' || e.id === 'meadow';
+  save();
+  if (world.phase !== 'day' || big) showOff({ x: e.at.x, y: e.at.y - 40 }, big ? 5 : 3.6);
+  banner(big ? 'New land!' : 'It is back!', t.name);
+  // The happy moment gets a photo of its own, when everybody is there.
+  setTimeout(() => { if (world?.thing(e.id) === t) momentPhoto(t); }, 3600);
+  const say = [['rose', t.say[1]]];
+  if (t.main && world.mainDone === 2) say.push(...FAIRTALK.meadow.slice(0, 1));
+  if (e.id === 'meadow') say.splice(0, 1, ...FAIRTALK.ready);
+  if (world.phase === 'day') story(say.slice(0, 2)); else later.push(() => story(say.slice(0, 2)));
 }
-function momentPhoto(t) { const [x, y] = t.at, w = 640, h = 420; takePhoto({ x: clamp(x - w / 2, 0, FARM_W - w), y: Math.max(0, y - h * 0.62), w, h }, 640, t.photo, true); }
+function momentPhoto(t) { const [x, y] = t.at, w = 640, h = 420; takePhoto({ x: clamp(x - w / 2, 0, world.width - w), y: Math.max(0, y - h * 0.62), w, h }, 640, t.photo, true); }
 
 /* ------------------------------------------------------ the end of a market */
 
@@ -662,48 +669,35 @@ function updatePowers() {
     set(`power${k}`, v, (x) => { b.hidden = !x; b.classList.toggle('full', x === 'full'); b.style.setProperty('--k', x === 'full' ? '100%' : `${(+x || 0) * 100}%`); b.setAttribute('aria-label', `${POWERS[k].name}${x === 'full' ? ', ready' : `, ${Math.round((+x || 0) * 100)}% full`}`); });
   }
 }
-/** The merchant, or a restaurant, asks one question. Doing nothing means no. */
-let asking = null, askT = 0;
-function updateDeal(dt) {
+/** The merchant asks one question. Doing nothing means no. */
+function updateDeal() {
   const w = world, s = w.surprise, free1 = !ui.isOpen && !assigning && !speech && w.phase === 'day', on = s?.k === 'merchant' && s.ride.stopped && free1;
-  // Now and then a restaurant needs something before sunset.
-  if (asking && ((askT -= dt) <= 0 || w.phase !== 'day')) asking = null;
-  if (!asking && !on && free1 && !hint && !w.surprise && w.has('order') && !w.order && !w.challenge && w.asked !== w.day && w.t > 45 && w.trading) { asking = w.offerOrder(); if (asking) { askT = 20; w.asked = w.day; audio.pop(6); } }
-  const o = on ? s.offer : free1 && asking;
+  const o = on && s.offer;
   set('deal', o ? `${on}|${o.toy || o.type}|${o.n}|${o.pay}` : '', (v) => {
     $('deal').hidden = !v;
     if (!v) return;
     if (on && still() && !focus) lookAt({ x: s.ride.x, y: 1190, road: true }, 3, true);
-    const text = !on ? `${o.who} needs ${o.n} ${GOODS[o.type]} before sunset. <b>${usd(o.pay)}</b> on top!` : `${MERCHANT.name}: ${o.toy ? `"${TOYS[o.toy].name}! Only I have it. <b>${usd(o.pay)}</b>?"` : `"I take ${o.n} ${GOODS[o.type]} for <b>${usd(o.pay)}</b>!"`}`;
-    $('deal').innerHTML = `<span class="who"></span><div><p>${text}</p><div class="row"><button type="button" class="btn small go" data-yes="1">${on ? 'Deal!' : 'We help'}</button><button type="button" class="btn small">No, thanks</button></div></div>`;
-    $('deal').querySelector('.who').append(on ? (o.toy ? toyCanvas(o.toy, '', 60, 60) : faceCanvas(MERCHANT.look, 54)) : iconCanvas(o.type, 54));
+    const text = `${MERCHANT.name}: ${o.toy ? `"${TOYS[o.toy].name}! Only I have it. <b>${usd(o.pay)}</b>?"` : `"I take ${o.n} ${GOODS[o.type]} for <b>${usd(o.pay)}</b>!"`}`;
+    $('deal').innerHTML = `<span class="who"></span><div><p>${text}</p><div class="row"><button type="button" class="btn small go" data-yes="1">Deal!</button><button type="button" class="btn small">No, thanks</button></div></div>`;
+    $('deal').querySelector('.who').append(o.toy ? toyCanvas(o.toy, '', 60, 60) : faceCanvas(MERCHANT.look, 54));
   });
 }
 $('deal').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   audio.click();
-  if (asking) { if (b.dataset.yes) world.takeOrder(asking); asking = null; } else world.answer(!!b.dataset.yes);
+  world.answer(!!b.dataset.yes);
   save();
 });
 
-/** The one goal that shows during a market: an accepted order, a challenge, the pinned wish, or one thing in the photo. */
+/** The one goal that shows during a market: a waiting car, the pinned wish, or one thing in the photo. */
 function goalNow() {
-  const w = world, o = w.order, c = w.challenge && CHALLENGES.find((x) => x.id === w.challenge.id), h = w.wishNow, t = w.nextThing;
-  if (o) return { icon: iconCanvas(o.type, 30), key: `o${o.type}`, text: o.who, n: o.got, of: o.n, note: `${o.got}/${o.n}`, card: ['orderCard', {}] };
-  if (c) return { icon: iconCanvas('book', 30), key: c.id, text: c.name, n: w.challenge.got, of: c.n, note: `${short(w.challenge.got)}/${short(c.n)}`, card: ['book', {}] };
+  const w = world, o = w.phase === 'day' && w.cars.waiting, h = w.wishNow, t = w.nextThing;
+  if (o) { const q = o.wants.find((x) => x.got < x.n) || o.wants[0]; return { icon: iconCanvas(q.type, 30), key: `car${q.type}${o.spot}`, text: 'A car waits', n: o.got, of: o.total, note: `${o.got}/${o.total}`, car: o }; }
   if (h) return { icon: wishCanvas(h, 34), key: h.kind + h.id, text: h.name, n: h.have, of: h.cost, note: h.have >= h.cost ? 'Yours!' : usd(h.cost), card: ['wish', {}] };
-  if (t && w.has('repairs')) { const s = w.repair(t.id); return { icon: iconCanvas(t.icon, 30), key: t.id + s.name, text: s.name, n: Math.min(w.money, s.cost), of: s.cost, note: w.money >= s.cost ? 'Ready!' : usd(s.cost), card: ['thing', { id: t.id }] }; }
+  if (t) return { icon: iconCanvas(t.def.icon, 30), key: t.id, text: t.def.label, n: Math.min(t.def.cost, w.money + t.paid), of: t.def.cost, note: w.money >= t.remaining ? 'Ready!' : usd(t.remaining), card: ['thing', { id: t.id }] };
   return null;
 }
-/** What the player stands next to: a building site, or the sign at something broken. */
-function hereNow() {
-  const w = world, p = w.player, pad = w.phase !== 'day' && w.farm.pads.find((x) => x.near);
-  if (pad) return { pad: pad.id, text: `Build: ${pad.def.label}, ${usd(pad.remaining)}` };
-  const t = thingAt(w, p.x, p.y, NEAR), s = t && w.repair(t.id);
-  return s ? { thing: t.id, text: `${s.name}, ${usd(s.cost)}` } : null;
-}
-
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function updateHud(dt) {
   bannerT = Math.max(0, bannerT - dt);
@@ -729,14 +723,12 @@ function updateHud(dt) {
   set('speed', w.speed, (v) => { $('btnSpeed').textContent = `${v}x`; $('btnSpeed').classList.toggle('fast', v > 1); });
 
   // The big sign: from CLOSED to OPEN.
-  set('signs', !calm || !free1 || ui.isOpen ? '' : `${w.phase === 'evening' && !w.morningDue && !w.guided}|${w.fairPlanned ? 'Open the fair' : w.phase === 'evening' ? (w.morningDue ? 'Good morning' : 'Next market') : 'Open market'}`, (v) => {
+  set('signs', !calm || !free1 || ui.isOpen ? '' : `${w.phase === 'evening' && !w.guided}|${w.fairPlanned ? 'Open the fair' : w.phase === 'evening' ? 'Next market' : 'Open market'}`, (v) => {
     $('signs').hidden = !v;
     if (!v) return;
     const [m, text] = v.split('|');
-    $('btnMorning').hidden = m !== 'true'; $('signText').textContent = text; $('signWas').textContent = text === 'Good morning' ? 'Go to bed' : 'Closed';
+    $('btnMorning').hidden = m !== 'true'; $('signText').textContent = text;
   });
-  const h = free1 && !ui.isOpen && !speech ? hereNow() : null;
-  set('here', h ? h.text : '', (v) => { $('btnHere').hidden = !v; $('btnHere').textContent = v; });
 
   // One goal at a time, and only during a market.
   const g = market && free1 ? goalNow() : null;
@@ -744,11 +736,11 @@ function updateHud(dt) {
   if (g) { set('goalN', g.note, (v) => { $('goalN').textContent = v; }); set('goalBar', Math.round(clamp(g.n / g.of, 0, 1) * 100), (v) => { $('goalFill').style.width = `${v}%`; if (v === 100) again($('goal'), 'done'); }); }
 
   // Buttons appear when there is a reason to want them.
-  for (const [id, on] of [['btnStaff', w.has('staff') && market], ['btnBoard', w.has('board') && market], ['btnPrices', w.has('prices') && market], ['btnShop', w.has('shop') && !w.guided], ['btnDeco', w.has('decorate') && calm], ['btnBook', w.has('book') && calm], ['btnPhoto', w.has('photo')], ['btnCam', w.has('camera')], ['btnMoon', w.phase === 'evening' && (w.day >= 3 || w.expert || w.fairs > 0)], ['btnReceipt', w.phase === 'evening' && !!w.report && stripT <= 0], ['btnMenu', w.baked], ['btnMute', !phone && w.baked]]) set(id, !!on, (v) => { $(id).hidden = !v; });
+  for (const [id, on] of [['btnStaff', w.has('staff')], ['btnBoard', w.has('board') && market], ['btnPrices', w.has('prices') && market], ['btnShop', w.has('shop') && !w.guided], ['btnDeco', w.has('decorate') && calm], ['btnPhoto', w.has('photo')], ['btnCam', w.has('camera')], ['btnMoon', w.phase === 'evening' && (w.day >= 3 || w.expert || w.fairs > 0)], ['btnReceipt', w.phase === 'evening' && !!w.report && stripT <= 0], ['btnMenu', w.baked], ['btnMute', !phone && w.baked]]) set(id, !!on, (v) => { $(id).hidden = !v; });
   set('moon', w.moon, (v) => { $('btnMoon').firstElementChild.replaceChildren(iconCanvas(v ? 'sun' : 'moon', 28)); });
   set('dot', f.workers.some((x) => x.asks || x.warned) || (!f.workers.length && w.money >= w.hireFee), (v) => { $('btnStaff').querySelector('.dot').hidden = !v; });
   // The old photo on the button shows the farm as it is now. Painting it takes a moment, so it waits for a change.
-  if (w.has('photo')) set('mini', `${w.things.map((t) => w.stepsDone(t.id)).join('')}|${w.fairs}|${Object.keys(w.toys).length}`, () => { const c = $('btnPhoto').firstElementChild; paintMini(c, w); setPixelScale(cam.scale * dpr); again($('btnPhoto'), 'pop'); });
+  if (w.has('photo')) set('mini', `${w.things.map((t) => +w.whole(t.id)).join('')}|${w.fairs}|${Object.keys(w.toys).length}`, () => { const c = $('btnPhoto').firstElementChild; paintMini(c, w); setPixelScale(cam.scale * dpr); again($('btnPhoto'), 'pop'); });
   const next = market && w.notice(w.day + 1), c = market && w.contract;
   set('sky', next ? `${w.notice(w.day).sky.icon}|${next.icon}|${next.types[0] || ''}|${next.text}` : '', (v) => {
     $('btnSky').hidden = !v;
@@ -765,7 +757,7 @@ function updateHud(dt) {
   updateTrips(dt);
   updateScene();
   updatePowers();
-  updateDeal(dt);
+  updateDeal();
   updateToast(dt);
   if (w.eventOn && w.phase === 'day' && !w.calm && Math.random() < dt * 0.35) w.confetti(900 + Math.random() * 800, 420, 14);
   audio.play(w.state.tune, w.eventOn || !!w.show);
@@ -803,7 +795,7 @@ function showMap(id) {
   ui.close(true); if (assigning) endAssign();
   world = null; speech = null; hint = null; talk.length = 0; later.length = 0; dropInput();
   $('map').hidden = false; document.body.classList.add('on-map');
-  for (const k of ['bubble', 'trips', 'ring', 'finger', 'btnBoat', 'deal', 'power-harvest', 'power-express', 'btnRide', 'signs', 'btnHere', 'strip']) $(k).hidden = true;
+  for (const k of ['bubble', 'trips', 'ring', 'finger', 'btnBoat', 'deal', 'power-harvest', 'power-express', 'btnRide', 'signs', 'strip']) $(k).hidden = true;
   $('toast').classList.remove('show'); toasts.length = 0;
   layoutMap();
   pickStop(id);
@@ -930,7 +922,7 @@ function render(dt) {
     const party = world.show ? { x: STAGE.x, y: STAGE.y + 20 } : null, on = world.show ? party : focus || party;
     if (on) { cam.x = lerp(cam.x, on.x, k * 0.6); cam.y = lerp(cam.y, on.y, k * 0.6); }
     else if (!free) { cam.x = lerp(cam.x, p.x + p.vx * 0.16, k); cam.y = lerp(cam.y, p.y - 30 + p.vy * 0.12, k); }
-    cam.x = clamp(cam.x, w / 2, Math.max(w / 2, FARM_W - w / 2)); cam.y = clamp(cam.y, h / 2 - headroom, Math.max(h / 2 - headroom, world.bottom + footroom - h / 2 + (roadT > 0 ? (phone ? 190 : 60) * Math.min(1, roadT) / cam.scale : 0)));
+    cam.x = clamp(cam.x, w / 2, Math.max(w / 2, world.width - w / 2)); cam.y = clamp(cam.y, h / 2 - headroom, Math.max(h / 2 - headroom, world.bottom + footroom - h / 2 + (roadT > 0 ? (phone ? 190 : 60) * Math.min(1, roadT) / cam.scale : 0)));
     roadT = focus?.road ? Math.min(1, roadT + dt * 2) : Math.max(0, roadT - dt * 1.5);
     x = cam.x - w / 2; y = cam.y - h / 2;
     if (world.shake > 0) { x += Math.sin(world.time * 71) * 5 * world.shake; y += Math.cos(world.time * 83) * 5 * world.shake; }
@@ -940,7 +932,7 @@ function render(dt) {
   x = Math.round(x * s) / s; y = Math.round(y * s) / s;
   Object.assign(view, { x, y, w, h });
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (assigning || shoot || x < 0 || x + w > FARM_W) { ctx.fillStyle = '#8fd16a'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+  if (assigning || shoot || x < 0 || x + w > world.width) { ctx.fillStyle = '#8fd16a'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
   ctx.setTransform(s, 0, 0, s, -x * s, -y * s);
   world.draw(ctx, { x: x - 2, y: y - 2, w: w + 4, h: h + 4, px: s });
   if (target && !target.el && !ui.isOpen && !assigning) drawGuide({ h: 85, ...target }, x, y, w, h);

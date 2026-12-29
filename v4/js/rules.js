@@ -1,11 +1,13 @@
 // Every number that shapes the game, apart from the levels (levels.js). Data only, no logic.
 
-export const VERSION = '4.0';
+export const VERSION = '4.1';
 
 /* ------------------------------------------------------------------- time */
 
-/** How long a market is open, in seconds. Everything that asks "how much is that in one market" counts with this. */
+/** How long a full market is open, in seconds. */
 export const MARKET_TIME = 240;
+/** The market grows with the farm: by its number, and by how many different goods are on sale. The longer time counts. */
+export const GROWING = { market: [90, 150, 200], goods: { 1: 90, 2: 90, 3: 160 } };
 /** The fair, the rodeo and the festival are one long evening market. */
 export const FAIR_TIME = 360;
 /** The short day of the older versions. Speeds are still measured with it: shoppers, ranks, skills, powers. */
@@ -13,7 +15,7 @@ export const UNIT = 75;
 /** Two busy times in every market: [when, how strong, how long]. The rest is calmer, so the average stays 1. */
 export const RUSH = { base: 0.74, peaks: [[0.46, 0.62, 0.1], [0.86, 0.72, 0.075]] };
 /** Rose's word gets around: how many shoppers come at first, and what brings more of them. */
-export const CROWD = { start: 0.74, word: [0, 0.14, 0.24, 0.3], building: 0.08, upgrade: 0.035, repair: 0.035, project: 0.1, idle: 0.35, most: 1.9 };
+export const CROWD = { start: 0.74, word: [0, 0.14, 0.24, 0.3], building: 0.08, upgrade: 0.035, built: 0.05, idle: 0.35, most: 1.9 };
 export const LAST_CALL = 8;        // nobody new arrives this many seconds before sunset
 
 /** The light of a day, as shares of its length: when the gold of the morning is gone, when the sky turns orange,
@@ -23,7 +25,9 @@ export const LIGHT = { morning: 0.2, sunset: 0.66, lamps: 0.74, butterflies: 7, 
 
 /* ------------------------------------------------------------------ staff */
 
-export const MAX_STAFF = 6;
+/** How many can work here: `start` with two goods, one more for every further good up to `most`, and one more
+    for every step of Rose's house. */
+export const TEAM = { start: 6, goods: 2, most: 13, ever: 19 };
 export const SKILLS = {
   field:   { name: 'Field',   info: 'Picking and fishing', good: 'Good at picking', icon: 'farmer' },
   kitchen: { name: 'Kitchen', info: 'Kitchens and animals', good: 'Good in the kitchen', icon: 'pan' },
@@ -69,30 +73,35 @@ export const MOOD = { yes: 16, no: -7, later: 7, goodJob: 5, badJob: -5, dayOff:
 
 /* ------------------------------------------------------- building upgrades */
 
-/** Three levels per building. At each level the player picks one of two options. */
-const o = (id, name, cost) => ({ id, name, cost });
+/** Three levels per building. The first one is fixed, after that the player picks one of two options.
+    `old` ones are not offered any more, but farms from version 4.0 may have them. */
+const o = (id, name, cost) => ({ id, name, cost }), was = (x) => ({ ...x, old: true });
 const PLANTS = o('more', 'More plants', 1), GROWTH = o('fast', 'Better soil', 0.9), TASTY = o('quality', 'Finer seeds', 1.1);
 const OVEN = (n) => o('more', n, 1.05), THRIFT = o('thrift', 'Careful recipe', 0.85), FINE = o('quality', 'Secret recipe', 1.1);
-const HOUSE = (a, b) => [[OVEN(a), THRIFT], [OVEN(b), FINE], [THRIFT, FINE]];
+const HOUSE = (a, b) => [[OVEN(a), was(THRIFT)], [OVEN(b), FINE], [THRIFT, FINE]];
 export const UPGRADES = {
-  field: { cost: 70, levels: [[PLANTS, GROWTH], [GROWTH, TASTY], [PLANTS, TASTY]] },
+  field: { cost: 70, levels: [[PLANTS, was(GROWTH)], [GROWTH, TASTY], [PLANTS, TASTY]] },
   house: { cost: 85, levels: HOUSE('Second oven', 'Third oven') },
   cow: { cost: 85, levels: [
-    [o('more', 'Another cow', 1.05), o('thrift', 'Better barn', 0.85)],
+    [o('more', 'Another cow', 1.05), was(o('thrift', 'Better barn', 0.85))],
     [o('more', 'Another cow', 1.05), o('quality', 'Fresh clover', 1.1)],
     [o('thrift', 'Better barn', 0.85), o('quality', 'Fresh clover', 1.1)]] },
+  coop: { cost: 70, levels: [
+    [o('more', 'Two more hens', 1.05)],
+    [o('more', 'Two more hens', 1.05), o('quality', 'Golden corn', 1.1)],
+    [o('thrift', 'Cozy nests', 0.85), o('quality', 'Golden corn', 1.1)]] },
   dock: { cost: 90, levels: [
     [o('engine', 'Faster engine', 1.05), o('hull', 'Strong hull', 0.9)],
     [o('engine', 'Faster engine', 1.05), o('quality', 'Fresh bait', 1.1)],
     [o('hull', 'Strong hull', 0.9), o('quality', 'Fresh bait', 1.1)]] },
   shelf: { cost: 40, levels: [
-    [o('space', 'Bigger shelf', 0.9), o('display', 'Pretty display', 1.1)],
+    [o('space', 'Bigger shelf', 0.9), was(o('display', 'Pretty display', 1.1))],
     [o('space', 'Bigger shelf', 0.9), o('sign', 'Big sign', 1)],
     [o('display', 'Pretty display', 1.1), o('sign', 'Big sign', 1)]] },
   till: { cost: 70, levels: [
-    [o('scan', 'Quick scanner', 1), o('tips', 'Tip jar', 1.1)],
-    [o('scan', 'Quick scanner', 1), o('sweets', 'Free sweets', 0.8)],
-    [o('sweets', 'Free sweets', 0.8), o('tips', 'Tip jar', 1.1)]] },
+    [o('scan', 'Quick scanner', 1), was(o('tips', 'Tip jar', 1.1))],
+    [o('twin', 'One more register', 1.1), o('sweets', 'Free sweets', 0.8), was(o('scan', 'Quick scanner', 1))],
+    [o('twin', 'One more register', 1.1), o('tips', 'Tip jar', 1.1), was(o('sweets', 'Free sweets', 0.8))]] },
 };
 /** What the options do, in numbers. */
 export const EFFECT = { quality: 0.15, recipe: 0.05, display: 0.06, sign: 0.4, thrift: 0.35, shelf: 10, space: 8, oven: [1, 2, 2.8], grow: 1.35, engine: 0.82, hull: 0.45, scan: 0.7, tips: 0.05 };
@@ -155,7 +164,7 @@ export const GEAR = {
 /* ----------------------------------------------------------------- market */
 
 export const MARKET = {
-  base: 15, perShelf: 9,  // shoppers on a day of normal length
+  base: 15, perShelf: 9, few: 3, more: 3,  // shoppers per UNIT: for each of the first `few` goods, and for every one after them
   patience: 17,           // seconds at an empty shelf
   hidden: 14,             // the same, before patience is part of the game
   crowd: 3,               // at most this many people wait at one empty shelf
@@ -190,20 +199,33 @@ export const MERCHANT_DEAL = { most: 12, pay: 1.3 };
 export const PRIZE = [15, 45, 70];
 /** What Rose puts into the travel fund after the first fair, and after every other one. */
 export const FAIR = { prize: 500, again: 60 };
-/** A restaurant that needs something before sunset: the share of what the farm sells anyway, and what it pays on top. */
-export const ORDER = { who: ['Blue Plate Diner', 'Pizzeria Luigi', 'The Sunday Cafe', 'Hotel Prairie'], size: [0.7, 1], pay: 0.3, every: [70, 110] };
-/** Rose's challenge book. Every entry counts in one single market. `prize` goes into the travel fund. */
+/** Order cars. They come `from` this market on; `first` and `gap` are the seconds before one turns in, `last` how long before sunset
+    none comes any more. A car waits `time` seconds, and `each` more for every piece above `small`. `van` is the most a van takes.
+    `base`, `goods` and `hands` say how many pieces it wants, `share` how much of what the farm makes in that time.
+    `pay` is what it pays on top, `tip` for a car that is full with more than `quick` of its time left. `two` goods bring a second place. */
+export const CARS = { from: 2, first: [16, 26], gap: [14, 26], last: 38, time: 75, each: 5, small: 8, van: 15, base: 4, goods: 0.9, hands: 0.4, most: 20, share: 0.22, pay: 0.3, tip: 0.15, quick: 0.5, two: 7 };
+/** Rose's challenge book. Every entry counts in every market, and has three stars: `n` is what each one takes.
+    `low` means that less is better, `night` that it is decided at sunset. `prize` goes into the travel fund, once, twice
+    and three times. `type` and `needs` say what must be on the farm first. The names are in texts.js. */
 export const CHALLENGES = [
-  { id: 'bread', name: 'The bread rush', k: 'sell', type: 'bread', n: 150, prize: 60, text: 'Sell 150 bread in one market.' },
-  { id: 'serve', name: 'A full house', k: 'serve', n: 120, prize: 60, text: 'Serve 120 shoppers in one market.' },
-  { id: 'kids', name: 'Butter on the nose', k: 'kids', n: 15, needs: 'bus', prize: 60, text: 'Serve 15 children from the school bus in one market.' },
-  { id: 'smile', name: 'Nobody leaves hungry', k: 'lost', n: 80, max: 5, prize: 80, text: 'Serve 80 shoppers, and at most 5 leave with nothing.' },
-  { id: 'powers', name: 'Busy hands', k: 'powers', n: 5, needs: 'harvest', prize: 60, text: 'Use Big Harvest and Express Checkout 5 times in one market.' },
-  { id: 'tomato', name: 'Better than MegaMart', k: 'sell', type: 'tomato', n: 100, prize: 80, text: 'Sell 100 tomatoes in one market.' },
-  { id: 'milk', name: 'Milk for the town', k: 'sell', type: 'milk', n: 100, prize: 80, text: 'Sell 100 milk in one market.' },
-  { id: 'apple', name: 'Pie weather', k: 'sell', type: 'apple', n: 80, prize: 90, text: 'Sell 80 apples in one market.' },
-  { id: 'kinds', name: 'A bit of everything', k: 'kinds', n: 5, prize: 90, text: 'Sell at least 10 of five different goods in one market.' },
-  { id: 'earn', name: 'Rose\'s record', k: 'earn', n: 3000, prize: 120, text: 'Earn $3,000 in one market.' },
+  { id: 'bread', k: 'sell', type: 'bread', n: [30, 70, 130], prize: 20 },
+  { id: 'serve', k: 'serve', n: [40, 90, 160], prize: 20 },
+  { id: 'smile', k: 'lost', n: [10, 5, 2], low: true, night: true, served: 40, prize: 30 },
+  { id: 'car', k: 'fast', n: [30, 20, 12], low: true, needs: 'cars', prize: 30 },
+  { id: 'cars', k: 'cars', n: [2, 4, 6], needs: 'cars', prize: 30 },
+  { id: 'kids', k: 'kids', n: [5, 10, 15], needs: 'bus', prize: 20 },
+  { id: 'powers', k: 'powers', n: [2, 4, 6], needs: 'harvest', prize: 20 },
+  { id: 'tomato', k: 'sell', type: 'tomato', n: [30, 70, 120], prize: 20 },
+  { id: 'egg', k: 'sell', type: 'egg', n: [20, 45, 80], prize: 20 },
+  { id: 'milk', k: 'sell', type: 'milk', n: [20, 45, 80], prize: 20 },
+  { id: 'pizza', k: 'sell', type: 'pizza', n: [15, 35, 60], prize: 30 },
+  { id: 'apple', k: 'sell', type: 'apple', n: [25, 60, 100], prize: 30 },
+  { id: 'pie', k: 'sell', type: 'pie', n: [10, 25, 45], prize: 40 },
+  { id: 'cake', k: 'sell', type: 'cake', n: [10, 25, 40], prize: 40 },
+  { id: 'kinds', k: 'kinds', n: [3, 5, 7], prize: 30 },
+  { id: 'nine', k: 'nine', n: [1, 5, 10], type: 'cake', prize: 50 },
+  { id: 'tickets', k: 'tickets', n: [50, 200, 400], needs: 'rides', prize: 40 },
+  { id: 'earn', k: 'earn', n: [500, 1500, 4000], prize: 40 },
 ];
 
 /* ------------------------------------------------------------------- bank */
@@ -211,51 +233,56 @@ export const CHALLENGES = [
 /** A loan is a share of what one market brings. `price` is what she earns with it, `fee` is for a missed day. */
 export const BANK = { first: 0.2, later: 0.5, price: 0.1, fee: 0.05, markets: 2, tries: 4 };
 
-/** Rose's catalog. Pure fun, nobody needs any of it. `where` says which places a thing can have.
+/** Rose's catalog. Every thing has one clear effect: `patience`, `crowd` or `tip`, and `grow` for the fields.
+    A big ride also sells tickets for `ticket` dollars and needs the fair entrance. Colors and styles are just for fun.
+    `where` says which places a thing can have.
     A rare one is not in the catalog: only Barnaby the merchant sells it, for `cost`. */
 export const TOYS = {
   // Animals
-  dog:       { name: 'A dog',            cost: 250,  where: 'floor',  group: 'Animals', patience: 0.03, info: 'Plays all over the farm and greets every shopper' },
-  cat:       { name: 'A sleepy cat',     cost: 180,  where: 'cat',    group: 'Animals', patience: 0.02, info: 'Naps, stretches and goes for a little walk' },
-  parrot:    { name: 'A parrot',         cost: 340,  where: 'cat',    group: 'Animals', patience: 0.02, info: 'Says "Hello!" to people and flies a round' },
-  pony:      { name: 'A pony',           cost: 680,  where: 'floor',  group: 'Animals', patience: 0.03, info: 'Trots around and gives children a ride' },
-  goose:     { name: 'The golden goose', cost: 480,  where: 'floor',  group: 'Animals', tip: 0.01, info: 'Leaves its stand to waddle around and honk', rare: true },
-  pond:      { name: 'A pond with ducks', cost: 1300, where: 'big',   group: 'Animals', patience: 0.03, info: 'A family of ducks swims and dives' },
-  beehive:   { name: 'A beehive',        cost: 160,  where: 'small',  group: 'Animals', tip: 0.01, info: 'The bees fly to your flowers and back' },
-  butterfly: { name: 'Butterfly garden', cost: 260,  where: 'small',  group: 'Animals', patience: 0.02, info: 'A cloud of butterflies dances over it' },
+  dog:       { name: 'A dog',            cost: 250,  where: 'floor',  group: 'Animals', patience: 0.1, info: 'Plays all over the farm and greets every shopper' },
+  cat:       { name: 'A sleepy cat',     cost: 180,  where: 'cat',    group: 'Animals', patience: 0.05, info: 'Naps, stretches and goes for a little walk' },
+  parrot:    { name: 'A parrot',         cost: 340,  where: 'cat',    group: 'Animals', patience: 0.1, info: 'Says "Hello!" to people and flies a round' },
+  pony:      { name: 'A pony',           cost: 680,  where: 'floor',  group: 'Animals', patience: 0.1, info: 'Trots around and gives children a ride' },
+  goose:     { name: 'The golden goose', cost: 480,  where: 'floor',  group: 'Animals', patience: 0.1, info: 'Leaves its stand to waddle around and honk', rare: true },
+  pond:      { name: 'A pond with ducks', cost: 1300, where: 'big',   group: 'Animals', patience: 0.2, info: 'A family of ducks swims and dives' },
+  beehive:   { name: 'A beehive',        cost: 160,  where: 'small',  group: 'Garden', grow: 0.05, info: 'The bees fly to your flowers and back' },
+  butterfly: { name: 'Butterfly garden', cost: 260,  where: 'small',  group: 'Animals', patience: 0.1, info: 'A cloud of butterflies dances over it' },
   // Rides and shows
-  ferris:    { name: 'A Ferris wheel',   cost: 4200, where: 'big',    group: 'Rides and shows', crowd: 0.04, info: 'It turns all day and glows at night' },
-  carousel:  { name: 'A carousel',       cost: 3000, where: 'big',    group: 'Rides and shows', crowd: 0.03, info: 'Painted ponies go round and round' },
-  train:     { name: 'A little train',   cost: 3600, where: 'big',    group: 'Rides and shows', crowd: 0.03, info: 'Puffs around in a circle, full of children' },
-  stage:     { name: 'A stage with a band', cost: 2400, where: 'big', group: 'Rides and shows', patience: 0.04, info: 'Three musicians play all day' },
-  balloon:   { name: 'Hot air balloon',  cost: 1400, where: 'sky',    group: 'Rides and shows', crowd: 0.03, info: 'Takes off and flies across the whole farm' },
-  fireworks: { name: 'Fireworks',        cost: 950,  where: 'sky',    group: 'Rides and shows', crowd: 0.03, info: 'Rockets every day at closing time' },
-  trampoline: { name: 'A trampoline',    cost: 520,  where: 'small',  group: 'Rides and shows', crowd: 0.02, info: 'Two children jump higher and higher' },
-  bubbles:   { name: 'Bubble machine',   cost: 240,  where: 'any',    group: 'Rides and shows', patience: 0.02, info: 'Bubbles drift over the farm' },
-  popcorn:   { name: 'Popcorn cart',     cost: 380,  where: 'any',    group: 'Rides and shows', patience: 0.02, info: 'Pop! Something to nibble while waiting' },
-  kite:      { name: 'A kite',           cost: 140,  where: 'small',  group: 'Rides and shows', crowd: 0.01, info: 'People see it from far away' },
+  ferris:    { name: 'A Ferris wheel',   cost: 4200, where: 'big',    group: 'Rides and shows', crowd: 0.1, ticket: 4, info: 'It turns all day and glows at night' },
+  carousel:  { name: 'A carousel',       cost: 3000, where: 'big',    group: 'Rides and shows', crowd: 0.1, ticket: 3, info: 'Painted ponies go round and round' },
+  train:     { name: 'A little train',   cost: 3600, where: 'big',    group: 'Rides and shows', crowd: 0.1, ticket: 3, info: 'Puffs around in a circle, full of children' },
+  stage:     { name: 'A stage with a band', cost: 2400, where: 'big', group: 'Rides and shows', crowd: 0.1, ticket: 2, info: 'Three musicians play all day' },
+  balloon:   { name: 'Hot air balloon',  cost: 1400, where: 'sky',    group: 'Rides and shows', crowd: 0.1, ticket: 4, info: 'Takes off and flies across the whole farm' },
+  fireworks: { name: 'Fireworks',        cost: 950,  where: 'sky',    group: 'Rides and shows', crowd: 0.06, info: 'Rockets every day at closing time' },
+  trampoline: { name: 'A trampoline',    cost: 520,  where: 'small',  group: 'Rides and shows', crowd: 0.06, info: 'Two children jump higher and higher' },
+  bubbles:   { name: 'Bubble machine',   cost: 240,  where: 'any',    group: 'Rides and shows', crowd: 0.06, info: 'Bubbles drift over the farm' },
+  popcorn:   { name: 'Popcorn cart',     cost: 380,  where: 'any',    group: 'Rides and shows', crowd: 0.06, info: 'Pop! Something to nibble while waiting' },
+  kite:      { name: 'A kite',           cost: 140,  where: 'small',  group: 'Rides and shows', crowd: 0.03, info: 'People see it from far away' },
   // Garden
-  fountain:  { name: 'A fountain',       cost: 750,  where: 'floor',  group: 'Garden', patience: 0.03, info: 'Every sale makes it splash higher' },
-  bench:     { name: 'Benches',          cost: 90,   where: 'any',    group: 'Garden', patience: 0.01, info: 'Somebody is always having a rest here' },
-  picnic:    { name: 'Picnic tables',    cost: 130,  where: 'small',  group: 'Garden', tip: 0.01, info: 'A family has lunch from your shop' },
-  tree:      { name: 'A cherry tree',    cost: 110,  where: 'small',  group: 'Garden', patience: 0.01, info: 'Pink petals fall all day' },
-  sunflower: { name: 'Sunflowers',       cost: 100,  where: 'small',  group: 'Garden', patience: 0.01, info: 'They turn their heads to look at you' },
-  scarecrow: { name: 'Dancing scarecrow', cost: 170, where: 'small',  group: 'Garden', crowd: 0.01, info: 'Dances when nobody expects it' },
-  pinwheels: { name: 'Pinwheels',        cost: 120,  where: 'sky',    group: 'Garden', crowd: 0.01, info: 'They spin in every wind', rare: true },
-  lights:    { name: 'String lights',    cost: 420,  where: 'lights', group: 'Garden', tip: 0.01, info: 'They glow brighter in the evening' },
+  fountain:  { name: 'A fountain',       cost: 750,  where: 'floor',  group: 'Garden', tip: 0.04, info: 'Every sale makes it splash higher' },
+  bench:     { name: 'Benches',          cost: 90,   where: 'any',    group: 'Garden', patience: 0.05, info: 'Somebody is always having a rest here' },
+  picnic:    { name: 'Picnic tables',    cost: 130,  where: 'small',  group: 'Garden', patience: 0.05, info: 'A family has lunch from your shop' },
+  tree:      { name: 'A cherry tree',    cost: 110,  where: 'small',  group: 'Garden', tip: 0.02, info: 'Pink petals fall all day' },
+  sunflower: { name: 'Sunflowers',       cost: 100,  where: 'small',  group: 'Garden', tip: 0.02, info: 'They turn their heads to look at you' },
+  scarecrow: { name: 'Dancing scarecrow', cost: 170, where: 'small',  group: 'Garden', tip: 0.02, info: 'Dances when nobody expects it' },
+  pinwheels: { name: 'Pinwheels',        cost: 120,  where: 'sky',    group: 'Garden', tip: 0.02, info: 'They spin in every wind', rare: true },
+  lights:    { name: 'String lights',    cost: 420,  where: 'lights', group: 'Garden', tip: 0.04, info: 'They glow brighter in the evening' },
   // Colors and styles: they change what is already there.
-  hats:      { name: 'Hats for all',     cost: 160,  where: 'hats',   group: 'Colors and styles', tip: 0.01, info: 'You and your team wear the same hat' },
-  outfits:   { name: 'Team outfits',     cost: 220,  where: 'outfits', group: 'Colors and styles', tip: 0.01, info: 'Everybody in the same shirt and apron' },
-  paint:     { name: 'Truck paint',      cost: 200,  where: 'paint',  group: 'Colors and styles', crowd: 0.01, info: 'A new color for Rose\'s truck' },
-  horn:      { name: 'Truck horn',       cost: 150,  where: 'horn',   group: 'Colors and styles', crowd: 0.01, info: 'Plays a tune every morning and when you tap the truck' },
-  roofs:     { name: 'Roof tiles',       cost: 460,  where: 'roofs',  group: 'Colors and styles', crowd: 0.01, info: 'A new color for the roofs of your kitchens' },
-  signs:     { name: 'Farm sign',        cost: 280,  where: 'signs',  group: 'Colors and styles', crowd: 0.02, info: 'A bright sign with running lights at the road' },
-  fences:    { name: 'Fences',           cost: 320,  where: 'fences', group: 'Colors and styles', crowd: 0.01, info: 'A new color for the fence around your farm' },
-  paths:     { name: 'Paths',            cost: 360,  where: 'paths',  group: 'Colors and styles', patience: 0.01, info: 'Paved ways for your shoppers' },
+  hats:      { name: 'Hats for all',     cost: 60,  where: 'hats',   group: 'Colors and styles', info: 'You and your team wear the same hat' },
+  outfits:   { name: 'Team outfits',     cost: 90,  where: 'outfits', group: 'Colors and styles', info: 'Everybody in the same shirt and apron' },
+  paint:     { name: 'Truck paint',      cost: 80,  where: 'paint',  group: 'Colors and styles', info: 'A new color for Rose\'s truck' },
+  horn:      { name: 'Truck horn',       cost: 40,   where: 'horn',   group: 'Colors and styles', info: 'Plays a tune every morning and when you tap the truck' },
+  roofs:     { name: 'Roof tiles',       cost: 120,  where: 'roofs',  group: 'Colors and styles', info: 'A new color for the roofs of your kitchens' },
+  signs:     { name: 'Farm sign',        cost: 100,  where: 'signs',  group: 'Colors and styles', info: 'A bright sign with running lights at the road' },
+  fences:    { name: 'Fences',           cost: 110,  where: 'fences', group: 'Colors and styles', info: 'A new color for the fence around your farm' },
+  paths:     { name: 'Paths',            cost: 150,  where: 'paths',  group: 'Colors and styles', info: 'Paved ways for your shoppers' },
 };
-/** All things from the catalog together never help more than this. A small market gets only a part of it. */
-export const CHARM = { crowd: 0.15, patience: 0.2, tip: 0.05, shelves: 4 };
-/** Rose's farmhouse grows in four steps. */
+/** All things from the catalog together never help more than this. */
+export const CHARM = { crowd: 0.5, patience: 1, tip: 0.25, grow: 0.25 };
+/** The seconds between two tickets of one big ride. */
+export const TICKETS = [4.5, 6.5];
+/** Rose's farmhouse grows in four steps. Each one has a bed for one more worker, and lets all workers walk faster. */
+export const HOME_WALK = 0.04;
 export const HOMES = [
   { name: 'Cottage',      cost: 700,  info: 'A small home across the road, with your first photo on the wall' },
   { name: 'Family house', cost: 1800, info: 'A second room, a porch and a chimney' },
@@ -264,7 +291,7 @@ export const HOMES = [
 ];
 /** Gifts to the town, three in every state. They stand along the road and bring happy visitors: `crowd` each. */
 export const TOWN = {
-  crowd: 0.03,
+  crowd: 0.08,
   iowa: { school: { name: 'New school roof', cost: 1600, info: 'No more buckets in the classroom' }, playground: { name: 'Playground', cost: 2200, info: 'A slide and a swing for every child' }, park: { name: 'Village park', cost: 3000, info: 'A bandstand under old trees' } },
   texas: { tower: { name: 'Water tower', cost: 2000, info: 'Fresh water for the whole town' }, library: { name: 'Library', cost: 2600, info: 'Books, and a cool place to read' }, arena: { name: 'Pony club', cost: 3400, info: 'Children learn to ride' } },
   florida: { lighthouse: { name: 'Lighthouse', cost: 2600, info: 'It shows the boats the way home' }, turtles: { name: 'Turtle rescue', cost: 3200, info: 'Turtles get well here' }, golf: { name: 'Mini golf', cost: 3800, info: 'Nine holes and a windmill' } },

@@ -3,7 +3,7 @@
 import { clamp } from './entities.js';
 import { CRATES, CRAVE, CROWD, EFFECT, LANDING, LAST_CALL, MARKET, PERKS, POSTERS, PRICES, RUSH, UNIT } from './rules.js';
 
-export const newDay = () => ({ earned: 0, wages: 0, spent: 0, served: 0, dropped: 0, spoiled: 0, landed: 0, big: 0, angled: 0, lost: { empty: 0, queue: 0, price: 0 }, want: {}, sold: {}, missed: {}, pricey: {}, made: {} });
+export const newDay = () => ({ earned: 0, tickets: 0, full: 0, carsFull: 0, carsPart: 0, carsPay: 0, carFast: 0, carBig: 0, wages: 0, spent: 0, served: 0, dropped: 0, spoiled: 0, landed: 0, big: 0, angled: 0, lost: { empty: 0, queue: 0, price: 0 }, want: {}, sold: {}, missed: {}, pricey: {}, made: {} });
 const add = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
 
 export class Market {
@@ -38,9 +38,10 @@ export class Market {
   /* ---------------------------------------------------------------- shoppers */
 
   perk(id) { return this.unlocked.has(id); }
-  patience() {
+  /** Seconds that a shopper waits. `plain` leaves out what is only true for a moment. */
+  patience(plain) {
     const w = this.world, chatty = w.has('skills') && this.workers.some((h) => h.trait === 'chatty' && !h.dayOff && (h.atTill || h.job?.k === 'stock'));
-    return (w.surprise?.k === 'bus' ? 2.5 : 1) * (w.has('patience') ? MARKET.patience : MARKET.hidden) * (w.guided ? 40 : 1) * w.gift('bell') * (chatty ? 1.3 : 1) * (this.perk('ponies') ? PERKS.ponies.patience : 1) * (1 + this.charm('patience'));
+    return (!plain && w.surprise?.k === 'bus' ? 2.5 : 1) * (w.has('patience') ? MARKET.patience : MARKET.hidden) * (w.guided && !plain ? 40 : 1) * w.gift('bell') * (chatty ? 1.3 : 1) * (this.perk('ponies') ? PERKS.ponies.patience : 1) * (1 + this.charm('patience'));
   }
   weight(type) {
     return PRICES[this.priceLevel(type)].want * (1 + EFFECT.sign * this.count(`shelf:${type}`, 'sign')) * (this.craved(type) ? CRAVE.boost : 1) * (type === 'fish' || type === 'grill' ? 1 + this.freshFish * LANDING.want : 1);
@@ -63,19 +64,21 @@ export class Market {
     const a = pickOne(types), out = [];
     const want = (t) => { const o = { type: t, n: n(t), got: 0 }; if (this.blocked(t)) { this.wanted(o); this.missed(o, 'empty'); } else out.push(o); };
     want(a);
-    if (types.length > 1 && (!out.length || Math.random() < 0.42)) want(pickOne(types.filter((t) => t !== a)));
+    // The more there is, the more kinds go into one basket.
+    const left = types.filter((t) => t !== a), many = types.length;
+    if (many > 1 && (!out.length || Math.random() < 0.42 + Math.max(0, many - 3) * 0.06)) { const b = pickOne(left); want(b); if (many > 4 && Math.random() < 0.08 * (many - 4)) want(pickOne(left.filter((t) => t !== b))); }
     return out.length ? out : null;
   }
   /** Two rushes in every market, and a calmer time around them. */
   flow() { const p = this.world.t / this.world.dayLen; return this.world.guided ? 1 : RUSH.peaks.reduce((a, [at, n, w]) => a + n * Math.exp(-(((p - at) / w) ** 2)), RUSH.base); }
-  /** Every building, upgrade and repair brings more people to the farm. */
+  /** Every building and upgrade brings more people to the farm. */
   crowd() {
     const w = this.world, ups = this.keys().reduce((a, k) => a + (k.startsWith('shelf') ? 0 : this.upLevel(k)), 0);
     return Math.min(CROWD.most, CROWD.start + CROWD.word[Math.min(w.day, CROWD.word.length) - 1] + CROWD.building * Math.max(0, this.keys().filter((k) => !k.startsWith('shelf')).length - 2) + CROWD.upgrade * ups + (w.storyCrowd || 0));
   }
   /** Shoppers per second right now. */
   arrival() {
-    const w = this.world, n = MARKET.base + MARKET.perShelf * Object.keys(this.shelves).length;
+    const w = this.world, goods = Object.keys(this.shelves).length, n = MARKET.base + MARKET.perShelf * Math.min(goods, MARKET.few) + MARKET.more * Math.max(0, goods - MARKET.few);
     return n * (1 + this.charm('crowd')) * this.crowd() * w.gift('horn') * (this.perk('sign') ? 1.15 : 1) * (this.perk('billboard') ? PERKS.billboard.crowd : 1) * (w.posters === w.day ? POSTERS.crowd : 1) * w.sky.crowd * (w.wanted(w.day).length ? CRAVE.crowd : 1) * (1 + Math.min(LANDING.most, this.freshFish * LANDING.crowd)) * (w.eventOn ? w.state.event.crowd : 1) * this.flow() / (UNIT - LAST_CALL);
   }
 
@@ -93,6 +96,11 @@ export class Market {
     if (c.kid) return;
     c.mood = 'sad'; c.look.sad = true;
     this.today.lost[why]++; this.world.lv.lost++;
+  }
+  /** A big ride sold a ticket: the coins fly to the register. */
+  ticket(n, x, y) {
+    this.today.earned += n; this.today.tickets += n; this.world.lv.earned += n;
+    this.cash.pay(this, n, x, y);
   }
   checkout(c) {
     const pay = Math.round(c.total * (1 + this.register.tips + this.charm('tip'))) + (this.perk('ponies') ? PERKS.ponies.tip : 0), w = this.world;

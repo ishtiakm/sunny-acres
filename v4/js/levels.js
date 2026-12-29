@@ -2,8 +2,9 @@
 // To add a state, copy a block, give it a new id and a place on the map, and remove `soon`.
 //
 // Farm:   `order` is the order of the shelves. Positions are measured on one farm (see SLOTS in world.js).
-//         `pads` are building sites with a fixed place. A pad with `story` is not for sale by itself: it belongs to
-//         something in Rose's photo (see story.js). `event` is the big celebration of the state.
+//         `pads` are building sites with a fixed place. `needs` is what must stand first, `shops` how many of the
+//         state's `main` buildings, and `free` sites do not count for `sites`, the number of sites that show at once.
+//         `event` is the big celebration of the state.
 // `next`  marks states that come back in the next part of version 4. Their old levels are kept here until then.
 
 const M1 = [840, 200], M2 = [1300, 200], B = [660, 690], C = [350, 420], PEN = [316, 690];
@@ -12,19 +13,31 @@ const BAKERY = ['#ffe6bb', '#b5533d', '#ea6a55'];
 export const STATES = [
   {
     id: 'iowa', name: 'Iowa', farm: 'Rose\'s First Stand', theme: 'spring', money: 0, tune: 0,
-    crops: { wheat: { slot: 'A', grow: 5 }, tomato: { slot: 'B', grow: 6.5 }, apple: { slot: 'C', grow: 9 } },
-    prices: { wheat: 3, bread: 6, tomato: 5, milk: 7, apple: 7 },
-    order: ['wheat', 'bread', 'tomato', 'milk', 'apple'],
+    crops: { wheat: { slot: 'A', grow: 5 }, tomato: { slot: 'B', grow: 6.5 }, apple: { slot: 'D', grow: 8 } },
+    prices: { wheat: 3, bread: 6, tomato: 5, egg: 5, milk: 7, pizza: 14, apple: 7, pie: 17, cake: 22 },
+    order: ['wheat', 'bread', 'tomato', 'egg', 'milk', 'pizza', 'apple', 'pie', 'cake'],
     machines: {
       bakery: { name: 'Bakery', kind: 'house', slot: 'M1', needs: ['wheat'], makes: 'bread', rate: 1.5, look: BAKERY },
-      cow: { name: 'Cow pen', kind: 'cow', slot: 'PEN', needs: ['wheat'], makes: 'milk', rate: 2.2 },
+      coop: { name: 'Chicken coop', kind: 'coop', slot: 'COOP', needs: ['wheat'], makes: 'egg', rate: 1.8 },
+      cow: { name: 'Cows', kind: 'cow', slot: 'PEN', needs: ['wheat'], makes: 'milk', rate: 2.2 },
+      pizza: { name: 'Pizza oven', kind: 'house', slot: 'M2', needs: ['wheat', 'tomato'], makes: 'pizza', rate: 2.4, look: ['#fff1d8', '#7d4a2e', '#4fa556'] },
+      pie: { name: 'Pie shop', kind: 'house', slot: 'M3', needs: ['apple', 'wheat'], makes: 'pie', rate: 2.6, look: ['#ffe9c4', '#8a4a26', '#e0842e'] },
+      cake: { name: 'Cake shop', kind: 'house', slot: 'M4', needs: ['egg', 'milk'], makes: 'cake', rate: 2.8, look: ['#ffe4ec', '#a8577e', '#f08fb4'] },
     },
+    sites: 3, main: ['pizza', 'pie', 'cake'],
     pads: [
-      { id: 'bakery', label: 'Light the oven', cost: 18, at: [840, 300],  icon: 'bread',  needs: [], level: 1 },
-      { id: 'sign',   label: 'Roadside sign', cost: 30,  at: [1650, 590], icon: 'news', needs: ['bakery'], level: 1 },
-      { id: 'tomato', label: 'Tomato field',  cost: 60,  at: B,   icon: 'tomato', needs: ['bakery'], story: 'garden' },
-      { id: 'cow',    label: 'Cow pen',       cost: 110, at: PEN, icon: 'milk',   needs: ['bakery'], story: 'milk' },
-      { id: 'apple',  label: 'Apple orchard', cost: 130, at: C,   icon: 'apple',  needs: ['bakery'], story: 'orchard' },
+      { id: 'bakery', label: 'Light the oven', cost: 18, at: [840, 300], icon: 'bread', needs: [], level: 1 },
+      { id: 'sign', label: 'Roadside sign', cost: 45, at: [1690, 590], icon: 'news', needs: ['bakery'], level: 1, free: true },
+      { id: 'tomato', label: 'Tomato field', cost: 60, at: B, icon: 'tomato', needs: ['bakery'] },
+      { id: 'coop', label: 'Chicken coop', cost: 120, at: [316, 420], icon: 'egg', needs: ['bakery'] },
+      { id: 'cow', label: 'Cows', cost: 200, at: PEN, icon: 'milk', needs: ['bakery'] },
+      { id: 'pizza', label: 'Rose\'s pizza oven', cost: 400, at: [1300, 300], icon: 'pizza', needs: ['tomato'] },
+      { id: 'field', label: 'Rose\'s back field', cost: 1200, at: [1775, 800], icon: 'plot', needs: ['pizza', 'coop', 'cow'] },
+      { id: 'windmill', label: 'Windmill', cost: 2000, at: [494, 268], icon: 'wheat', needs: ['pizza', 'coop', 'cow'] },
+      { id: 'apple', label: 'Apple orchard', cost: 450, at: [2250, 965], icon: 'apple', needs: ['field'] },
+      { id: 'pie', label: 'Rose\'s pie shop', cost: 1500, at: [2310, 818], icon: 'pie', needs: ['apple'] },
+      { id: 'cake', label: 'Rose\'s cake shop', cost: 2800, at: [700, 1026], icon: 'cake', needs: ['field'] },
+      { id: 'meadow', label: 'Fair entrance', cost: 5000, at: [1150, 1450], icon: 'flag', needs: [], shops: 2, free: true },
     ],
     event: { name: 'County fair', crowd: 1.9 },
     card: { title: 'Greetings from Iowa', text: 'The blue ribbon hangs above the oven again.' },
@@ -105,7 +118,7 @@ export const STATES = [
 
 /** Plain names for goods, used in sentences. */
 export const GOODS = {
-  wheat: 'wheat', bread: 'bread', tomato: 'tomatoes', milk: 'milk', apple: 'apples', corn: 'corn', tortilla: 'tortillas', cheese: 'cheese', chili: 'chilies',
+  wheat: 'wheat', bread: 'bread', tomato: 'tomatoes', milk: 'milk', apple: 'apples', egg: 'eggs', pizza: 'pizza', pie: 'pies', cake: 'cakes', corn: 'corn', tortilla: 'tortillas', cheese: 'cheese', chili: 'chilies',
   orange: 'oranges', juice: 'juice', fish: 'fish', grill: 'grilled fish', lime: 'limes',
 };
 /** 'Tomato' for 'tomatoes': used in names such as 'Tomato field'. */

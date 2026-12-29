@@ -41,6 +41,28 @@ export const EVENING = {
   star: (name, part) => `${name}, busy ${part}% of the market`,
 };
 
+/** The challenge book: the name of each entry, and what a star takes. */
+export const BOOK = {
+  bread: ['The bread rush', (n) => `Sell ${n} bread in one market.`],
+  serve: ['A full house', (n) => `Serve ${n} shoppers in one market.`],
+  smile: ['Nobody leaves hungry', (n) => `Serve 40 shoppers, and at most ${n} leave with nothing.`],
+  car: ['Hop in, it is full!', (n) => `Fill an order car in under ${n} seconds.`],
+  cars: ['The loading team', (n) => `Fill ${n} order cars in one market.`],
+  kids: ['Butter on the nose', (n) => `Serve ${n} children from the school bus.`],
+  powers: ['Busy hands', (n) => `Use your big buttons ${n} times in one market.`],
+  tomato: ['Better than MegaMart', (n) => `Sell ${n} tomatoes in one market.`],
+  egg: ['The early bird', (n) => `Sell ${n} eggs in one market.`],
+  milk: ['Milk for the town', (n) => `Sell ${n} milk in one market.`],
+  pizza: ['Friday is pizza day', (n) => `Sell ${n} pizzas in one market.`],
+  apple: ['Pie weather', (n) => `Sell ${n} apples in one market.`],
+  pie: ['Rose\'s recipe', (n) => `Sell ${n} pies in one market.`],
+  cake: ['Cream on the nose', (n) => `Sell ${n} cakes in one market.`],
+  kinds: ['A bit of everything', (n) => `Sell at least 10 of ${n} different goods.`],
+  nine: ['All nine', (n) => (n > 1 ? `Sell at least ${n} of all nine goods in one market.` : 'Sell all nine goods in one market.')],
+  tickets: ['Tickets, please!', (n) => `Sell tickets for $${n} in one market.`],
+  earn: ['Rose\'s record', (n) => `Earn $${n.toLocaleString('en-US')} in one market.`],
+};
+
 /** One line when a surprise begins. */
 export const SURPRISES = {
   bus: 'The school bus is here! Hungry children!',
@@ -64,19 +86,20 @@ export const NEWS = [
 /** One picture and two or three sentences per topic. */
 export const HELP = [
   { id: 'controls', icon: 'hand', name: 'Controls', text: 'Drag anywhere to walk, or use the arrow keys or WASD. Tap a building, a sign or a worker to open its card. Space pauses the market.' },
-  { id: 'day', icon: 'sun', name: 'The three parts of a day', text: 'In the morning and in the evening nothing runs away: walk, build, decorate, shop. The market opens when you turn the big sign, and it lasts four minutes. "Close" ends it early. You keep everything.' },
-  { id: 'rose', icon: 'camera', name: 'Rose\'s old photo', feature: 'photo', text: 'It shows your farm as it once was. Tap something brown to see what it was, who misses it and what it costs. When it is repaired, its colors come back. Two of the three things Rose misses most bring the fair home. The rest can wait forever.' },
+  { id: 'day', icon: 'sun', name: 'The three parts of a day', text: 'In the morning and in the evening nothing runs away: walk, build, decorate, shop. The market opens when you turn the big sign, and it lasts longer when your farm is bigger. "Close" ends it early. You keep everything.' },
+  { id: 'rose', icon: 'camera', name: 'Rose\'s old photo', feature: 'photo', text: 'It shows your farm as it once was. Tap something brown to see what it was and what it costs. When you build it, its colors come back. Two of Rose\'s three shops bring the fair home.' },
   { id: 'fair', icon: 'flag', name: 'The fair', feature: 'fair', text: 'When the old entrance stands again, you pick the day of the fair in the photo. It is one long market on your own land. It cannot go wrong.' },
   { id: 'shop', icon: 'truck', name: 'The shop', feature: 'shop', text: 'Eight pictures, and behind each one everything of its kind. The heart on a card makes it your next wish, and a small bar shows how close you are. You pay one price: the travel fund goes first, the farm pays the rest.' },
-  { id: 'catalog', icon: 'heart', name: 'Decorating', feature: 'decorate', text: 'Animals, rides, gardens and colors make the farm yours. Each one also helps a little: more shoppers, more patience or better tips. "Decorate" shows every free place. Nothing here is ever needed.' },
-  { id: 'book', icon: 'book', name: 'The challenge book', feature: 'book', text: 'Only for fun. Choose one before a market. If it does not work out, nothing happens, and you can try again.' },
+  { id: 'catalog', icon: 'heart', name: 'Decorating', feature: 'decorate', text: 'Animals, rides, gardens and colors make the farm yours. Animals make shoppers wait longer, the garden brings tips, and rides bring more shoppers. The card shows the numbers before you buy. Colors and styles are just for fun.' },
+  { id: 'book', icon: 'book', name: 'The challenge book', feature: 'market', text: 'It fills up by itself while you play. Every entry has three stars, and each one puts a prize into the travel fund. It also keeps your best results.' },
   { id: 'bank', icon: 'bank', name: 'Ms. Penny\'s loans', feature: 'loan', text: 'You never need a loan. If you take one, the card shows what you pay back and after how many markets. If you are short, she waits one more market for a small fee. She never takes anything away.' },
   { id: 'photos', icon: 'camera', name: 'Photos', feature: 'camera', text: 'The camera button hides all boxes, shows the whole farm and saves a picture in the album. Try it in the evening!' },
   { id: 'fund', icon: 'coin', name: 'Travel fund', feature: 'shop', text: 'Prizes and gifts go into Rose\'s travel fund. It pays for things that travel with you, but never for buildings, wages or loans.' },
-  { id: 'upgrades', icon: 'board', name: 'Making things bigger', feature: 'upgrade', text: 'Tap a building to improve it. A red sign on a building means that people leave because something is missing. Tap the sign to fix it.' },
+  { id: 'upgrades', icon: 'board', name: 'Making things bigger', feature: 'upgrade', text: 'Stand on a green square or a plus sign, and your coins fill it up. Walk away and it stops, but what you paid stays in. You can also tap the building and press "Build it". A red sign means that people leave because something is missing.' },
   { id: 'jobs', icon: 'farmer', name: 'Workers and jobs', feature: 'staff', text: 'Tap a worker, then "Give a job", then a place. The happier the face, the better they fit. When their job is done, they help elsewhere.' },
   { id: 'ranks', icon: 'star', name: 'Beginner to Master', feature: 'staff', text: 'Whoever works gets better. Trained people carry 1 more, experts now and then bring one extra, and masters work faster. You see it by the hat and the badge.' },
   { id: 'machines', icon: 'tractor', name: 'Machines', feature: 'shop', text: 'A tractor, sprinklers, a milking machine, belts and a donkey cart. You buy each size once, and it rides along to every state. A worker drives the tractor, or you do.' },
+  { id: 'cars', icon: 'truck', name: 'Order cars', feature: 'market', text: 'Now and then a car waits at the loading place. Its bubble shows what it wants. Carry the goods there, or tap the car to send a helper. A full car pays 30% more. If it has to go, it pays for what it got.' },
   { id: 'powers', icon: 'star', name: 'Special powers', feature: 'express', text: 'The round buttons fill up while you sell. Big Harvest picks a whole field. Express Checkout lets everybody in line pay at once, and a long line tips more.' },
   { id: 'pay', icon: 'coin', name: 'Skills and pay', feature: 'wages', text: 'Stars show what people are good at, and they grow with practice. Wages are paid every evening. You can raise the pay on every worker card.' },
   { id: 'lots', icon: 'plot', name: 'Empty plots', feature: 'lots', text: 'There are more buildings than plots, so choose what fits your ranch. You can sell a building and get half the money back.' },

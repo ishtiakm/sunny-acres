@@ -4,20 +4,20 @@
 import { setPixelScale } from './entities.js';
 
 /** What the photo shows, in farm units. */
-export const ROSE_VIEW = { x: 60, y: 70, w: 1640, h: 1560 };
+export const ROSE_VIEW = { x: 60, y: 70, w: 2420, h: 1600 };
 /** Where the colors come back: ellipses [x, y, rx, ry]. */
 const SPOTS = {
-  bakery: [[840, 170, 175, 165]], school: [[1300, 190, 165, 185]], garden: [[660, 690, 185, 150]], milk: [[330, 185, 160, 135], [316, 700, 190, 150]],
-  orchard: [[380, 425, 220, 145]], windmill: [[590, 165, 105, 130]], house: [[240, 1480, 190, 180]], meadow: [[1150, 1310, 205, 165]], fair: [[790, 1480, 170, 190]],
+  bakery: [[840, 170, 175, 165]], tomato: [[660, 690, 185, 140]], coop: [[316, 420, 185, 145]], cow: [[330, 185, 160, 135], [316, 700, 190, 150]], pizza: [[1300, 170, 185, 165]], windmill: [[590, 165, 105, 130]],
+  field: [[2180, 440, 400, 230]], apple: [[2250, 960, 210, 140]], pie: [[2310, 680, 190, 160]], cake: [[700, 890, 185, 160]], house: [[240, 1480, 190, 180]], meadow: [[1150, 1310, 205, 165]], fair: [[790, 1480, 170, 190]],
 };
 /** Where a finger taps each thing. */
-export const TAPS = { bakery: [840, 170], school: [1300, 180], garden: [660, 690], milk: [316, 680], orchard: [370, 420], windmill: [590, 160], house: [240, 1480], meadow: [1150, 1310], fair: [790, 1470] };
+export const TAPS = { bakery: [840, 170], tomato: [660, 660], coop: [316, 420], cow: [316, 690], pizza: [1300, 180], windmill: [590, 160], field: [2080, 420], apple: [2250, 980], pie: [2310, 700], cake: [700, 920], house: [240, 1480], meadow: [1150, 1310], fair: [790, 1470] };
 /** How much of its color a thing has: 0 to 1. */
 export function colorOf(w, id) {
   if (id === 'fair') return w.fairs > 0 ? 1 : 0;
   if (w.whole(id)) return 1;
-  const t = w.thing(id), n = w.stepsDone(id);
-  return n && t.steps.length ? 0.5 * n / t.steps.length : 0;
+  const p = w.farm.pads.find((x) => x.id === id);
+  return p ? 0.5 * p.paid / p.def.cost : 0;
 }
 export function paintRose(canvas, world) {
   const W = canvas.width, H = canvas.height, s = Math.max(W / ROSE_VIEW.w, H / ROSE_VIEW.h), c = canvas.getContext('2d');
