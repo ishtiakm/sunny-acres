@@ -2,7 +2,8 @@
 // and at each level the player picks one of two options. Farm inherits from Builds.
 
 import { Market } from './market.js';
-import { EFFECT, GEAR, HOME_WALK, LEVEL_COST, UPGRADES } from './rules.js';
+import { WET } from './entities.js';
+import { EFFECT, GEAR, ICE, HOME_WALK, LEVEL_COST, UPGRADES } from './rules.js';
 import { GOODS } from './levels.js';
 import { dress } from './looks.js';
 
@@ -22,10 +23,12 @@ export class Builds extends Market {
   keys() { return [...Object.keys(this.plots), ...this.machines.map((m) => m.id), ...Object.keys(this.shelves).map((t) => `shelf:${t}`), 'till']; }
 
   count(key, id) { let n = 0; for (const u of this.ups[key] || []) if (u === id) n++; return n; }
-  options(key) { return UPGRADES[this.kindOf(key)].levels; }
+  /** Which list of improvements belongs to it. A pond works like a field, but has words of its own. */
+  upKind(key) { return this.def.crops[key]?.kind || this.kindOf(key); }
+  options(key) { return UPGRADES[this.upKind(key)].levels; }
   upLevel(key) { return (this.ups[key] || []).length; }
   upCost(key, id) {
-    const u = UPGRADES[this.kindOf(key)], level = this.upLevel(key), opt = u.levels[level]?.find((x) => x.id === id);
+    const u = UPGRADES[this.upKind(key)], level = this.upLevel(key), opt = u.levels[level]?.find((x) => x.id === id);
     return opt ? Math.round(u.cost * LEVEL_COST[level] * opt.cost * this.k / 5) * 5 : 0;
   }
   option(key, id) { return this.options(key)[this.upLevel(key)]?.find((x) => x.id === id); }
@@ -67,9 +70,9 @@ export class Builds extends Market {
     if (kind === 'field') { b.crops.length = Math.min(b.crops.length, [6, 9, 12][Math.min(2, n('more'))]); b.resize(n('more')); }
     else if (kind === 'shelf') { b.cap = EFFECT.shelf + n('space') * EFFECT.space; b.count = Math.min(b.count, b.cap); b.waits = 1 + n('display') * 0.4; }
     else if (kind === 'till') { b.speed = 1 / EFFECT.scan ** n('scan'); b.lanes = 1 + n('twin'); b.waits = 1 + n('sweets') * 0.4; b.tips = n('tips') * EFFECT.tips; }
-    else if (kind !== 'dock') { b.speed = EFFECT.oven[n('more')]; b.thrift = n('thrift') * EFFECT.thrift; if (kind !== 'house') b.grow(n('more')); }
+    else if (kind !== 'dock' && kind !== 'ice') { b.speed = EFFECT.oven[n('more')]; b.thrift = n('thrift') * EFFECT.thrift; if (kind !== 'house') b.grow(n('more')); }
   }
-  growth(type, extra = 0) { return EFFECT.grow ** (this.count(type, 'fast') + extra) * this.world.gift('seeds') * (1 + this.gearBonus('sprinkler', 'grow')) * (1 + this.charm('grow')); }
+  growth(type, extra = 0) { return EFFECT.grow ** (this.count(type, 'fast') + extra) * this.world.gift('seeds') * (1 + (WET.has(type) ? 0 : this.gearBonus('sprinkler', 'grow'))) * (1 + this.charm('grow')); }
   /** What a machine that works all the time adds, for example 0.08 for 8% faster. */
   /** Rose's house makes everybody quick on their feet. */
   get homeWalk() { return 1 + HOME_WALK * (this.world.chest.own.house || 0); }
@@ -94,7 +97,7 @@ export class Builds extends Market {
       thrift: `${n('thrift') ? 7 : 'About 1'} in ${n('thrift') ? 10 : 3} need no ${b.ports?.[0] ? GOODS[b.ports[0].needs] : 'goods'}`,
       space: `Holds ${b.cap} → ${b.cap + EFFECT.space}`, display: 'People wait 40% longer, pay 6% more', sign: '40% more people want it',
       scan: 'The line moves 40% faster', twin: `${b.lanes} → ${b.lanes + 1} people pay at the same time`, sweets: 'People wait in line 40% longer', tips: 'Every sale earns 5% more',
-      engine: 'Every trip takes 18% less time', hull: 'A storm costs only half as much',
+      engine: 'Every trip takes 18% less time', bait: 'Every trip brings home 20% more', room: `Holds ${ICE.small} → ${ICE.big} pieces`,
     }[id];
   }
 }

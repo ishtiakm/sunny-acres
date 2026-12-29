@@ -1,6 +1,6 @@
 // Every number that shapes the game, apart from the levels (levels.js). Data only, no logic.
 
-export const VERSION = '4.1.1';
+export const VERSION = '4.2';
 
 /* ------------------------------------------------------------------- time */
 
@@ -90,10 +90,13 @@ export const UPGRADES = {
     [o('more', 'Two more hens', 1.05)],
     [o('more', 'Two more hens', 1.05), o('quality', 'Golden corn', 1.1)],
     [o('thrift', 'Cozy nests', 0.85), o('quality', 'Golden corn', 1.1)]] },
-  dock: { cost: 90, levels: [
-    [o('engine', 'Faster engine', 1.05), o('hull', 'Strong hull', 0.9)],
-    [o('engine', 'Faster engine', 1.05), o('quality', 'Fresh bait', 1.1)],
-    [o('hull', 'Strong hull', 0.9), o('quality', 'Fresh bait', 1.1)]] },
+  // Florida. These work like a field, only the words and the pictures are different.
+  pond: { cost: 70, levels: [[o('more', 'More fish', 1)], [o('fast', 'Fresh water', 1.1), o('quality', 'Finer food', 1.1)], [o('more', 'More fish', 1), o('quality', 'Finer food', 1.1)]] },
+  shallow: { cost: 75, levels: [[o('more', 'More shrimp', 1)], [o('fast', 'Fresh water', 1.1), o('quality', 'Finer food', 1.1)], [o('more', 'More shrimp', 1), o('quality', 'Finer food', 1.1)]] },
+  traps: { cost: 100, levels: [[o('more', 'A second row of traps', 1)], [o('fast', 'Better bait', 1.1), o('quality', 'Bigger crabs', 1.1)], [o('more', 'More traps', 1), o('quality', 'Bigger crabs', 1.1)]] },
+  grove: { cost: 80, levels: [[o('more', 'More palms', 1)], [o('fast', 'Sea grass in the sand', 1.1), o('quality', 'Sweeter coconuts', 1.1)], [o('more', 'More palms', 1), o('quality', 'Sweeter coconuts', 1.1)]] },
+  dock: { cost: 260, levels: [[o('engine', 'Faster engine', 1)], [o('engine', 'Faster engine', 1), o('bait', 'Better bait', 1)], [o('engine', 'Faster engine', 1), o('bait', 'Better bait', 1)]] },
+  ice: { cost: 260, levels: [[o('room', 'Bigger ice house', 1)]] },
   shelf: { cost: 40, levels: [
     [o('space', 'Bigger shelf', 0.9), was(o('display', 'Pretty display', 1.1))],
     [o('space', 'Bigger shelf', 0.9), o('sign', 'Big sign', 1)],
@@ -104,7 +107,7 @@ export const UPGRADES = {
     [o('twin', 'One more register', 1.1), o('tips', 'Tip jar', 1.1), was(o('sweets', 'Free sweets', 0.8))]] },
 };
 /** What the options do, in numbers. */
-export const EFFECT = { quality: 0.15, recipe: 0.05, display: 0.06, sign: 0.4, thrift: 0.35, shelf: 10, space: 8, oven: [1, 2, 2.8], grow: 1.35, engine: 0.82, hull: 0.45, scan: 0.7, tips: 0.05 };
+export const EFFECT = { quality: 0.15, recipe: 0.05, display: 0.06, sign: 0.4, thrift: 0.35, shelf: 10, space: 8, oven: [1, 2, 2.8], grow: 1.35, engine: 0.82, bait: 0.2, scan: 0.7, tips: 0.05 };
 export const LEVEL_COST = [1, 1.8, 3];
 
 /** The player's own upgrades: cheap and small. */
@@ -135,9 +138,9 @@ export const GEAR = {
     { name: 'Harvest champion', cost: 3200, plants: 16, speed: 300, info: 'Harvests 16 plants at once instead of 12, and drives much faster' },
   ] },
   nets: { needs: 'boat', name: 'Fishing net', icon: 'net', levels: [
-    { name: 'Good net',  cost: 600,  fish: 0.3, info: 'Catches 13 fish instead of 10' },
-    { name: 'Wide net',  cost: 1600, fish: 0.6, info: 'Catches 16 fish instead of 13' },
-    { name: 'Giant net', cost: 3400, fish: 1,   info: 'Catches 20 fish instead of 16' },
+    { name: 'Good net',  cost: 600,  fish: 0.3, info: 'Every trip of the boat brings home 30% more' },
+    { name: 'Wide net',  cost: 1600, fish: 0.6, info: 'Every trip brings home 60% more instead of 30%' },
+    { name: 'Giant net', cost: 3400, fish: 1,   info: 'Every trip brings home twice as much' },
   ] },
   sprinkler: { needs: 'fields', name: 'Sprinkler', icon: 'rain', levels: [
     { name: 'Garden sprinkler', cost: 380,  grow: 0.08, info: 'All plants grow 8% faster' },
@@ -223,7 +226,18 @@ export const CHALLENGES = [
   { id: 'pie', k: 'sell', type: 'pie', n: [10, 25, 45], prize: 40 },
   { id: 'cake', k: 'sell', type: 'cake', n: [10, 25, 40], prize: 40 },
   { id: 'kinds', k: 'kinds', n: [3, 5, 7], prize: 30 },
-  { id: 'nine', k: 'nine', n: [1, 5, 10], type: 'cake', prize: 50 },
+  { id: 'nine', k: 'nine', n: [1, 5, 10], prize: 50, last: true },
+  // Florida.
+  { id: 'fish', k: 'sell', type: 'fish', n: [30, 70, 120], prize: 20 },
+  { id: 'grill', k: 'sell', type: 'grill', n: [15, 40, 70], prize: 30 },
+  { id: 'shrimp', k: 'sell', type: 'shrimp', n: [20, 50, 90], prize: 20 },
+  { id: 'coconut', k: 'sell', type: 'coconut', n: [20, 45, 80], prize: 30 },
+  { id: 'cshrimp', k: 'sell', type: 'cshrimp', n: [10, 30, 55], prize: 40 },
+  { id: 'crab', k: 'sell', type: 'crab', n: [20, 45, 80], prize: 30 },
+  { id: 'scrab', k: 'sell', type: 'scrab', n: [10, 25, 45], prize: 40 },
+  { id: 'dishes', k: 'dishes', state: 'florida', n: [25, 70, 130], prize: 40 },
+  { id: 'landed', k: 'landed', state: 'florida', needs: 'boat', n: [40, 100, 180], prize: 30 },
+  { id: 'trips', k: 'trips', state: 'florida', needs: 'boat', n: [4, 7, 10], prize: 30 },
   { id: 'tickets', k: 'tickets', n: [50, 200, 400], needs: 'rides', prize: 40 },
   { id: 'earn', k: 'earn', n: [500, 1500, 4000], prize: 40 },
 ];
@@ -297,9 +311,9 @@ export const TOWN = {
   florida: { lighthouse: { name: 'Lighthouse', cost: 2600, info: 'It shows the boats the way home' }, turtles: { name: 'Turtle rescue', cost: 3200, info: 'Turtles get well here' }, golf: { name: 'Mini golf', cost: 3800, info: 'Nine holes and a windmill' } },
 };
 
-/** A finished farm sends a small part of its usual day to the travel fund while the player is somewhere else.
-    `rank` is what each rank of the manager adds, `days` how many of the last days count, `most` the largest postcard. */
-export const KEEP = { share: 0.1, rank: 0.03, days: 3, most: 480 };
+/** While the player is in Florida, the farm in Iowa sends a small part of its usual market to the travel fund.
+    `days` is how many of the last markets count, `most` the largest postcard. */
+export const KEEP = { share: 0.06, days: 3, most: 300 };
 
 /* ---------------------------------------------------------- Texas: the land */
 
@@ -313,18 +327,19 @@ export const PERKS = {
 
 /* ------------------------------------------------------- Florida: the sea */
 
-/** The boat sails again and again, so these are numbers for one trip. `calm`, `wind` and `storm` say
-    what share of the catch comes home. `price` is what bigger fish add to the price that day. */
+/** The boat sails again and again, so these are numbers for one trip: seconds, and what comes home with a captain of three stars.
+    Every catch comes home. There are no storms. */
 export const TRIPS = {
-  near: { name: 'Near the shore', info: 'Few fish, always safe',      fish: 9,  time: 14, fuel: 0,  calm: 1, wind: 1,   storm: 0.85, price: 0 },
-  reef: { name: 'The reef',       info: 'More fish, some waves',      fish: 14, time: 18, fuel: 8,  calm: 1, wind: 0.9, storm: 0.35, price: 0.12 },
-  deep: { name: 'The deep sea',   info: 'The best catch, if no storm comes', fish: 18, time: 20, fuel: 18, calm: 1, wind: 0.55, storm: 0.06, price: 0.3 },
+  near: { name: 'Near the shore', time: 14, catch: { fish: 10 } },
+  reef: { name: 'The reef',       time: 21, catch: { fish: 9, shrimp: 9 } },
+  deep: { name: 'Deep water',     time: 30, catch: { fish: 16, crab: 14 } },
 };
+/** What spoils overnight. Without an ice house the neighbors buy it at sunset for this part of its price. */
+export const FRESH = ['fish', 'shrimp', 'crab'];
+export const HALF = 0.5;
+/** The ice house: how many pieces it holds, and when it helps out: below `low` pieces, one piece `every` so many seconds. */
+export const ICE = { small: 60, big: 120, low: 3, every: 0.7 };
 export const BOAT_REST = 3;        // seconds at the pier between two trips
-/** The angler on the pier: seconds between two bites, and how many fish go to the crate at once. */
-export const ANGLER = { wait: [3.4, 5.4], bag: 4 };
-/** Fresh fish: the share the crew carries to the shelf (less when a grill needs it at the dock), and how many more shoppers and fish lovers each fish brings that day. */
-export const LANDING = { crew: 0.8, grill: 0.3, crowd: 0.004, most: 0.25, want: 0.03 };
 export const CATCH_SKILL = [0.7, 0.11];     // share of the catch at no stars, and what each star adds
 /** `chance` is the chance of a storm at sea. */
 export const WEATHER = {

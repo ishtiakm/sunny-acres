@@ -4,7 +4,7 @@
 import { audio } from './audio.js';
 import {
   FONT, LOOKS, TAU, clamp, disc, dist, fenceColors, rand, pick, rr, drawIcon, drawTree, drawFenceH, paintFenceH, paintFenceV, sprite,
-  Player, Customer, CropPlot, House, Pen, Shelf, Register, CashPile, Compost, Pad, FlyItem, FloatText, Particle,
+  WET, Player, Customer, CropPlot, House, Pen, Shelf, Register, CashPile, Compost, Pad, FlyItem, FloatText, Particle,
 } from './entities.js';
 import './goods.js';
 import { GROWN, drawWorks, dress } from './looks.js';
@@ -16,7 +16,9 @@ import { Builds } from './upgrades.js';
 import { STILL, Spots, pour } from './spots.js';
 import { route } from './walk.js';
 import { ATTRACTION, Lot, Perk, drawFlags, drawSign, drawTruck } from './places.js';
-import { BAY, Dock, Pier, Rod, coast, drawAir, drawWater } from './sea.js';
+import { BAY, Dock, Rod, coast, deepSea, drawAir, drawWater } from './sea.js';
+import { HOTEL, IceHouse, drawHotel } from './harbor.js';
+import { PEOPLE } from './texts.js';
 import { Chest } from './chest.js';
 import { Guide } from './guide.js';
 import { GATE, LOTS } from './cars.js';
@@ -25,7 +27,7 @@ import { collectStory } from './broken.js';
 import { Tractor } from './gear.js';
 import { Opening } from './opening.js';
 import { veil } from './life.js';
-import { PATHS, SIGNS, FENCES, ROOFS, Toys, freePlaces, isStyle, paintWay, placesFor, teamHat, truckTint } from './toys.js';
+import { PATHS, SIGNS, FENCES, ROOFS, Toys, freePlaces, layPlaces, isStyle, paintWay, placesFor, teamHat, truckTint } from './toys.js';
 import { MEADOW, Meadow } from './meadow.js';
 import { Helpers } from './helpers.js';
 import { problems, reason } from './advice.js';
@@ -50,11 +52,13 @@ const NORTH2 = { x: 2412, y: 352 }, SOUTH2 = { x: 2412, y: 588 };
 const SLOTS = {
   A: { x: 660, y: 420, w: 236, h: 176 }, B: { x: 660, y: 690, w: 236, h: 176 }, C: { x: 350, y: 420, w: 270, h: 200 }, D: { x: 2250, y: 965, w: 270, h: 200 },
   PEN: { x: 316, y: 690 }, COOP: { x: 316, y: 420 }, M1: { x: 840, y: 240 }, M2: { x: 1300, y: 240 }, M3: { x: 2310, y: 760 }, M4: { x: 700, y: 965 }, DOCK: { x: 455, y: 806 },
+  // Florida: the spice garden, the crab traps in the bay, the ice house, and a third kitchen behind the shelves.
+  E: { x: 2270, y: 745, w: 270, h: 176 }, TRAPS: { x: 285, y: 966, w: 236, h: 150 }, ICE: { x: 650, y: 965 }, M5: { x: 1760, y: 240 },
 };
 const SHELF_X = [970, 1135, 1300, 1465, 1630, 1782, 1960, 2125, 2290], SHELF_Y = 420;
 const POND = { x: 300, y: 965, rx: 150, ry: 66 };
 const BARN = { x: 330, y: 250 };
-const PARKED = { x: 128, y: 1068 };                    // Rose's truck
+const PARKED = { x: 128, y: 1068 }, PARKED_BAY = { x: 505, y: 1070 };                    // Rose's truck
 const SHOW = { x: 1590, y: 262 };                      // the attraction of a big event
 const PROP_SIZE = { hay: [66, 28], crates: [92, 34], barrel: [40, 20] };
 const PERK_AT = { windmill: [590, 250], sign: [1722, 1090], ice: [660, 730] };
@@ -63,7 +67,7 @@ const NOTES = { ice: { name: 'Ice house', icon: 'ice' }, sign: { name: 'Roadside
 const THEMES = {
   spring: { grass: '#93d46d', check: '#8bce66', blade: '#74bb52', leaf: 0, floor: '#fbeccb', tile: '#f5e0b5', trim: '#c98f52', sign: '#d95f4c', barn: ['#d4513f', '#e36350'] },
   summer: { grass: '#d9cf7c', check: '#d2c771', blade: '#b0a24c', leaf: 3, floor: '#fdeed6', tile: '#f8dcc0', trim: '#c97f5a', sign: '#c0562e', barn: ['#d98a2e', '#eaa347'] },
-  beach:  { grass: '#a5dc8c', check: '#9cd582', blade: '#6fba63', leaf: 6, floor: '#f2f1e4', tile: '#dcebe6', trim: '#5aa6a8', sign: '#2f8f9c', barn: ['#3f9aa8', '#57b3bf'] },
+  beach:  { grass: '#f4e2b4', check: '#f0dba6', blade: '#a9c777', leaf: 6, floor: '#f2f1e4', tile: '#dcebe6', trim: '#5aa6a8', sign: '#2f8f9c', barn: ['#3f9aa8', '#57b3bf'] },
 };
 const PROPS = {
   iowa: [
@@ -71,7 +75,7 @@ const PROPS = {
     ['barrel', 1816, 700], ['barrel', 1792, 724],
   ],
   texas: [['hay', 148, 262], ['hay', 196, 286], ['crates', 1690, 905, 'chili'], ['barrel', 1716, 740], ['barrel', 1690, 764], ...[1262, 1330, 1398, 1466].map((x) => ['hay', x, 1012])],
-  florida: [['crates', 148, 262, 'orange'], ['crates', 1690, 905, 'lime'], ['barrel', 1716, 740], ['barrel', 1690, 764], ['crates', 1330, 1012, 'orange'], ['barrel', 540, 1040], ['barrel', 580, 1046]],
+florida: [['crates', 1816, 905, 'coconut'], ['barrel', 1816, 700], ['barrel', 1792, 724], ['crates', 1330, 1012, 'lime'], ['barrel', 1420, 1010]],
 };
 
 /* ------------------------------------------------------------ static decor */
@@ -126,16 +130,18 @@ export class Farm extends Builds {
     this.cash = new CashPile(890, 748);
     this.compost = new Compost(806, 655);
     this.props = PROPS[this.def.id].map(([kind, x, y, fill]) => ({ kind, x, y, fill }));
-    this.bay = this.def.id === 'florida';
+    this.bay = !!this.def.crops.fish;    // the sea in the west, instead of the pond
+    this.water = this.bay ? deepSea(false) : [];
+    this.parked = this.bay ? PARKED_BAY : PARKED;
+    layPlaces(this.def.id);
     this.solids = [
       this.register.solid, this.compost.solid,
       ...this.props.map(({ kind, x, y }) => { const [w, h] = PROP_SIZE[kind]; return { x: x - w / 2, y: y - h, w, h }; }),
-      { x: BARN.x - 92, y: BARN.y - 74, w: 184, h: 74 }, { x: PARKED.x - 62, y: PARKED.y - 34, w: 124, h: 34 },
-      ...(this.bay ? [{ x: 0, y: BAY.y + 8, w: BAY.w - 16, h: BAY.pier - 34 - BAY.y - 8 }, { x: 0, y: BAY.pier + 32, w: BAY.w - 16, h: BAY.h - 218 }, { x: 0, y: BAY.pier - 40, w: BAY.end - 14, h: 80 }]
+      ...(this.bay ? [{ x: 0, y: 0, w: HOTEL.x + 204, h: HOTEL.y + 6 }] : [{ x: BARN.x - 92, y: BARN.y - 74, w: 184, h: 74 }]), { x: this.parked.x - 62, y: this.parked.y - 34, w: 124, h: 34 },
+      ...(this.bay ? this.water
         : [{ x: POND.x - POND.rx + 14, y: POND.y - POND.ry + 6, w: POND.rx * 2 - 28, h: POND.ry * 2 - 12 }]),
     ];
     this.rod = this.bay ? new Rod() : null;
-    this.pier = this.bay ? new Pier() : null;
     this.tractor = new Tractor();
     this.toys = new Toys(this);
     this.meadow = new Meadow(this);
@@ -203,12 +209,13 @@ export class Farm extends Builds {
     if (lot) { this.placed[id] = lotId; this.lots = this.lots.filter((l) => l.id !== lotId); }
     if (m) {
       const s = lot ? { x: lot.at[0], y: lot.at[1] + (m.kind === 'house' ? 40 : 0) } : SLOTS[m.slot];
-      const made = new { house: House, cow: Pen, coop: Pen, dock: Dock }[m.kind](id, m, s.x, s.y, instant);
+      const made = new { house: House, cow: Pen, coop: Pen, dock: Dock, ice: IceHouse }[m.kind](id, m, s.x, s.y, instant);
       Object.assign(made, { name: m.name, kind: m.kind });
       this.machines.push(made);
       this.solids.push(made.solid);
-      this.addShelf(m.makes, instant);
+      if (def.prices[m.makes]) this.addShelf(m.makes, instant);
     } else if (c) {
+      if (c.kind === 'traps') { this.solids = this.solids.filter((q) => !this.water.includes(q)); this.water = deepSea(true); this.solids.push(...this.water); }
       this.addPlot(id, lot ? { x: lot.at[0], y: lot.at[1] } : SLOTS[c.slot], instant); this.addShelf(id, instant);
       if (!instant) this.plots[id].crops.forEach((x, i) => { x.pop = -0.5 - i * 0.28; });
     }
@@ -218,6 +225,15 @@ export class Farm extends Builds {
       this.perks.push(p);
       if (p.solid) this.solids.push(p.solid);
     }
+  }
+  get ice() { return this.machines.find((m) => m.kind === 'ice') || null; }
+  /** A catch comes ashore: first what the kitchens need, then the shelf and the ice house. What is left waits behind the shelf. */
+  stow(type, x, y, delay = 0) {
+    const s = this.shelves[type], b = this.ice?.bin(type), full = (q) => q.count + q.incoming, port = this.machines.flatMap((m) => m.ports).filter((p) => p.needs === type && p.space > 0).sort((p, q) => full(p) - full(q))[0];
+    const to = port && full(port) < 6 ? port : s && full(s) < s.cap / 2 ? s : b && b.space > 0 ? b : s && s.space > 0 ? s : port;
+    if (!to) { if (s) s.back++; return; }
+    to.incoming++;
+    this.send(type, x, y, to === s ? { x: s.x, y: s.y - 20 } : { x: to.inX, y: to.inY - 14 }, () => { to.incoming--; to.count++; to.bump = 1; }, { delay, dur: 0.8, h: 130 });
   }
   /** Where a building stands, for the camera and the celebration. */
   spot(id) { const b = this.building(id) || this.perks.find((p) => p.id === id), t = b ? null : this.world.thing(id); if (t) return { x: t.at[0], y: t.at[1] }; return b ? { x: b.x, y: b.y } : null; }
@@ -364,9 +380,8 @@ export class Farm extends Builds {
   jobs() {
     const out = [];
     for (const t in this.plots) out.push({ k: 'field', id: t, icon: t, x: this.plots[t].x, y: this.plots[t].y });
-    for (const m of this.machines) out.push({ k: 'machine', id: m.id, icon: m.makes, x: m.kind === 'dock' ? m.x - 90 : m.x, y: m.y - (m.kind === 'house' ? 50 : 0) });
-    if (this.pier) out.push({ k: 'angler', id: '', icon: 'rod', x: 250, y: 735 });
-    if (this.world.chest.own.tractor) out.push({ k: 'tractor', id: '', icon: 'tractor', x: 505, y: 545 });
+    for (const m of this.machines) if (m.kind !== 'ice') out.push({ k: 'machine', id: m.id, icon: m.makes, x: m.kind === 'dock' ? m.x - 90 : m.x, y: m.y - (m.kind === 'house' ? 50 : 0) });
+    if (this.world.chest.own.tractor && Object.keys(this.plots).some((t) => !WET.has(t))) out.push({ k: 'tractor', id: '', icon: 'tractor', x: 505, y: 545 });
     out.push({ k: 'stock', id: '', icon: 'basket', x: 1300, y: 440 }, { k: 'till', id: '', icon: 'cash', x: 1010, y: 720 });
     return out;
   }
@@ -470,7 +485,7 @@ export class Farm extends Builds {
     if (this.spawnT <= 0) {
       this.spawnT = rand(0.75, 1.25) / this.arrival();
       if (W.guided) this.spawnT = this.customers.length < 3 ? 1.6 : 1;
-      if (W.t < W.dayLen - LAST_CALL && this.customers.reduce((n, c) => n + (!c.kid && !(W.guided && this.shelves.bread && c.wants[0].type !== 'bread')), 0) < (W.guided ? 4 : 40)) {
+      if (W.t < W.dayLen - LAST_CALL && this.customers.reduce((n, c) => n + (!c.kid && !(W.guided && this.shelves[W.tale.good] && c.wants[0].type !== W.tale.good)), 0) < (W.guided ? 4 : 40)) {
         const wants = this.makeOrder();
         if (wants) this.customers.push(new Customer(this, DOOR_IN + rand(-24, 24), W.guided && this.stats.served < 3 ? 1040 : this.meadow.open ? MEADOW.bottom - 20 : 1372, wants));
         else { this.today.lost.empty++; W.lv.lost++; }
@@ -508,6 +523,12 @@ export class Farm extends Builds {
   }
   /** Ways between the fields in the west, the lane behind the shelves, and the market floor with the land in the east. */
   waypoints(x0, y0, x1, y1) {
+    const list = this.ways(x0, y0, x1, y1);
+    // The crab traps have one way in: over the boards.
+    if (this.bay) { const raft = (x, y) => x < 440 && y > 850, a = raft(x0, y0); if (a !== raft(x1, y1)) list[a ? 'unshift' : 'push']({ x: 462, y: 962 }); }
+    return list;
+  }
+  ways(x0, y0, x1, y1) {
     const zone = (x, y) => (x < NORTH.x ? 0 : y < 400 ? 1 : 2), a = zone(x0, y0), b = zone(x1, y1);
     if (a === b) return [];
     const N = { x: NORTH.x, y: NORTH.y }, S = { x: SOUTH.x, y: SOUTH.y };
@@ -518,7 +539,7 @@ export class Farm extends Builds {
     return a === 1 ? [N, S] : [S, N];
   }
   /** Everything that takes a delivery, apart from shelves. */
-  targets() { const l = this.machines.flatMap((m) => m.ports); if (this.world.contract && this.world.yard) l.push(this.world.yard); l.push(...this.world.cars.wants); return l; }
+  targets() { const l = this.machines.flatMap((m) => m.ports); if (this.ice) l.push(...this.ice.bins); if (this.world.contract && this.world.yard) l.push(this.world.yard); l.push(...this.world.cars.wants); return l; }
   /** Units of `type` that shoppers still want to pick up. */
   demand(type) {
     let n = 0;
@@ -533,12 +554,14 @@ export class Farm extends Builds {
   serialize() {
     const paid = {}, shelves = {}, crops = {}, machines = {};
     for (const p of this.pads) if (p.paid) paid[p.id] = p.paid;
-    for (const k in this.shelves) shelves[k] = [this.shelves[k].count, this.shelves[k].back + (this.shelves[k].coming || 0) + (this.tractor.cargo[k] || 0) + this.helpers.cargo(k) + this.world.coming(k)];
+    // What somebody carries right now waits behind its shelf after a reload.
+    const held = {}; for (const p of [this.world.player, ...this.workers, ...this.customers]) if (p.state !== 'leave') for (const t of p.stack) held[t] = (held[t] || 0) + 1;
+    for (const k in this.shelves) shelves[k] = [this.shelves[k].count, this.shelves[k].back + this.shelves[k].incoming + (held[k] || 0) + (this.shelves[k].coming || 0) + (this.tractor.cargo[k] || 0) + this.helpers.cargo(k) + this.world.coming(k)];
     for (const k in this.plots) crops[k] = this.plots[k].crops.map((c) => Math.round(c.g * 100) / 100);
-    for (const m of this.machines) machines[m.id] = [m.output, ...m.ports.map((p) => p.count)];
+    for (const m of this.machines) machines[m.id] = [m.output, ...m.ports.map((p) => p.count + p.incoming)];
     return {
       unlocked: [...this.unlocked], placed: { ...this.placed }, base: { ...this.base }, spentOn: { ...this.spentOn }, served: this.stats.served, paid, shelves, crops, machines,
-      boat: this.machines.find((m) => m.kind === 'dock')?.pack() || null,
+      boat: this.machines.find((m) => m.kind === 'dock')?.pack() || null, ice: this.ice?.pack() || null,
       floor: this.cash.value,            // cash on the floor or in the air is kept as well
       ups: JSON.parse(JSON.stringify(this.ups)), upPaid: { ...this.upPaid }, upPick: { ...this.upPick }, level: { ...this.level }, miss: { ...this.miss },
       workers: this.workers.map((w) => w.pack()), today: this.today, yesterday: this.yesterday,
@@ -556,7 +579,7 @@ export class Farm extends Builds {
       used.add(lot); this.build(id, true, lot); this.base[id] = price(id);
     }
     for (const key of this.keys()) {
-      const list = arr(s.ups?.[key]).slice(0, 3).map((id) => (key === 'dock' && id === 'nets' ? 'engine' : id)), ok = UPGRADES[this.kindOf(key)].levels;
+      const list = arr(s.ups?.[key]).slice(0, 3), ok = this.options(key);
       if (list.length && list.every((id, i) => ok[i].some((x) => x.id === id))) { this.ups[key] = list; this.applyUps(key); this.spentOn[key] = num(s.spentOn?.[key], 5000); }
     }
     for (const key of this.keys()) { const n = num(s.upPaid?.[key], 5000); if (n && this.offers(key).length) this.upPaid[key] = n; if (this.offers(key).some((x) => x.id === s.upPick?.[key])) this.upPick[key] = s.upPick[key]; }
@@ -567,6 +590,7 @@ export class Farm extends Builds {
     for (const m of this.machines) { const [o, ...p] = arr(s.machines?.[m.id]); m.output = num(o, m.outCap); m.ports.forEach((q, i) => { q.count = num(p[i], m.inCap); }); }
     for (const d of arr(s.workers).map(readWorker).filter(Boolean).slice(0, TEAM.ever)) { const w = this.join(d); if (w.job && !this.findJob(this.jobKey(w.job))) w.job = null; }
     this.machines.find((m) => m.kind === 'dock')?.unpack(s.boat, this);
+    this.ice?.unpack(s.ice);
     this.today = readDay(s.today) || this.today;
     this.yesterday = readDay(s.yesterday);
     const floor = num(s.floor);
@@ -589,16 +613,16 @@ export class Farm extends Builds {
     for (const c of this.world.cars.list) c.drawFloor(ctx);
     if (!this.world.photoAll) { for (const l of this.lots) l.draw(ctx, this); this.spots.draw(ctx); }
     this.rod?.draw(ctx, this);
-    this.pier?.draw(ctx, this);
 
     // Painter's algorithm: anything standing up is sorted by the y of its feet.
     const list = [];
     const add = (y, fn) => list.push({ y, fn });
-    for (const t of decor.trees) if (t.x < this.right && vis(t.x, t.y, 120) && !(this.bay && t.x < 60 && t.y > BAY.y - 20 && t.y < 1100)) add(t.y, () => drawTree(ctx, t.x, t.y, t.s, t.v + th.leaf, time));
+    for (const t of decor.trees) if (t.x < this.right && vis(t.x, t.y, 120) && !(this.bay && (t.x < 60 && t.y > 280 && t.y < 1100 || t.x < 560 && t.y < 120))) add(t.y, () => drawTree(ctx, t.x, t.y, t.s, t.v + th.leaf, time));
     for (const b of decor.bushes) if (vis(b.x, b.y, 60)) add(b.y, () => sprite(ctx, 'planter', b.x, b.y, -22, -52, 44, 62, (c) => drawPlanter(c, 0, 0)));
     for (const o of this.props) if (vis(o.x, o.y, 110)) add(o.y, () => sprite(ctx, `prop|${o.kind}|${o.fill}`, o.x, o.y, -56, -96, 116, 108, (c) => PROP_ART[o.kind](c, o.fill)));
-    add(BARN.y, () => sprite(ctx, `barn|${this.def.id}`, BARN.x, BARN.y, -112, -150, 234, 172, (c) => drawBarn(c, 0, 0, this.def.order[0], ...th.barn)));
-    add(PARKED.y, () => drawTruck(ctx, PARKED.x, PARKED.y, 1, 0, 1, truckTint(this.world)));
+    if (this.bay) add(HOTEL.y, () => { const W = this.world, eve = W.phase === 'evening' ? 1 : 0; drawHotel(ctx, HOTEL.x, HOTEL.y, (id) => W.lit(id), time, eve); });
+    else add(BARN.y, () => sprite(ctx, `barn|${this.def.id}`, BARN.x, BARN.y, -112, -150, 234, 172, (c) => drawBarn(c, 0, 0, this.def.order[0], ...th.barn)));
+    add(this.parked.y, () => drawTruck(ctx, this.parked.x, this.parked.y, 1, 0, 1, truckTint(this.world)));
     this.toys.collect(add, ctx, vis); this.meadow.collect(add, ctx, vis); collectStory(add, ctx, this.world); this.helpers.collect(add, ctx);
     if (!this.world.photoAll) for (const pad of this.pads) add(pad.y - 41, () => pad.draw(ctx, this));
     add(FENCE_Y, () => this.drawFrontFence(ctx, th));
@@ -726,8 +750,8 @@ export class Farm extends Builds {
       ctx.fillText(text, x, 1007);
     }
 
-    paintFenceH(ctx, 40, right - 40, 82);
-    paintFenceV(ctx, 40, 82, this.bay ? BAY.y - 20 : FENCE_Y);
+    paintFenceH(ctx, this.bay ? 560 : 40, right - 40, 82);
+    if (!this.bay) paintFenceV(ctx, 40, 82, FENCE_Y);
     paintFenceV(ctx, right - 40, 82, FENCE_Y);
   }
   paintPond(ctx) {
@@ -738,9 +762,9 @@ export class Farm extends Builds {
   }
   /** Sand, sea and the pier. */
   paintBay(ctx) {
-    const { x, y, w, h, pier, end } = BAY;
+    const { w, pier, end } = BAY;
     const shore = (d) => { coast(ctx, d); ctx.fill(); };
-    ctx.fillStyle = '#efd9a0'; shore(34); ctx.fillStyle = '#e2c98a'; shore(12); ctx.fillStyle = '#fff'; shore(2); ctx.fillStyle = '#6fcbe6'; shore(-5); ctx.fillStyle = '#52b8dc'; shore(-26); ctx.fillStyle = '#3fa6cf'; shore(-64);
+    ctx.fillStyle = '#ecd596'; shore(30); ctx.fillStyle = '#dcc284'; shore(11); ctx.fillStyle = '#fff'; shore(3); ctx.fillStyle = '#8eeadf'; shore(-5); ctx.fillStyle = '#5fdcd6'; shore(-24); ctx.fillStyle = '#3cc6cd'; shore(-58); ctx.fillStyle = '#28a9bd'; shore(-104);
     ctx.fillStyle = 'rgba(20,70,110,.25)'; ctx.fillRect(end, pier + 26, w + 40 - end, 12);
     for (let i = end; i < w + 34; i += 24) { ctx.fillStyle = (i / 24) & 1 ? '#c99a63' : '#d4a771'; ctx.fillRect(i, pier - 30, 23, 58); ctx.fillStyle = '#a5753f'; ctx.fillRect(i, pier + 24, 23, 6); }
     for (let i = end + 6; i < w; i += 96) for (const o of [-34, 26]) { ctx.fillStyle = '#8c5a2d'; rr(ctx, i, pier + o - 6, 12, 18, 4); ctx.fill(); ctx.fillStyle = '#e0ab6d'; rr(ctx, i, pier + o - 8, 12, 7, 3); ctx.fill(); }
@@ -826,6 +850,7 @@ export class World extends Guide {
     this.errand = null;         // where the farmer walks alone
     this.talking = false;       // somebody is telling a story
     this.player = new Player(800, 560);
+    if (this.tale?.lead) this.player.look = { ...PEOPLE[this.tale.lead].look };       // who the player is in this state
     this.setupDays();
     this.setupPlans();
     this.setupMoments();
@@ -870,7 +895,7 @@ export class World extends Guide {
   /* ------------------------------------------------------------- machines */
 
   /** Machines that are useful on this farm as it is now. */
-  get gearHere() { const kinds = this.farm.machines.map((m) => m.kind), ok = { fields: true, boat: this.sea, cow: kinds.includes('cow'), house: kinds.includes('house'), pen: kinds.includes('cow') || kinds.includes('coop') || kinds.includes('dock') }; return Object.keys(GEAR).filter((k) => ok[GEAR[k].needs]); }
+  get gearHere() { const kinds = this.farm.machines.map((m) => m.kind), ok = { fields: true, boat: kinds.includes('dock'), cow: kinds.includes('cow'), house: kinds.includes('house'), pen: kinds.includes('cow') || kinds.includes('coop') || kinds.includes('dock') }; return Object.keys(GEAR).filter((k) => ok[GEAR[k].needs]); }
   /** Things that travel along have one price. The travel fund pays first, the farm pays the rest. */
   get wallet() { return this.chest.fund + this.money; }
   /** How a price would be split: { fund, farm }, or null when there is not enough money. */

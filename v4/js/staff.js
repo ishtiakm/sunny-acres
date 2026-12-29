@@ -28,9 +28,9 @@ const newLook = () => { const c = pick(SHIRTS); return { skin: pick(SKINS), hair
 export function candidate(world, level, want) {
   const skill = {}, best = want || pick(KINDS), used = new Set([...world.farm.workers, ...world.pool].map((w) => w.name));
   for (const k of KINDS) skill[k] = k === best ? clamp(Math.round(level + rand(-0.6, 1.1)), world.has('skills') ? 1 : 3, 5) : clamp(Math.round(rand(0.6, level * 0.75)), 1, 4);
-  const trait = pick(world.has('skills') ? Object.keys(TRAITS) : ['learner', 'steady', 'strong']), free = NAMES.filter((n) => !used.has(n));
+  const trait = pick(world.has('skills') ? Object.keys(TRAITS) : ['learner', 'steady', 'strong']), free = NAMES.filter((n) => !used.has(n) && n !== 'Rosa');
   const wage = Math.max(5, Math.round(fairWage(skill, trait) * rand(0.94, 1.06)));
-  return { id: world.nextId++, name: pick(free.length ? free : NAMES), look: newLook(), skill, trait, wage, mood: 70, exp: 0 };
+  return { id: world.nextId++, name: pick(free.length ? free : NAMES.filter((n) => n !== 'Rosa')), look: newLook(), skill, trait, wage, mood: 70, exp: 0 };
 }
 
 /* ----------------------------------------------------------------- worker */
@@ -90,7 +90,9 @@ export class Worker extends Actor {
     if (all || k === 'stock') for (const type in w.shelves) { this.toShelf(w, type, 'shop', add, null); this.toYard(w, type, 'shop', add, null); }
   }
   toShelf(w, type, kind, add, m) {
-    const s = w.shelves[type], heading = w.workers.reduce((a, h) => a + (h !== this && h.task?.to === s ? h.load : 0), 0), space = s.space - heading;
+    const s = w.shelves[type];
+    if (!s) return;
+    const heading = w.workers.reduce((a, h) => a + (h !== this && h.task?.to === s ? h.load : 0), 0), space = s.space - heading;
     if (space >= 2) add(type, s, kind, 1 + (space / s.cap) * 1.7 + (w.short(type) ? 1.7 : 0), m);
   }
   /** A big order that waits in the loading bay. */
@@ -105,6 +107,9 @@ export class Worker extends Actor {
     this.toShelf(w, type, kind, add, m);
     this.toYard(w, type, kind, add, m);
     for (const o of w.machines) for (const p of o.ports) if (p.needs === type && p.space > 2) add(type, p, kind, missing(o, p) + (o.ports.length > 1 ? 1.6 : 1.2) + (1 - Math.min(1, (o.output + p.count) / 8)) * 1.5 + (w.short(o.makes) ? 1.5 : 0), m);
+    // A pond that is nearly full: the rest goes into the ice house, but only when nobody needs it.
+    const b = w.ice?.bin(type), p = w.plots[type];
+    if (b && p && b.space > 2 && p.ripeCount >= p.crops.length * 0.6) add(type, b, kind, 0.25, m);
   }
 
   choose(w, job) {
@@ -201,8 +206,8 @@ export class Worker extends Actor {
     if (!f.hit && this.goto(w, dt, f.x + f.side * 15, f.y)) { this.fx = -f.side * 0.8; this.fy = 0.2; f.there = true; if (f.with.five?.there && f.with.five.with === this) { f.hit = f.with.five.hit = true; f.t = f.with.five.t = 0.7; w.sfx('pop', 9); w.float('★', f.x, f.y - 74, '#f2a81d', 26); } }
     if (f.t <= 0) this.five = null;
   }
-  homeX(w) { return 226 + (w.workers.indexOf(this) % 9) * 42; }
-  homeY(w) { return 1058 + Math.floor(w.workers.indexOf(this) / 9) * 25; }
+  homeX(w) { return (w.bay ? 470 : 226) + (w.workers.indexOf(this) % 9) * 42; }
+  homeY(w) { return (w.bay ? 822 : 1058) + Math.floor(w.workers.indexOf(this) / 9) * 25; }
 
   /** Somebody with the second job "order cars" sees a car they can bring something to. */
   carFirst(w) { return this.cars && !this.dayOff && !!w.world.cars.task(this, true); }

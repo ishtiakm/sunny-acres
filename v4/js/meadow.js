@@ -87,9 +87,10 @@ export class Meadow {
   get gifts() { return townOf(this.f.def.id).filter((id) => this.world.chest.town[id]); }
   /** Where the gifts to the town stand. */
   get gifted() { return townOf(this.f.def.id).map((id, i) => (this.world.chest.town[id] ? TOWN_AT[i] : null)).filter(Boolean); }
-  get house() { return this.world.chest.own.house || 0; }
+  /** Rose's house stands in Iowa. What it gives to the workers counts everywhere. */
+  get house() { return this.world.tale.picture === 'photo' ? this.world.chest.own.house || 0 : 0; }
   /** Whether anything stands across the road. */
-  get open() { return this.house > 0 || this.gifts.length > 0 || this.f.toys.across || this.f.shops >= 2 || this.f.unlocked.has('meadow'); }
+  get open() { return this.house > 0 || this.gifts.length > 0 || this.f.toys.across || (this.f.shops >= 2 && this.world.tale.picture === 'photo') || this.f.unlocked.has('meadow'); }
   pop(id) { this.age[id] = 0; }
   update(dt) {
     for (const id in this.age) if ((this.age[id] += dt) > 1) delete this.age[id];

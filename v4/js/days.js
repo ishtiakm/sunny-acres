@@ -51,7 +51,7 @@ export class Days extends Bank {
   get eventOn() { return this.fairDay === this.day && this.phase !== 'evening'; }
   /** The market that is open now, or else the next one. */
   get dayLen() { return this.phase === 'day' && this.len ? this.len : this.lengthOf(this.day + (this.phase === 'evening')); }
-  lengthOf(day) { return this.fairDay === day ? FAIR_TIME : Math.max(GROWING.market[day - 1] || MARKET_TIME, GROWING.goods[this.farm ? Object.keys(this.farm.shelves).length : 1] || MARKET_TIME); }
+  lengthOf(day) { return this.fairDay === day ? FAIR_TIME : day === 1 ? GROWING.market[0] : Math.max(GROWING.market[day - 1] || MARKET_TIME, GROWING.goods[this.farm ? Object.keys(this.farm.shelves).length : 1] || MARKET_TIME); }
 
   /* ------------------------------------------------------------------ staff */
 
@@ -126,7 +126,7 @@ export class Days extends Bank {
     this.contractNight();
     const stars = this.bookNight();
     const fair = this.fairNight(d), pay = this.settle(), more = this.review?.(d);
-    this.report = { more, fair, stars, tickets: d.tickets, cars: { full: d.carsFull, part: d.carsPart, pay: d.carsPay }, early: !!early, spent: d.spent, day: this.day, earned: d.earned, wages: d.wages, unpaid, served: d.served, lost: d.lost.empty + d.lost.queue + d.lost.price, spoiled: d.spoiled, pay, money: this.money, notes: [], posts };
+    this.report = { more, fair, stars, tickets: d.tickets, cars: { full: d.carsFull, part: d.carsPart, pay: d.carsPay }, early: !!early, spent: d.spent, day: this.day, earned: d.earned, wages: d.wages, unpaid, served: d.served, lost: d.lost.empty + d.lost.queue + d.lost.price, half: d.half, halfPay: d.halfPay, pay, money: this.money, notes: [], posts };
     this.sleep();
     this.events.push({ type: 'sunset' });
     return true;

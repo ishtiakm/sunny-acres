@@ -2,13 +2,18 @@
 
 /** What Rose says when the group photo of the fair is taken. */
 export const OPENING = { iowa: ['Closer together, everybody. Just like in the old photo!', 'Now smile. Twenty years is long enough!'], texas: ['Hats off, chins up. Say cheese!'], florida: ['Everybody ready? Say fish!'] };
-/** The very first minutes. Each entry is a small talk: who says what. */
-export const FIRST = {
+/** The very first minutes in each state. Each entry is a small talk: who says what. */
+export const FIRST = { iowa: {
   start: [['rose', 'You came! This was my very first stand. It has been quiet for a long time.'], ['rose', 'Old Walter still waits here every morning. Shall we pick him some wheat?']],
   oven: [['rose', 'Smoke from my chimney! Oh, I missed that smell.']],
   photo: [['rose', 'I kept this photo all these years. That is my farm, back when the fair was still here.'], ['rose', 'Look! The bakery has its colors back.']],
   evening: [['rose', 'What a first day! Walk around a little. The evening lasts as long as you like.']],
-};
+}, florida: {
+  start: [['rosa', 'You must be the new boy! I am Rosa. This was my pier for forty years. Here, take my old apron.'], ['rosa', 'Look, the fish are jumping! Shall we scoop some out, for the neighbors?']],
+  oven: [['rosa', 'Fire! Mmm, I missed that smell. Fish and lime, that is all it needs.']],
+  photo: [['rosa', 'That is my hotel. It was full of guests, every summer. Now the windows are dark, and I cannot do it alone any more.'], ['rosa', 'Here is the key, Irrfan. The pier is in your hands now. Every place you build lights one window.']],
+  evening: [['rosa', 'Your first market! Did you hear them? They asked for "Irrfan\'s fish". Walk around a little, the evening is all yours.']],
+} };
 /** Around the county fair. */
 export const FAIRTALK = {
   name: 'The county fair',
@@ -18,6 +23,9 @@ export const FAIRTALK = {
   again: [['rose', 'Another fair, and I did not get sick on the wheel. Nearly.']],
 };
 export const PEOPLE = {
+  // This is how Irrfan looks. Change it here, and he changes everywhere.
+  irrfan: { name: 'Irrfan', look: { skin: '#ffdfc4', hair: '#15110f', shirt: '#2e9fd6', apron: '#fff3dc', shoes: '#4b5563', hat: '', band: '#2e9fd6' } },
+  rosa:   { name: 'Captain Rosa', look: { skin: '#d9a071', hair: '#e6e6ea', shirt: '#24466e', apron: '', shoes: '#3a3f4a', bun: true, hat: 'cap', band: '#ffffff' } },
   rose:  { name: 'Grandma Rose', look: { skin: '#f8cda4', hair: '#d9d9e0', shirt: '#c06a9a', apron: '#fff6e0', shoes: '#5a4636', bun: true } },
   penny: { name: 'Ms. Penny', look: { skin: '#a86f48', hair: '#3a2a20', shirt: '#4c5f95', shoes: '#3f4757', long: true } },
   grubb: { name: 'Mr. Grubb', look: { skin: '#f0b99a', hair: '#5a4636', shirt: '#2f5fa8', shoes: '#22262e', hat: 'cap', band: '#1f4684' } },
@@ -59,6 +67,16 @@ export const BOOK = {
   cake: ['Cream on the nose', (n) => `Sell ${n} cakes in one market.`],
   kinds: ['A bit of everything', (n) => `Sell at least 10 of ${n} different goods.`],
   nine: ['All nine', (n) => (n > 1 ? `Sell at least ${n} of all nine goods in one market.` : 'Sell all nine goods in one market.')],
+  fish: ['The pond is empty again', (n) => `Sell ${n} fish in one market.`],
+  grill: ['Smoke over the beach', (n) => `Sell ${n} grilled fish in one market.`],
+  shrimp: ['Small, but many', (n) => `Sell ${n} shrimp in one market.`],
+  coconut: ['Mind your head', (n) => `Sell ${n} coconuts in one market.`],
+  cshrimp: ['Rosa\'s rainy day recipe', (n) => `Sell ${n} coconut shrimp in one market.`],
+  crab: ['Mind your fingers', (n) => `Sell ${n} crabs in one market.`],
+  scrab: ['Hot, hot, hot!', (n) => `Sell ${n} spicy crabs in one market.`],
+  dishes: ['The cook of the coast', (n) => `Sell ${n} cooked dishes in one market.`],
+  landed: ['A full boat', (n) => `Bring home ${n} fish, shrimp and crabs by boat in one market.`],
+  trips: ['Out and back again', (n) => `Send Rosa\'s boat out ${n} times in one market.`],
   tickets: ['Tickets, please!', (n) => `Sell tickets for $${n} in one market.`],
   earn: ['Rose\'s record', (n) => `Earn $${n.toLocaleString('en-US')} in one market.`],
 };
@@ -72,7 +90,7 @@ export const SURPRISES = {
 
 /** What people order food for. */
 /** Notes in the bottles that swim to the pier. */
-export const BOTTLES = ['The best farm is the one with muddy boots.', 'I hid this in 1974. Did you find it, dear?', 'Fish early, sleep late, share your bread.', 'If you read this, eat an orange for me.', 'The sea gives back what you lose. Mostly boots.'];
+export const BOTTLES = ['The best farm is the one with muddy boots.', 'I hid this in 1974. Did you find it, dear?', 'Fish early, sleep late, share your bread.', 'If you read this, eat a coconut for me.', 'The sea gives back what you lose. Mostly boots.'];
 export const CLIENTS = ['Hotel Rosa', 'The sailing club', 'Sunset Cruises', 'The beach school', 'Cafe Flamingo', 'The lighthouse'];
 
 /** News: people suddenly want some goods. Only news about goods on your shelves is ever used. */
@@ -87,14 +105,16 @@ export const NEWS = [
 export const HELP = [
   { id: 'controls', icon: 'hand', name: 'Controls', text: 'Drag anywhere to walk, or use the arrow keys or WASD. Tap a building, a sign or a worker to open its card. Space pauses the market.' },
   { id: 'day', icon: 'sun', name: 'The three parts of a day', text: 'In the morning and in the evening nothing runs away: walk, build, decorate, shop. The market opens when you turn the big sign, and it lasts longer when your farm is bigger. "Close" ends it early. You keep everything.' },
-  { id: 'rose', icon: 'camera', name: 'Rose\'s old photo', feature: 'photo', text: 'It shows your farm as it once was. Tap something brown to see what it was and what it costs. When you build it, its colors come back. Two of Rose\'s three shops bring the fair home.' },
-  { id: 'fair', icon: 'flag', name: 'The fair', feature: 'fair', text: 'When the old entrance stands again, you pick the day of the fair in the photo. It is one long market on your own land. It cannot go wrong.' },
+  { id: 'hotel', icon: 'house', name: 'Hotel Rosa', feature: 'photo', state: 'florida', text: 'Every window belongs to a place at your pier. Tap a dark one to see what is missing, what it costs and where it stands. When you build it, the light goes on, somebody moves in, and more guests come down to the market.' },
+  { id: 'ice', icon: 'ice', name: 'Fresh from the sea', state: 'florida', text: 'Fish, shrimp and crabs do not keep. What is left at sunset goes to Rosa\'s neighbors for half the price. With the ice house everything stays fresh. Helpers fill it when a pond is full, and the kitchens take from it when they run out.' },
+  { id: 'rose', icon: 'camera', name: 'Rose\'s old photo', feature: 'photo', state: 'iowa', text: 'It shows your farm as it once was. Tap something brown to see what it was and what it costs. When you build it, its colors come back. Two of Rose\'s three shops bring the fair home.' },
+  { id: 'fair', icon: 'flag', name: 'The fair', feature: 'fair', state: 'iowa', text: 'When the old entrance stands again, you pick the day of the fair in the photo. It is one long market on your own land. It cannot go wrong.' },
   { id: 'shop', icon: 'truck', name: 'The shop', feature: 'shop', text: 'Eight pictures, and behind each one everything of its kind. The heart on a card makes it your next wish, and a small bar shows how close you are. You pay one price: the travel fund goes first, the farm pays the rest.' },
   { id: 'catalog', icon: 'heart', name: 'Decorating', feature: 'decorate', text: 'Animals, rides, gardens and colors make the farm yours. Animals make shoppers wait longer, the garden brings tips, and rides bring more shoppers. The card shows the numbers before you buy. Colors and styles are just for fun.' },
   { id: 'book', icon: 'book', name: 'The challenge book', feature: 'market', text: 'It fills up by itself while you play. Every entry has three stars, and each one puts a prize into the travel fund. It also keeps your best results.' },
   { id: 'bank', icon: 'bank', name: 'Ms. Penny\'s loans', feature: 'loan', text: 'You never need a loan. If you take one, the card shows what you pay back and after how many markets. If you are short, she waits one more market for a small fee. She never takes anything away.' },
   { id: 'photos', icon: 'camera', name: 'Photos', feature: 'camera', text: 'The camera button hides all boxes, shows the whole farm and saves a picture in the album. Try it in the evening!' },
-  { id: 'fund', icon: 'coin', name: 'Travel fund', feature: 'shop', text: 'Prizes and gifts go into Rose\'s travel fund. It pays for things that travel with you, but never for buildings, wages or loans.' },
+  { id: 'fund', icon: 'coin', name: 'Travel fund', feature: 'shop', text: 'Prizes and gifts go into Rose\'s travel fund. It pays for things that travel with you, but never for buildings, wages or loans. The fund is the same in every state, but each farm has its own money. While you are in Florida, your farm in Iowa sends a postcard with a little money after each market.' },
   { id: 'upgrades', icon: 'board', name: 'Making things bigger', feature: 'upgrade', text: 'Stand on a green square or a plus sign, and your coins fill it up. Walk away and it stops, but what you paid stays in. You can also tap the building and press "Build it". A red sign means that people leave because something is missing.' },
   { id: 'jobs', icon: 'farmer', name: 'Workers and jobs', feature: 'staff', text: 'Tap a worker, then "Give a job", then a place. The happier the face, the better they fit. When their job is done, they help elsewhere.' },
   { id: 'ranks', icon: 'star', name: 'Beginner to Master', feature: 'staff', text: 'Whoever works gets better. Trained people carry 1 more, experts now and then bring one extra, and masters work faster. You see it by the hat and the badge.' },
@@ -103,8 +123,8 @@ export const HELP = [
   { id: 'powers', icon: 'star', name: 'Special powers', feature: 'express', text: 'The round buttons fill up while you sell. Big Harvest picks a whole field. Express Checkout lets everybody in line pay at once, and a long line tips more.' },
   { id: 'pay', icon: 'coin', name: 'Skills and pay', feature: 'wages', text: 'Stars show what people are good at, and they grow with practice. Wages are paid every evening. You can raise the pay on every worker card.' },
   { id: 'lots', icon: 'plot', name: 'Empty plots', feature: 'lots', text: 'There are more buildings than plots, so choose what fits your ranch. You can sell a building and get half the money back.' },
-  { id: 'boat', icon: 'fish', name: 'The boat', feature: 'boat', text: 'With a captain, the boat sails three or four times a day. Set the plan with the boat button; it stays until you change it. Far away the fish are bigger and sell for more, but storms are dangerous. An angler on the pier catches fish all day. Fish must be sold the same day, unless you have an ice house.' },
-  { id: 'finds', icon: 'bottle', name: 'Fishing by hand', feature: 'boat', text: 'Stand at the end of the pier and tap when the float dips. It is just for fun, but there are six rare things in the sea. Find them all for a prize.' },
+  { id: 'boat', icon: 'boat', name: 'Rosa\'s boat', state: 'florida', text: 'Give somebody the job of captain. The boat sails again and again until sunset, all by itself. One tap on the boat button chooses the next trip: near the shore, the reef or deep water. The crew brings the catch to the kitchens, the shelves and the ice house. Nothing gets lost.' },
+  { id: 'finds', icon: 'bottle', name: 'Fishing by hand', state: 'florida', text: 'Stand at the end of the pier and tap when the float dips. It is just for fun, but there are six rare things in the sea. Find them all for a prize.' },
   { id: 'prices', icon: 'tag', name: 'Prices and news', feature: 'prices', text: 'High prices scare some people away. When the news says that something is wanted, people pay more for it.' },
   { id: 'contracts', icon: 'deed', name: 'Orders', feature: 'contracts', text: 'Hotels pay well for a big order, but you pay a fine if you are late. Watch the pile grow in the loading bay. When it is full, the customer comes and picks it up.' },
 ];

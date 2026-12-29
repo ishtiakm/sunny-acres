@@ -130,6 +130,9 @@ class AudioEngine {
     this.tone({ f: f * 2, dur: 0.07, vol: 0.05 * vol, type: 'triangle' });
   }
 
+  /** Something sizzles on a grill. */
+  sizzle() { if (this.ready('sizzle', 0.5)) this.noise({ dur: 0.7, vol: 0.025, freq: 6200, q: 0.5 }); }
+
   /** Cash register "ka-ching". */
   chime() {
     if (!this.ready('chime', 0.08)) return;

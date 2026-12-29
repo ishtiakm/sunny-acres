@@ -1,8 +1,10 @@
 // The illustrated map of the United States: land, road, stops, the truck, and the postcards.
 
-import { FONT, TAU, box, clamp, disc, drawIcon, label, rr } from './entities.js';
+import { TAU, box, clamp, disc, drawIcon, drawPerson, label, rr } from './entities.js';
 import { STATES } from './levels.js';
 import { drawTruck } from './places.js';
+import { drawHotel } from './harbor.js';
+import { PEOPLE } from './texts.js';
 
 /** Size of the map in its own units. */
 export const MAP_W = 1240;
@@ -87,16 +89,17 @@ export function paintMap(c) {
   // The road: a pale edge, then the way itself with a dashed line.
   const line = (w, col, dash) => { c.beginPath(); for (let u = 0; u <= DOTS.length - 1; u += 0.05) { const p = road(u); if (u) c.lineTo(p.x, p.y); else c.moveTo(p.x, p.y); } c.lineWidth = w; c.strokeStyle = col; c.setLineDash(dash || []); c.stroke(); c.setLineDash([]); };
   line(23, 'rgba(70,60,20,.2)'); line(19, '#fff3d0'); line(13, '#8b8f97'); line(2.4, '#fff', [9, 9]);
-  drawIcon(c, 'wheat', 622, 236, 1.2); drawIcon(c, 'corn', 446, 548, 1.2); drawIcon(c, 'chili', 604, 562, 1.1); drawIcon(c, 'orange', 928, 666, 1.1); drawIcon(c, 'fish', 1080, 660, 1.5);
+  drawIcon(c, 'wheat', 622, 236, 1.2); drawIcon(c, 'corn', 446, 548, 1.2); drawIcon(c, 'chili', 604, 562, 1.1); drawIcon(c, 'coconut', 928, 666, 1.1); drawIcon(c, 'fish', 1080, 660, 1.5);
 }
 export function paintTruck(c, w, h, t, dir, tint) { c.clearRect(0, 0, w, h); drawTruck(c, w / 2, h - 8, 0.62, t, dir, tint); }
 
 /* -------------------------------------------------------------- postcards */
 
+const person = (c, look, x, y) => { c.save(); c.translate(x, y); c.scale(1.5, 1.5); drawPerson(c, { x: 0, y: 0, vx: 0, vy: 0, fx: 0, fy: 1, walk: 0, moveAmt: 0, squash: 0, age: 0.4, phase: 0 }, look, false); c.restore(); };
 const SCENE = {
-  iowa(c) { sky(c, '#bfe8f7', '#fff3cf'); disc(c, '#ffc93d', 250, 44, 22); disc(c, '#8fd06a', 70, 190, 170, 70); disc(c, '#78bd56', 260, 200, 170, 66); for (let i = 0; i < 9; i++) drawIcon(c, 'wheat', 24 + i * 34, 170 + (i % 2) * 9, 1.5); drawIcon(c, 'bread', 160, 116, 3.2); P(c, '#3f6fd0', 160, 70); },
+  iowa(c) { sky(c, '#bfe8f7', '#fff3cf'); disc(c, '#ffc93d', 250, 44, 22); disc(c, '#8fd06a', 70, 190, 170, 70); disc(c, '#78bd56', 260, 200, 170, 66); for (let i = 0; i < 9; i++) drawIcon(c, 'wheat', 24 + i * 34, 170 + (i % 2) * 9, 1.5); drawIcon(c, 'bread', 160, 116, 3.2); person(c, PEOPLE.rose.look, 262, 176); },
   texas(c) { sky(c, '#ffb98a', '#ffe9b0'); disc(c, '#fff0a8', 60, 60, 26); disc(c, '#d9a35c', 60, 200, 180, 58); disc(c, '#c98a45', 260, 204, 160, 62); drawIcon(c, 'pony', 96, 128, 3); drawIcon(c, 'chili', 196, 142, 2.2); drawIcon(c, 'cheese', 250, 146, 2.2); },
-  florida(c) { sky(c, '#9fe0f4', '#e9fbff'); disc(c, '#ffd75e', 262, 42, 24); c.fillStyle = '#4fb7dc'; c.fillRect(0, 120, 320, 80); disc(c, '#f2dca4', 60, 200, 150, 40); drawIcon(c, 'fish', 178, 116, 3.4); drawIcon(c, 'orange', 52, 160, 2); drawIcon(c, 'juice', 262, 158, 2.1); },
+  florida(c) { sky(c, '#8f7fc0', '#ffc58a'); disc(c, '#ffe9a8', 268, 104, 21); c.fillStyle = '#3cc6cd'; c.fillRect(0, 118, 320, 82); c.fillStyle = '#7fe6de'; for (let i = 0; i < 7; i++) c.fillRect(150 + (i * 47) % 160, 128 + i * 8, 24, 2.5); disc(c, '#f4e2b4', 70, 196, 170, 62); c.save(); c.translate(96, 146); c.scale(0.42, 0.42); drawHotel(c, 0, 0, (id) => +('lime grill shrimp shack dock'.includes(id)), 0, 0.7); c.restore(); drawIcon(c, 'fish', 268, 156, 2.6); drawIcon(c, 'lime', 40, 176, 1.8); drawIcon(c, 'shrimp', 226, 178, 1.9); person(c, PEOPLE.irrfan.look, 168, 186); },
 };
 const sky = (c, a, b) => { const g = c.createLinearGradient(0, 0, 0, 160); g.addColorStop(0, a); g.addColorStop(1, b); c.fillStyle = g; c.fillRect(0, 0, 320, 200); };
 /** A blue ribbon. */
@@ -115,11 +118,12 @@ export function paintPhotos(c, state, before, after) {
   c.lineWidth = 12; c.strokeStyle = '#fffaf0'; rr(c, 0, 0, 320, 224, 12); c.stroke(); c.restore();
 }
 /** Draws a postcard, 320 x 200 units. Without `got` only an empty place in the album. */
+/** `got`: a postcard. `got` = 'place': only the picture, for the first screen. */
 export function paintCard(c, state, got) {
   c.save(); rr(c, 0, 0, 320, 200, 12); c.clip();
   if (!got) { c.fillStyle = '#efe0c0'; c.fillRect(0, 0, 320, 200); c.setLineDash([10, 9]); c.lineWidth = 4; c.strokeStyle = '#cdb98e'; rr(c, 12, 12, 296, 176, 8); c.stroke(); c.setLineDash([]); label(c, state.name, 160, 92, 28, '#a08a63'); label(c, state.soon ? 'Coming soon' : 'Empty', 160, 124, 18, '#b39e76'); c.restore(); return; }
   SCENE[state.id](c);
-  c.font = `800 31px ${FONT}`; label(c, state.card.title, 160, 30, 27, '#fff', '#c9543f', 7);
+  if (got !== 'place') label(c, state.card.title, 160, 30, 27, '#fff', '#c9543f', 7);
   c.lineWidth = 12; c.strokeStyle = '#fffaf0'; rr(c, 0, 0, 320, 200, 12); c.stroke();
   c.restore();
 }

@@ -4,7 +4,8 @@
 // Farm:   `order` is the order of the shelves. Positions are measured on one farm (see SLOTS in world.js).
 //         `pads` are building sites with a fixed place. `needs` is what must stand first, `shops` how many of the
 //         state's `main` buildings, and `free` sites do not count for `sites`, the number of sites that show at once.
-//         `event` is the big celebration of the state.
+//         `event` is the big celebration of the state. `opens` says when the state can be played.
+//         `kind` of a crop picks its upgrades in rules.js, `name` is what people call the place.
 // `next`  marks states that come back in the next part of version 4. Their old levels are kept here until then.
 
 const M1 = [840, 200], M2 = [1300, 200], B = [660, 690], C = [350, 420], PEN = [316, 690];
@@ -76,40 +77,38 @@ export const STATES = [
     card: { title: 'Howdy from Texas', text: 'The whole rodeo ate at our stand.' },
   },
   {
-    id: 'florida', name: 'Florida', next: true, farm: 'Rose\'s Pier', theme: 'beach', money: 260, tune: 2, bring: 2, gifts: ['seeds', 'basket', 'horn'],
-    crops: { orange: { slot: 'A', grow: 6 }, lime: { slot: 'C', grow: 8 } },
-    prices: { orange: 6, juice: 13, fish: 10, grill: 22, lime: 10 },
-    order: ['orange', 'fish', 'juice', 'grill', 'lime'],
-    machines: {
-      juicery: { name: 'Juice bar', kind: 'house', slot: 'M1', needs: ['orange'], makes: 'juice', rate: 1.9, look: ['#fff0d2', '#c96f1e', '#f59a35'] },
-      dock: { name: 'Fishing dock', kind: 'dock', slot: 'DOCK', needs: [], makes: 'fish', rate: 2 },
-      grill: { name: 'Seafood grill', kind: 'house', slot: 'M2', needs: ['fish'], makes: 'grill', rate: 2.6, look: ['#e6f4f5', '#2f7f96', '#f06a55'] },
+    id: 'florida', name: 'Florida', farm: 'Irrfan\'s pier', theme: 'beach', money: 0, tune: 2, fresh: true,
+    // When Florida opens. For "after the county fair in Iowa" write: opens: (farms) => farms.iowa?.story?.fairs > 0,
+    opens: () => true,
+    crops: {
+      fish: { slot: 'A', grow: 5, kind: 'pond', name: 'Fish pond' }, lime: { slot: 'B', grow: 6, name: 'Lime trees' }, shrimp: { slot: 'C', grow: 6.5, kind: 'shallow', name: 'Shrimp pond' },
+      coconut: { slot: 'D', grow: 8, kind: 'grove', name: 'Coconut palms' }, spice: { slot: 'E', grow: 7, name: 'Spice garden' }, crab: { slot: 'TRAPS', grow: 8.5, kind: 'traps', name: 'Crab traps' },
     },
+    prices: { fish: 5, lime: 4, grill: 16, shrimp: 8, coconut: 7, cshrimp: 24, crab: 10, spice: 6, scrab: 28 },
+    order: ['fish', 'lime', 'grill', 'shrimp', 'crab', 'coconut', 'cshrimp', 'spice', 'scrab'],
+    machines: {
+      grill: { name: 'Rosa\'s old grill', kind: 'house', slot: 'M1', needs: ['fish', 'lime'], makes: 'grill', rate: 2.2, look: ['#fff1d8', '#7d4a2e', '#f08a3c'], hut: ['#7a4a34', '#a3694a', '#b9522f', '#e07a45'] },
+      shack: { name: 'The shrimp shack', kind: 'house', slot: 'M2', needs: ['shrimp', 'coconut'], makes: 'cshrimp', rate: 2.6, look: ['#e6f6f4', '#2f7f96', '#ff8f73'], hut: ['#4f8f96', '#7fc2c6', '#d9694f', '#ff9a80'] },
+      crabhouse: { name: 'The crab kitchen', kind: 'house', slot: 'M5', needs: ['crab', 'spice'], makes: 'scrab', rate: 2.8, look: ['#ffe9d2', '#a03c1c', '#e8503f'], hut: ['#8a3a2c', '#c25a40', '#3f3a44', '#5f5866'], flames: true },
+      dock: { name: 'Rosa\'s boat', kind: 'dock', slot: 'DOCK', needs: [], makes: 'boat' },
+      ice: { name: 'Ice house', kind: 'ice', slot: 'ICE', needs: [], makes: 'ice' },
+    },
+    sites: 3, main: ['grill', 'shack', 'crabhouse'],
     pads: [
-      { id: 'juicery', label: 'Juice bar',     cost: 180, at: M1, icon: 'juice', needs: [], level: 1 },
-      { id: 'ice',     label: 'Ice house',     cost: 220, at: [660, 720], icon: 'ice', needs: [], level: 2 },
-      { id: 'lime',    label: 'Lime grove',    cost: 240, at: C,  icon: 'lime',  needs: ['juicery'], level: 3 },
-      { id: 'grill',   label: 'Seafood grill', cost: 320, at: M2, icon: 'grill', needs: ['juicery'], level: 3 },
+      { id: 'lime', label: 'Lime trees', cost: 20, at: B, icon: 'lime', needs: [] },
+      { id: 'grill', label: 'Rosa\'s old grill', cost: 45, at: [840, 300], icon: 'grill', needs: ['lime'] },
+      { id: 'shrimp', label: 'Shrimp pond', cost: 90, at: C, icon: 'shrimp', needs: ['grill'] },
+      { id: 'ice', label: 'Ice house', cost: 350, at: [650, 975], icon: 'ice', needs: ['shrimp'] },
+      { id: 'field', label: 'The old garden', cost: 900, at: [1775, 800], icon: 'plot', needs: ['shrimp'] },
+      { id: 'crab', label: 'Crab traps', cost: 300, at: [470, 950], icon: 'crab', needs: ['shrimp'] },
+      { id: 'coconut', label: 'Coconut palms', cost: 180, at: [2250, 965], icon: 'coconut', needs: ['field'] },
+      { id: 'shack', label: 'The shrimp shack', cost: 450, at: [1300, 300], icon: 'cshrimp', needs: ['coconut'] },
+      { id: 'spice', label: 'Spice garden', cost: 250, at: [2250, 745], icon: 'spice', needs: ['field'] },
+      { id: 'dock', label: 'Rosa\'s boat', cost: 700, at: [440, 800], icon: 'boat', needs: ['crab'] },
+      { id: 'crabhouse', label: 'The crab kitchen', cost: 1100, at: [1760, 300], icon: 'scrab', needs: ['crab', 'spice'] },
     ],
-    start: ['dock'],
-    levels: [
-      { name: 'The old pier', goal: { k: 'sell', type: 'fish', n: 95 }, pay: [[2, 140]], extra: { k: 'days', n: 4 }, crowd: 1, want: { fish: 1.5 }, weather: ['calm', 'storm', 'wind', 'calm', 'storm', 'wind'],
-        before: [['rose', 'Florida! My boat is old, but she still floats. Every day you decide how far she goes.']],
-        after: [['grubb', 'Fresh fish? My fish has been frozen since spring.'], ['rose', 'And it tastes like it.']] },
-      { name: 'Storm watch', goal: { k: 'earn', n: 3300 }, bring: ['bus'], pay: [[2, 380], [4, 740]], extra: { k: 'kids', n: 20 }, crowd: 1.15,
-        before: [['rose', 'The weather changes everything here. We always know it one day before.']],
-        after: [['rose', 'You read the sky like a real sailor.']] },
-      { name: 'Hotel Rosa', goal: { k: 'contracts', n: 3 }, pay: [[2, 880], [4, 1200]], extra: { k: 'earn', n: 6000 }, crowd: 1.2,
-        before: [['grubb', 'The big hotels order from MegaMart. They always have.'], ['rose', 'Then make them a better offer. But promise only what you can bring.']],
-        after: [['rose', 'Hotel Rosa has changed its menu. Your name is on it!']] },
-      { name: 'Smoke over the beach', goal: { k: 'sell', type: 'grill', n: 115 }, pay: [[2, 800], [4, 980]], extra: { k: 'contracts', n: 1 }, crowd: 1.25, want: { grill: 1.6 },
-        before: [['rose', 'The old grill is my favorite. One smell of it and the whole beach comes running.']],
-        after: [['penny', 'A big storm is coming, just before the festival. Please be careful.']] },
-      { name: 'The seafood festival', goal: { k: 'event', n: 180 }, pay: [[2, 1000]], extra: { k: 'sell', type: 'fish', n: 90 }, crowd: 1.2, weather: ['wind', 'storm', 'calm', 'hot', 'calm'], event: { from: 3, days: 2, length: 1.2, crowd: 1.65, name: 'Seafood festival' },
-        before: [['rose', 'First the storm, then the festival. Get ready while the wind blows!']],
-        after: [['grubb', 'I tried your grilled fish. Please do not tell anybody.'], ['rose', 'Three states are smiling again, dear. The road goes on!']] },
-    ],
-    card: { title: 'Sunshine from Florida', text: 'After the storm, the whole beach danced.' },
+    event: { name: 'Seafood festival', crowd: 1.9 },
+    card: { title: 'Sunshine from Florida', text: 'The hotel windows shine on the water again.' },
   },
   { id: 'california', name: 'California', soon: true },
   { id: 'alaska', name: 'Alaska', soon: true },
@@ -119,7 +118,7 @@ export const STATES = [
 /** Plain names for goods, used in sentences. */
 export const GOODS = {
   wheat: 'wheat', bread: 'bread', tomato: 'tomatoes', milk: 'milk', apple: 'apples', egg: 'eggs', pizza: 'pizza', pie: 'pies', cake: 'cakes', corn: 'corn', tortilla: 'tortillas', cheese: 'cheese', chili: 'chilies',
-  orange: 'oranges', juice: 'juice', fish: 'fish', grill: 'grilled fish', lime: 'limes',
+  orange: 'oranges', juice: 'juice', fish: 'fish', grill: 'grilled fish', lime: 'limes', shrimp: 'shrimp', coconut: 'coconuts', spice: 'spices', crab: 'crabs', cshrimp: 'coconut shrimp', scrab: 'spicy crab', boat: 'the boat', ice: 'ice',
 };
 /** 'Tomato' for 'tomatoes': used in names such as 'Tomato field'. */
 export const single = (t) => { const n = t === 'chili' ? 'chili' : GOODS[t]; return (n[0].toUpperCase() + n.slice(1)).replace(/oes$/, 'o').replace(/s$/, ''); };

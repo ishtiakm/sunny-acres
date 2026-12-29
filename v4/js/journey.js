@@ -4,11 +4,14 @@
 import { STATES } from './levels.js';
 import { World } from './world.js';
 import { Chest } from './chest.js';
+import { KEEP } from './rules.js';
 
 const GAME = 'sunny-acres-4', SAVE_VERSION = 1;
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 /** States that can be played in this version. */
 export const playable = (s) => !!s && !s.soon && !s.next;
+/** Whether a state is open now. The rule itself stands in levels.js. */
+export const isOpen = (s, farms) => playable(s) && (!s.opens || !!s.opens(farms) || !!farms[s.id]);
 
 export class Journey {
   constructor(s) {
@@ -27,12 +30,24 @@ export class Journey {
   }
   /** Remembers the farm in `world`. */
   hold(world) { if (world) this.farms[world.state.id] = world.serialize(); }
+  /** The player has seen a few markets somewhere else. */
+  knows(id) { return Object.entries(this.farms).some(([k, f]) => k !== id && f.day >= 3); }
+  /** After a market in Florida, the farm in Iowa sends a little money for the travel fund. `part` is how long the market was. */
+  postcards(id, part) {
+    const f = this.farms.iowa, h = (Array.isArray(f?.history) ? f.history : []).slice(-KEEP.days).filter((d) => Number.isFinite(d?.earned));
+    if (id !== 'florida' || !h.length) return [];
+    const n = Math.round(Math.min(KEEP.most, h.reduce((a, d) => a + d.earned, 0) / h.length * KEEP.share) * Math.min(1, part) / 5) * 5;
+    return n > 0 ? [{ n, from: 'Iowa' }] : [];
+  }
   /** Goes to the farm in this state, or starts it. */
   begin(id) {
-    const o = { chest: this.chest, expert: this.expert };
+    // Whoever knows one state gets no beginner's hints in the next one.
+    const o = { chest: this.chest, expert: this.expert || this.knows(id), post: (part) => this.postcards(id, part) };
     this.at = id; this.started = true;
     let w = null;
     if (this.farms[id]) { try { w = new World(id, { ...o, save: this.farms[id] }); } catch (e) { console.error(e); w = null; } }
-    return w || new World(id, o);
+    w ||= new World(id, o);
+    w.veteran = this.knows(id);      // no first steps either
+    return w;
   }
 }

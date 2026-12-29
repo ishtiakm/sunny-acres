@@ -21,8 +21,10 @@ const IOWA = STATES[0], SPOT = { bakery: [840, 240], pizza: [1300, 240], pie: [2
 /** The buildings of the state as they once were, by the id of their site. The photo and the cards paint them. */
 const models = {};
 export function model(id) {
-  const m = IOWA.machines[id], c = IOWA.crops[id];
-  return models[id] ||= m?.kind === 'house' ? new House(id, m, ...SPOT[id], true) : m ? new Pen(id, m, 316, m.kind === 'coop' ? 420 : 690, true) : c ? field(id, ...(id === 'apple' ? [2250, 965, 270, 200] : [660, 690, 236, 176])) : null;
+  const home = STATES.find((s) => !s.soon && (s.machines[id] || s.crops[id]) && (s === IOWA || s.fresh));
+  if (!home) return null;
+  const m = home.machines[id], c = home.crops[id];
+  return models[id] ||= m?.kind === 'house' ? new House(id, m, ...(SPOT[id] || [0, 0]), true) : m && !m.needs.length ? null : m ? new Pen(id, m, 316, m.kind === 'coop' ? 420 : 690, true) : c ? field(id, ...({ apple: [2250, 965, 270, 200], shrimp: [0, 0, 270, 200], coconut: [0, 0, 270, 200], spice: [0, 0, 270, 176], crab: [0, 0, 236, 150] }[id] || [660, 690, 236, 176])) : null;
 }
 function field(type, x, y, w, h) { const p = new CropPlot(type, x, y, w, h, 1, 1, 0); for (const c of p.crops) c.pop = 1; return p; }
 /** A shop with cold ovens. */
@@ -110,7 +112,7 @@ function collectGhosts(add, ctx, w) {
 }
 /** Everything old that stands on the farm. `add` sorts it with the rest by the y of its feet. */
 export function collectStory(add, ctx, w) {
-  if (!w.things.length) return;
+  if (w.tale.picture !== 'photo') return;      // only Iowa is full of ruins
   if (w.photoAll) { collectGhosts(add, ctx, w); return; }
   const f = w.farm, t = w.calm ? 0 : w.time, gone = (id) => !w.whole(id), at = (id) => w.thing(id).at;
   // Old ground lies under its building site.
