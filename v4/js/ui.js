@@ -161,7 +161,7 @@ export function createUI(app) {
   function niceNow(w) {
     const f = w.farm, out = [], can = (x) => x && !x.wait && !x.done && x.cost > 0 && x.cost <= (x.fund ? w.wallet : w.money), add = (x) => { if (can(x) && out.length < 3 && !out.some((y) => y.kind === x.kind && y.id === x.id)) out.push(x); };
     if (w.nextThing && w.has('repairs')) add({ ...findItem(w, 'thing', w.nextThing.id), name: w.repair(w.nextThing.id).name });
-    if (w.has('upgrade')) for (const s of Object.values(f.signs)) if (f.building(s.key)) add(findItem(w, 'up', s.key));
+    for (const s of Object.values(f.signs)) if (f.building(s.key)) add(findItem(w, 'up', s.key));
     const gear = itemsOf(w, 'gear').filter(can)[0]; if (gear && (gear.id !== 'tractor' || Object.keys(f.plots).length > 1 || w.expert)) add(gear);
     add(Object.keys(TOYS).map((id) => findItem(w, 'toy', id)).filter((x) => can(x) && x.cost > w.wallet * 0.12).sort((a, b) => a.cost - b.cost)[tiny(w) % 3]);
     add(itemsOf(w, 'you').filter((x) => x.cost <= w.money * 0.3)[0]);
@@ -223,12 +223,12 @@ export function createUI(app) {
       if (key === 'tractor') return VIEWS.item({ kind: 'gear', id: 'tractor' });
       if (!b) return VIEWS.shop();
       const type = f.typeOf(key), shelf = key.startsWith('shelf:'), make = !shelf && key !== 'till', dock = key === 'dock', day = f.today;
-      const here = f.workers.filter((x) => f.jobKey(x.job) === f.jobKey(f.jobFor(key))), lv = f.upLevel(key), opts = w.has('upgrade') ? f.options(key)[lv] : null;
+      const here = f.workers.filter((x) => f.jobKey(x.job) === f.jobKey(f.jobFor(key))), lv = f.upLevel(key), opts = f.options(key)[lv];
       const stat = dock ? `The boat went out ${w.sailed === w.day ? w.trips : 0} times today and caught <b>${day.landed || 0}</b> fish.${day.angled ? ` The angler caught ${day.angled}.` : ''}` : make ? `Makes up to <b>${f.capacity(type)}</b> per market. ${day.made[type] || 0} made today.` : shelf ? `<b>${day.sold[type] || 0}</b> sold today. Holds ${b.cap}.` : `<b>${day.served}</b> shoppers paid today.`;
       const box = (o) => { const cost = f.upCost(key, o.id), poor = w.money < cost; return `<button type="button" class="opt" data-act="upgrade" data-key="${key}" data-id="${o.id}"${poor ? ' disabled' : ''}><span class="nowafter" aria-hidden="true"><i data-look="${key}"></i><em>→</em><i data-look="${key}" data-next="${o.id}"></i></span><b>${o.name}</b><small>${f.effect(key, o.id)}</small><span>${usd(cost)}${poor ? `<em> ${usd(cost - w.money)} more to earn</em>` : ''}</span></button>`; };
       return {
         title: keyName(f, key), icon: type || 'cash', topic: 'upgrades', cls: 'buildcard',
-        html: `<p>${stat}</p>${opts ? `<div class="grid2">${opts.map(box).join('')}</div>` : w.has('upgrade') ? `<div class="line glad">${ico('trophy')}<p>This is as good as it gets!</p></div>` : ''}
+        html: `<p>${stat}</p>${opts ? `<div class="grid2">${opts.map(box).join('')}</div>` : `<div class="line glad">${ico('trophy')}<p>This is as good as it gets!</p></div>`}
           ${lv ? `<p class="soft got">${f.ups[key].map((id, i) => `✓ ${f.options(key)[i].find((o) => o.id === id).name}`).join('  ')}</p>` : ''}
           ${w.has('staff') ? `<div class="line">${here.length ? here.map((x) => `<button type="button" class="mini" data-act="worker" data-id="${x.id}" aria-label="${esc(x.name)}">${face(x, 36)}</button>`).join('') + `<p>${here.map((x) => esc(x.name)).join(', ')}</p>` : `${ico('farmer')}<p>Nobody works here all the time.</p>`}${btn('addWorker', here.length ? 'Change' : 'Add worker', { key }, 'small')}</div>` : ''}${dock ? `<div class="line">${ico('bottle')}<p>Rare things from the sea: ${Object.keys(FINDS).filter((k) => w.chest.finds[k]).length} of ${Object.keys(FINDS).length}</p>${btn('finds', 'Look', {}, 'small')}</div>` : ''}${opts ? `<div class="row">${heart(w, { kind: 'up', id: key })}</div>` : ''}${sellRow(f, key)}`,
       };
@@ -419,7 +419,7 @@ export function createUI(app) {
     },
     menu() {
       const w = W();
-      return { title: 'Menu', icon: 'deed', badge: `Version ${VERSION}`, html: `<div class="menu">${w && w.has('staff') && w.phase !== 'day' ? btn('staff', 'Your team', {}, 'go') : ''}${w && w.has('loan') ? btn('bank', w.bill ? `Ms. Penny: ${usd(w.bill.amount)} to pay back` : 'Ms. Penny from the bank') : ''}${w && !w.guided ? btn('toMap', 'To the map') : ''}${btn('mute', audio.muted ? 'Turn sound and music on' : 'Turn sound and music off')}${btn('album', 'Photos and postcards')}${btn('help', 'How to play')}${btn('feedback', 'Send feedback')}${btn('resetAsk', 'Erase the whole journey', {}, 'danger')}</div><p class="soft">Your game saves itself.</p>` };
+      return { title: 'Menu', icon: 'deed', badge: `Version ${VERSION}`, html: `<div class="menu">${w && w.has('loan') ? btn('bank', w.bill ? `Ms. Penny: ${usd(w.bill.amount)} to pay back` : 'Ms. Penny from the bank') : ''}${w && !w.guided ? btn('toMap', 'To the map') : ''}${btn('mute', audio.muted ? 'Turn sound and music on' : 'Turn sound and music off')}${btn('album', 'Photos and postcards')}${btn('help', 'How to play')}${btn('feedback', 'Send feedback')}${btn('resetAsk', 'Erase the whole journey', {}, 'danger')}</div><p class="soft">Your game saves itself.</p>` };
     },
     resetAsk() { return { title: 'Erase everything?', icon: 'sad', html: `<p>This erases your farm and your photos in version 4. It cannot be undone. Versions 1, 2 and 3 are not touched.</p><div class="row">${btn('back', 'Keep playing')}${btn('reset', 'Erase', {}, 'danger')}</div>` }; },
     feedback() {

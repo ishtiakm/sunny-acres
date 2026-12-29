@@ -2,7 +2,7 @@
 // and at each level the player picks one of two options. Farm inherits from Builds.
 
 import { Market } from './market.js';
-import { MARKET_TIME, EFFECT, GEAR, LEVEL_COST, UPGRADES } from './rules.js';
+import { EFFECT, GEAR, LEVEL_COST, UPGRADES } from './rules.js';
 import { GOODS } from './levels.js';
 import { dress } from './looks.js';
 
@@ -62,13 +62,13 @@ export class Builds extends Market {
   /** Everything that makes kitchens and pens faster. */
   hurry(m) { return m.speed * this.world.gift('oven') * (m.id === 'bakery' ? this.world.ovenHelp : 1) * (this.perk('windmill') ? 1.4 : 1) * (m.kind === 'cow' ? 1 + this.gearBonus('milker', 'speed') : 1); }
 
-  /** The most a field or machine could make in one day, now or after one more improvement. */
+  /** The most a field or machine could make in one market, now or after one more improvement. */
   capacity(type, plus) {
     const s = this.source(type), key = this.keyOf(type);
     if (!s) return 0;
-    if (s.crops) return Math.round((plus === 'more' ? [9, 12, 12][Math.min(2, this.count(key, 'more'))] : s.crops.length) * MARKET_TIME / (s.grow / this.growth(type, plus === 'fast' ? 1 : 0) + 1.6));
+    if (s.crops) return Math.round((plus === 'more' ? [9, 12, 12][Math.min(2, this.count(key, 'more'))] : s.crops.length) * this.world.dayLen / (s.grow / this.growth(type, plus === 'fast' ? 1 : 0) + 1.6));
     const now = this.count(key, 'more'), k = this.hurry(s) * (plus === 'more' ? EFFECT.oven[Math.min(2, now + 1)] / EFFECT.oven[now] : 1);
-    return Math.round(MARKET_TIME / s.rate * k);
+    return Math.round(this.world.dayLen / s.rate * k);
   }
   /** What an option changes, in one short line. */
   effect(key, id) {

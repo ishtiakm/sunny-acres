@@ -1,11 +1,13 @@
 // Every number that shapes the game, apart from the levels (levels.js). Data only, no logic.
 
-export const VERSION = '4.0';
+export const VERSION = '4.1';
 
 /* ------------------------------------------------------------------- time */
 
-/** How long a market is open, in seconds. Everything that asks "how much is that in one market" counts with this. */
+/** How long a full market is open, in seconds. */
 export const MARKET_TIME = 240;
+/** The market grows with the farm: by its number, and by how many different goods are on sale. The longer time counts. */
+export const GROWING = { market: [90, 150, 200], goods: { 1: 90, 2: 90, 3: 160 } };
 /** The fair, the rodeo and the festival are one long evening market. */
 export const FAIR_TIME = 360;
 /** The short day of the older versions. Speeds are still measured with it: shoppers, ranks, skills, powers. */

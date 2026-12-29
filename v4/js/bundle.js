@@ -227,12 +227,14 @@ return { audio };
 M.rules = (() => {
 // Every number that shapes the game, apart from the levels (levels.js). Data only, no logic.
 
-const VERSION = '4.0';
+const VERSION = '4.1';
 
 /* ------------------------------------------------------------------- time */
 
-/** How long a market is open, in seconds. Everything that asks "how much is that in one market" counts with this. */
+/** How long a full market is open, in seconds. */
 const MARKET_TIME = 240;
+/** The market grows with the farm: by its number, and by how many different goods are on sale. The longer time counts. */
+const GROWING = { market: [90, 150, 200], goods: { 1: 90, 2: 90, 3: 160 } };
 /** The fair, the rodeo and the festival are one long evening market. */
 const FAIR_TIME = 360;
 /** The short day of the older versions. Speeds are still measured with it: shoppers, ranks, skills, powers. */
@@ -551,7 +553,7 @@ const COLLECTION = 300;
 
 const CONTRACT = { offers: 3, fine: 0.25, pay: [1.4, 2], days: [1, 2], size: 0.55 };
 
-return { VERSION, MARKET_TIME, FAIR_TIME, UNIT, RUSH, CROWD, LAST_CALL, LIGHT, MAX_STAFF, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, RANKS, RANK, MOOD, UPGRADES, EFFECT, LEVEL_COST, PERSONAL, GIFTS, GEAR, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, POWERS, SURPRISE, BUS, MERCHANT_DEAL, PRIZE, FAIR, ORDER, CHALLENGES, BANK, TOYS, CHARM, HOMES, TOWN, KEEP, PERKS, TRIPS, BOAT_REST, ANGLER, LANDING, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, FINDS, COLLECTION, CONTRACT };
+return { VERSION, MARKET_TIME, GROWING, FAIR_TIME, UNIT, RUSH, CROWD, LAST_CALL, LIGHT, MAX_STAFF, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, RANKS, RANK, MOOD, UPGRADES, EFFECT, LEVEL_COST, PERSONAL, GIFTS, GEAR, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, POWERS, SURPRISE, BUS, MERCHANT_DEAL, PRIZE, FAIR, ORDER, CHALLENGES, BANK, TOYS, CHARM, HOMES, TOWN, KEEP, PERKS, TRIPS, BOAT_REST, ANGLER, LANDING, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, FINDS, COLLECTION, CONTRACT };
 })();
 
 /* levels.js */
@@ -740,7 +742,7 @@ const NEWS = [
 /** One picture and two or three sentences per topic. */
 const HELP = [
   { id: 'controls', icon: 'hand', name: 'Controls', text: 'Drag anywhere to walk, or use the arrow keys or WASD. Tap a building, a sign or a worker to open its card. Space pauses the market.' },
-  { id: 'day', icon: 'sun', name: 'The three parts of a day', text: 'In the morning and in the evening nothing runs away: walk, build, decorate, shop. The market opens when you turn the big sign, and it lasts four minutes. "Close" ends it early. You keep everything.' },
+  { id: 'day', icon: 'sun', name: 'The three parts of a day', text: 'In the morning and in the evening nothing runs away: walk, build, decorate, shop. The market opens when you turn the big sign, and it lasts longer when your farm is bigger. "Close" ends it early. You keep everything.' },
   { id: 'rose', icon: 'camera', name: 'Rose\'s old photo', feature: 'photo', text: 'It shows your farm as it once was. Tap something brown to see what it was, who misses it and what it costs. When it is repaired, its colors come back. Two of the three things Rose misses most bring the fair home. The rest can wait forever.' },
   { id: 'fair', icon: 'flag', name: 'The fair', feature: 'fair', text: 'When the old entrance stands again, you pick the day of the fair in the photo. It is one long market on your own land. It cannot go wrong.' },
   { id: 'shop', icon: 'truck', name: 'The shop', feature: 'shop', text: 'Eight pictures, and behind each one everything of its kind. The heart on a card makes it your next wish, and a small bar shows how close you are. You pay one price: the travel fund goes first, the farm pays the rest.' },
@@ -2911,7 +2913,7 @@ M.upgrades = (() => {
 // and at each level the player picks one of two options. Farm inherits from Builds.
 
 const { Market } = M.market;
-const { MARKET_TIME, EFFECT, GEAR, LEVEL_COST, UPGRADES } = M.rules;
+const { EFFECT, GEAR, LEVEL_COST, UPGRADES } = M.rules;
 const { GOODS } = M.levels;
 const { dress } = M.looks;
 
@@ -2971,13 +2973,13 @@ class Builds extends Market {
   /** Everything that makes kitchens and pens faster. */
   hurry(m) { return m.speed * this.world.gift('oven') * (m.id === 'bakery' ? this.world.ovenHelp : 1) * (this.perk('windmill') ? 1.4 : 1) * (m.kind === 'cow' ? 1 + this.gearBonus('milker', 'speed') : 1); }
 
-  /** The most a field or machine could make in one day, now or after one more improvement. */
+  /** The most a field or machine could make in one market, now or after one more improvement. */
   capacity(type, plus) {
     const s = this.source(type), key = this.keyOf(type);
     if (!s) return 0;
-    if (s.crops) return Math.round((plus === 'more' ? [9, 12, 12][Math.min(2, this.count(key, 'more'))] : s.crops.length) * MARKET_TIME / (s.grow / this.growth(type, plus === 'fast' ? 1 : 0) + 1.6));
+    if (s.crops) return Math.round((plus === 'more' ? [9, 12, 12][Math.min(2, this.count(key, 'more'))] : s.crops.length) * this.world.dayLen / (s.grow / this.growth(type, plus === 'fast' ? 1 : 0) + 1.6));
     const now = this.count(key, 'more'), k = this.hurry(s) * (plus === 'more' ? EFFECT.oven[Math.min(2, now + 1)] / EFFECT.oven[now] : 1);
-    return Math.round(MARKET_TIME / s.rate * k);
+    return Math.round(this.world.dayLen / s.rate * k);
   }
   /** What an option changes, in one short line. */
   effect(key, id) {
@@ -2994,6 +2996,65 @@ class Builds extends Market {
 }
 
 return { Builds };
+})();
+
+/* spots.js */
+M.spots = (() => {
+// The small round plus signs beside every field, kitchen, shelf and the register: what could grow next.
+// At most three of them shine at the same time, the ones that can be paid for now or very soon.
+
+const { FONT, box, disc, elastic, label, scaled } = M.entities;
+
+const usd = (n) => `$${n.toLocaleString('en-US')}`;
+/** Shines when this share of the price is there. */
+const NEARLY = 0.6, MOST = 3;
+
+class Spots {
+  constructor(farm) { Object.assign(this, { f: farm, list: [], wait: 0 }); }
+  /** Where the sign of a building stands: beside it, never on a way that people walk. */
+  place(key) {
+    const f = this.f, b = f.building(key), k = f.kindOf(key);
+    if (k === 'till') return [b.x + 114, b.y - 100];
+    if (k === 'shelf') return [b.x - 82, b.y - 48];
+    if (k === 'field') return [b.x + b.w / 2 - 24, b.y + b.h / 2 + 22];
+    return k === 'house' ? [b.x + 4, b.y + 52] : [b.x - 60, b.y + 112];
+  }
+  /** What is still to pay for the next step. */
+  left(key) { return this.f.cheapest(key); }
+  update(dt) {
+    const f = this.f, w = f.world;
+    for (const s of this.list) s.age += dt;
+    if ((this.wait -= dt) > 0) return;
+    this.wait = 0.4;
+    if (w.guided) { this.list = []; return; }
+    const old = Object.fromEntries(this.list.map((s) => [s.key, s])), miss = new Set(Object.values(f.signs).map((s) => s.key));
+    this.list = f.keys().filter((k) => f.cheapest(k) && f.kindOf(k) !== 'dock').map((key) => { const [x, y] = this.place(key), left = this.left(key); return { ...(old[key] || { age: -Math.random() * 0.4 }), key, x, y, left, on: false, can: w.money >= left }; });
+    // First what helps against a problem, then what can be paid for, then the cheapest.
+    const near = this.list.filter((s) => w.money >= s.left * NEARLY).sort((a, b) => miss.has(b.key) - miss.has(a.key) || b.can - a.can || a.left - b.left);
+    for (const s of near.slice(0, MOST)) s.on = true;
+  }
+  /** The sign under a finger, or null. */
+  at(x, y, r) { let best = null, d = r; for (const s of this.list) { const q = Math.hypot(x - s.x, y - s.y) + (s.on ? 0 : 12); if (q < d) { d = q; best = s.key; } } return best; }
+  draw(ctx) {
+    const t = this.f.time;
+    for (const s of this.list) {
+      const k = elastic(s.age / 0.7) * (s.on ? 1 + Math.sin(t * 4 + s.x) * 0.04 : 0.72);
+      if (k <= 0) continue;
+      ctx.globalAlpha = s.on ? 1 : 0.5;
+      scaled(ctx, s.x, s.y, k, k, () => {
+        disc(ctx, 'rgba(58,48,16,.2)', s.x, s.y + 3, 21, 19); disc(ctx, '#fffaf0', s.x, s.y, 21, 19); disc(ctx, s.on && s.can ? '#3fb565' : s.on ? '#e0a63a' : '#b9ab90', s.x, s.y, 17, 15);
+        box(ctx, '#fff', s.x - 9, s.y - 2.5, 18, 5, 2); box(ctx, '#fff', s.x - 2.5, s.y - 9, 5, 18, 2);
+      });
+      ctx.globalAlpha = 1;
+      if (!s.on) continue;
+      ctx.font = `800 14px ${FONT}`;
+      const text = usd(s.left), w = text.length * 8.4 + 16;
+      box(ctx, '#fffaf0', s.x - w / 2, s.y + 16, w, 21, 10); label(ctx, text, s.x, s.y + 27, 14, s.can ? '#23854a' : '#7a5b2c');
+    }
+  }
+}
+
+return { Spots };
 })();
 
 /* bank.js */
@@ -3070,13 +3131,21 @@ const { Bank } = M.bank;
 const { clamp } = M.entities;
 const { newDay } = M.market;
 const { candidate, fairWage } = M.staff;
-const { CRATES, FAIR_TIME, MARKET_TIME, MAX_STAFF, MOOD, PERKS, POSTERS, STAFF, UNIT } = M.rules;
+const { CRATES, FAIR_TIME, GROWING, MARKET_TIME, MAX_STAFF, MOOD, PERKS, POSTERS, STAFF, UNIT } = M.rules;
+
+/** Parts of the game that cost money are never locked. Rose only waits with the explanation. */
+const FREE = {
+  upgrade: (w) => !w.guided, staff: (w) => !w.guided, repairs: (w) => !w.guided,
+  shop: (w) => !w.guided && (w.day > 1 || w.phase === 'evening'),
+  signs: (w) => w.day >= 2, loan: (w) => w.day >= 3, merchant: (w) => w.day >= 5,
+};
 
 class Days extends Bank {
   setupDays() {
     this.day = 1;
     this.t = 0;                       // seconds since the market opened
     this.phase = 'day';               // morning, day (the market is open) or evening
+    this.len = 0;                     // how long this market is, fixed when it opens
     this.open = 0;                    // seconds that all markets together were open
     this.moon = false;                // the player looks at the farm by night
     this.unlocks = new Set();         // what this player has met so far on the journey
@@ -3093,7 +3162,7 @@ class Days extends Bank {
     this.lv = { earned: 0, served: 0, lost: 0, kids: 0, sold: {} };   // everything since the first day
   }
   /** Whether the player already knows a part of the game. */
-  has(part) { return this.unlocks.has(part); }
+  has(part) { return this.unlocks.has(part) || !!FREE[part]?.(this); }
   unlock(part) { if (this.unlocks.has(part)) return false; this.unlocks.add(part); this.events.push({ type: 'new', part }); return true; }
   /** People walk, lamps glow and animals play, in every part of the day. */
   get running() { return !this.paused && !this.show; }
@@ -3103,13 +3172,15 @@ class Days extends Bank {
   /** The very first loaves have no clock. */
   get guided() { return !this.unlocks.has('market'); }
   get eventOn() { return this.fairDay === this.day && this.phase !== 'evening'; }
-  get dayLen() { return this.fairDay === this.day ? FAIR_TIME : MARKET_TIME; }
+  /** The market that is open now, or else the next one. */
+  get dayLen() { return this.phase === 'day' && this.len ? this.len : this.lengthOf(this.day + (this.phase === 'evening')); }
+  lengthOf(day) { return this.fairDay === day ? FAIR_TIME : Math.max(GROWING.market[day - 1] || MARKET_TIME, GROWING.goods[this.farm ? Object.keys(this.farm.shelves).length : 1] || MARKET_TIME); }
 
   /* ------------------------------------------------------------------ staff */
 
   get dailyProfit() { const h = this.history.slice(-2); return h.length ? h.reduce((a, d) => a + d.earned - d.wages, 0) / h.length : 0; }
-  /** What one whole market brings at the moment, also when the last ones were closed early. */
-  get perMarket() { const h = this.history.slice(-3), s = h.reduce((a, d) => a + (d.open || MARKET_TIME), 0); return s > 20 ? h.reduce((a, d) => a + d.earned, 0) / s * MARKET_TIME : 0; }
+  /** What the next whole market will bring if sales go on like this, also when the last ones were short. */
+  get perMarket() { const h = this.history.slice(-3), s = h.reduce((a, d) => a + (d.open || GROWING.market[0]), 0); return s > 20 ? h.reduce((a, d) => a + d.earned, 0) / s * this.dayLen : 0; }
   wageOf(w) { return this.has('wages') ? Math.round(w.wage * (this.farm.perk('bunkhouse') ? PERKS.bunkhouse.wages : 1)) : 0; }
   /** Wages are for the minutes that the market was really open. */
   wageBill(open = this.t) { return Math.round(this.farm.workers.reduce((a, w) => a + this.wageOf(w), 0) * open / UNIT); }
@@ -3219,6 +3290,7 @@ class Days extends Bank {
   openMarket() {
     if (this.phase === 'day') return false;
     if (this.phase === 'evening') this.morning();
+    this.len = this.lengthOf(this.day);
     this.phase = 'day'; this.t = 0; this.moon = false;
     this.unlock('market');
     this.farm.early();
@@ -5816,27 +5888,28 @@ const { Story } = M.story;
 
 const share = (f, t) => (f.shelves[t] ? f.shelves[t].count / f.shelves[t].cap : 1);
 /** `when`: market, evening, morning or calm (both). `need`: the reason. `late`: the day on which it comes anyway, in the evening.
-    `gives`: the parts of the game it opens. `say`: what Rose says. */
+    `gives`: parts of the game that it opens. Nothing that costs money may stand there: that is open from the start (FREE in days.js).
+    `found`: the player has already found it alone, so nobody explains it again. `say`: what Rose says. */
 const INTROS = [
   { id: 'present', when: 'evening', gives: ['decorate'], late: 1, need: () => true, say: 'A little present, dear: a bench for tired feet. Put it wherever you like.' },
-  { id: 'repairs', when: 'morning', gives: ['repairs'], late: 3, need: (w) => w.day >= 2, say: 'Look around in the daylight. I put a little sign at the three things I miss most.' },
-  { id: 'shop', when: 'evening', gives: ['shop'], late: 4, need: (w) => w.day >= 2 && w.money >= 100, say: 'My truck is here, and it is full! Have a look at the shop when you like.' },
-  { id: 'staff', when: 'market', gives: ['staff'], late: 3, need: (w) => w.emptyT > 14, say: (w) => `You run and run, dear. ${w.pool[0]?.name || 'Cleo'} next door is looking for work.` },
-  { id: 'upgrade', when: 'market', gives: ['upgrade', 'signs'], late: 3, need: (w) => w.day >= 2 && w.slowT > 9, say: (w) => `The ${w.farm.plots[w.slowKey] ? 'field' : 'bakery'} cannot keep up. Tap it, and make it better.` },
+  { id: 'upgrade', when: 'market', late: 2, need: (w) => w.t > 14, found: (w) => w.marks.has('upgraded'), say: 'See the little plus signs? They make a thing bigger. Try the one you like.' },
+  { id: 'repairs', when: 'morning', late: 3, need: (w) => w.day >= 2, found: (w) => w.marks.has('openThing'), say: 'Look around in the daylight. I put a little sign at the three things I miss most.' },
+  { id: 'shop', when: 'evening', late: 2, need: (w) => w.day >= 2, found: (w) => w.marks.has('openShop'), say: 'My truck is here, and it is full! Have a look at the shop when you like.' },
+  { id: 'staff', when: 'market', late: 3, need: (w) => w.emptyT > 14 || w.day >= 2, found: (w) => w.farm.workers.length > 0, say: (w) => `You run and run, dear. ${w.pool[0]?.name || 'Cleo'} next door is looking for work.` },
   { id: 'express', when: 'market', gives: ['express'], late: 5, need: (w) => w.farm.queue.length >= 6, rush: true, say: 'Such a long line! Ring the bell, and everybody pays at once.' },
   { id: 'fair', when: 'evening', gives: ['fair'], late: 99, need: (w) => w.mainDone > 0, say: 'The county wrote! If two of my three old places are back, the fair wants to come home.' },
   { id: 'camera', when: 'evening', gives: ['camera'], late: 6, need: (w) => w.day >= 3, say: 'What a pretty evening. Here is my old camera, take a picture!' },
-  { id: 'harvest', when: 'market', gives: ['harvest'], late: 7, need: (w) => Object.keys(w.farm.plots).length > 1 && w.t > 60, say: 'Two fields now! Try this: one tap, and a whole field is picked.' },
+  { id: 'harvest', when: 'market', gives: ['harvest'], late: 7, need: (w) => Object.keys(w.farm.plots).length > 1 && w.day >= 2 && w.t > 60, say: 'Two fields now! Try this: one tap, and a whole field is picked.' },
   { id: 'board', when: 'evening', gives: ['board'], late: 9, need: (w) => Object.keys(w.farm.shelves).length > 3, say: 'Four kinds of goods! This board shows what sells and what is missing.' },
   { id: 'crop', when: 'market', gives: ['crop'], late: 6, need: (w) => w.day >= 4 && w.t > 110, say: 'Did you see that? Now and then a plant turns to gold. Tap it quickly!' },
-  { id: 'merchant', when: 'market', gives: ['merchant'], late: 7, need: (w) => w.day >= 5 && w.t > 100, say: 'That is Barnaby, an old friend. He buys what you have too much of.' },
+  { id: 'merchant', when: 'market', late: 7, need: (w) => w.day >= 5 && w.t > 100, found: (w) => w.marks.has('merchant'), say: 'That is Barnaby, an old friend. He buys what you have too much of.' },
   { id: 'bus', when: 'market', gives: ['bus'], late: 7, need: (w) => w.whole('school') && w.t > 25, say: 'Children on the way! Fill the shelves, they are quick and hungry.' },
-  { id: 'loan', when: 'calm', gives: ['loan'], late: 99, need: (w) => w.day >= 3 && !!w.loanOffer && w.money < w.perMarket * 0.35 && w.has('repairs'), say: 'Ms. Penny from the bank says hello. If you ever want a small loan, ask her. You do not have to.' },
+  { id: 'loan', when: 'calm', late: 99, need: (w) => w.day >= 3 && !!w.loanOffer && w.money < w.perMarket * 0.35, found: (w) => w.loans > 0, say: 'Ms. Penny from the bank says hello. If you ever want a small loan, ask her. You do not have to.' },
   { id: 'book', when: 'calm', gives: ['book'], late: 6, need: (w) => w.day >= 5, say: 'My old challenge book! Only for fun, and only when you feel like it.' },
   { id: 'order', when: 'market', gives: ['order'], late: 8, need: (w) => w.day >= 5 && w.t > 90, say: 'The diner in town may ask for help now and then. You can always say no.' },
 ];
 /** What a player who knows the game gets at once. */
-const EXPERT = INTROS.filter((i) => !['fair', 'harvest', 'board', 'bus'].includes(i.id)).flatMap((i) => i.gives);
+const EXPERT = INTROS.filter((i) => !['fair', 'harvest', 'board', 'bus'].includes(i.id)).flatMap((i) => i.gives || [i.id]);
 
 class Guide extends Story {
   setupGuide() { this.expert = false; this.emptyT = 0; this.slowT = 0; this.taught = { market: 0, calm: 0 }; this.guideT = 0; this.baked = false; }
@@ -5844,14 +5917,12 @@ class Guide extends Story {
   loadGuide(s = {}) { for (const k in this.taught) if (Number.isFinite(s.taught?.[k])) this.taught[k] = s.taught[k]; this.baked = !!s.baked; }
   /** Shows one new part of the game. */
   introduce(i) {
-    for (const p of i.gives) this.unlock(p);
+    for (const p of i.gives || [i.id]) this.unlock(p);
     this.taught[this.phase === 'day' ? 'market' : 'calm'] = this.phase === 'morning' ? this.day - 1 : this.day;
     this.events.push({ type: 'intro', id: i.id, say: typeof i.say === 'function' ? i.say(this) : i.say });
     if (['crop', 'merchant', 'bus'].includes(i.id) && !this.surprise) this.start(i.id);
   }
-  known(i) { return i.gives.every((p) => this.has(p)); }
-  /** Whether the second morning still has something to show, so that nobody walks past it. */
-  get morningDue() { return !this.expert && this.has('market') && INTROS.some((i) => i.when === 'morning' && !this.known(i) && this.day + (this.phase === 'evening') >= 2); }
+  known(i) { return (i.gives || [i.id]).every((p) => this.unlocks.has(p)) || !!i.found?.(this); }
 
   updateGuide(dt) {
     const f = this.farm, market = this.phase === 'day';
@@ -5868,13 +5939,13 @@ class Guide extends Story {
     this.guideT = 0.5;
     if (this.expert) {
       for (const p of EXPERT) this.unlock(p);
-      for (const i of INTROS) if (!this.known(i) && ['fair', 'harvest', 'board', 'bus'].includes(i.id) && i.need(this)) for (const p of i.gives) this.unlock(p);
+      for (const i of INTROS) if (!this.known(i) && ['fair', 'harvest', 'board', 'bus'].includes(i.id) && i.need(this)) for (const p of i.gives || [i.id]) this.unlock(p);
       return;
     }
     if (this.hushed || this.paused || this.surprise || this.scene) return;
     // A morning belongs to the evening before it: together they are one calm time.
     const slot = market ? 'market' : 'calm', now = this.phase === 'morning' ? this.day - 1 : this.day;
-    if (this.taught[slot] >= now && !(this.phase === 'morning' && !this.has('repairs') && this.day >= 2)) return;
+    if (this.taught[slot] >= now) return;
     if (market && (this.t < 12 || this.t > this.dayLen - 35)) return;
     const ok = (i) => !this.known(i) && (market ? i.when === 'market' && i.need(this) && (i.rush || f.queue.length < 7)
       : i.when === this.phase || i.when === 'calm' ? i.need(this) || this.day >= i.late : i.when === 'market' && this.phase === 'evening' && this.day >= i.late && !['crop', 'merchant', 'bus'].includes(i.id));
@@ -6066,10 +6137,11 @@ const {
 
 const { GROWN, drawWorks, dress } = M.looks;
 const { GOODS, STATES } = M.levels;
-const { CHARM, UNIT, GEAR, GIFTS, HOMES, LAST_CALL, MARKET_TIME, MAX_STAFF, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TOWN, TOYS, TRAITS, TRIPS, UPGRADES } = M.rules;
+const { CHARM, UNIT, GEAR, GIFTS, HOMES, LAST_CALL, FAIR_TIME, MAX_STAFF, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TOWN, TOYS, TRAITS, TRIPS, UPGRADES } = M.rules;
 const { newDay } = M.market;
 const { Worker } = M.staff;
 const { Builds } = M.upgrades;
+const { Spots } = M.spots;
 const { ATTRACTION, Lot, Perk, drawFlags, drawSign, drawTruck } = M.places;
 const { BAY, Dock, Pier, Rod, coast, drawAir, drawWater } = M.sea;
 const { Chest } = M.chest;
@@ -6185,6 +6257,7 @@ class Farm extends Builds {
     this.toys = new Toys(this);
     this.meadow = new Meadow(this);
     this.helpers = new Helpers(this);
+    this.spots = new Spots(this);
 
     const first = this.def.order[0];
     this.addPlot(first, SLOTS[this.def.crops[first].slot], true, 1);
@@ -6430,7 +6503,7 @@ class Farm extends Builds {
   update(dt) {
     for (const p of this.perks) p.update(dt, this);
     this.toys.update(dt); this.meadow.update(dt);
-    this.updateWorks(dt);
+    this.updateWorks(dt); this.spots.update(dt);
     if (this.meadow.open !== this.wide) { this.wide = this.meadow.open; repaint(); }
     if (this.world.trading) this.trade(dt); else this.idle(dt);
   }
@@ -6604,7 +6677,7 @@ class Farm extends Builds {
     this.register.drawFloor(ctx, this);
     this.cash.drawFloor(ctx);
     this.world.yard?.drawFloor(ctx);
-    if (!this.world.photoAll) { for (const l of this.lots) l.draw(ctx, this); for (const pad of this.pads) pad.draw(ctx, this); }
+    if (!this.world.photoAll) { for (const l of this.lots) l.draw(ctx, this); for (const pad of this.pads) pad.draw(ctx, this); this.spots.draw(ctx); }
     this.rod?.draw(ctx, this);
     this.pier?.draw(ctx, this);
 
@@ -7022,7 +7095,7 @@ class World extends Guide {
   get worth() { const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0); return this.money + sum(this.farm.base) + sum(this.farm.spentOn) + this.farm.workers.length * 60; }
   serialize() {
     return {
-      key: this.level.key, gifts: [...this.gifts], money: this.money, up: { ...this.up }, day: this.day, t: this.t, phase: this.phase, open: this.open, unlocks: [...this.unlocks], fairDay: this.fairDay, played: Math.floor(this.played), marks: [...this.marks],
+      key: this.level.key, gifts: [...this.gifts], money: this.money, up: { ...this.up }, day: this.day, t: this.t, len: this.len, phase: this.phase, open: this.open, unlocks: [...this.unlocks], fairDay: this.fairDay, played: Math.floor(this.played), marks: [...this.marks],
       bills: this.bills, loans: this.loans, lv: this.lv, history: this.history, report: this.report, pool: this.pool, posters: this.posters, ordered: this.ordered,
       skies: this.skies, news: this.news, trip: this.trip, tripDay: this.tripDay, sailed: this.sailed, trips: this.trips, offers: this.offers, contract: this.contract, nextId: this.nextId, fun: this.packMoments(), story: this.packStory(), guide: this.packGuide(), farm: this.farm.serialize(),
     };
@@ -7031,7 +7104,7 @@ class World extends Guide {
     this.day = Math.max(1, num(s.day, 999));
     this.resumed = true; this.open = num(s.open); this.fairDay = num(s.fairDay, 9999);
     this.unlocks = new Set(arr(s.unlocks).filter((x) => typeof x === 'string'));
-    this.t = Number.isFinite(s.t) ? clamp(s.t, 0, MARKET_TIME * 2) : 0;
+    this.t = Number.isFinite(s.t) ? clamp(s.t, 0, FAIR_TIME) : 0; this.len = num(s.len, FAIR_TIME);
     this.played = num(s.played);
     this.marks = new Set(arr(s.marks).filter((x) => typeof x === 'string'));
     this.loans = num(s.loans, 999);
@@ -7601,7 +7674,7 @@ function createUI(app) {
   function niceNow(w) {
     const f = w.farm, out = [], can = (x) => x && !x.wait && !x.done && x.cost > 0 && x.cost <= (x.fund ? w.wallet : w.money), add = (x) => { if (can(x) && out.length < 3 && !out.some((y) => y.kind === x.kind && y.id === x.id)) out.push(x); };
     if (w.nextThing && w.has('repairs')) add({ ...findItem(w, 'thing', w.nextThing.id), name: w.repair(w.nextThing.id).name });
-    if (w.has('upgrade')) for (const s of Object.values(f.signs)) if (f.building(s.key)) add(findItem(w, 'up', s.key));
+    for (const s of Object.values(f.signs)) if (f.building(s.key)) add(findItem(w, 'up', s.key));
     const gear = itemsOf(w, 'gear').filter(can)[0]; if (gear && (gear.id !== 'tractor' || Object.keys(f.plots).length > 1 || w.expert)) add(gear);
     add(Object.keys(TOYS).map((id) => findItem(w, 'toy', id)).filter((x) => can(x) && x.cost > w.wallet * 0.12).sort((a, b) => a.cost - b.cost)[tiny(w) % 3]);
     add(itemsOf(w, 'you').filter((x) => x.cost <= w.money * 0.3)[0]);
@@ -7663,12 +7736,12 @@ function createUI(app) {
       if (key === 'tractor') return VIEWS.item({ kind: 'gear', id: 'tractor' });
       if (!b) return VIEWS.shop();
       const type = f.typeOf(key), shelf = key.startsWith('shelf:'), make = !shelf && key !== 'till', dock = key === 'dock', day = f.today;
-      const here = f.workers.filter((x) => f.jobKey(x.job) === f.jobKey(f.jobFor(key))), lv = f.upLevel(key), opts = w.has('upgrade') ? f.options(key)[lv] : null;
+      const here = f.workers.filter((x) => f.jobKey(x.job) === f.jobKey(f.jobFor(key))), lv = f.upLevel(key), opts = f.options(key)[lv];
       const stat = dock ? `The boat went out ${w.sailed === w.day ? w.trips : 0} times today and caught <b>${day.landed || 0}</b> fish.${day.angled ? ` The angler caught ${day.angled}.` : ''}` : make ? `Makes up to <b>${f.capacity(type)}</b> per market. ${day.made[type] || 0} made today.` : shelf ? `<b>${day.sold[type] || 0}</b> sold today. Holds ${b.cap}.` : `<b>${day.served}</b> shoppers paid today.`;
       const box = (o) => { const cost = f.upCost(key, o.id), poor = w.money < cost; return `<button type="button" class="opt" data-act="upgrade" data-key="${key}" data-id="${o.id}"${poor ? ' disabled' : ''}><span class="nowafter" aria-hidden="true"><i data-look="${key}"></i><em>→</em><i data-look="${key}" data-next="${o.id}"></i></span><b>${o.name}</b><small>${f.effect(key, o.id)}</small><span>${usd(cost)}${poor ? `<em> ${usd(cost - w.money)} more to earn</em>` : ''}</span></button>`; };
       return {
         title: keyName(f, key), icon: type || 'cash', topic: 'upgrades', cls: 'buildcard',
-        html: `<p>${stat}</p>${opts ? `<div class="grid2">${opts.map(box).join('')}</div>` : w.has('upgrade') ? `<div class="line glad">${ico('trophy')}<p>This is as good as it gets!</p></div>` : ''}
+        html: `<p>${stat}</p>${opts ? `<div class="grid2">${opts.map(box).join('')}</div>` : `<div class="line glad">${ico('trophy')}<p>This is as good as it gets!</p></div>`}
           ${lv ? `<p class="soft got">${f.ups[key].map((id, i) => `✓ ${f.options(key)[i].find((o) => o.id === id).name}`).join('  ')}</p>` : ''}
           ${w.has('staff') ? `<div class="line">${here.length ? here.map((x) => `<button type="button" class="mini" data-act="worker" data-id="${x.id}" aria-label="${esc(x.name)}">${face(x, 36)}</button>`).join('') + `<p>${here.map((x) => esc(x.name)).join(', ')}</p>` : `${ico('farmer')}<p>Nobody works here all the time.</p>`}${btn('addWorker', here.length ? 'Change' : 'Add worker', { key }, 'small')}</div>` : ''}${dock ? `<div class="line">${ico('bottle')}<p>Rare things from the sea: ${Object.keys(FINDS).filter((k) => w.chest.finds[k]).length} of ${Object.keys(FINDS).length}</p>${btn('finds', 'Look', {}, 'small')}</div>` : ''}${opts ? `<div class="row">${heart(w, { kind: 'up', id: key })}</div>` : ''}${sellRow(f, key)}`,
       };
@@ -7859,7 +7932,7 @@ function createUI(app) {
     },
     menu() {
       const w = W();
-      return { title: 'Menu', icon: 'deed', badge: `Version ${VERSION}`, html: `<div class="menu">${w && w.has('staff') && w.phase !== 'day' ? btn('staff', 'Your team', {}, 'go') : ''}${w && w.has('loan') ? btn('bank', w.bill ? `Ms. Penny: ${usd(w.bill.amount)} to pay back` : 'Ms. Penny from the bank') : ''}${w && !w.guided ? btn('toMap', 'To the map') : ''}${btn('mute', audio.muted ? 'Turn sound and music on' : 'Turn sound and music off')}${btn('album', 'Photos and postcards')}${btn('help', 'How to play')}${btn('feedback', 'Send feedback')}${btn('resetAsk', 'Erase the whole journey', {}, 'danger')}</div><p class="soft">Your game saves itself.</p>` };
+      return { title: 'Menu', icon: 'deed', badge: `Version ${VERSION}`, html: `<div class="menu">${w && w.has('loan') ? btn('bank', w.bill ? `Ms. Penny: ${usd(w.bill.amount)} to pay back` : 'Ms. Penny from the bank') : ''}${w && !w.guided ? btn('toMap', 'To the map') : ''}${btn('mute', audio.muted ? 'Turn sound and music on' : 'Turn sound and music off')}${btn('album', 'Photos and postcards')}${btn('help', 'How to play')}${btn('feedback', 'Send feedback')}${btn('resetAsk', 'Erase the whole journey', {}, 'danger')}</div><p class="soft">Your game saves itself.</p>` };
     },
     resetAsk() { return { title: 'Erase everything?', icon: 'sad', html: `<p>This erases your farm and your photos in version 4. It cannot be undone. Versions 1, 2 and 3 are not touched.</p><div class="row">${btn('back', 'Keep playing')}${btn('reset', 'Erase', {}, 'danger')}</div>` }; },
     feedback() {
@@ -8240,7 +8313,9 @@ function hit(sx, sy, touch) {
   if (lot) return ['lot', { id: lot.id }];
   const r = touch ? 46 : 32, near = f.workers.filter((w) => !w.away && dist(x, y, w.x, w.y - 32) < r).sort((a, b) => dist(x, y, a.x, a.y - 32) - dist(x, y, b.x, b.y - 32))[0];
   if (near) return ['worker', { id: near.id }];
-  if (!world.has('upgrade')) return null;
+  if (world.guided) return null;
+  const plus = f.spots.at(x, y, touch ? 44 : 30);
+  if (plus) return ['building', { key: plus }];
   for (const t in f.shelves) if (inside(f.shelves[t], -62, -90, 62, 32)) return ['building', { key: `shelf:${t}` }];
   if (inside(f.register, -68, -60, 68, 32)) return ['building', { key: 'till' }];
   for (const m of f.machines) if (m.kind === 'house' ? inside(m, -92, -150, 92, 14) : m.kind === 'dock' ? inside(m, -240, -95, 20, 60) : inside(m, -122, -90, 122, 95)) return ['building', { key: m.id }];
@@ -8405,8 +8480,6 @@ let flipT = 0;
 function nextMarket() {
   if (!world || world.phase === 'day' || flipT > 0 || assigning || world.show) return;
   ui.close(true);
-  // The second morning has something new to show, so this one time the day begins with it.
-  if (world.phase === 'evening' && world.morningDue) { world.morning(); audio.click(); save(); return; }
   flipT = 0.55; again($('btnMarket'), 'flip'); audio.ding?.();
 }
 function closeEarly() { if (world?.sunset(true)) { ui.close(true); audio.click(); } }
@@ -8768,11 +8841,11 @@ function updateHud(dt) {
   set('speed', w.speed, (v) => { $('btnSpeed').textContent = `${v}x`; $('btnSpeed').classList.toggle('fast', v > 1); });
 
   // The big sign: from CLOSED to OPEN.
-  set('signs', !calm || !free1 || ui.isOpen ? '' : `${w.phase === 'evening' && !w.morningDue && !w.guided}|${w.fairPlanned ? 'Open the fair' : w.phase === 'evening' ? (w.morningDue ? 'Good morning' : 'Next market') : 'Open market'}`, (v) => {
+  set('signs', !calm || !free1 || ui.isOpen ? '' : `${w.phase === 'evening' && !w.guided}|${w.fairPlanned ? 'Open the fair' : w.phase === 'evening' ? 'Next market' : 'Open market'}`, (v) => {
     $('signs').hidden = !v;
     if (!v) return;
     const [m, text] = v.split('|');
-    $('btnMorning').hidden = m !== 'true'; $('signText').textContent = text; $('signWas').textContent = text === 'Good morning' ? 'Go to bed' : 'Closed';
+    $('btnMorning').hidden = m !== 'true'; $('signText').textContent = text;
   });
   const h = free1 && !ui.isOpen && !speech ? hereNow() : null;
   set('here', h ? h.text : '', (v) => { $('btnHere').hidden = !v; $('btnHere').textContent = v; });
@@ -8783,7 +8856,7 @@ function updateHud(dt) {
   if (g) { set('goalN', g.note, (v) => { $('goalN').textContent = v; }); set('goalBar', Math.round(clamp(g.n / g.of, 0, 1) * 100), (v) => { $('goalFill').style.width = `${v}%`; if (v === 100) again($('goal'), 'done'); }); }
 
   // Buttons appear when there is a reason to want them.
-  for (const [id, on] of [['btnStaff', w.has('staff') && market], ['btnBoard', w.has('board') && market], ['btnPrices', w.has('prices') && market], ['btnShop', w.has('shop') && !w.guided], ['btnDeco', w.has('decorate') && calm], ['btnBook', w.has('book') && calm], ['btnPhoto', w.has('photo')], ['btnCam', w.has('camera')], ['btnMoon', w.phase === 'evening' && (w.day >= 3 || w.expert || w.fairs > 0)], ['btnReceipt', w.phase === 'evening' && !!w.report && stripT <= 0], ['btnMenu', w.baked], ['btnMute', !phone && w.baked]]) set(id, !!on, (v) => { $(id).hidden = !v; });
+  for (const [id, on] of [['btnStaff', w.has('staff')], ['btnBoard', w.has('board') && market], ['btnPrices', w.has('prices') && market], ['btnShop', w.has('shop') && !w.guided], ['btnDeco', w.has('decorate') && calm], ['btnBook', w.has('book') && calm], ['btnPhoto', w.has('photo')], ['btnCam', w.has('camera')], ['btnMoon', w.phase === 'evening' && (w.day >= 3 || w.expert || w.fairs > 0)], ['btnReceipt', w.phase === 'evening' && !!w.report && stripT <= 0], ['btnMenu', w.baked], ['btnMute', !phone && w.baked]]) set(id, !!on, (v) => { $(id).hidden = !v; });
   set('moon', w.moon, (v) => { $('btnMoon').firstElementChild.replaceChildren(iconCanvas(v ? 'sun' : 'moon', 28)); });
   set('dot', f.workers.some((x) => x.asks || x.warned) || (!f.workers.length && w.money >= w.hireFee), (v) => { $('btnStaff').querySelector('.dot').hidden = !v; });
   // The old photo on the button shows the farm as it is now. Painting it takes a moment, so it waits for a change.

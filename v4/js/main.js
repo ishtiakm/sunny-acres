@@ -201,7 +201,9 @@ function hit(sx, sy, touch) {
   if (lot) return ['lot', { id: lot.id }];
   const r = touch ? 46 : 32, near = f.workers.filter((w) => !w.away && dist(x, y, w.x, w.y - 32) < r).sort((a, b) => dist(x, y, a.x, a.y - 32) - dist(x, y, b.x, b.y - 32))[0];
   if (near) return ['worker', { id: near.id }];
-  if (!world.has('upgrade')) return null;
+  if (world.guided) return null;
+  const plus = f.spots.at(x, y, touch ? 44 : 30);
+  if (plus) return ['building', { key: plus }];
   for (const t in f.shelves) if (inside(f.shelves[t], -62, -90, 62, 32)) return ['building', { key: `shelf:${t}` }];
   if (inside(f.register, -68, -60, 68, 32)) return ['building', { key: 'till' }];
   for (const m of f.machines) if (m.kind === 'house' ? inside(m, -92, -150, 92, 14) : m.kind === 'dock' ? inside(m, -240, -95, 20, 60) : inside(m, -122, -90, 122, 95)) return ['building', { key: m.id }];
@@ -366,8 +368,6 @@ let flipT = 0;
 function nextMarket() {
   if (!world || world.phase === 'day' || flipT > 0 || assigning || world.show) return;
   ui.close(true);
-  // The second morning has something new to show, so this one time the day begins with it.
-  if (world.phase === 'evening' && world.morningDue) { world.morning(); audio.click(); save(); return; }
   flipT = 0.55; again($('btnMarket'), 'flip'); audio.ding?.();
 }
 function closeEarly() { if (world?.sunset(true)) { ui.close(true); audio.click(); } }
@@ -729,11 +729,11 @@ function updateHud(dt) {
   set('speed', w.speed, (v) => { $('btnSpeed').textContent = `${v}x`; $('btnSpeed').classList.toggle('fast', v > 1); });
 
   // The big sign: from CLOSED to OPEN.
-  set('signs', !calm || !free1 || ui.isOpen ? '' : `${w.phase === 'evening' && !w.morningDue && !w.guided}|${w.fairPlanned ? 'Open the fair' : w.phase === 'evening' ? (w.morningDue ? 'Good morning' : 'Next market') : 'Open market'}`, (v) => {
+  set('signs', !calm || !free1 || ui.isOpen ? '' : `${w.phase === 'evening' && !w.guided}|${w.fairPlanned ? 'Open the fair' : w.phase === 'evening' ? 'Next market' : 'Open market'}`, (v) => {
     $('signs').hidden = !v;
     if (!v) return;
     const [m, text] = v.split('|');
-    $('btnMorning').hidden = m !== 'true'; $('signText').textContent = text; $('signWas').textContent = text === 'Good morning' ? 'Go to bed' : 'Closed';
+    $('btnMorning').hidden = m !== 'true'; $('signText').textContent = text;
   });
   const h = free1 && !ui.isOpen && !speech ? hereNow() : null;
   set('here', h ? h.text : '', (v) => { $('btnHere').hidden = !v; $('btnHere').textContent = v; });
@@ -744,7 +744,7 @@ function updateHud(dt) {
   if (g) { set('goalN', g.note, (v) => { $('goalN').textContent = v; }); set('goalBar', Math.round(clamp(g.n / g.of, 0, 1) * 100), (v) => { $('goalFill').style.width = `${v}%`; if (v === 100) again($('goal'), 'done'); }); }
 
   // Buttons appear when there is a reason to want them.
-  for (const [id, on] of [['btnStaff', w.has('staff') && market], ['btnBoard', w.has('board') && market], ['btnPrices', w.has('prices') && market], ['btnShop', w.has('shop') && !w.guided], ['btnDeco', w.has('decorate') && calm], ['btnBook', w.has('book') && calm], ['btnPhoto', w.has('photo')], ['btnCam', w.has('camera')], ['btnMoon', w.phase === 'evening' && (w.day >= 3 || w.expert || w.fairs > 0)], ['btnReceipt', w.phase === 'evening' && !!w.report && stripT <= 0], ['btnMenu', w.baked], ['btnMute', !phone && w.baked]]) set(id, !!on, (v) => { $(id).hidden = !v; });
+  for (const [id, on] of [['btnStaff', w.has('staff')], ['btnBoard', w.has('board') && market], ['btnPrices', w.has('prices') && market], ['btnShop', w.has('shop') && !w.guided], ['btnDeco', w.has('decorate') && calm], ['btnBook', w.has('book') && calm], ['btnPhoto', w.has('photo')], ['btnCam', w.has('camera')], ['btnMoon', w.phase === 'evening' && (w.day >= 3 || w.expert || w.fairs > 0)], ['btnReceipt', w.phase === 'evening' && !!w.report && stripT <= 0], ['btnMenu', w.baked], ['btnMute', !phone && w.baked]]) set(id, !!on, (v) => { $(id).hidden = !v; });
   set('moon', w.moon, (v) => { $('btnMoon').firstElementChild.replaceChildren(iconCanvas(v ? 'sun' : 'moon', 28)); });
   set('dot', f.workers.some((x) => x.asks || x.warned) || (!f.workers.length && w.money >= w.hireFee), (v) => { $('btnStaff').querySelector('.dot').hidden = !v; });
   // The old photo on the button shows the farm as it is now. Painting it takes a moment, so it waits for a change.
