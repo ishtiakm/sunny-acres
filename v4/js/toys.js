@@ -17,6 +17,10 @@ export const PLACES = {
   ...Object.fromEntries([[1040, 1400], [1262, 1400], [1480, 1400], [760, 1400], [1690, 1375], [430, 1400], [90, 1400], [1850, 1375], [1040, 1715], [1262, 1715], [1480, 1715], [720, 1715], [400, 1715], [1700, 1690]].map(([x, y], i) => [`s${i + 1}`, { x, y, name: `Meadow, spot ${i + 1}`, across: true }])),
   shop: { x: 1300, y: 560, name: 'Over the market' }, fields: { x: 660, y: 560, name: 'Over the fields' }, road: { x: 1300, y: 1050, name: 'Along the road' },
 };
+/** In Florida the sea and the third kitchen need some of these places, so the things stand elsewhere. */
+const MOVED = { florida: { e: { x: 700, y: 1062, name: 'By the ice house' }, h: { x: 400, y: 588, name: 'On the beach' }, g: { x: 1790, y: 720, name: 'By the big wall' }, truck: { x: 455, y: 700, name: 'On the pier' } } };
+const HERE = Object.fromEntries(['e', 'g', 'h', 'truck'].map((k) => [k, { ...PLACES[k] }]));
+export function layPlaces(state) { for (const k in HERE) Object.assign(PLACES[k], HERE[k], MOVED[state]?.[k]); }
 const FLOOR = ['a', 'b', 'c', 'd'], OUT = ['f', 'e', 'g', 'h'], SMALL = Object.keys(PLACES).filter((k) => /^s\d/.test(k)), BIG = Object.keys(PLACES).filter((k) => PLACES[k].big);
 export const PAINTS = { red: ['#c9543f', '#ee7a5f'], blue: ['#2f6fae', '#5aa7e8'], green: ['#3f8a4d', '#7cc77f'], pink: ['#c2447c', '#ff8fb5'], purple: ['#6a4bb0', '#9d7be0'], yellow: ['#cf8f0d', '#ffc93d'] };
 export const HATS = { cowboy: 'Cowboy hats', chef: 'Chef hats', flower: 'Flower crowns', party: 'Party hats', crown: 'Golden crowns' };

@@ -2,6 +2,27 @@
 
 Version 4 has its own saved games. Everybody starts from the beginning, and versions 1, 2 and 3 stay as they are.
 
+## 4.2
+
+Florida opens. Iowa stays as it is, and saved games go on: Florida is one more farm in the same save.
+
+- **A car job for helpers.** Every worker's card has a switch, "Also loads order cars". When a car comes, that person loads it first, and goes back to the usual job afterwards.
+- **Two farms from the first screen on.** "Iowa: Rose's farm" and "Florida: Irrfan's pier". Play them in any order and switch on the map at any time. Each one keeps its own progress and money. The travel fund and what it bought are the same everywhere. While you are in Florida, your farm in Iowa sends a postcard with a little money after each market.
+- **Irrfan's story.** Captain Rosa gives him the key to her old pier. Behind the beach stands Hotel Rosa with fifteen windows. Every building lights one of them, and somebody moves in. The picture button shows the hotel, and a tap on a dark window says what is missing. After big steps he writes to Rose, and she answers.
+- **The sea and the garden.** A fish pond, lime trees, a shrimp pond, crab traps, coconut palms and a spice garden. Ponds and traps are picked just like fields, by you or by helpers, and have upgrades of their own.
+- **Three kitchens.** Rosa's old grill, the shrimp shack and the crab kitchen. Each one needs something from the sea and something from the land. They smoke and sizzle, and the crab kitchen has real flames.
+- **The ice house.** Without it, fish, shrimp and crabs that are left at sunset go to Rosa's neighbors for half the price. With it everything stays fresh. It holds 60 pieces, later 120. Helpers fill it, and the kitchens take from it.
+- **Rosa's boat.** Its captain sails again and again until sunset. One tap chooses the next trip: near the shore, the reef or deep water. The catch goes to the kitchens, the shelves and the ice house.
+- **The old garden** is one big piece of land with room for palms, spices and three more shelves.
+- **Ten new entries** in the challenge book, only for Florida.
+- **Fixed:** what people were carrying when the page was closed is no longer lost. It waits behind its shelf.
+- **For tests:** `?test=florida` opens a new farm in Florida with a save of its own.
+- `florida-layout.png` shows where everything stands, also what comes in the next part: the restaurant and the festival.
+
+## 4.1.1
+
+- **Fixed:** the plus sign of the apple orchard lay inside the fence, so an upgrade only started after moving around a little. It now stands beside the field.
+
 ## 4.1
 
 After playing 4.0: more to do on the first day, and more to build. Saved games go on. A finished repair becomes the building that replaces it, and money from other repairs comes back.

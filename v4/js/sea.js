@@ -1,27 +1,37 @@
-// Florida: weather, news, the fishing boat, fishing by hand, and orders from hotels.
-// Sea is the boat of one farm. Plans adds weather, news and orders to the World.
+// Florida: the sea, Rosa's boat, fishing by hand, and what happens to fresh goods at sunset.
+// Dock is the boat of one farm. Plans adds weather, news and orders to the World.
 
 import { LOOKS, Machine, TAU, box, clamp, disc, dist, drawIcon, label, rand, sprite } from './entities.js';
-import { ANGLER, BOAT_REST, CATCH_SKILL, COLLECTION, CONTRACT, MARKET_TIME, EFFECT, FINDS, GEAR, HAND_FISH, LANDING, TRIPS, WEATHER, WEATHER_BAG } from './rules.js';
+import { BOAT_REST, CATCH_SKILL, COLLECTION, CONTRACT, EFFECT, FINDS, FRESH, GEAR, HALF, HAND_FISH, TRIPS, WEATHER, WEATHER_BAG } from './rules.js';
 import { BOTTLES, CLIENTS, NEWS } from './texts.js';
 import { Days } from './days.js';
 
 /** Where things are, measured on the farm. The sea fills the lower left corner. */
 export const BAY = { x: 0, y: 628, w: 420, h: 450, pier: 800, end: 178 };
 export const SPOT = { x: 222, y: 802 };
-const HOME = { x: 262, y: 902 }, FLOAT = { x: 118, y: 792 };
+const HOME = { x: 268, y: 752 }, FLOAT = { x: 118, y: 792 };
 
-/** The outline of the sea, `d` pixels wider. */
-export function coast(ctx, d) { const { x, y, w, h } = BAY; ctx.beginPath(); ctx.moveTo(x - 90, y - d); ctx.bezierCurveTo(x + w * 0.4, y - 26 - d, x + w + d, y - 20 - d, x + w + d, y + 110); ctx.bezierCurveTo(x + w - 34 + d, y + h * 0.55, x + w + 14 + d, y + h - 60, x + w * 0.72, y + h + d); ctx.lineTo(x - 90, y + h + d); ctx.closePath(); }
+/** The outline of the sea, `d` pixels wider: a strip along the whole left side, and the bay with the pier. */
+export function coast(ctx, d) {
+  ctx.beginPath(); ctx.moveTo(-90, 318 - d); ctx.lineTo(40, 318 - d);
+  ctx.bezierCurveTo(130 + d, 316 - d, 158 + d, 370, 150 + d, 450); ctx.bezierCurveTo(140 + d, 560, 190 + d, 600 - d, 290 + d, 628 - d);
+  ctx.bezierCurveTo(400 + d, 660 - d, 424 + d, 700, 420 + d, 800); ctx.bezierCurveTo(414 + d, 900, 436 + d, 960, 416 + d, 1078 + d); ctx.lineTo(-90, 1078 + d); ctx.closePath();
+}
+/** Where nobody can walk. The crab traps stand on boards, so there is a way to them. */
+export const deepSea = (traps) => [
+  { x: 0, y: 340, w: 128, h: 300 }, { x: 0, y: 640, w: 384, h: 126 }, { x: 0, y: BAY.pier - 40, w: BAY.end - 14, h: 80 },
+  ...(traps ? [{ x: 0, y: BAY.pier + 32, w: 150, h: 244 }, { x: 150, y: BAY.pier + 32, w: 254, h: 40 }] : [{ x: 0, y: BAY.pier + 32, w: 404, h: 244 }]),
+];
 
+/** Rosa's boat. With a captain it sails again and again until sunset. What it brings goes where it is needed most. */
 export class Dock extends Machine {
   constructor(id, def, x, y, instant) {
-    super({ id, kind: 'dock', name: def.name, x, y, makes: 'fish', rate: 2, outX: x + 45, outY: y - 6, outCap: 200 }, instant);
+    super({ id, kind: 'dock', name: def.name, x, y, makes: 'boat', rate: 2, outX: x + 45, outY: y - 6, outCap: 0 }, instant);
     this.solid = { x: x - 44, y: y - 46, w: 40, h: 26 };
     this.rest = 0;                   // seconds until the crew is ready again
     this.out = 0;                    // seconds left of this trip
     this.long = 1;
-    this.load = 0;
+    this.load = {};                  // how much of what is on board
   }
   get busy() { return false; }
   update(dt, w) {
@@ -31,57 +41,51 @@ export class Dock extends Machine {
       const was = this.out;
       this.out -= dt;
       if (was > 4 && this.out <= 4) W.events.push({ type: 'boat', way: 'home', trip: W.trips });
-      if (this.out > 0) return;
-      this.out = 0;
-      const crew = w.shelves.fish ? Math.round(this.load * (w.shelves.grill ? LANDING.grill : LANDING.crew)) : 0;
-      if (crew) w.shelves.fish.back += crew;
-      this.output += this.load - crew; W.lv.fish = (W.lv.fish || 0) + this.load;
-      for (let i = 0; i < this.load; i++) w.made('fish');
-      w.today.landed = (w.today.landed || 0) + this.load; (w.landings ||= []).push({ t: w.world.open, n: this.load });
-      w.today.big = (w.today.big || 0) + this.load * (TRIPS[this.where]?.price || 0);
-      this.rest = BOAT_REST;
-      const c = w.workers.find((x) => x.away);
-      if (c) { Object.assign(c, { away: false, x: w.ox + 300, y: BAY.pier }); c.happyT = 2; c.xp.field += this.long; }
-      this.hop = 1;
-      W.events.push({ type: 'catch', n: this.load, storm: this.storm, name: c?.name || 'The boat', first: W.trips === 1 });
-      this.load = 0;
+      if (this.out <= 0) this.land(w);
       return;
     }
     if (this.rest > 0) { this.rest -= dt; return; }
-    if (cap && !cap.load && !cap.incoming && !cap.dayOff && (W.tripDay || W.t > 9) && W.t + this.trip(w, this.plan(W)) < W.dayLen - 1) this.sail(w, cap);
+    if (cap && !cap.load && !cap.incoming && !cap.dayOff && W.t > 4 && W.t + this.trip(w, W.trip) < W.dayLen - 1) this.sail(w, cap);
   }
-  /** The place for the next trip. Without money for fuel it is the shore this time. */
-  plan(W) { return TRIPS[W.trip].fuel > W.money ? 'near' : W.trip; }
+  /** Home again: the crew carries everything ashore. */
+  land(w) {
+    const W = w.world, c = w.workers.find((x) => x.away), n = this.total;
+    this.out = 0; this.rest = BOAT_REST;
+    for (const t in this.load) for (let i = 0; i < this.load[t]; i++) { w.made(t); w.stow(t, this.outX - 60, this.y - 20, i * 0.05); }
+    W.lv.catch = (W.lv.catch || 0) + n; w.today.landed = (w.today.landed || 0) + n;
+    if (c) { Object.assign(c, { away: false, x: w.ox + 300, y: BAY.pier }); c.happyT = 2; c.xp.field += this.long; }
+    this.hop = 1;
+    W.events.push({ type: 'catch', n, load: { ...this.load }, name: c?.name || 'The boat', first: W.trips === 1 });
+    this.load = {};
+  }
+  get total() { return Object.values(this.load).reduce((a, n) => a + n, 0); }
   /** How long one trip takes. */
   trip(w, id) { return TRIPS[id].time * EFFECT.engine ** w.count('dock', 'engine'); }
-  runs(w, id) { return Math.floor((MARKET_TIME - 1 + BOAT_REST) / (this.trip(w, id) + BOAT_REST)); }
-  /** About how many fish a day the boat and the angler catch with this plan in good weather. */
-  daily(w, id = w.world.trip) { return this.guess(w, id).calm * this.runs(w, id) + (w.pier?.daily(w) || 0); }
+  /** Trips in one market. */
+  runs(w, id) { return Math.floor((w.world.dayLen - 5 + BOAT_REST) / (this.trip(w, id) + BOAT_REST)); }
   captain(w) { return w.workers.find((x) => x.job?.k === 'machine' && x.job.id === 'dock'); }
-  /** What a trip brings home, without luck. */
+  /** What a trip brings home. */
   guess(w, id, cap = this.captain(w)) {
-    const t = TRIPS[id], net = w.world.chest.own.nets, k = (CATCH_SKILL[0] + CATCH_SKILL[1] * (cap ? cap.skill.field : 2)) * (1 + (net ? GEAR.nets.levels[net - 1].fish : 0));
-    const bad = 1 - (1 - t.storm) * EFFECT.hull ** w.count('dock', 'hull');
-    return { calm: Math.round(t.fish * t.calm * k), wind: Math.round(t.fish * t.wind * k), storm: Math.round(t.fish * bad * k) };
+    const net = w.world.chest.own.nets, k = (CATCH_SKILL[0] + CATCH_SKILL[1] * (cap ? cap.skill.field : 2)) * (1 + (net ? GEAR.nets.levels[net - 1].fish : 0) + w.count('dock', 'bait') * EFFECT.bait);
+    return Object.fromEntries(Object.entries(TRIPS[id].catch).filter(([t]) => w.shelves[t]).map(([t, n]) => [t, Math.max(1, Math.round(n * k))]));
   }
   sail(w, cap) {
-    const W = w.world, id = this.plan(W), t = TRIPS[id], sky = W.sky, g = this.guess(w, id, cap);
-    if (t.fuel) W.spend(t.fuel);
+    const W = w.world, id = TRIPS[W.trip] ? W.trip : 'near';
     W.trips = W.sailed === W.day ? W.trips + 1 : 1; W.sailed = W.day;
-    this.storm = Math.random() < sky.chance;
-    this.load = Math.max(1, Math.round(g[this.storm ? 'storm' : sky.sea === 'wind' ? 'wind' : 'calm'] * rand(0.92, 1.08)));
+    this.load = this.guess(w, id, cap);
     this.out = this.long = this.trip(w, id);
     this.where = id;
     cap.release(); cap.task = null; cap.away = true;
     W.events.push({ type: 'boat', way: 'out', trip: W.trips });
   }
-  pack() { return this.out ? { out: Math.round(this.out * 10) / 10, long: this.long, load: this.load, where: this.where, storm: !!this.storm } : null; }
-  /** Goes on with a trip from a save. */
+  pack() { return this.out ? { out: Math.round(this.out * 10) / 10, long: this.long, load: { ...this.load }, where: this.where } : null; }
+  /** Goes on with a trip from a save. Without a captain the catch is simply ashore. */
   unpack(s, w) {
+    if (!s || !TRIPS[s.where] || !(s.out > 0 && s.out < 60 && s.long >= s.out && s.long < 60) || !s.load || typeof s.load !== 'object') return;
+    const load = Object.fromEntries(Object.keys(TRIPS.near.catch).concat('shrimp', 'crab').filter((t) => w.shelves[t] && Number.isInteger(s.load[t]) && s.load[t] > 0 && s.load[t] < 200).map((t) => [t, s.load[t]]));
     const cap = this.captain(w);
-    if (!s || !cap || !TRIPS[s.where] || !(s.out > 0 && s.out < 40 && s.long >= s.out && s.long < 40) || !Number.isInteger(s.load) || s.load < 0 || s.load > 400) return;
-    Object.assign(this, { out: s.out, long: s.long, load: s.load, where: s.where, storm: !!s.storm });
-    cap.away = true;
+    Object.assign(this, { out: s.out, long: s.long, load, where: s.where });
+    if (cap) cap.away = true;
   }
 
   /* --------------------------------------------------------------- drawing */
@@ -95,18 +99,17 @@ export class Dock extends Machine {
     const a = way.pts[i], b = way.pts[i + 1], k = clamp(d / way.legs[i], 0, 1), left = b.x < a.x;
     return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, dir: go >= 1 ? way.look : (left ? -1 : 1) * (back ? -1 : 1), s: 1 - (1 - way.s) * e, fish: go >= 1 ? clamp((p - 0.32) / 0.38, 0, 1) : 0, go };
   }
-  drawFloor(ctx) { this.zone(ctx, this.outX, this.outY, 'FISH'); }
+  drawFloor() { /* nothing lies on the ground here */ }
+  drawLack() { /* the boat needs no goods */ }
   collect(add, ctx, w) {
     add(this.y - 20, () => sprite(ctx, `pier|${LOOKS.key(this)}`, this.x, this.y, -64, -108, 82, 96, (c) => LOOKS.pier(c, this)));
     if (this.lv) for (const px of this.lv === 1 ? [96] : [40, 136, 232]) add(this.y + 20, () => sprite(ctx, `pierL|${this.lv}`, this.x - px - 10, this.y + 24, -20, -84, 40, 92, (c) => LOOKS.pierLamp(c, this)));
-    add(this.outY, () => this.crate(ctx, this.outX, this.outY, 'fish', this.output, '#5b9fc0', 0));
     const at = this.place, x = w.ox + at.x, y = at.y + Math.sin(w.time * 1.8) * 2.5, net = w.world.chest.own.nets;
-    const rough = w.world.sky.sea === 'storm' ? 3 : w.world.sky.sea === 'wind' ? 1.8 : 1;
     add(at.y, () => {
       if (at.go > 0.03 && at.go < 1) drawWake(ctx, x, y, at, w.time);
       if (at.fish) this.drawCatch(ctx, x, y, at, net, w.time);
       ctx.save(); ctx.translate(x, y); ctx.scale(at.s, at.s);
-      drawBoat(ctx, 0, 0, w.time, this.out ? at.dir : 1, this, rough);
+      drawBoat(ctx, 0, 0, w.time, this.out ? at.dir : 1, this, 1);
       ctx.restore();
     });
   }
@@ -126,9 +129,9 @@ export class Dock extends Machine {
 const route = (pts, s, look) => { const legs = pts.slice(1).map((p, i) => dist(p.x, p.y, pts[i].x, pts[i].y)); return { pts, legs, long: legs.reduce((a, b) => a + b, 0), s, look }; };
 /** The way to each fishing place. All of them are in sight; the deep sea is far away, so the boat looks small. */
 const ROUTE = {
-  near: route([HOME, { x: 190, y: 965 }, { x: 128, y: 1008 }], 0.95, -1),
-  reef: route([HOME, { x: 110, y: 905 }, { x: 84, y: 780 }, { x: 178, y: 712 }], 0.82, 1),
-  deep: route([HOME, { x: 110, y: 905 }, { x: 78, y: 780 }, { x: 66, y: 676 }], 0.58, 1),
+  near: route([HOME, { x: 190, y: 706 }, { x: 116, y: 692 }], 0.95, -1),
+  reef: route([HOME, { x: 170, y: 690 }, { x: 88, y: 610 }, { x: 84, y: 540 }], 0.78, 1),
+  deep: route([HOME, { x: 170, y: 690 }, { x: 78, y: 590 }, { x: 66, y: 400 }], 0.52, 1),
 };
 /** A net of size 0 to 3 around (x, y). `fill` of 1 shows fish that jump in it. */
 export function drawNet(ctx, x, y, lv, fill, t, s = 1) {
@@ -151,92 +154,43 @@ function drawWake(ctx, x, y, at, t) {
   for (let i = 0; i < 5; i++) { const k = (t * 0.9 + i / 5) % 1; ctx.globalAlpha = 0.75 * (1 - k); ctx.strokeStyle = '#fff'; ctx.lineWidth = 4 - k * 2; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(44 + k * 66, s * (3 + k * 15)); ctx.lineTo(62 + k * 72, s * (6 + k * 21)); ctx.stroke(); } }
   ctx.restore();
 }
-/** Everything that lives on the water: waves, dolphins, and rain. */
+/** Everything that lives on the water: moving waves, light on the sea, and dolphins in the evening. */
 export function drawWater(ctx, w) {
-  const t = w.time, sea = w.world.sky.sea, big = sea === 'storm' ? 2 : sea === 'wind' ? 1.4 : 1, x0 = w.ox;
-  if (sea === 'storm') { ctx.fillStyle = 'rgba(30,50,90,.22)'; ctx.save(); ctx.translate(x0, 0); coast(ctx, -5); ctx.fill(); ctx.restore(); }
-  ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 2 + big; ctx.lineCap = 'round';
-  for (let i = 0; i < 9 + big * 4; i++) {
-    const wx = x0 + 22 + (i * 83 + (big > 1 ? t * 14 * big : 0)) % 300 + Math.sin(t * 0.8 * big + i) * 9, wy = BAY.y + 46 + (i * 61) % 370 + Math.sin(t * 1.6 + i) * 2 * big, h = 6 * big;
-    if (Math.abs(wy - BAY.pier) < 44 && wx > x0 + 130) continue;
-    ctx.beginPath(); ctx.moveTo(wx, wy); ctx.quadraticCurveTo(wx + 9, wy - h, wx + 18, wy); ctx.quadraticCurveTo(wx + 27, wy - h, wx + 36, wy); ctx.stroke();
+  const t = w.time, x0 = w.ox, eve = w.world.phase === 'evening' || w.world.trading && w.world.t > w.world.dayLen - 45;
+  ctx.save(); ctx.translate(x0, 0); coast(ctx, -4); ctx.clip();
+  // Long waves roll towards the beach.
+  for (let i = 0; i < 7; i++) {
+    const k = ((t * 0.045 + i / 7) % 1), y = 330 + k * 760, a = Math.sin(k * Math.PI);
+    ctx.strokeStyle = `rgba(255,255,255,${0.42 * a})`; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-20, y);
+    for (let x = 0; x <= 440; x += 40) ctx.quadraticCurveTo(x + 10, y - 9 + Math.sin(t * 1.4 + x * 0.03 + i) * 5, x + 40, y + Math.sin(t + x * 0.02 + i) * 6);
+    ctx.stroke();
   }
-  if (sea !== 'calm') return;
-  // Two dolphins jump now and then on a calm day.
-  const n = Math.floor(t / 9), k = (t % 9) / 1.5, X = x0 + [70, 210, 120][n % 3], Y = BAY.y + [330, 300, 130][n % 3];
+  ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 3;
+  for (let i = 0; i < 15; i++) { const wx = (i * 83) % 380 + Math.sin(t * 0.8 + i) * 9, wy = 360 + (i * 97) % 690 + Math.sin(t * 1.6 + i) * 2; ctx.beginPath(); ctx.moveTo(wx, wy); ctx.quadraticCurveTo(wx + 9, wy - 6, wx + 18, wy); ctx.quadraticCurveTo(wx + 27, wy - 6, wx + 36, wy); ctx.stroke(); }
+  if (eve) { ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 9; i++) disc(ctx, `rgba(255,170,90,${0.1 + 0.07 * Math.sin(t * 2 + i)})`, 90 + Math.sin(t * 0.7 + i * 2) * 30, 370 + i * 74, 70 - i * 3, 7); ctx.globalCompositeOperation = 'source-over'; }
+  ctx.restore();
+  // Dolphins jump now and then, and much more often when the sun goes down.
+  const every = eve ? 6 : 34, n = Math.floor(t / every), k = (t % every) / 1.5, X = x0 + [40, 60, 30][n % 3], Y = [560, 660, 470][n % 3];
   for (const d of [0, 0.28]) {
     const p = k - d;
     if (p <= 0 || p >= 1) continue;
-    const x = X + p * 84 - d * 60, y = Y - Math.sin(p * Math.PI) * 48 + d * 40;
+    const x = X + p * 74 - d * 50, y = Y - Math.sin(p * Math.PI) * 48 + d * 40;
     ctx.save(); ctx.translate(x, y); ctx.rotate((p - 0.5) * 2); ctx.beginPath(); ctx.fillStyle = '#5d86a8'; ctx.ellipse(0, 0, 21, 8, 0, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.moveTo(-17, 0); ctx.lineTo(-31, -8); ctx.lineTo(-28, 5); ctx.fill(); ctx.beginPath(); ctx.moveTo(-5, -6); ctx.lineTo(-7, -17); ctx.lineTo(6, -6); ctx.fill(); ctx.beginPath(); ctx.ellipse(22, 1.5, 7, 3, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#d9ebf5'; ctx.beginPath(); ctx.ellipse(3, 4, 14, 3.4, 0, 0, TAU); ctx.fill(); disc(ctx, '#2b3a48', 14, -2, 1.7); ctx.restore();
-    if (p < 0.2 || p > 0.8) { ctx.fillStyle = 'rgba(255,255,255,.85)'; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(X - d * 60 + (p < 0.5 ? 0 : 84) + (i - 2) * 8, Y + d * 40 - (i % 2) * 8 - 3, 3.4, 0, TAU); ctx.fill(); } }
+    if (p < 0.2 || p > 0.8) { ctx.fillStyle = 'rgba(255,255,255,.85)'; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(X - d * 50 + (p < 0.5 ? 0 : 74) + (i - 2) * 8, Y + d * 40 - (i % 2) * 8 - 3, 3.4, 0, TAU); ctx.fill(); } }
   }
 }
 const gull = (ctx, x, y, s, t) => { const f = Math.sin(t * 9) * 6; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4.4 * s; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(x - 15 * s, y - f * s); ctx.quadraticCurveTo(x - 6 * s, y - 7 * s, x, y); ctx.quadraticCurveTo(x + 6 * s, y - 7 * s, x + 15 * s, y - f * s); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(x, y + 1, 5 * s, 3.6 * s, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffb02e'; ctx.beginPath(); ctx.arc(x + 5.6 * s, y + 1, 1.8 * s, 0, TAU); ctx.fill(); };
-/** Gulls over the bay, and the weather above it. */
+/** Gulls over the bay. They follow the boat when it comes home full. */
 export function drawAir(ctx, w) {
-  const t = w.time, W = w.world, storm = W.sky.sea === 'storm', d = w.machines.find((m) => m.kind === 'dock'), x0 = w.ox;
+  const t = w.time, d = w.machines.find((m) => m.kind === 'dock'), x0 = w.ox;
   if (d?.out && d.out < d.long * 0.34) { const at = d.place; for (let i = 0; i < 5; i++) { const a = t * 1.3 + i * 1.26; gull(ctx, x0 + at.x - at.dir * 34 + Math.cos(a) * (44 + i * 5), at.y - 96 * at.s + Math.sin(a * 1.4) * 17 + (i % 2) * 12, 0.85, t + i); } }
-  else if (!storm) for (let i = 0; i < 2; i++) gull(ctx, x0 + 60 + ((t * 21 + i * 170) % 330), BAY.y + 40 + i * 70 + Math.sin(t + i) * 14, 0.8, t * 0.7 + i);
-  const rain = storm || W.sky.icon === 'rain';
-  if (!rain) return;
-  ctx.strokeStyle = 'rgba(214,236,255,.6)'; ctx.lineWidth = 2.2; ctx.beginPath();
-  for (let i = 0; i < (storm ? 46 : 26); i++) { const k = (t * 1.5 + i * 0.137) % 1, x = x0 + 14 + (i * 71) % 390 - k * 34, y = BAY.y - 30 + (i * 47) % 300 + k * 140; ctx.moveTo(x, y); ctx.lineTo(x - 5, y + 17); } ctx.stroke();
-  // Lightning far out: one soft flash, never a flicker, and none for people who want less motion.
-  const k = t % 8;
-  if (!storm || W.calm || k > 0.55) return;
-  const x = x0 + 50 + (Math.floor(t / 8) * 97) % 250, y = BAY.y - 60;
-  ctx.globalAlpha = 1 - k / 0.55; ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.save(); ctx.translate(x0, 0); coast(ctx, -5); ctx.fill(); ctx.restore();
-  ctx.fillStyle = '#fff3a8'; ctx.beginPath(); for (const [a, b] of [[0, 0], [22, 0], [8, 62], [28, 62], [-14, 158], [0, 84], [-18, 84]]) ctx.lineTo(x + a, y + b); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+  else for (let i = 0; i < 3; i++) gull(ctx, x0 + 40 + ((t * 21 + i * 170) % 330), 520 + i * 90 + Math.sin(t + i) * 14, 0.8, t * 0.7 + i);
 }
 
 export function drawBoat(ctx, x, y, t, dir = 1, b = {}, rough = 1) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * (1.3 + rough * 0.2)) * 0.03 * rough); ctx.scale(dir, 1);
   sprite(ctx, `boat|${LOOKS.key(b)}`, 0, 0, ...LOOKS.boatSize, (c) => LOOKS.boat(c, b), false);
   ctx.restore();
-}
-
-/* ------------------------------------------------------------- the angler */
-
-/** The place on the pier where a worker fishes all day. */
-export class Pier {
-  constructor() { Object.assign(this, { at: { x: 326, y: 786 }, float: { x: 296, y: 716 }, t: 0, next: 3, pull: 0, who: null, bring: false }); }
-  daily(w) { const x = w.workers.find((h) => h.job?.k === 'angler' && !h.dayOff); return x ? Math.round(MARKET_TIME * 0.8 / ((ANGLER.wait[0] + ANGLER.wait[1]) / 2) * x.pace(w, 'field') * 1.1) : 0; }
-  work(x, w, dt) {
-    const d = w.machines.find((m) => m.kind === 'dock');
-    this.who = null;
-    if (!d) return;
-    if (x.incoming) return;
-    if (x.stack.length && x.stack.at(-1) !== 'fish') { x.drop(w); return; }
-    if (x.stack.length >= ANGLER.bag || (x.stack.length && w.world.t > w.world.dayLen - 7)) this.bring = true;
-    if (this.bring) {
-      if (!x.stack.length) { this.bring = false; return; }
-      if (x.goto(w, dt, d.outX - 26, d.outY + 8) && !x.xfer) { x.take(); d.output++; d.hop = 1; x.xfer = 0.16; w.sfx('pop', 3, 0.4); }
-      x.busyT += dt; x.xp.field += dt; x.idleT = 0;
-      return;
-    }
-    if (!x.goto(w, dt, w.ox + this.at.x, this.at.y)) return;
-    x.fx = -0.5; x.fy = -0.4; x.idleT = 0; x.busyT += dt * 0.8; x.xp.field += dt;
-    this.who = x;
-    if (this.pull > 0) {
-      this.pull -= dt;
-      if (this.pull <= 0) { x.receive(w, 'fish', w.ox + this.float.x, this.float.y, true); w.puff(w.ox + this.float.x, this.float.y, 7, '#d9f3ff'); w.made('fish'); w.world.lv.fish = (w.world.lv.fish || 0) + 1; w.today.angled = (w.today.angled || 0) + 1; this.t = 0; this.next = rand(...ANGLER.wait); }
-      return;
-    }
-    this.t += dt * x.rate * 1.1;
-    if (this.t > this.next) this.pull = 0.55;
-  }
-  draw(ctx, w) {
-    const X = w.ox + this.at.x, t = w.time, x = this.who;
-    if (!w.workers.some((h) => h.job?.k === 'angler')) return;
-    box(ctx, '#6d9db5', X + 22, this.at.y - 14, 20, 16, 4); box(ctx, '#8fc0d6', X + 20, this.at.y - 17, 24, 6, 3);
-    if (!x) return;
-    const bite = this.pull > 0, fx = w.ox + this.float.x, fy = this.float.y + (bite ? 5 + Math.sin(t * 30) * 2 : Math.sin(t * 2.2) * 2), tip = [x.x - 34, x.y - 74 + (bite ? 9 : 0)];
-    ctx.lineCap = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = '#7a5636'; ctx.beginPath(); ctx.moveTo(x.x - 7, x.y - 26); ctx.quadraticCurveTo(x.x - 16, x.y - 60, ...tip); ctx.stroke();
-    ctx.lineWidth = 1.4; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(...tip); ctx.lineTo(fx, fy - 5); ctx.stroke();
-    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.ellipse(fx, this.float.y + 5, bite ? 15 : 9, bite ? 6 : 3.6, 0, 0, TAU); ctx.stroke();
-    disc(ctx, '#fff', fx, fy, 5.6); ctx.fillStyle = '#f2b33d'; ctx.beginPath(); ctx.arc(fx, fy, 5.6, Math.PI, 0); ctx.fill();
-  }
 }
 
 /* ---------------------------------------------------------- fishing by hand */
@@ -304,7 +258,7 @@ export class Plans extends Days {
     this.offers = [];
     this.contract = null;
   }
-  get sea() { return this.farm?.machines.find((m) => m.kind === 'dock') ? SEA : null; }
+  get sea() { return this.farm?.bay ? SEA : null; }
   weather(day = this.day) { return this.skies[day] || null; }
   get sky() { return this.has('weather') ? WEATHER[this.weather()] || FAIR : FAIR; }
   /** The goods that people want more than usual on a day, only those on the shelves. */
@@ -328,7 +282,7 @@ export class Plans extends Days {
       this.news[d] = !WEATHER[this.skies[d]].types.length && list.length && Math.random() < 0.6 ? list[Math.floor(rand(0, list.length))].id : '';
     }
   }
-  chooseTrip(id) { if (!TRIPS[id]) return; this.trip = id; this.tripDay = this.day; }
+  chooseTrip(id) { if (!TRIPS[id]) return; this.trip = id; this.tripDay = this.day; this.mark('trip'); }
 
   /* ---------------------------------------------------------------- orders */
 
@@ -382,14 +336,26 @@ export class Plans extends Days {
     this.events.push({ type: 'contract', ok: false, pay: fine, who: c.who });
   }
 }
-/** Fish does not keep, unless there is ice. */
+/** What comes out of the sea does not keep, unless there is an ice house. Rosa's neighbors buy it for half the price. */
 const SEA = {
   night(w, today) {
-    const f = w.farm, d = f.machines.find((m) => m.kind === 'dock');
-    if (d.out) { d.output += d.load; d.load = 0; d.out = 0; for (const x of f.workers) x.away = false; }
-    if (f.perk('ice')) return;
-    const s = f.shelves.fish;
-    today.spoiled = d.output + s.count;
-    d.output = 0; s.count = 0;
+    const f = w.farm, d = f.machines.find((m) => m.kind === 'dock'), ice = f.ice;
+    if (d?.out) d.land(f);
+    for (const x of f.workers) x.away = false;
+    w.landAll();
+    if (ice) return;
+    let n = 0, pay = 0;
+    for (const t of FRESH) {
+      const s = f.shelves[t];
+      if (!s) continue;
+      let k = s.count + s.back;
+      s.count = 0; s.back = 0;
+      for (const m of f.machines) for (const p of m.ports) if (p.needs === t) { k += p.count; p.count = 0; }
+      n += k; pay += k * f.price(t) * HALF;
+    }
+    pay = Math.round(pay);
+    if (!n) return;
+    today.half = n; today.halfPay = pay;
+    w.money += pay; w.lv.earned += pay;
   },
 };

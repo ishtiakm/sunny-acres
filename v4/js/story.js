@@ -11,8 +11,12 @@ import { Ride } from './vehicles.js';
     `main`   one of Rose's three shops. Two of them bring the fair back.
     `was` / `miss` / `brings`  what it was, who misses it, what it brings. `say` is Rose before and after.
     `ride`   who comes by when it opens: [vehicle, where it stops]. */
+/*  `who` explains things here, `lead` is who the player is (see PEOPLE in texts.js), `first` is the first building and `good`
+    what it makes: three of them are sold in peace before the market opens. `bus` is the building that brings the bus.
+    `picture` is what the picture button shows. `back`, `oven`, `says` and `skip` are words, and hints that a state does not have. */
 export const STORY = {
   iowa: {
+    who: 'rose', first: 'bakery', good: 'bread', bus: 'cake', picture: 'photo', back: 'It is back!', oven: ['The oven is warm again', 'Rose\'s old bakery'],
     things: [
       { id: 'bakery', name: 'Rose\'s old bakery', at: [840, 180], was: 'The first warm oven in the county.', miss: 'Rose', brings: 'Bread', say: ['', ''] },
       { id: 'tomato', name: 'Rose\'s tomato field', at: [660, 690], was: 'Rose\'s ribbon tomatoes grew here.', miss: 'Rose and the neighbors', brings: 'Tomatoes',
@@ -39,6 +43,46 @@ export const STORY = {
         say: ['The Ferris wheel stood right there. I was never sick on it. Hardly ever.', 'It is standing again! Now we only need a fair.'], photo: 'The old fair entrance' },
     ],
     fair: { name: 'The fair', say: ['When you are ready, dear. The fair has waited for twenty years, it can wait for one more market.', 'I had one blue ribbon. Now there are two.'] },
+  },
+  florida: {
+    who: 'rosa', lead: 'irrfan', first: 'grill', good: 'grill', bus: 'shack', picture: 'hotel', back: 'Another window lights up!', oven: ['The old grill is hot again', 'Your first kitchen'],
+    skip: ['fair'], titles: { earn: 'Rosa\'s record' },
+    says: {
+      present: 'A good first day, Irrfan. Here, a little something for the pier. Put it wherever you like.',
+      upgrade: 'See the little plus signs? They make a thing bigger. Start where the fish jump.',
+      repairs: 'Look at the hotel. Every green square lights one more window.',
+      shop: 'Rose sent her truck, all the way from Iowa! Have a look inside when you like.',
+      staff: (w) => `You run like a crab at low tide. ${w.pool[0]?.name || 'Cleo'} from the beach is looking for work.`,
+      express: 'Such a long line! Ring the bell, and everybody pays at once.',
+      camera: 'Forty years, and I still stop for this light. Take my old camera!',
+      harvest: 'So much is ready at the same time! One tap, and a whole pond or field is picked.',
+      board: 'Four kinds of goods! This board shows what sells and what is missing.',
+      crop: 'Did you see that? Now and then one of them turns to gold. Tap it quickly!',
+      merchant: 'That is Barnaby. He buys what you have too much of. He even bought my old anchor.',
+      bus: 'The beach camp is coming! Fill the shelves, children swim until they are starving.',
+    },
+    things: [
+      { id: 'lime', name: 'The lime trees', at: [660, 690], was: 'The room smells of limes. Rosa kept it for the gardener.', miss: 'The gardener', brings: 'Limes', say: ['My grill never worked without limes.', 'Limes! Now we only need a fire.'], photo: 'The lime trees' },
+      { id: 'grill', name: 'Rosa\'s old grill', main: true, at: [840, 180], was: 'The cook\'s room. His hat still hangs on the door.', miss: 'The cook', brings: 'Grilled fish', say: ['It has been cold for three summers.', 'Smoke over the beach! Everybody will be here in a minute.'], photo: 'The first grilled fish' },
+      { id: 'shrimp', name: 'The shrimp pond', at: [350, 420], was: 'Two sisters came every winter, only for the shrimp.', miss: 'Two sisters from Tampa', brings: 'Shrimp', say: ['The shrimp are still there. They are only shy.', 'Bubbles! That means they are happy. Or hungry. It looks the same.'], photo: 'Bubbles in the pond' },
+      { id: 'field', name: 'The old garden', at: [2180, 470], was: 'The best room, with a view over the whole garden.', miss: 'A painter', brings: 'New land, and room for three more shelves', say: ['Behind the fence is my old garden. I lost the key, and then the garden.', 'There it is! I can even see my old bench. Well, half of it.'], photo: 'The garden is open' },
+      { id: 'coconut', name: 'The coconut palms', at: [2250, 965], was: 'A quiet room. Only the coconuts made a noise at night.', miss: 'A retired sailor', brings: 'Coconuts', say: ['Do not stand under them. That is all I know about coconuts.', 'Plop! There goes the first one.'], photo: 'The first coconuts' },
+      { id: 'crab', name: 'The crab traps', at: [285, 965], was: 'Somebody painted a crab on the wall here. It looks angry.', miss: 'A family with four children', brings: 'Crabs', say: ['My traps are still under the pier. I hope the crabs have forgotten me.', 'See how they wiggle? Mind your fingers!'], photo: 'The first crabs' },
+      { id: 'ice', name: 'The ice house', at: [650, 930], was: 'Always the coldest room in the house. Nobody knows why.', miss: 'A couple from Alaska', brings: 'Everything from the sea stays fresh overnight', say: ['Without ice, my neighbors get everything at sunset. For half the price, the rascals.', 'Finally! Fish, shrimp and crabs can sleep here now.'], photo: 'The ice house' },
+      { id: 'shack', name: 'The shrimp shack', main: true, at: [1300, 180], was: 'A band used to sleep here. The walls still hum a little.', miss: 'A band with three guitars', brings: 'Coconut shrimp', say: ['Shrimp in coconut. My own recipe, from a very long rainy day.', 'You made it better than I ever did. Do not tell anybody.'], photo: 'The shrimp shack' },
+      { id: 'spice', name: 'The spice garden', at: [2250, 745], was: 'The pillow still smells of pepper.', miss: 'A lady who sneezes', brings: 'Spices', say: ['Red, yellow and green. I never learned which one is the hot one.', 'Achoo! Yes, that is the right place.'], photo: 'Three colors of spice' },
+      { id: 'dock', name: 'Rosa\'s boat', at: [350, 780], was: 'The captain\'s room. It is the only one with a round window.', miss: 'The captain\'s crew', brings: 'Fish, shrimp and crabs from the sea, trip after trip', say: ['She has waited at the pier longer than I have.', 'There she goes! I have something in my eye. It must be salt.'], photo: 'The boat sails again' },
+      { id: 'crabhouse', name: 'The crab kitchen', main: true, at: [1760, 180], was: 'A famous singer stayed here once, and ate nothing but crab.', miss: 'A famous singer', brings: 'Spicy crab', say: ['Crab with fire. It made a mayor cry once.', 'Look at those flames! And look at that line!'], photo: 'Flames in the crab kitchen' },
+    ],
+    // Two short lines after a big step: Irrfan writes to Rose, and she answers.
+    letters: {
+      grill: ['Dear Rose, I sold three grilled fish today. Nobody asked for the money back!', 'Dear Irrfan, my first bread was as hard as a brick. You are ahead of me!'],
+      shrimp: ['Dear Rose, people call me by my name now. This morning I was still "the new boy".', 'Dear Irrfan, it took me two years to stop being "the girl with the wheat".'],
+      field: ['Dear Rose, the pier has a garden now. I got lost in it, twice.', 'Dear Irrfan, a good garden should be a little too big. So should a good hat.'],
+      shack: ['Dear Rose, two kitchens! I gave my borrowed apron back. I have my own.', 'Dear Irrfan, keep the first stain on it. That one brings luck.'],
+      dock: ['Dear Rose, today I sent out a boat. I waved until I could not see it. It came back after ten minutes.', 'Dear Irrfan, I still wave at my cows. They never go anywhere.'],
+      crabhouse: ['Dear Rose, everybody eats standing up here. If I had tables, would anybody come and sit down?', 'Dear Irrfan, I would. Keep a chair for me.'],
+    },
   },
 };
 
@@ -71,21 +115,28 @@ export class Story extends Moments {
     this.stars = {};                 // the challenge book: how many stars each entry has
     this.best = {};                  // and the best result so far
     this.newStars = [];              // the stars of this market
+    this.mail = [];                  // big steps that Irrfan has not written about yet
     this.bookT = 0;
     this.scene = null;               // a happy moment after something came back
   }
-  packStory() { const { fairs, wish, stars, best, newStars } = this; return { fairs, wish, stars, best, newStars }; }
+  packStory() { const { fairs, wish, stars, best, newStars, mail } = this; return { fairs, wish, stars, best, newStars, mail }; }
   loadStory(s = {}) {
     const n = (v, m) => (Number.isFinite(v) ? Math.min(m, Math.max(0, Math.floor(v))) : 0);
     this.fairs = n(s.fairs, 9999);
     this.wish = typeof s.wish?.kind === 'string' && s.wish.kind !== 'thing' ? { kind: s.wish.kind, id: s.wish.id } : null;
     // A star from version 4.0 was just `true`.
     for (const c of CHALLENGES) { const v = s.stars?.[c.id], b = s.best?.[c.id]; if (v) this.stars[c.id] = v === true ? 1 : n(v, 3); if (Number.isFinite(b)) this.best[c.id] = b; }
+    this.mail = (Array.isArray(s.mail) ? s.mail : []).filter((id) => this.tale.letters?.[id]).slice(0, 12);
     this.newStars = (Array.isArray(s.newStars) ? s.newStars : []).filter((id) => CHALLENGES.some((c) => c.id === id)).slice(0, 60);
   }
 
   /* ------------------------------------------------------------- Rose's photo */
 
+  get tale() { return STORY[this.state.id] || {}; }
+  /** The entries of the challenge book that belong to this state. */
+  get book() { const p = this.state.prices; return CHALLENGES.filter((c) => (!c.state || c.state === this.state.id) && (!c.type || p[c.type])); }
+  /** How bright a window of Hotel Rosa is, from 0 to 1. */
+  lit(id) { if (this.farm?.unlocked.has(id)) return 1; const p = this.farm?.pads.find((x) => x.id === id); return p ? p.paid / p.def.cost : 0; }
   get things() { return STORY[this.state.id]?.things || []; }
   thing(id) { return this.things.find((t) => t.id === id); }
   /** Whether it stands again. */
@@ -95,12 +146,12 @@ export class Story extends Moments {
   get fairReady() { return this.whole('meadow'); }
   /** The building site that is worth a look now: one with money in it, else the cheapest. */
   get nextThing() { return this.farm.pads.filter((p) => this.thing(p.id)).sort((a, b) => (b.id === 'meadow') - (a.id === 'meadow') || (b.paid > 0) - (a.paid > 0) || a.remaining - b.remaining)[0] || null; }
-  get storyCrowd() { return this.things.reduce((a, t) => a + (t.id === 'bakery' || t.home || !this.whole(t.id) ? 0 : CROWD.built), 0); }
+  get storyCrowd() { return this.things.reduce((a, t) => a + (t.id === this.tale.first || t.home || !this.whole(t.id) ? 0 : CROWD.built), 0); }
 
   /** A site from the photo is paid for: somebody comes by who missed it. */
   cameBack(id) {
     const t = this.thing(id);
-    if (!t || id === 'bakery') return;
+    if (!t || this.guided) return;
     this.scene = { id, t: 0, ride: t.ride && !this.surprise ? new Ride(...t.ride) : null };
     if (this.scene.ride) { this.rides.push(this.scene.ride); this.farm.sfx('horn'); }
     this.events.push({ type: 'fixed', id, at: { x: t.at[0], y: t.at[1] } });
@@ -160,22 +211,23 @@ export class Story extends Moments {
 
   /** The entries that can be reached on this farm. */
   get bookNow() {
-    const ok = { cars: this.day >= CARS.from, bus: this.day >= 2, harvest: this.has('harvest') || this.has('express'), rides: this.farm.today.tickets > 0 || !!this.best.tickets };
-    return CHALLENGES.filter((c) => this.stars[c.id] || this.best[c.id] !== undefined || ((!c.type || this.farm.shelves[c.type]) && (!c.needs || ok[c.needs])));
+    const ok = { cars: this.day >= CARS.from, bus: this.day >= 2, harvest: this.has('harvest') || this.has('express'), rides: this.farm.today.tickets > 0 || !!this.best.tickets, boat: this.whole('dock') };
+    return this.book.filter((c) => this.stars[c.id] || this.best[c.id] !== undefined || ((!c.type || this.farm.shelves[c.type]) && (!c.last || this.farm.shelves[this.state.order.at(-1)]) && (!c.needs || ok[c.needs])));
   }
   /** The result of an entry in this market so far, or null when it does not count yet. */
   bookResult(c) {
     const f = this.farm, d = f.today;
     if (c.k === 'sell') return d.sold[c.type] || 0;
+    if (c.k === 'dishes') return this.state.main.reduce((a, id) => a + (d.sold[this.state.machines[id].makes] || 0), 0);
     if (c.k === 'kinds') return Object.values(d.sold).filter((n) => n >= 10).length;
     if (c.k === 'nine') { const all = f.def.order.map((t) => d.sold[t] || 0); return all.length < 9 ? 0 : Math.min(...all); }
     if (c.k === 'lost') return d.served >= c.served ? d.lost.empty + d.lost.queue + d.lost.price : null;
     if (c.k === 'fast') return d.carFast ? Math.ceil(d.carFast) : null;
-    return { serve: d.served, earn: d.earned, kids: d.kids || 0, powers: d.powers || 0, cars: d.carsFull, tickets: d.tickets }[c.k] || 0;
+    return { serve: d.served, earn: d.earned, kids: d.kids || 0, powers: d.powers || 0, cars: d.carsFull, tickets: d.tickets, landed: d.landed, trips: this.sailed === this.day ? this.trips : 0 }[c.k] || 0;
   }
   /** Every entry counts in every market. Nobody has to choose anything. */
   watchBook(night) {
-    for (const c of CHALLENGES) {
+    for (const c of this.book) {
       const v = c.night && !night ? null : this.bookResult(c);
       if (!v && !(c.low && v === 0)) continue;
       const best = this.best[c.id];

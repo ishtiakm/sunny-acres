@@ -1,12 +1,12 @@
 // Machines that help on their own: sprinklers, a milking machine, conveyor belts, a donkey cart and a second boat.
 // Like the tractor they are bought once and ride along to every state. They never break and need nobody.
 
-import { TAU, box, disc, dist, drawIcon, drawPerson, shadow } from './entities.js';
+import { WET, TAU, box, disc, dist, drawIcon, drawPerson, shadow } from './entities.js';
 import { line, tri } from './fair.js';
 import { GEAR } from './rules.js';
 
 const HOME = { x: 575, y: 905 }, WAY = 505, NORTH = 300, GATE = { x: 846, y: 556 }, BEHIND = 356;
-const SEA = { x: 118, y: 706 };
+const SEA = { x: 96, y: 868 };
 
 /* ----------------------------------------------------------------- pictures */
 
@@ -77,7 +77,7 @@ export class Helpers {
   job() {
     const f = this.f; let best = null, top = 2;
     for (const m of f.machines) {
-      if ((m.kind !== 'cow' && m.kind !== 'coop' && m.kind !== 'dock') || m.output < 3) continue;
+      if ((m.kind !== 'cow' && m.kind !== 'coop') || m.output < 3) continue;
       const s = f.shelves[m.makes], port = f.targets().filter((q) => q.needs === m.makes && q.space > 1).sort((a, b) => a.count - b.count)[0], room = (s?.space || 0) + (port?.space || 0), n = Math.min(m.output, room);
       if (n > top) { top = n; best = { m, port: port && (!s || port.count <= s.count) ? port : null, s }; }
     }
@@ -107,24 +107,24 @@ export class Helpers {
     if (b.shop || !west(b)) { if (b.y < 330 && !b.shop) out.push({ x: WAY, y: NORTH }); else out.push({ x: WAY, y: GATE.y }, GATE, { x: GATE.x, y: BEHIND }); } else out.push({ x: WAY, y: b.y });
     out.push({ x: b.x, y: b.y }); return out;
   }
-  /** Captain Pepe sails around the bay and comes home with a few fish. In a storm he stays at the pier. */
+  /** Captain Pepe sails around the bay and comes home with a few fish. */
   runBoat(dt) {
     const f = this.f, b = this.boat, dock = f.machines.find((m) => m.kind === 'dock'), W = f.world;
     if (!dock) return;
-    if (b.state === 'home') { b.rest -= dt; if (b.rest <= 0 && W.sky.sea !== 'storm' && W.t < W.dayLen - 24 && dock.output < dock.outCap - 20) { b.state = 'out'; b.t = 0; } return; }
+    if (b.state === 'home') { b.rest -= dt; if (b.rest <= 0 && W.t < W.dayLen - 24) { b.state = 'out'; b.t = 0; } return; }
     b.t += dt; const q = b.t / 21, x = b.x; b.x = SEA.x - Math.sin(q * Math.PI) * 330; b.y = SEA.y + Math.sin(q * TAU) * 34; b.dir = b.x < x ? -1 : 1; if (q > 0.5) b.load = this.spec('skiff').fish;
     if (q < 1) return;
-    const n = b.load; Object.assign(b, { ...SEA, state: 'home', rest: 6, load: 0, dir: -1 }); dock.output += n; for (let i = 0; i < n; i++) f.made('fish'); W.lv.fish = (W.lv.fish || 0) + n; W.float(`+${n}`, b.x, b.y - 100, '#2f7f96', 24); f.sfx('pop', 6, 0.7);
+    const n = b.load; Object.assign(b, { ...SEA, state: 'home', rest: 6, load: 0, dir: -1 }); for (let i = 0; i < n; i++) { f.made('fish'); f.stow('fish', b.x + 30, b.y - 20, i * 0.06); } W.lv.catch = (W.lv.catch || 0) + n; f.today.landed += n; W.float(`+${n}`, b.x, b.y - 100, '#2f7f96', 24); f.sfx('pop', 6, 0.7);
   }
   /** Closing time: everything that is on the way arrives. */
   close() {
     for (const id in this.belts) { for (const i of this.belts[id].items) { const s = this.f.shelves[i.type]; if (s) { if (s.space > 0) s.count++; else s.back++; } } this.belts[id].items = []; }
     const k = this.donkey, s = this.f.shelves[k.type]; if (s) { const n = Math.min(s.space, k.load); s.count += n; s.back += k.load - n; } Object.assign(k, { ...HOME, path: [], load: 0, rest: 2, run: false });
-    if (this.boat.state === 'out') { const d = this.f.machines.find((m) => m.kind === 'dock'); if (d) d.output += this.boat.load; } Object.assign(this.boat, { ...SEA, state: 'home', rest: 5, load: 0 });
+    if (this.boat.state === 'out') for (let i = 0; i < this.boat.load; i++) { this.f.made('fish'); this.f.stow('fish', this.boat.x, this.boat.y); } Object.assign(this.boat, { ...SEA, state: 'home', rest: 5, load: 0 });
   }
   collect(add, ctx) {
     const f = this.f, t = f.world.calm ? 0.4 : f.time, { own } = this, at = (x, y, fn, o = 0) => add(y + o, () => { ctx.save(); ctx.translate(x, y); fn(); ctx.restore(); });
-    if (own.sprinkler) for (const k in f.plots) { const p = f.plots[k]; at(p.x - p.w / 2 + 4, p.y - p.h / 2 + 6, () => drawSprinkler(ctx, t + p.x, own.sprinkler)); if (own.sprinkler > 1) at(p.x + p.w / 2 - 4, p.y + p.h / 2 - 2, () => drawSprinkler(ctx, t + p.y, 1)); }
+    if (own.sprinkler) for (const k in f.plots) { if (WET.has(k)) continue; const p = f.plots[k]; at(p.x - p.w / 2 + 4, p.y - p.h / 2 + 6, () => drawSprinkler(ctx, t + p.x, own.sprinkler)); if (own.sprinkler > 1) at(p.x + p.w / 2 - 4, p.y + p.h / 2 - 2, () => drawSprinkler(ctx, t + p.y, 1)); }
     if (own.milker) for (const m of f.machines) if (m.kind === 'cow') at(m.x + 104, m.y + 116, () => drawMilker(ctx, t, own.milker, m.busy));
     if (own.belt) for (const m of this.houses) { const [x0, y0, x1, y1] = this.route(m); add(Math.max(y0, y1) + 62, () => {
       const d = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.round(d / 190)); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; box(ctx, '#6d7583', x - 3, y, 6, i === n ? 44 : 54, 2); }

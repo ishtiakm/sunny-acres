@@ -175,6 +175,7 @@ export function drawTree(ctx, x, y, s, v, t) {
   ctx.restore();
 }
 function paintTree(ctx, x, y, s, v) {
+  if (v > 5) { ctx.save(); ctx.translate(x, y); ctx.scale(s * 1.18, s * 1.18); LOOKS.palm(ctx, 2); ctx.restore(); return; }   // the beach has palms
   const [a, b, c] = LEAF[v], w = 0;
   box(ctx, '#8d5f3b', x - 6 * s, y - 34 * s, 12 * s, 36 * s, 4 * s);
   disc(ctx, a, x + w * 0.5, y - 56 * s, 37 * s, 33 * s);
@@ -364,7 +365,7 @@ export class Actor {
     if (!this.crop) {
       let best = reach;
       for (const k in w.plots) {
-        if (only && only !== k) continue;
+        if (only && only !== k || this === w.player && w.fussy && w.room(k) <= this.stack.filter((t) => t === k).length) continue;
         for (const c of w.plots[k].crops) {
           const d = dist(this.x, this.y, c.x, c.y);
           if (c.ripe && !c.by && !c.gold && d < best) { best = d; this.crop = c; }
@@ -618,7 +619,9 @@ export class Customer extends Actor {
 
 /* ==================================================================== crops */
 
-export const TREES = new Set(['apple', 'orange', 'lime']);
+export const TREES = new Set(['apple', 'orange', 'lime', 'coconut']);
+/** What lives in the water. */
+export const WET = new Set(['fish', 'shrimp', 'crab']);
 const FRUIT = { apple: ['#b3173a', '#e8405c'], orange: ['#dd7413', '#fba03a'], lime: ['#4c9a2a', '#a5dc55'] };
 const CROP_ART = { wheat: 'wheat', tomato: 'bush', chili: 'chili', corn: 'corn' };
 const fruit = (c, type, x, y, s) => { c.save(); c.translate(x, y); c.scale(s, s); ICONS[type](c); c.restore(); };
@@ -626,7 +629,7 @@ const fruit = (c, type, x, y, s) => { c.save(); c.translate(x, y); c.scale(s, s)
 class Crop {
   constructor(type, x, y, grow, g) { Object.assign(this, { type, x, y, grow, g, by: null, pop: 1, gold: 0, sway: rand(0, 6) }); }
   get ripe() { return this.g >= 1; }
-  pick(w) { this.g = 0; this.pop = 0; w.made(this.type); w.puff(this.x, this.y - 18, 4, this.type === 'wheat' ? '#ffd35c' : '#a5dd7c'); }
+  pick(w) { this.g = 0; this.pop = 0; w.made(this.type); const wet = WET.has(this.type); w.puff(this.x, this.y - (wet ? 4 : 18), wet ? 7 : 4, wet ? '#e4fbff' : this.type === 'wheat' ? '#ffd35c' : '#a5dd7c'); if (wet) w.sfx('pop', 0, 0.5); }
   update(dt) {
     const was = this.stage;
     if (this.g < 1) this.g = Math.min(1, this.g + dt / this.grow);
@@ -638,13 +641,19 @@ class Crop {
   draw(ctx, w) {
     if (this.pop < 0) return;       // not planted yet
     const { x, y } = this, s = 0.55 + 0.45 * elastic(this.pop), st = this.stage;
+    if (WET.has(this.type)) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(s, s); LOOKS.wet(ctx, this, w); ctx.restore();
+      if (this.by && this.type !== 'crab') LOOKS.net(ctx, x, y, this.by.x + (this.by.x < x ? 10 : -10), this.by.y, this.by.prog || 0, this.type);
+      if (this.gold > 0) this.glow(ctx, w.time, false);
+      return;
+    }
     const near = clamp(1 - dist(x, y, w.player.x, w.player.y) / 40, 0, 1);
     const lean = Math.sin(w.time * 1.8 + this.sway) * 0.045 + (x < w.player.x ? -1 : 1) * near * 0.28;
     ctx.save(); ctx.translate(x, y); ctx.scale(2 - s > 1.3 ? 1.3 : 2 - s, s);
     const tree = TREES.has(this.type);
     shadow(ctx, 0, 0, tree ? 14 + st * 7 : st ? 19 : 9, tree ? 5 + st * 2 : st ? 7 : 4, 0.22);
     ctx.rotate(tree ? lean * 0.3 : lean);
-    sprite(ctx, `crop|${this.type}|${st}`, 0, 0, -36, -76, 72, 82, (c) => this.paint(c, st), false);
+    sprite(ctx, `crop|${this.type}|${st}|${this.type === 'spice' ? this.hue : ''}`, 0, 0, -38, -84, 78, 92, (c) => this.paint(c, st), false);
     ctx.restore();
     if (this.gold > 0) this.glow(ctx, w.time, tree);
   }
@@ -660,7 +669,10 @@ class Crop {
     drawIcon(ctx, 'star', x, y - 44 + Math.sin(t * 4) * 4, 1.05);
   }
   paint(ctx, st) {
-    if (TREES.has(this.type)) this.tree(ctx, st);
+    if (this.type === 'coconut') LOOKS.palm(ctx, st, st === 2);
+    else if (this.type === 'spice') LOOKS.spices(ctx, st, this.hue || 0);
+    else if (WET.has(this.type)) { ctx.save(); LOOKS.wet(ctx, { type: this.type, stage: st, sway: 0.31 }, { time: 0.4 }); ctx.restore(); }
+    else if (TREES.has(this.type)) this.tree(ctx, st);
     else if (st === 0) {
       ctx.fillStyle = '#6cc04a';
       ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-13, -5, -11, -15); ctx.quadraticCurveTo(-2, -12, 0, 0); ctx.quadraticCurveTo(13, -7, 10, -18); ctx.quadraticCurveTo(1, -13, 0, 0); ctx.fill();
@@ -725,6 +737,7 @@ export class CropPlot {
       const y = this.y + this.h * (rows === 2 ? (r ? 0.35 : -0.07) : -0.17 + r * 0.275);
       if (this.crops[i]) Object.assign(this.crops[i], { x, y });
       else this.crops.push(new Crop(this.type, x, y, this.grow * rand(0.9, 1.12), this.g0));
+      this.crops[i].hue = r;
     }
   }
   get ripeCount() { let n = 0; for (const c of this.crops) if (c.ripe && !c.gold) n++; return n; }
@@ -791,8 +804,8 @@ export class Machine {
     w.made(this.makes);
   }
   drawZones(ctx) {
-    for (const p of this.ports) this.zone(ctx, p.inX, p.inY, `${p.needs.toUpperCase()} IN`);
-    this.zone(ctx, this.outX, this.outY, `${this.makes.toUpperCase()} OUT`);
+    for (const p of this.ports) this.zone(ctx, p.inX, p.inY, `${GOODS[p.needs].toUpperCase()} IN`);
+    this.zone(ctx, this.outX, this.outY, GOODS[this.makes].length > 8 ? 'OUT' : `${GOODS[this.makes].toUpperCase()} OUT`);
   }
   collectCrates(add, ctx, wrap) {
     for (const p of this.ports) add(p.inY, wrap(() => this.crate(ctx, p.inX, p.inY, p.needs, p.count, '#b67a42', p.bump)));
@@ -837,7 +850,7 @@ export class Machine {
 
 export class House extends Machine {
   constructor(id, def, x, y, instant) {
-    super({ id, x, y, look: def.look, makes: def.makes, rate: def.rate, outX: x + 128, outY: y + 8 }, instant);
+    super({ id, x, y, look: def.look, hut: def.hut, flames: !!def.flames, makes: def.makes, rate: def.rate, outX: x + 128, outY: y + 8 }, instant);
     this.ports = def.needs.map((n, i) => new Port(this, n, x - 128 - i * 104, y + 8));
     this.solid = { x: x - 74, y: y - 74, w: 148, h: 74 };
   }
@@ -845,6 +858,8 @@ export class House extends Machine {
     super.update(dt, w);
     this.steamT -= dt;
     if (this.busy && this.steamT <= 0 && this.t) { this.steamT = 0.2; const [cx, cy] = LOOKS.chimney(this); w.steam(this.x + cx, this.y + cy); if (this.lv) w.steam(this.x - 50, this.y + cy + 8); }
+    // Fish on a hot grill can be heard from close by.
+    if (this.busy && this.hut && (this.hissT = (this.hissT || 0) - dt) <= 0) { this.hissT = rand(0.9, 1.8); const p = w.world.player; if (dist(p.x, p.y, this.x, this.y) < 380) w.sfx('sizzle'); }
   }
   /** The oven stays warm in the evening. */
   idle(dt, w) { super.idle(dt); if ((this.steamT -= dt) <= 0 && !this.work) { this.steamT = 0.55; const [cx, cy] = LOOKS.chimney(this); w.steam(this.x + cx, this.y + cy); } }
@@ -854,12 +869,21 @@ export class House extends Machine {
     add(this.y, () => scaled(ctx, this.x, this.y, s, s, () => this.house(ctx, w)));
     this.collectCrates(add, ctx, (fn) => () => scaled(ctx, this.x, this.y, s, s, fn));
   }
+  /** The crab kitchen has a grill on each side, with real flames. */
+  fire(ctx, t) {
+    for (const s of [-1, 1]) {
+      const x = this.x + s * 98, y = this.y - 4;
+      box(ctx, '#4b4650', x - 17, y - 18, 34, 15, 5); box(ctx, '#2f2b34', x - 13, y - 4, 4, 10, 1); box(ctx, '#2f2b34', x + 9, y - 4, 4, 10, 1);
+      for (let i = -1; i <= 1; i++) { const h = 15 + Math.sin(t * 13 + i * 2.1 + s) * 7 + (i ? 0 : 9), q = x + i * 9; for (const [col, k] of [['#ff7a2e', 1], ['#ffd34d', 0.55]]) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(q - 7 * k, y - 15); ctx.quadraticCurveTo(q - 6 * k, y - 15 - h * k * 0.6, q + Math.sin(t * 9 + i) * 3, y - 15 - h * k * 1.4); ctx.quadraticCurveTo(q + 7 * k, y - 15 - h * k * 0.6, q + 7 * k, y - 15); ctx.fill(); } }
+    }
+  }
   house(ctx, w) {
     const { x, y } = this, b = this.busy ? Math.sin(w.time * 15) * 0.022 : 0, h = Math.sin(this.hop * Math.PI) * 0.09;
     shadow(ctx, x + 6, y + 1, 92, 15);
     scaled(ctx, x, y, 1 - b + h * 0.5, 1 + b - h, () => {
       sprite(ctx, `house|${this.id}|${lk(this)}`, x, y, ...LOOKS.houseSize, (c) => LOOKS.house(c, this));
       if (this.busy) for (const [ox, ow] of LOOKS.ovens(this)) { const g = 0.75 + Math.sin(w.time * 11 + ox) * 0.25, a = ow * 0.6; box(ctx, `rgba(255,140,40,${g})`, x + ox - a / 2, y - 32, a, 23, 8); box(ctx, `rgba(255,222,110,${g})`, x + ox - a * 0.3, y - 23, a * 0.6, 13, 5); }
+      if (this.flames && this.busy) this.fire(ctx, w.time);
     });
     this.bar(ctx, x, y + 11);
   }
@@ -939,7 +963,7 @@ export class Pen extends Machine {
 
 export const SHELF_TINT = {
   wheat: '#e6b23c', tomato: '#e8604c', bread: '#cf8240', milk: '#5b9fdf', apple: '#d2405a', egg: '#d9a86c', pizza: '#d9713a', pie: '#c9803a', cake: '#ec7fa6', corn: '#eab92f', tortilla: '#d99a48',
-  cheese: '#f0b429', chili: '#d9382c', orange: '#f59a35', juice: '#f0832a', fish: '#3f97b0', grill: '#c9702a', lime: '#7fc241',
+  cheese: '#f0b429', chili: '#d9382c', shrimp: '#f08a6e', coconut: '#9a6b45', spice: '#e0a02c', crab: '#d9482f', cshrimp: '#f2a04c', scrab: '#c93a24', orange: '#f59a35', juice: '#f0832a', fish: '#3f97b0', grill: '#c9702a', lime: '#7fc241',
 };
 
 export class Shelf {
@@ -1098,7 +1122,8 @@ export class Compost {
     this.dwell = still && dist(p.x, p.y, this.x, this.y - 6) < 44 ? this.dwell + dt : 0;
     if (this.dwell < 0.6) return;
     this.dwell = 0.5;
-    const q = p.take();
+    const spare = w.fussy ? p.stack.findLast((t) => w.room(t) <= 0) : p.stack.at(-1);
+    const q = spare && p.take(spare);
     if (q) w.send(q.type, q.x, q.y, { x: this.x, y: this.y - 34 }, () => { this.bump = 1; w.sfx('pop', 0, 0.5); w.puff(this.x, this.y - 34, 3, '#a5dd7c'); });
   }
   draw(ctx) {

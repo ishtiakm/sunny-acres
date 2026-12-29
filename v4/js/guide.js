@@ -20,7 +20,7 @@ export const INTROS = [
   { id: 'board', when: 'evening', gives: ['board'], late: 9, need: (w) => Object.keys(w.farm.shelves).length > 3, say: 'Four kinds of goods! This board shows what sells and what is missing.' },
   { id: 'crop', when: 'market', gives: ['crop'], late: 6, need: (w) => w.day >= 4 && w.t > 110, say: 'Did you see that? Now and then a plant turns to gold. Tap it quickly!' },
   { id: 'merchant', when: 'market', late: 7, need: (w) => w.day >= 5 && w.t > 100, found: (w) => w.marks.has('merchant'), say: 'That is Barnaby, an old friend. He buys what you have too much of.' },
-  { id: 'bus', when: 'market', gives: ['bus'], late: 7, need: (w) => w.whole('cake') && w.t > 25, say: 'Children on the way! Fill the shelves, they are quick and hungry.' },
+  { id: 'bus', when: 'market', gives: ['bus'], late: 7, need: (w) => w.whole(w.tale.bus) && w.t > 25, say: 'Children on the way! Fill the shelves, they are quick and hungry.' },
   { id: 'loan', when: 'calm', late: 99, need: (w) => w.day >= 3 && !!w.loanOffer && w.money < w.perMarket * 0.35, found: (w) => w.loans > 0, say: 'Ms. Penny from the bank says hello. If you ever want a small loan, ask her. You do not have to.' },
   { id: 'car', when: 'market', need: (w) => !!w.cars.waiting, found: (w) => w.marks.has('carDone'), say: 'A car! Bring it the goods in its bubble. Or tap it to send a helper.' },
 ];
@@ -35,15 +35,17 @@ export class Guide extends Story {
   introduce(i) {
     for (const p of i.gives || [i.id]) this.unlock(p);
     this.taught[this.phase === 'day' ? 'market' : 'calm'] = this.phase === 'morning' ? this.day - 1 : this.day;
-    this.events.push({ type: 'intro', id: i.id, say: typeof i.say === 'function' ? i.say(this) : i.say });
+    this.events.push({ type: 'intro', id: i.id, say: this.sayOf(i) });
     if (['crop', 'merchant', 'bus'].includes(i.id) && !this.surprise) this.start(i.id);
   }
+  /** What is said about a new part of the game. Every state may have words of its own, see `says` in story.js. */
+  sayOf(i) { const say = this.tale.says?.[i.id] || i.say; return typeof say === 'function' ? say(this) : say; }
   known(i) { return (i.gives || [i.id]).every((p) => this.unlocks.has(p)) || !!i.found?.(this); }
 
   updateGuide(dt) {
     const f = this.farm, market = this.phase === 'day';
-    // The first bread was baked and sold in peace. Now the story can begin.
-    if (this.guided) { if (!this.baked && this.phase === 'day' && (this.lv.sold.bread || 0) >= 3) { this.baked = true; this.landAll(); this.farm.close(); this.landAll(); this.farm.cash.bank(this.farm); this.phase = 'morning'; this.unlock('photo'); this.events.push({ type: 'baked' }); } return; }
+    // The first dishes were made and sold in peace. Now the story can begin.
+    if (this.guided) { if (!this.baked && this.phase === 'day' && (this.lv.sold[this.tale.good] || 0) >= 3) { this.baked = true; this.landAll(); this.farm.close(); this.landAll(); this.farm.cash.bank(this.farm); this.phase = 'morning'; this.unlock('photo'); this.events.push({ type: 'baked' }); } return; }
     if (this.trading) {
       const empty = Object.keys(f.shelves).some((t) => share(f, t) < 0.05 && f.demand(t) > 1); // someone is always waiting for the same field or kitchen
       const slow = Object.values(f.signs).find((s) => s.key !== 'till' && !s.key.startsWith('shelf') && f.building(s.key));
@@ -55,7 +57,7 @@ export class Guide extends Story {
     this.guideT = 0.5;
     if (this.expert) {
       for (const p of EXPERT) this.unlock(p);
-      for (const i of INTROS) if (!this.known(i) && ['fair', 'harvest', 'board', 'bus'].includes(i.id) && i.need(this)) for (const p of i.gives || [i.id]) this.unlock(p);
+      for (const i of INTROS) if (!this.tale.skip?.includes(i.id) && !this.known(i) && ['fair', 'harvest', 'board', 'bus'].includes(i.id) && i.need(this)) for (const p of i.gives || [i.id]) this.unlock(p);
       return;
     }
     if (this.hushed || this.paused || this.surprise || this.scene) return;
@@ -63,7 +65,7 @@ export class Guide extends Story {
     const slot = market ? 'market' : 'calm', now = this.phase === 'morning' ? this.day - 1 : this.day;
     if (this.taught[slot] >= now) return;
     if (market && (this.t < 12 || this.t > this.dayLen - 35)) return;
-    const ok = (i) => !this.known(i) && (market ? i.when === 'market' && i.need(this) && (i.rush || f.queue.length < 7)
+    const ok = (i) => !this.tale.skip?.includes(i.id) && !this.known(i) && (market ? i.when === 'market' && i.need(this) && (i.rush || f.queue.length < 7)
       : i.when === this.phase || i.when === 'calm' ? i.need(this) || this.day >= i.late : i.when === 'market' && this.phase === 'evening' && this.day >= i.late && !['crop', 'merchant', 'bus'].includes(i.id));
     const i = INTROS.find(ok);         // the list is in order of importance
     if (i) this.introduce(i);

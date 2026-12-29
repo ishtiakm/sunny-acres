@@ -1,9 +1,9 @@
 // Shoppers, prices, patience and what is missing. Farm inherits from Market.
 
 import { clamp } from './entities.js';
-import { CRATES, CRAVE, CROWD, EFFECT, LANDING, LAST_CALL, MARKET, PERKS, POSTERS, PRICES, RUSH, UNIT } from './rules.js';
+import { CRATES, CRAVE, CROWD, EFFECT, LAST_CALL, MARKET, PERKS, POSTERS, PRICES, RUSH, UNIT } from './rules.js';
 
-export const newDay = () => ({ earned: 0, tickets: 0, full: 0, carsFull: 0, carsPart: 0, carsPay: 0, carFast: 0, carBig: 0, wages: 0, spent: 0, served: 0, dropped: 0, spoiled: 0, landed: 0, big: 0, angled: 0, lost: { empty: 0, queue: 0, price: 0 }, want: {}, sold: {}, missed: {}, pricey: {}, made: {} });
+export const newDay = () => ({ earned: 0, tickets: 0, full: 0, carsFull: 0, carsPart: 0, carsPay: 0, carFast: 0, carBig: 0, wages: 0, spent: 0, served: 0, dropped: 0, landed: 0, half: 0, halfPay: 0, lost: { empty: 0, queue: 0, price: 0 }, want: {}, sold: {}, missed: {}, pricey: {}, made: {} });
 const add = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
 
 export class Market {
@@ -22,13 +22,9 @@ export class Market {
   quality(type, extra = 0) {
     const src = this.source(type), own = 1 + EFFECT.quality * (this.count(this.keyOf(type), 'quality') + extra);
     const from = src?.ports ? src.ports.reduce((a, p) => a + this.count(this.keyOf(p.needs), 'quality') * EFFECT.recipe, 0) : 0;
-    return own + from + (type === 'fish' || type === 'grill' ? this.catchPrice : 0) + EFFECT.display * this.count(`shelf:${type}`, 'display');
+    return own + from + EFFECT.display * this.count(`shelf:${type}`, 'display');
   }
   price(type, lv = this.priceLevel(type), extra = 0) { return Math.max(1, Math.round((this.craved(type) ? CRAVE.pay : 1) * this.def.prices[type] * PRICES[lv].mult * this.quality(type, extra))); }
-  /** Fish from far away are bigger. What today's trips add to the price of fish. */
-  /** Fish that came in during the last while. Older ones do not call new shoppers any more. */
-  get freshFish() { return (this.landings = (this.landings || []).filter((x) => x.t <= this.world.open && x.t > this.world.open - UNIT)).reduce((a, x) => a + x.n, 0); }
-  get catchPrice() { return this.today.landed ? (this.today.big || 0) / this.today.landed : 0; }
   /** Whether today's news or weather makes people want this. */
   craved(type, day = this.world.day) { return this.world.wanted(day).includes(type); }
   /** Chance that a shopper finds `type` too expensive. */
@@ -44,7 +40,7 @@ export class Market {
     return (!plain && w.surprise?.k === 'bus' ? 2.5 : 1) * (w.has('patience') ? MARKET.patience : MARKET.hidden) * (w.guided && !plain ? 40 : 1) * w.gift('bell') * (chatty ? 1.3 : 1) * (this.perk('ponies') ? PERKS.ponies.patience : 1) * (1 + this.charm('patience'));
   }
   weight(type) {
-    return PRICES[this.priceLevel(type)].want * (1 + EFFECT.sign * this.count(`shelf:${type}`, 'sign')) * (this.craved(type) ? CRAVE.boost : 1) * (type === 'fish' || type === 'grill' ? 1 + this.freshFish * LANDING.want : 1);
+    return PRICES[this.priceLevel(type)].want * (1 + EFFECT.sign * this.count(`shelf:${type}`, 'sign')) * (this.craved(type) ? CRAVE.boost : 1);
   }
   /** People do not pile up at an empty shelf: the next ones see the crowd and do not even try. */
   blocked(type) {
@@ -59,7 +55,8 @@ export class Market {
     const types = Object.keys(this.shelves);
     const pickOne = (list) => { let r = Math.random() * list.reduce((a, t) => a + this.weight(t), 0); for (const t of list) if ((r -= this.weight(t)) <= 0) return t; return list[0]; };
     const n = (type) => 1 + (Math.random() < clamp(0.5 + PRICES[this.priceLevel(type)].extra, 0, 1));
-    if (this.world.guided && this.shelves.bread) return [{ type: 'bread', n: 1, got: 0 }];   // everybody came for the smell of it
+    const smell = this.world.guided && this.world.tale.good;
+    if (smell && this.shelves[smell]) return [{ type: smell, n: 1, got: 0 }];   // everybody came for the smell of it
     if (this.world.guided && this.stats.served < 3) return [{ type: types[0], n: 3, got: 0 }];
     const a = pickOne(types), out = [];
     const want = (t) => { const o = { type: t, n: n(t), got: 0 }; if (this.blocked(t)) { this.wanted(o); this.missed(o, 'empty'); } else out.push(o); };
@@ -79,7 +76,7 @@ export class Market {
   /** Shoppers per second right now. */
   arrival() {
     const w = this.world, goods = Object.keys(this.shelves).length, n = MARKET.base + MARKET.perShelf * Math.min(goods, MARKET.few) + MARKET.more * Math.max(0, goods - MARKET.few);
-    return n * (1 + this.charm('crowd')) * this.crowd() * w.gift('horn') * (this.perk('sign') ? 1.15 : 1) * (this.perk('billboard') ? PERKS.billboard.crowd : 1) * (w.posters === w.day ? POSTERS.crowd : 1) * w.sky.crowd * (w.wanted(w.day).length ? CRAVE.crowd : 1) * (1 + Math.min(LANDING.most, this.freshFish * LANDING.crowd)) * (w.eventOn ? w.state.event.crowd : 1) * this.flow() / (UNIT - LAST_CALL);
+    return n * (1 + this.charm('crowd')) * this.crowd() * w.gift('horn') * (this.perk('sign') ? 1.15 : 1) * (this.perk('billboard') ? PERKS.billboard.crowd : 1) * (w.posters === w.day ? POSTERS.crowd : 1) * w.sky.crowd * (w.wanted(w.day).length ? CRAVE.crowd : 1) * (w.eventOn ? w.state.event.crowd : 1) * this.flow() / (UNIT - LAST_CALL);
   }
 
   /* --------------------------------------------------------------- bookkeeping */

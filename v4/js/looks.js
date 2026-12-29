@@ -2,7 +2,7 @@
 // All of it is painted in code and cached as sprites. Entities call LOOKS.<kind>, and a building
 // carries `lv` (0 to 3) and `opt` (how often each option was bought), set by applyUps in upgrades.js.
 
-import { CropPlot, LOOKS, Pen, SHELF_TINT, TAU, box, disc, drawIcon, drawPerson, label, rr, shadow } from './entities.js';
+import { CropPlot, LOOKS, Pen, SHELF_TINT, TAU, TREES, WET, box, disc, drawIcon, drawPerson, label, rr, shadow } from './entities.js';
 
 const poly = (c, col, pts) => { c.fillStyle = col; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); };
 const GOLD = '#f5b921', GOLD2 = '#ffe07a', DARK = '#8c5a2d', WOOD = '#b98148', PALE = '#d9a86c';
@@ -91,10 +91,11 @@ LOOKS.house = (c, b) => {
   if (!lv) {
     // A small wooden hut with a straw roof.
     chimney(26, -122, 16, 36, false);
-    planks(c, -60, -74, 120, 76, '#94683c', '#bb8a55'); box(c, '#7d5733', -62, -76, 8, 78, 3); box(c, '#7d5733', 54, -76, 8, 78, 3);
-    poly(c, '#c1932f', [[-76, -62], [-46, -108], [46, -108], [76, -62]]); poly(c, '#e3b94f', [[-70, -66], [-44, -104], [44, -104], [70, -66]]);
-    c.strokeStyle = '#c99a35'; c.lineWidth = 2.4; c.lineCap = 'round'; c.beginPath(); for (let i = -5; i <= 5; i++) { c.moveTo(i * 8.4, -101); c.lineTo(i * 12, -70); } c.stroke();
-    for (let i = -6; i <= 6; i++) box(c, i % 2 ? '#c99a35' : '#e3b94f', i * 11 - 4, -68, 8, 9 + (i & 1) * 3, 3);
+    const [wood, wood2, straw, straw2] = b.hut || ['#94683c', '#bb8a55', '#c1932f', '#e3b94f'], tuft = b.hut ? straw : '#c99a35';
+    planks(c, -60, -74, 120, 76, wood, wood2); box(c, '#7d5733', -62, -76, 8, 78, 3); box(c, '#7d5733', 54, -76, 8, 78, 3);
+    poly(c, straw, [[-76, -62], [-46, -108], [46, -108], [76, -62]]); poly(c, straw2, [[-70, -66], [-44, -104], [44, -104], [70, -66]]);
+    c.strokeStyle = tuft; c.lineWidth = 2.4; c.lineCap = 'round'; c.beginPath(); for (let i = -5; i <= 5; i++) { c.moveTo(i * 8.4, -101); c.lineTo(i * 12, -70); } c.stroke();
+    for (let i = -6; i <= 6; i++) box(c, i % 2 ? tuft : straw2, i * 11 - 4, -68, 8, 9 + (i & 1) * 3, 3);
     box(c, '#7d5733', -21, -104, 42, 30, 6); box(c, '#d9b483', -18, -101, 36, 24, 4); drawIcon(c, b.makes, 0, -89, 0.82);
   } else {
     if (lv > 1) { box(c, 'rgba(58,48,16,.12)', -80, -4, 160, 8, 4); }
@@ -130,9 +131,10 @@ LOOKS.house = (c, b) => {
 
 /* ------------------------------------------------------------------- fields */
 
-const isTree = (t) => t === 'apple' || t === 'orange' || t === 'lime';
+const isTree = (t) => TREES.has(t);
 /** The bed itself, flat on the ground. */
 LOOKS.soil = (c, b) => {
+  if (WET.has(b.type)) return LOOKS.wetSoil(c, b);
   const { w, h } = b, L = -w / 2, T = -h / 2, lv = b.lv || 0, rich = opt(b, 'fast'), tree = isTree(b.type);
   const edge = ['', '#c08a50', '#fff6e6', GOLD][lv];
   box(c, 'rgba(58,48,16,.18)', L - 4, T + 2, w + 8, h + 8, tree ? 28 : 20);
@@ -152,6 +154,7 @@ LOOKS.soil = (c, b) => {
 };
 /** What stands around the bed: [y of its feet, painter]. */
 LOOKS.fieldTop = (b) => {
+  if (WET.has(b.type)) return LOOKS.wetTop(b);
   const { w, h } = b, L = -w / 2 - 6, R = -L, T = -h / 2 - 5, B = -T + 4, lv = b.lv || 0, out = [];
   if (lv > 1) { out.push([T, (c) => fence(c, L, R, T, lv)]); out.push([B, (c) => { fence(c, L, L + w * 0.27, B, lv); fence(c, R - w * 0.27, R, B, lv); }]); out.push([T + 26, (c) => scarecrow(c, L - 10, T + 26)]); }
   if (lv === 3) out.push([B + 3, (c) => { blooms(c, L + 8, B + 1, 6, 10); blooms(c, R - 58, B + 1, 6, 10); }]);
@@ -275,7 +278,7 @@ LOOKS.boat = (c, b) => {
     if (lv === 3) { for (let i = 0; i < 5; i++) { disc(c, 'rgba(255,214,90,.4)', -46 + i * 16, -66, 6); disc(c, '#fff2b0', -46 + i * 16, -67, 3); } for (let i = 0; i < 4; i++) poly(c, ['#e8503f', '#ffc93d', '#4fa3e0', '#5fc873'][i], [[-14 + i * 13, -95 - i], [-4 + i * 13, -95 - i], [-9 + i * 13, -84 - i]]); star(c, W - 22, 1, 8, GOLD); }
     else poly(c, '#ffc93d', [[40, -95], [60, -88], [40, -81]]);
   }
-  if (opt(b, 'hull')) for (let i = 0; i < 3; i++) { disc(c, '#3b3f4a', -26 + i * 26, 4, 7); disc(c, hull, -26 + i * 26, 4, 3); }
+  if (opt(b, 'bait')) for (let i = 0; i < 2 + opt(b, 'bait'); i++) { disc(c, '#3b3f4a', -26 + i * 18, 4, 7); disc(c, ['#ffc93d', '#e8503f', '#fff', '#5fc873'][i], -26 + i * 18, 4, 4); }
   if (opt(b, 'quality')) { box(c, '#5fb556', -W + 12, -H - 16, 16, 14, 3); drawIcon(c, 'fish', -W + 20, -H - 13, 0.5); }
   if (opt(b, 'engine')) { box(c, '#4b5566', -W - 3, -H - 6, 13, 26, 4); box(c, '#e8503f', -W - 3, -H - 6, 13, 7, 3); }
 };
@@ -342,9 +345,9 @@ export function drawWorks(c, x, y, w, t) {
 
 /** Paints one building with the upgrades in `list`, to fit a picture of w x h. */
 LOOKS.preview = (c, b, kind, list, w, h) => {
-  const o = { id: b.id, type: b.type, makes: b.makes, look: b.look, x: 0, y: 0, w: b.w, h: b.h };
+  const o = { id: b.id, type: b.type, makes: b.makes, look: b.look, hut: b.hut, x: 0, y: 0, w: b.w, h: b.h };
   dress(o, list);
-  const [L, T, W, H] = { house: [-124, -190, 248, 204], field: [-b.w / 2 - 40, -b.h / 2 - 72, b.w + 80, b.h + 98], cow: [-134, -124, 268, 226], coop: [-134, -124, 268, 226], dock: [-86, -106, 176, 130], shelf: [-84, -128, 168, 172], till: [-98, -122, 196, 160] }[kind], s = Math.min(w / W, h / H);
+  const [L, T, W, H] = { house: [-124, -190, 248, 204], field: [-b.w / 2 - 40, -b.h / 2 - 72, b.w + 80, b.h + 98], cow: [-134, -124, 268, 226], coop: [-134, -124, 268, 226], dock: [-86, -106, 176, 130], ice: [-130, -190, 260, 210], shelf: [-84, -128, 168, 172], till: [-98, -122, 196, 160] }[kind], s = Math.min(w / W, h / H);
   c.save(); c.translate(w / 2 - (L + W / 2) * s, h / 2 - (T + H / 2) * s); c.scale(s, s);
   if (kind === 'house') { shadow(c, 6, 1, 92, 15); LOOKS.house(c, o); for (const [x, q] of LOOKS.ovens(o)) { box(c, 'rgba(255,140,40,.9)', x - q * 0.3, -32, q * 0.6, 23, 8); box(c, 'rgba(255,222,110,.9)', x - q * 0.18, -23, q * 0.36, 13, 5); } }
   else if (kind === 'field') {
@@ -357,6 +360,7 @@ LOOKS.preview = (c, b, kind, list, w, h) => {
     for (let i = 0; i < (kind === 'coop' ? Math.min(4, 3 + opt(o, 'more')) : 2 + opt(o, 'more')); i++) Pen.prototype[kind === 'coop' ? 'hen' : 'cow'].call({ hop: 0 }, c, { x: [-55, 45, -5, 78][i], y: [-4, 18, 62, 66][i], d: i % 2 ? -1 : 1, p: i, s: 0 }, { time: i });
     LOOKS.penFront(c, o);
   } else if (kind === 'dock') { disc(c, '#6fcbe6', 0, 14, 84, 13); LOOKS.boat(c, o); }
+  else if (kind === 'ice') LOOKS.ice(c, o);
   else if (kind === 'shelf') { LOOKS.shelf(c, o); for (let i = 0; i < 10 + opt(o, 'space') * 5; i++) { const z = Math.floor(i / 10), k = i % 10; drawIcon(c, b.type, -42 + (k % 5) * 21 + z * 3, -20 + Math.floor(k / 5) * 18 - z * 9, 0.92); } LOOKS.shelfFront(c, o); }
   else { LOOKS.counter(c, o); LOOKS.till(c, o); LOOKS.tillExtras(c, o); }
   c.restore();

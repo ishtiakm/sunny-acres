@@ -1,7 +1,7 @@
 // The tractor: bought once, it rides along on Rose's truck and works in every state with fields.
 // A worker drives it over a whole field in one pass, and the player can take it for a ride.
 
-import { box, disc, dist, drawIcon, drawPerson, elastic, scaled, shadow, sprite } from './entities.js';
+import { WET, box, disc, dist, drawIcon, drawPerson, elastic, scaled, shadow, sprite } from './entities.js';
 import { GEAR } from './rules.js';
 import { drawNet } from './sea.js';
 import { paintHelper } from './helpers.js';
@@ -66,6 +66,7 @@ export class Tractor {
   target(w) {
     let best = null, top = 0;
     for (const t in w.plots) {
+      if (WET.has(t)) continue;           // no tractor drives into a pond
       const p = w.plots[t], n = Math.min(p.ripeCount, this.spec.plants);
       if (n < Math.min(4, p.crops.length * 0.5)) continue;
       const s = w.shelves[t], room = (s?.space || 0) + w.targets().reduce((a, q) => a + (q.needs === t ? q.space : 0), 0);
