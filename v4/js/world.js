@@ -1,0 +1,1089 @@
+// One farm in one state, its player and its wallet. A Farm holds everything that lives on the land
+// and is what entities receive as `w`. The World adds the clock, the goal, the bank and the plans.
+
+import { audio } from './audio.js';
+import {
+  FONT, LOOKS, TAU, clamp, disc, dist, fenceColors, rand, pick, rr, drawIcon, drawTree, drawFenceH, paintFenceH, paintFenceV, sprite,
+  Player, Customer, CropPlot, House, Pen, Shelf, Register, CashPile, Compost, Pad, FlyItem, FloatText, Particle,
+} from './entities.js';
+import './goods.js';
+import { GROWN, drawWorks, dress } from './looks.js';
+import { GOODS, STATES, levelAt } from './levels.js';
+import { CHARM, DAY, GEAR, GIFTS, HOMES, MAX_STAFF, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TOWN, TOYS, TRAITS, TRIPS, UPGRADES } from './rules.js';
+import { newDay } from './market.js';
+import { Worker } from './staff.js';
+import { Builds } from './upgrades.js';
+import { ATTRACTION, Lot, Perk, drawFlags, drawSign, drawTruck } from './places.js';
+import { BAY, Dock, Pier, Rod, coast, drawAir, drawWater } from './sea.js';
+import { Chest } from './chest.js';
+import { Moments } from './moments.js';
+import { Tractor } from './gear.js';
+import { Opening } from './opening.js';
+import { veil } from './life.js';
+import { PATHS, SIGNS, FENCES, ROOFS, Toys, freePlaces, isStyle, paintWay, placesFor, teamHat, truckTint } from './toys.js';
+import { MEADOW, Meadow } from './meadow.js';
+import { Helpers } from './helpers.js';
+import { problems, reason } from './advice.js';
+
+/* ------------------------------------------------------------------ layout */
+
+export const FARM_W = 1900;
+export const FARM_H = 1320;
+const WAY_Y = 1640;                                   // the path through the meadow
+/** Where the player's feet may go. */
+const EDGE = 62, TOP = 92, BOTTOM = 1074;
+const MARKET = { x: 870, y: 300, w: 890, h: 730 };
+const DOOR_IN = 1580, DOOR_OUT = 1150, FENCE_Y = 1096, ROAD_Y = 1200;
+const FRONT = [[40, DOOR_OUT - 62], [DOOR_OUT + 62, DOOR_IN - 62], [DOOR_IN + 62, FARM_W - 40]].map(([a, b]) => ({ x: a, y: FENCE_Y - 8, w: b - a, h: 10 }));
+/** Farmhands cross between the fields, the back of the shelves and the market floor here. */
+const NORTH = { x: 858, y: 352 }, SOUTH = { x: 858, y: 588 };
+
+const SLOTS = {
+  A: { x: 660, y: 420, w: 236, h: 176 }, B: { x: 660, y: 690, w: 236, h: 176 }, C: { x: 350, y: 420, w: 270, h: 200 },
+  PEN: { x: 316, y: 690 }, M1: { x: 840, y: 240 }, M2: { x: 1300, y: 240 }, DOCK: { x: 455, y: 806 },
+};
+const SHELF_X = [970, 1135, 1300, 1465, 1630], SHELF_Y = 420;
+const POND = { x: 300, y: 965, rx: 150, ry: 66 };
+const BARN = { x: 330, y: 250 };
+const PARKED = { x: 480, y: 1052 };                    // Rose's truck
+const SHOW = { x: 1590, y: 262 };                      // the attraction of a big event
+const PROP_SIZE = { hay: [66, 28], crates: [92, 34], barrel: [40, 20] };
+const PERK_AT = { sign: [1722, 1090], ice: [660, 730] };
+const NOTES = { ice: { name: 'Ice house', icon: 'ice' }, sign: { name: 'Roadside sign', icon: 'news' } };
+
+const THEMES = {
+  spring: { grass: '#93d46d', check: '#8bce66', blade: '#74bb52', leaf: 0, floor: '#fbeccb', tile: '#f5e0b5', trim: '#c98f52', sign: '#d95f4c', barn: ['#d4513f', '#e36350'] },
+  summer: { grass: '#d9cf7c', check: '#d2c771', blade: '#b0a24c', leaf: 3, floor: '#fdeed6', tile: '#f8dcc0', trim: '#c97f5a', sign: '#c0562e', barn: ['#d98a2e', '#eaa347'] },
+  beach:  { grass: '#a5dc8c', check: '#9cd582', blade: '#6fba63', leaf: 6, floor: '#f2f1e4', tile: '#dcebe6', trim: '#5aa6a8', sign: '#2f8f9c', barn: ['#3f9aa8', '#57b3bf'] },
+};
+const PROPS = {
+  iowa: [
+    ...[1262, 1330, 1398, 1466].map((x) => ['hay', x, 1012]), ['hay', 148, 262], ['hay', 196, 286], ['hay', 104, 288],
+    ['crates', 1690, 905, 'apple'], ['crates', 1100, 236, 'tomato'], ['barrel', 1172, 236], ['barrel', 1716, 700], ['barrel', 1692, 728],
+  ],
+  texas: [['hay', 148, 262], ['hay', 196, 286], ['crates', 1690, 905, 'chili'], ['barrel', 1716, 740], ['barrel', 1690, 764], ...[1262, 1330, 1398, 1466].map((x) => ['hay', x, 1012])],
+  florida: [['crates', 148, 262, 'orange'], ['crates', 1690, 905, 'lime'], ['barrel', 1716, 740], ['barrel', 1690, 764], ['crates', 1330, 1012, 'orange'], ['barrel', 540, 1040], ['barrel', 580, 1046]],
+};
+
+/* ------------------------------------------------------------ static decor */
+
+const decor = (() => {
+  let s = 7;
+  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const tufts = [], trees = [], bushes = [];
+  for (let i = 0; i < 330; i++) {
+    const x = r() * FARM_W, y = r() * FARM_H;
+    if (x > MARKET.x - 30 && x < MARKET.x + MARKET.w + 30 && y > MARKET.y - 30 && y < MARKET.y + MARKET.h + 60) continue;
+    if (y > ROAD_Y - 70 && y < ROAD_Y + 70) continue;
+    tufts.push({ x, y, k: r() < 0.25 ? 1 : 0, c: ['#fff', '#ffe27a', '#ffb3c8'][(r() * 3) | 0] });
+  }
+  for (let x = 30; x < FARM_W; x += 88 + r() * 40) trees.push({ x, y: 48 + r() * 16, s: 0.85 + r() * 0.35, v: (r() * 3) | 0 });
+  for (let x = 40; x < FARM_W; x += 120 + r() * 90) if (Math.abs(x - DOOR_IN) > 75 && Math.abs(x - DOOR_OUT) > 75) trees.push({ x, y: 1308 + r() * 10, s: 0.8 + r() * 0.3, v: (r() * 3) | 0 });
+  for (let i = 0; i < 150; i++) { const x = r() * FARM_W, y = 1330 + r() * (MEADOW.bottom - 1330); if (Math.abs(x - DOOR_IN) > 66 && Math.abs(x - DOOR_OUT) > 66 && Math.abs(y - WAY_Y) > 32) tufts.push({ x, y, k: r() < 0.4 ? 1 : 0, c: ['#fff', '#ffe27a', '#ffb3c8'][(r() * 3) | 0] }); }
+  for (let y = 190; y < 1060; y += 105 + r() * 60) {
+    trees.push({ x: 6 + r() * 10, y, s: 0.85 + r() * 0.3, v: (r() * 3) | 0 });
+  }
+  for (const [x, y] of [[890, 1012], [1735, 1012], [1735, 330], [1080, 1050], [1222, 1050], [1508, 1050], [1652, 1050]]) bushes.push({ x, y });
+  return { tufts, trees, bushes };
+})();
+const ground = { px: 0, tiles: new Map() };
+/** The ground is painted again, because something flat has changed. */
+export function repaint() { ground.tiles.clear(); }
+/* -------------------------------------------------------------------- farm */
+
+export class Farm extends Builds {
+  constructor(world, save) {
+    super();
+    this.world = world;
+    this.def = STATES[world.level.state];
+    this.k = this.def.k || 1;
+    this.ox = 0;
+    this.unlocked = new Set();
+    this.placed = {};                // which building stands on which plot
+    this.base = {};                  // what a building cost, for selling it again
+    this.stats = { served: 0 };
+    this.setupMarket();
+    this.setupBuilds();
+    Object.assign(this, { plots: {}, shelves: {}, machines: [], perks: [], workers: [], customers: [], queue: [], pads: [], lots: [], signs: {} });
+    this.shorts = new Set();
+    this.works = [];
+    this.lookT = 0;
+
+    this.register = new Register(1010, 740);
+    this.cash = new CashPile(890, 748);
+    this.compost = new Compost(806, 655);
+    this.props = PROPS[this.def.id].map(([kind, x, y, fill]) => ({ kind, x, y, fill }));
+    this.bay = this.def.id === 'florida';
+    this.solids = [
+      this.register.solid, this.compost.solid,
+      ...this.props.map(({ kind, x, y }) => { const [w, h] = PROP_SIZE[kind]; return { x: x - w / 2, y: y - h, w, h }; }),
+      { x: BARN.x - 92, y: BARN.y - 74, w: 184, h: 74 }, { x: PARKED.x - 62, y: PARKED.y - 34, w: 124, h: 34 },
+      ...(this.bay ? [{ x: 0, y: BAY.y + 8, w: BAY.w - 16, h: BAY.pier - 34 - BAY.y - 8 }, { x: 0, y: BAY.pier + 32, w: BAY.w - 16, h: BAY.h - 218 }, { x: 0, y: BAY.pier - 40, w: BAY.end - 14, h: 80 }]
+        : [{ x: POND.x - POND.rx + 14, y: POND.y - POND.ry + 6, w: POND.rx * 2 - 28, h: POND.ry * 2 - 12 }]),
+    ];
+    this.rod = this.bay ? new Rod() : null;
+    this.pier = this.bay ? new Pier() : null;
+    this.tractor = new Tractor();
+    this.toys = new Toys(this);
+    this.meadow = new Meadow(this);
+    this.helpers = new Helpers(this);
+
+    const first = this.def.order[0];
+    this.addPlot(first, SLOTS[this.def.crops[first].slot], true, 1);
+    this.addShelf(first, true);
+    for (const id of this.def.start || []) this.build(id, true);
+    if (save) this.restore(save);
+    this.regrow(true);
+    this.refreshPads(true);
+    this.spawnT = 1.2;
+  }
+
+  /* ------------------------------------------------------ shared with World */
+
+  get time() { return this.world.time; }
+  get player() { return this.world.player; }
+  /** What people wear when the whole team wears the same. */
+  teamLook(look) { return teamHat(this.world, look); }
+  /** What the catalog and the gifts to the town add to 'crowd', 'patience' or 'tip'. */
+  charm(kind) { return this.toys.charm(kind) + (kind === 'crowd' ? TOWN.crowd * this.meadow.gifts.length * Math.min(1, Object.keys(this.shelves).length / CHARM.shelves) : 0); }
+  /** The colors that the player picked for roofs. */
+  tintRoofs() { const c = ROOFS[this.world.toys.roofs]; for (const m of this.machines) if (m.kind === 'house') { m.look0 ||= m.look; m.look = c ? [m.look0[0], c[0], c[1]] : m.look0; m.tint = c ? c[0] : ''; } }
+  get input() { return this.world.input; }
+  get up() { return this.world.up; }
+  get money() { return this.world.money; }
+  set money(v) { this.world.money = v; }
+  get playerSpeed() { return this.world.playerSpeed; }
+  get harvestRate() { return this.world.harvestRate; }
+  get events() { return this.world.events; }
+  get doorIn() { return DOOR_IN; }
+  /** Whoever is standing at the register right now. */
+  get cashier() { return this.workers.find((w) => w.atTill && w.ready); }
+  send(...a) { return this.world.send(...a); }
+  sfx(name, ...a) { audio[name](...a); }
+  float(...a) { this.world.float(...a); }
+  puff(...a) { this.world.puff(...a); }
+  steam(...a) { this.world.steam(...a); }
+
+  /* ---------------------------------------------------------------- building */
+
+  addPlot(type, s, instant, g = 0.75) {
+    this.plots[type] = new CropPlot(type, s.x, s.y, s.w || 236, s.h || 176, this.def.crops[type].grow, g, 0, instant);
+  }
+  addShelf(type, instant) {
+    const s = new Shelf(type, SHELF_X[this.def.order.indexOf(type)], SHELF_Y, instant);
+    this.shelves[type] = s;
+    this.solids.push(s.solid);
+  }
+
+  /** Puts up a building, on its fixed place or on an empty plot. */
+  build(id, instant, lotId) {
+    if (this.unlocked.has(id)) return;
+    this.unlocked.add(id);
+    const { def } = this, m = def.machines[id], c = def.crops[id], lot = def.lots?.find((l) => l.id === lotId);
+    if (lot) { this.placed[id] = lotId; this.lots = this.lots.filter((l) => l.id !== lotId); }
+    if (m) {
+      const s = lot ? { x: lot.at[0], y: lot.at[1] + (m.kind === 'house' ? 40 : 0) } : SLOTS[m.slot];
+      const made = new { house: House, cow: Pen, dock: Dock }[m.kind](id, m, s.x, s.y, instant);
+      Object.assign(made, { name: m.name, kind: m.kind });
+      this.machines.push(made);
+      this.solids.push(made.solid);
+      this.addShelf(m.makes, instant);
+    } else if (c) { this.addPlot(id, lot ? { x: lot.at[0], y: lot.at[1] } : SLOTS[c.slot], instant); this.addShelf(id, instant); }
+    else {
+      const [x, y] = lot ? [lot.at[0], lot.at[1] + (id === 'ponies' ? 10 : 45)] : PERK_AT[id], p = new Perk(id, PERKS[id] || NOTES[id], x, y, instant);
+      this.perks.push(p);
+      if (p.solid) this.solids.push(p.solid);
+    }
+  }
+  /** Where a building stands, for the camera and the celebration. */
+  spot(id) { const b = this.building(id) || this.perks.find((p) => p.id === id); return b ? { x: b.x, y: b.y } : null; }
+  exists(to) { return to instanceof Shelf ? this.shelves[to.type] === to : !to.m || this.machines.includes(to.m); }
+
+  refreshPads(instant) {
+    const n = this.world.level.n, { def } = this;
+    for (const d of def.pads || []) {
+      if (d.level > n || this.unlocked.has(d.id) || this.pads.some((p) => p.id === d.id)) continue;
+      if (d.needs.every((x) => this.unlocked.has(x))) this.pads.push(new Pad({ ...d, x: d.at[0], y: d.at[1] }, this.savedPaid?.[d.id] || 0, instant));
+    }
+    for (const l of def.lots || []) {
+      if (l.level > n || Object.values(this.placed).includes(l.id) || this.lots.some((x) => x.id === l.id) || this.pads.some((p) => p.def.lot === l.id)) continue;
+      const first = def.first?.[l.id];
+      // The very first building of a state is fixed. Later the plot is free for anything.
+      if (first && this.world.level.n === 1 && !this.unlocked.has(first)) this.pads.push(new Pad({ id: first, lot: l.id, label: def.machines[first].name, cost: def.machines[first].cost, icon: def.machines[first].makes, x: l.at[0], y: l.at[1] }, 0, instant));
+      else this.lots.push(new Lot(l, l.at[0], l.at[1], instant));
+    }
+  }
+  /** Everything that may be built on an empty plot: { id, name, icon, cost, info, down, wait }. */
+  choices(lotId) {
+    const { def } = this, lot = def.lots.find((l) => l.id === lotId), out = [];
+    for (const id in def.machines) { const m = def.machines[id]; if (!this.unlocked.has(id) && (m.kind === 'house' ? lot.kitchen : lot.yard)) out.push({ id, name: m.name, icon: m.makes, cost: m.cost, info: m.info, down: m.needsKey && !this.unlocked.has(m.needsKey) ? 'Build the cattle pen first' : m.down, wait: !!m.needsKey && !this.unlocked.has(m.needsKey) }); }
+    for (const id in def.crops) { const c = def.crops[id]; if (c.cost && !this.unlocked.has(id) && !lot.kitchen) out.push({ id, name: id === 'chili' ? 'Chili field' : id, icon: id, cost: c.cost, info: c.info, down: c.down }); }
+    for (const id of def.perks) if (!this.unlocked.has(id) && !(id === 'ponies' && lot.kitchen)) out.push({ id, name: PERKS[id].name, icon: PERKS[id].icon, cost: PERKS[id].cost, info: PERKS[id].info, down: PERKS[id].down });
+    return out;
+  }
+  buildOn(lotId, id) {
+    const c = this.choices(lotId).find((x) => x.id === id), l = this.lots.find((x) => x.id === lotId);
+    if (!c || !l || c.wait || this.money < c.cost) return false;
+    this.world.spend(c.cost);
+    this.base[id] = c.cost;
+    this.build(id, false, lotId);
+    this.celebrate(id, c.name);
+    return true;
+  }
+  /** What a building brings when it is sold, or 0 when it cannot be. */
+  worth(id) { return this.placed[id] ? Math.round(((this.base[id] || 0) + (this.spentOn[id] || 0)) * SELL_BACK) : 0; }
+  sell(id) {
+    const cash = this.worth(id), m = this.machines.find((x) => x.id === id), type = m ? m.makes : this.plots[id] ? id : null, b = m || this.perks.find((p) => p.id === id);
+    if (!cash) return false;
+    for (const w of this.workers) { w.release(); if (w.job && w.job.id === id) w.job = null; if (w.task && (w.task.type === type || w.task.m === m)) w.task = null; }
+    this.player.release();
+    if (b) this.solids = this.solids.filter((s) => s !== b.solid);
+    this.machines = this.machines.filter((x) => x !== m);
+    this.perks = this.perks.filter((p) => p.id !== id);
+    if (type) {
+      this.solids = this.solids.filter((s) => s !== this.shelves[type].solid);
+      for (const c of this.customers) if (c.shelf === this.shelves[type]) c.next(this);
+      delete this.shelves[type]; delete this.plots[type]; delete this.miss[type]; delete this.signs[type]; delete this.diag[type];
+      if (this.world.contract?.type === type) this.world.contract = null;
+      delete this.ups[`shelf:${type}`];
+    }
+    delete this.ups[id]; delete this.spentOn[id]; delete this.base[id]; delete this.placed[id];
+    this.unlocked.delete(id);
+    this.regrow(true);
+    this.world.money += cash;
+    this.refreshPads(false);
+    return true;
+  }
+  unlockPad(pad) {
+    this.pads.splice(this.pads.indexOf(pad), 1);
+    this.today.spent += pad.def.cost;
+    this.base[pad.id] = pad.def.cost;
+    this.build(pad.id, false, pad.def.lot);
+    this.refreshPads(false);
+    this.celebrate(pad.id, pad.def.label);
+  }
+  /** A new building: noise, dust, confetti and cheering. */
+  celebrate(id, name) {
+    const at = this.spot(id);
+    this.sfx('fanfare');
+    this.world.shake = 1;
+    this.world.dust(at.x, at.y + 6);
+    this.world.confetti(at.x, at.y - 30, 46);
+    this.world.ring(at.x, at.y);
+    for (const w of this.workers) w.happyT = 2;
+    this.events.push({ type: 'unlock', label: name, id, at });
+  }
+  /** An upgrade: a puff of dust and two seconds of hammering. The farm goes on meanwhile. */
+  startWork(key) {
+    const b = this.building(key);
+    this.world.dust(b.x, b.y + 6, 9);
+    this.sfx('hammer');
+    this.works.push({ key, b, t: 0, hit: 0.3 });
+  }
+  /** The new building pops up. */
+  cheerAt(key) {
+    const b = this.building(key), W = this.world;
+    b.work = 0;
+    dress(b, this.ups[key]);
+    b.age = Math.min(b.age, 0.12);
+    W.dust(b.x, b.y + 6, 14);
+    W.confetti(b.x, b.y - 50, 30);
+    W.ring(b.x, b.y - 10);
+    this.sfx('fanfare', true);
+    this.regrow();
+    for (const c of this.customers) if (dist(c.x, c.y, b.x, b.y) < 700 && c.state !== 'enter') c.clap(b);
+    for (const w of this.workers) if (this.jobKey(w.job) === this.jobKey(this.jobFor(key)) || dist(w.x, w.y, b.x, b.y) < 260) w.happyT = 2;
+  }
+  updateWorks(dt) {
+    for (const o of this.works) {
+      o.t += dt; o.hit -= dt;
+      if (o.hit <= 0 && o.t < 1.2) { o.hit = 0.3; this.sfx('hammer'); this.puff(o.b.x + rand(-60, 60), o.b.y - rand(0, 40), 4, '#efe0bd'); }
+      if (o.t >= 1.25 && o.b.work && this.building(o.key) === o.b) this.cheerAt(o.key);
+    }
+    this.works = this.works.filter((o) => o.t < 1.25);
+  }
+  /** The land around grows nicer with the number of upgrades. */
+  regrow(quiet) {
+    const n = Object.values(this.ups).reduce((a, l) => a + l.length, 0), was = this.grown || 0;
+    this.grown = GROWN.filter((x) => n >= x).length;
+    this.greens = LOOKS.greens(this.grown);
+    if (this.grown === was) return;
+    ground.tiles.clear();
+    if (!quiet && this.grown > was) { this.events.push({ type: 'grown', n: this.grown }); for (const g of this.greens) this.puff(g.x, g.y - 20, 6, '#fff3b0'); }
+  }
+  /** Pays for a pad from its card. */
+  buyPad(id) {
+    const p = this.pads.find((x) => x.id === id);
+    if (!p || this.money < p.remaining) return false;
+    this.money -= p.remaining;
+    p.paid = p.def.cost;
+    this.unlockPad(p);
+    return true;
+  }
+
+  /* ------------------------------------------------------------------- staff */
+
+  /** Every place where somebody can work. */
+  jobs() {
+    const out = [];
+    for (const t in this.plots) out.push({ k: 'field', id: t, icon: t, x: this.plots[t].x, y: this.plots[t].y });
+    for (const m of this.machines) out.push({ k: 'machine', id: m.id, icon: m.makes, x: m.kind === 'dock' ? m.x - 90 : m.x, y: m.y - (m.kind === 'house' ? 50 : 0) });
+    if (this.pier) out.push({ k: 'angler', id: '', icon: 'rod', x: 250, y: 735 });
+    if (this.world.chest.own.tractor) out.push({ k: 'tractor', id: '', icon: 'tractor', x: 505, y: 545 });
+    out.push({ k: 'stock', id: '', icon: 'basket', x: 1300, y: 440 }, { k: 'till', id: '', icon: 'cash', x: 1010, y: 720 });
+    return out;
+  }
+  jobKey(j) { return j ? `${j.k}:${j.id || ''}` : 'auto'; }
+  jobFor(key) { return key === 'till' ? { k: 'till', id: '' } : key === 'tractor' || key === 'angler' ? { k: key, id: '' } : key.startsWith('shelf:') ? { k: 'stock', id: '' } : this.plots[key] ? { k: 'field', id: key } : { k: 'machine', id: key }; }
+  findJob(key) { return this.jobs().find((j) => this.jobKey(j) === key); }
+  jobIcon(w) { return this.jobs().find((j) => this.jobKey(j) === this.jobKey(w.job))?.icon || 'auto'; }
+  /** Gives a worker a job. An empty job means that they decide. */
+  assign(w, key) {
+    const j = key === 'auto' ? null : this.findJob(key), job = j && { k: j.k, id: j.id };
+    if (!j && key !== 'auto') return false;
+    // There is room for one person at the register, one on the tractor, one angler, and for one captain.
+    if (job?.k === 'till' || job?.k === 'tractor' || job?.k === 'angler' || job?.id === 'dock') for (const x of this.workers) if (x !== w && this.jobKey(x.job) === key) x.job = null;
+    w.job = job;
+    if (!w.load) w.task = null;
+    w.release(); w.idleT = 0; w.think = 0;
+    this.world.mark('assigned');
+    return true;
+  }
+  join(d) { const w = new Worker(d, 560 + this.workers.length * 40, 812); this.workers.push(w); return w; }
+  remove(w) { w.drop(this); this.workers = this.workers.filter((x) => x !== w); }
+  /** Goods somebody had to put down go back to their shelf when there is room. */
+  putBack(type) { const s = this.shelves[type]; if (s && s.space > 0) s.count++; }
+
+  /* ----------------------------------------------------------------- update */
+
+  update(dt) {
+    this.lookT -= dt;
+    if (this.lookT <= 0) { this.lookT += 0.5; this.look(); this.diagnose(0.5); }
+    for (const k in this.plots) this.plots[k].update(dt, this);
+    for (const m of this.machines) m.update(dt, this);
+    for (const p of this.perks) p.update(dt, this);
+    for (const k in this.shelves) this.shelves[k].update(dt, this);
+    for (const h of this.workers) h.update(dt, this);
+    this.updateCustomers(dt);
+    this.updateWorks(dt);
+    this.register.update(dt, this);
+    this.cash.update(dt, this);
+    this.compost.update(dt, this);
+    this.rod?.update(dt, this);
+    this.tractor.update(dt, this);
+    this.toys.update(dt); this.meadow.update(dt); this.helpers.update(dt);
+    if (this.meadow.open !== this.wide) { this.wide = this.meadow.open; repaint(); }
+    for (const k in this.signs) this.signs[k].age += dt;
+    this.afterRush(dt);
+    for (const pad of [...this.pads]) pad.update(dt, this);
+    for (const l of [...this.lots]) l.update(dt, this);
+  }
+  /** A long line that is gone again calls for a high five. */
+  afterRush(dt) {
+    this.fiveT = (this.fiveT || 0) - dt;
+    if (this.queue.length >= 6) this.rush = true;
+    if (!this.rush || this.queue.length > 1) return;
+    this.rush = false;
+    if (this.fiveT > 0) return;
+    const free = this.workers.filter((x) => !x.load && !x.atTill && !x.away && !x.driving && !x.dayOff && x.job?.k !== 'angler' && x.job?.k !== 'till');
+    let best = null, near = 420;
+    for (const a of free) for (const b of free) if (a !== b && dist(a.x, a.y, b.x, b.y) < near) { near = dist(a.x, a.y, b.x, b.y); best = [a, b]; }
+    if (!best) return;
+    this.fiveT = 40;
+    const [a, b] = best[0].x < best[1].x ? best : [best[1], best[0]], at = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + 6, t: 3.5 };
+    a.five = { ...at, side: -1, with: b }; b.five = { ...at, side: 1, with: a };
+  }
+  /** Notices which goods shoppers are waiting for, and puts up warning signs. */
+  look() {
+    this.shorts.clear();
+    for (const t in this.shelves) { const s = this.shelves[t]; if (s.count + s.incoming < Math.max(2, this.demand(t))) this.shorts.add(t); }
+    const old = this.signs;
+    this.signs = {};
+    for (const p of problems(Object.assign(this, { signs: old })).slice(0, 3)) this.signs[p.type] = old[p.type] || { ...this.signAt(p.key), type: p.type, key: p.key, icon: p.type === 'till' ? 'clock' : p.type, age: 0 };
+  }
+  signAt(key) {
+    if (key === 'till') return { x: this.register.x + 70, y: this.register.y - 118 };
+    const p = this.plots[key];
+    if (p) return { x: p.x + p.w / 2 - 14, y: p.y - p.h / 2 - 22 };
+    const m = this.building(key);
+    return { x: m.x + (m.kind === 'house' ? 74 : m.kind === 'dock' ? 22 : 96), y: m.y - (m.kind === 'house' ? 138 : 118) };
+  }
+  short(type) { return this.shorts.has(type); }
+
+  updateCustomers(dt) {
+    const W = this.world;
+    this.spawnT -= dt;
+    if (this.spawnT <= 0) {
+      this.spawnT = rand(0.75, 1.25) / this.arrival();
+      if (W.guided) this.spawnT = this.customers.length < 3 ? 1.6 : 1;
+      if (W.t < W.dayLen - 8 && this.customers.reduce((n, c) => n + !c.kid, 0) < (W.guided ? 4 : 40)) {
+        const wants = this.makeOrder();
+        if (wants) this.customers.push(new Customer(this, DOOR_IN + rand(-24, 24), W.guided && this.stats.served < 3 ? 1040 : this.meadow.open ? MEADOW.bottom - 20 : 1372, wants));
+        else { this.today.lost.empty++; W.lv.lost++; }
+      }
+    }
+    for (const c of [...this.customers]) c.update(dt, this);
+    this.customers = this.customers.filter((c) => !c.gone);
+  }
+  /** Closing time: the line is still served, everyone else heads home. */
+  close() {
+    for (const c of this.queue.splice(0)) this.checkout(c);
+    this.customers = [];
+    this.tractor.park(this); this.helpers.close();
+    for (const t in this.shelves) this.shelves[t].back = 0;
+    this.register.prog = 0;
+    for (const w of this.workers) { w.away = false; w.drop(this); w.x = w.homeX(this); w.y = w.homeY(this); w.idleT = 0; w.atTill = false; }
+  }
+
+  /* ---------------------------------------------------------- shared queries */
+
+  pathOut(x) {
+    const j = DOOR_OUT + rand(-22, 22);
+    return [{ x: j, y: Math.min(990, 850 + Math.abs(x - j) * 0.2) }, { x: j, y: this.meadow.open ? MEADOW.bottom - 16 : 1376 }];
+  }
+  /** The queue snakes back and forth in rows of eight. */
+  queueSpot(i) {
+    const row = Math.floor(i / 8), c = i % 8;
+    return { x: this.register.x + 98 + (row % 2 ? 7 - c : c) * 54, y: this.register.y + 2 + row * 52 };
+  }
+  waypoints(x0, y0, x1, y1) {
+    const zone = (x, y) => (x < NORTH.x ? 0 : y < 400 ? 1 : 2), a = zone(x0, y0), b = zone(x1, y1);
+    if (a === b) return [];
+    const N = { x: NORTH.x, y: NORTH.y }, S = { x: SOUTH.x, y: SOUTH.y };
+    if (a + b === 1) return [N];
+    if (a + b === 2) return [S];
+    return a === 1 ? [N, S] : [S, N];
+  }
+  /** Everything that takes a delivery, apart from shelves. */
+  targets() { const l = this.machines.flatMap((m) => m.ports); if (this.world.contract && this.world.yard) l.push(this.world.yard); return l; }
+  /** Units of `type` that shoppers still want to pick up. */
+  demand(type) {
+    let n = 0;
+    for (const c of this.customers) if (c.shopping) for (const o of c.wants) if (o.type === type) n += o.n - o.got;
+    return n;
+  }
+  /** Units of `type` that can be collected right now. */
+  supply(type) { return this.plots[type]?.ripeCount ?? this.machines.find((k) => k.makes === type)?.output ?? 0; }
+
+  /* ------------------------------------------------------------ persistence */
+
+  serialize() {
+    const paid = {}, shelves = {}, crops = {}, machines = {};
+    for (const p of this.pads) if (p.paid) paid[p.id] = p.paid;
+    for (const k in this.shelves) shelves[k] = [this.shelves[k].count, this.shelves[k].back + (this.shelves[k].coming || 0) + (this.tractor.cargo[k] || 0) + this.helpers.cargo(k) + this.world.coming(k)];
+    for (const k in this.plots) crops[k] = this.plots[k].crops.map((c) => Math.round(c.g * 100) / 100);
+    for (const m of this.machines) machines[m.id] = [m.output, ...m.ports.map((p) => p.count)];
+    return {
+      unlocked: [...this.unlocked], placed: { ...this.placed }, base: { ...this.base }, spentOn: { ...this.spentOn }, served: this.stats.served, paid, shelves, crops, machines,
+      boat: this.machines.find((m) => m.kind === 'dock')?.pack() || null,
+      floor: this.cash.value,            // cash on the floor or in the air is kept as well
+      ups: JSON.parse(JSON.stringify(this.ups)), level: { ...this.level }, miss: { ...this.miss },
+      workers: this.workers.map((w) => w.pack()), today: this.today, yesterday: this.yesterday,
+    };
+  }
+  restore(s) {
+    const { def } = this;
+    this.stats.served = num(s.served);
+    const lots = (def.lots || []).map((l) => l.id), used = new Set(), price = (id) => num(s.base?.[id], 5000);
+    for (const id of arr(s.unlocked)) {
+      if (typeof id !== 'string' || this.unlocked.has(id)) continue;
+      if (def.pads?.some((d) => d.id === id)) { this.build(id, true); this.base[id] = price(id); continue; }
+      const lot = s.placed?.[id];
+      if (!lots.includes(lot) || used.has(lot) || !(def.machines[id] || def.crops[id]?.cost || def.perks?.includes(id))) continue;
+      used.add(lot); this.build(id, true, lot); this.base[id] = price(id);
+    }
+    for (const key of this.keys()) {
+      const list = arr(s.ups?.[key]).slice(0, 3).map((id) => (key === 'dock' && id === 'nets' ? 'engine' : id)), ok = UPGRADES[this.kindOf(key)].levels;
+      if (list.length && list.every((id, i) => ok[i].some((x) => x.id === id))) { this.ups[key] = list; this.applyUps(key); this.spentOn[key] = num(s.spentOn?.[key], 5000); }
+    }
+    this.savedPaid = {};
+    for (const d of def.pads || []) this.savedPaid[d.id] = num(s.paid?.[d.id], d.cost - 1);
+    for (const k in this.shelves) { const [n, b] = arr(s.shelves?.[k]); this.shelves[k].count = num(n, this.shelves[k].cap); this.shelves[k].back = num(b, 60); if (s.level?.[k] !== undefined) this.level[k] = num(s.level[k], PRICES.length - 1); this.miss[k] = num(s.miss?.[k], 99); }
+    for (const k in this.plots) this.plots[k].crops.forEach((c, i) => { const g = arr(s.crops?.[k])[i]; if (Number.isFinite(g)) c.g = clamp(g, 0, 1); });
+    for (const m of this.machines) { const [o, ...p] = arr(s.machines?.[m.id]); m.output = num(o, m.outCap); m.ports.forEach((q, i) => { q.count = num(p[i], m.inCap); }); }
+    for (const d of arr(s.workers).map(readWorker).filter(Boolean).slice(0, MAX_STAFF + 2)) { const w = this.join(d); if (w.job && !this.findJob(this.jobKey(w.job))) w.job = null; }
+    this.machines.find((m) => m.kind === 'dock')?.unpack(s.boat, this);
+    this.today = readDay(s.today) || this.today;
+    this.yesterday = readDay(s.yesterday);
+    const floor = num(s.floor);
+    if (floor) this.cash.restore(floor, this.k);
+  }
+
+  /* ---------------------------------------------------------------- drawing */
+
+  draw(ctx, view) {
+    const { time } = this, th = THEMES[this.def.theme], party = this.world.eventOn;
+    fenceColors(FENCES[this.world.toys.fences]); this.tintRoofs();
+    const vis = (x, y, m) => x > view.x - m && x < view.x + view.w + m && y > view.y - m && y < view.y + view.h + m;
+
+    if (this.bay) drawWater(ctx, this); else this.drawPond(ctx);
+    for (const k in this.plots) this.plots[k].drawSoil(ctx);
+    for (const m of this.machines) m.drawFloor(ctx, this);
+    this.register.drawFloor(ctx, this);
+    this.cash.drawFloor(ctx);
+    this.world.yard?.drawFloor(ctx);
+    for (const l of this.lots) l.draw(ctx, this);
+    for (const pad of this.pads) pad.draw(ctx, this);
+    this.rod?.draw(ctx, this);
+    this.pier?.draw(ctx, this);
+
+    // Painter's algorithm: anything standing up is sorted by the y of its feet.
+    const list = [];
+    const add = (y, fn) => list.push({ y, fn });
+    for (const t of decor.trees) if (vis(t.x, t.y, 120) && !(this.bay && t.x < 60 && t.y > BAY.y - 20 && t.y < 1100)) add(t.y, () => drawTree(ctx, t.x, t.y, t.s, t.v + th.leaf, time));
+    for (const b of decor.bushes) if (vis(b.x, b.y, 60)) add(b.y, () => sprite(ctx, 'planter', b.x, b.y, -22, -52, 44, 62, (c) => drawPlanter(c, 0, 0)));
+    for (const o of this.props) if (vis(o.x, o.y, 110)) add(o.y, () => sprite(ctx, `prop|${o.kind}|${o.fill}`, o.x, o.y, -56, -96, 116, 108, (c) => PROP_ART[o.kind](c, o.fill)));
+    add(BARN.y, () => sprite(ctx, `barn|${this.def.id}`, BARN.x, BARN.y, -112, -150, 234, 172, (c) => drawBarn(c, 0, 0, this.def.order[0], ...th.barn)));
+    add(PARKED.y, () => drawTruck(ctx, PARKED.x, PARKED.y, 1, 0, 1, truckTint(this.world)));
+    this.toys.collect(add, ctx, vis); this.meadow.collect(add, ctx, vis); this.helpers.collect(add, ctx);
+    add(FENCE_Y, () => this.drawFrontFence(ctx, th));
+    if (party) add(SHOW.y, () => ATTRACTION[this.def.id](ctx, SHOW.x, SHOW.y, time));
+    this.greens.forEach((g) => { if (vis(g.x, g.y, 90)) add(g.y, () => sprite(ctx, `green|${g.k}|${g.v}|${g.gold}`, g.x, g.y, -24, -82, 48, 90, (c) => LOOKS.green(c, g))); });
+    for (const o of this.works) { const f = o.b.w && o.b.h; add(o.b.y + (f ? o.b.h / 2 : o.b.kind === 'cow' ? 88 : 28), () => drawWorks(ctx, o.b.x, o.b.y + (f ? o.b.h / 2 : o.b.kind === 'cow' ? 80 : 4), f ? o.b.w : o.b.kind === 'cow' ? 230 : 150, o.t)); }
+    for (const k in this.plots) this.plots[k].collect(add, ctx, this);
+    for (const m of this.machines) m.collect(add, ctx, this);
+    for (const p of this.perks) p.collect(add, ctx, this);
+    for (const k in this.shelves) { const s = this.shelves[k]; add(s.y + 25, () => s.draw(ctx, this)); }
+    add(this.register.y + 27, () => this.register.draw(ctx, this));
+    this.world.yard?.collect(add, ctx);
+    this.cash.collect(add, ctx);
+    this.tractor.collect(add, ctx, this);
+    add(this.compost.y, () => this.compost.draw(ctx));
+    for (const r of this.world.rides) if (vis(r.x, r.y, 330)) add(r.y, () => r.draw(ctx, this));
+    this.world.life?.collect(add, ctx, vis);
+    if (this.world.show) this.world.show.collect(add, ctx);
+    else for (const a of [this.player, ...this.workers, ...this.customers]) if (vis(a.x, a.y, 320)) add(a.y, () => a.draw(ctx, this));
+    list.sort((a, b) => a.y - b.y);
+    for (const e of list) e.fn();
+    if (party) { drawFlags(ctx, 880, 560, 1320, 540, time); drawFlags(ctx, 1320, 540, 1750, 560, time + 1); drawFlags(ctx, 890, 1016, 1150, 1004, time); drawFlags(ctx, 1580, 1004, 1750, 1016, time); }
+  }
+
+  drawOver(ctx) {
+    if (this.bay) drawAir(ctx, this);
+    this.toys.drawOver(ctx);
+    this.world.life?.drawOver(ctx);
+    if (this.world.show) return;
+    for (const c of this.customers) c.drawBubble(ctx, this);
+    this.register.drawProgress(ctx, this);
+    this.player.drawOverlay(ctx, this);
+    for (const h of this.workers) h.drawOverlay(ctx, this);
+    for (const k in this.signs) drawSign(ctx, this.signs[k], this.time);
+  }
+
+  drawPond(ctx) {
+    ctx.strokeStyle = 'rgba(255,255,255,.65)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    for (let i = 0; i < 4; i++) {
+      const wx = POND.x - 84 + i * 50 + Math.sin(this.time * 0.8 + i) * 7, wy = POND.y - 20 + (i % 2) * 38;
+      ctx.beginPath(); ctx.moveTo(wx, wy); ctx.quadraticCurveTo(wx + 9, wy - 5, wx + 18, wy); ctx.stroke();
+    }
+  }
+
+  drawFrontFence(ctx, th) {
+    const name = this.def.name.toUpperCase(), W = name.length * 15 + 46;
+    drawFenceH(ctx, 40, DOOR_OUT - 62, FENCE_Y);
+    drawFenceH(ctx, DOOR_OUT + 62, DOOR_IN - 62, FENCE_Y);
+    drawFenceH(ctx, DOOR_IN + 62, FARM_W - 40, FENCE_Y);
+    const x = (DOOR_IN + DOOR_OUT) / 2;
+    const tint = SIGNS[this.world.toys.signs];
+    sprite(ctx, `sign|${this.def.id}|${tint}`, x, FENCE_Y, -W / 2 - 4, -88, W + 8, 94, (c) => {
+      const post = (px) => { c.fillStyle = '#a86f3b'; rr(c, px, -62, 11, 64, 4); c.fill(); };
+      post(-W / 2 + 20); post(W / 2 - 31);
+      c.fillStyle = '#8c5a2d'; rr(c, -W / 2, -84, W, 48, 14); c.fill();
+      c.fillStyle = tint || th.sign; rr(c, -W / 2 + 5, -84, W - 10, 42, 12); c.fill();
+      c.fillStyle = '#fff6e0'; c.font = `800 22px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(name, 0, -62);
+    });
+    if (tint) for (let i = 0, n = Math.round(W / 13); i <= n; i++) for (const y of [-84, -40]) disc(ctx, (i + Math.floor(this.time * 4)) % 3 ? '#ffb01f' : '#fff8c8', x - W / 2 + 4 + (W - 8) * i / n, FENCE_Y + y, (i + Math.floor(this.time * 4)) % 3 ? 2.6 : 4);
+  }
+
+  /** Paints this farm's ground in its own coordinates (used for the cached tiles). */
+  paintGround(ctx, v) {
+    const T = 76, th = THEMES[this.def.theme], way = PATHS[this.world.toys.paths] && this.world.toys.paths;
+    fenceColors(FENCES[this.world.toys.fences]);
+    ctx.fillStyle = th.grass; ctx.fillRect(v.x, v.y, v.w, v.h);
+    ctx.fillStyle = th.check;
+    for (let j = Math.floor(v.y / T); j * T < v.y + v.h; j++) for (let i = Math.floor(v.x / T); i * T < v.x + v.w; i++) if ((i + j) & 1) ctx.fillRect(i * T, j * T, T, T);
+
+    // Worn dirt paths linking the fields, the market and the neighbouring farms.
+    LOOKS.paths(ctx, this.grown);
+
+    const near = (t) => t.x > v.x - 10 && t.x < v.x + v.w + 10 && t.y > v.y - 10 && t.y < v.y + v.h + 10;
+    ctx.lineWidth = 2.2; ctx.strokeStyle = th.blade;
+    ctx.beginPath();
+    for (const t of decor.tufts) if (!t.k && near(t)) { ctx.moveTo(t.x - 5, t.y - 6); ctx.lineTo(t.x - 1, t.y); ctx.moveTo(t.x, t.y - 9); ctx.lineTo(t.x, t.y); ctx.moveTo(t.x + 5, t.y - 6); ctx.lineTo(t.x + 1, t.y); }
+    ctx.stroke();
+    for (const t of decor.tufts) {
+      if (!t.k || !near(t)) continue;
+      ctx.fillStyle = t.c;
+      ctx.beginPath();
+      for (let a = 0; a < 5; a++) { const q = a / 5 * TAU; ctx.moveTo(t.x + Math.cos(q) * 3.4 + 2.6, t.y + Math.sin(q) * 3.4); ctx.arc(t.x + Math.cos(q) * 3.4, t.y + Math.sin(q) * 3.4, 2.6, 0, TAU); }
+      ctx.fill();
+      ctx.fillStyle = '#f5a623'; ctx.beginPath(); ctx.arc(t.x, t.y, 2.2, 0, TAU); ctx.fill();
+    }
+
+    if (this.bay) this.paintBay(ctx); else this.paintPond(ctx);
+
+    // Market floor.
+    const m = MARKET;
+    ctx.fillStyle = 'rgba(70,60,20,.16)'; rr(ctx, m.x - 10, m.y - 4, m.w + 20, m.h + 22, 28); ctx.fill();
+    ctx.fillStyle = th.trim; rr(ctx, m.x - 10, m.y - 10, m.w + 20, m.h + 20, 26); ctx.fill();
+    ctx.save();
+    rr(ctx, m.x, m.y, m.w, m.h, 18); ctx.clip();
+    ctx.fillStyle = th.floor; ctx.fillRect(m.x, m.y, m.w, m.h);
+    ctx.fillStyle = th.tile;
+    for (let j = 0; j * 58 < m.h; j++) for (let i = 0; i * 58 < m.w; i++) if ((i + j) & 1) ctx.fillRect(m.x + i * 58, m.y + j * 58, 58, 58);
+    ctx.fillStyle = 'rgba(214,92,76,.2)'; rr(ctx, 1082, 716, 442, 50, 16); ctx.fill();
+    ctx.restore();
+
+    // Paths to the road, the road, and a crossing at each door.
+    ctx.fillStyle = '#efdfb4';
+    for (const x of [DOOR_IN, DOOR_OUT]) { const y = m.y + m.h + 8, h = MEADOW.bottom + 1400 - y; if (way && x + 56 > v.x && x - 56 < v.x + v.w) paintWay(ctx, x - 56, y, 112, h, way); else ctx.fillRect(x - 56, y, 112, h); }
+    if (this.meadow.open) { if (way && v.y + v.h > WAY_Y - 30) paintWay(ctx, 40, WAY_Y - 26, FARM_W - 80, 52, way); else { rr(ctx, 40, WAY_Y - 24, FARM_W - 80, 48, 20); ctx.fill(); } }
+    ctx.fillStyle = '#ddd2bb'; ctx.fillRect(v.x, ROAD_Y - 82, v.w, 40);
+    ctx.fillStyle = '#c8bca2'; ctx.fillRect(v.x, ROAD_Y - 45, v.w, 6);
+    ctx.fillStyle = '#7d8590'; ctx.fillRect(v.x, ROAD_Y - 39, v.w, 90);
+    ctx.fillStyle = '#c8bca2'; ctx.fillRect(v.x, ROAD_Y + 50, v.w, 7);
+    ctx.fillStyle = '#f3ecd6';
+    for (let x = 20; x < FARM_W; x += 76) if (Math.abs(x + 21 - DOOR_IN) > 90 && Math.abs(x + 21 - DOOR_OUT) > 90) { rr(ctx, x, ROAD_Y + 3, 42, 6, 3); ctx.fill(); }
+    for (const x of [DOOR_IN, DOOR_OUT]) for (let i = -2; i <= 2; i++) { rr(ctx, x + i * 23 - 7, ROAD_Y - 33, 14, 78, 3); ctx.fill(); }
+
+    for (const [x, text, c] of [[DOOR_IN, 'IN', '#46a861'], [DOOR_OUT, 'OUT', '#d8604e']]) {
+      ctx.fillStyle = c; rr(ctx, x - 42, 990, 84, 32, 9); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = `800 17px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(text, x, 1007);
+    }
+
+    paintFenceH(ctx, 40, FARM_W - 40, 82);
+    paintFenceV(ctx, 40, 82, this.bay ? BAY.y - 20 : FENCE_Y);
+    paintFenceV(ctx, FARM_W - 40, 82, FENCE_Y);
+  }
+  paintPond(ctx) {
+    const blob = (c, x, y, a, b) => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, y, a, b, 0, 0, TAU); ctx.fill(); };
+    blob('#d9c78c', POND.x, POND.y, POND.rx + 9, POND.ry + 8); blob('#63c1e8', POND.x, POND.y, POND.rx, POND.ry); blob('#7fd0f0', POND.x, POND.y + 6, POND.rx - 14, POND.ry - 13);
+    ctx.fillStyle = '#58b368';
+    for (const [lx, ly] of [[-62, 14], [58, -20], [84, 14]]) { ctx.beginPath(); ctx.moveTo(POND.x + lx, POND.y + ly); ctx.ellipse(POND.x + lx, POND.y + ly, 15, 9, 0, 0.4, TAU - 0.1); ctx.fill(); }
+  }
+  /** Sand, sea and the pier. */
+  paintBay(ctx) {
+    const { x, y, w, h, pier, end } = BAY;
+    const shore = (d) => { coast(ctx, d); ctx.fill(); };
+    ctx.fillStyle = '#efd9a0'; shore(34); ctx.fillStyle = '#e2c98a'; shore(12); ctx.fillStyle = '#fff'; shore(2); ctx.fillStyle = '#6fcbe6'; shore(-5); ctx.fillStyle = '#52b8dc'; shore(-26); ctx.fillStyle = '#3fa6cf'; shore(-64);
+    ctx.fillStyle = 'rgba(20,70,110,.25)'; ctx.fillRect(end, pier + 26, w + 40 - end, 12);
+    for (let i = end; i < w + 34; i += 24) { ctx.fillStyle = (i / 24) & 1 ? '#c99a63' : '#d4a771'; ctx.fillRect(i, pier - 30, 23, 58); ctx.fillStyle = '#a5753f'; ctx.fillRect(i, pier + 24, 23, 6); }
+    for (let i = end + 6; i < w; i += 96) for (const o of [-34, 26]) { ctx.fillStyle = '#8c5a2d'; rr(ctx, i, pier + o - 6, 12, 18, 4); ctx.fill(); ctx.fillStyle = '#e0ab6d'; rr(ctx, i, pier + o - 8, 12, 7, 3); ctx.fill(); }
+  }
+}
+/* A save comes from outside, so nothing in it is trusted. */
+const num = (v, max = 1e12) => (Number.isFinite(v) ? clamp(Math.floor(v), 0, max) : 0);
+const arr = (v) => (Array.isArray(v) ? v : []);
+const color = (c, d) => (typeof c === 'string' && /^#[0-9a-f]{3,6}$/i.test(c) ? c : d);
+/** Checks one saved worker or candidate; returns null when it makes no sense. */
+export function readWorker(d) {
+  if (!d || typeof d !== 'object' || typeof d.name !== 'string' || !d.skill || !TRAITS[d.trait]) return null;
+  const skill = {};
+  for (const k in SKILLS) { if (!Number.isFinite(d.skill[k])) return null; skill[k] = clamp(d.skill[k], 1, 5); }
+  const l = d.look || {}, j = d.job;
+  return {
+    id: num(d.id), name: d.name.slice(0, 14).replace(/[^\p{L} .'-]/gu, ''), skill, trait: d.trait, wage: Math.max(1, num(d.wage, 5000)), mood: Number.isFinite(d.mood) ? clamp(d.mood, 0, 100) : 60,
+    look: { skin: color(l.skin, '#f3c398'), hair: color(l.hair, '#6b4226'), shirt: color(l.shirt, '#5aa7e8'), band: color(l.band, '#5aa7e8'), apron: color(l.apron, '#7a5638'), shoes: '#4e3527', bun: !!l.bun, long: !!l.long, hat: l.hat === 'straw' ? 'straw' : '' },
+    job: j && typeof j.k === 'string' ? { k: j.k, id: typeof j.id === 'string' ? j.id : '' } : null, asks: num(d.asks, 5000), denied: num(d.denied, 5000), warned: !!d.warned, dayOff: !!d.dayOff, days: num(d.days),
+    // Saves from before 3.2 know no ranks: whoever is good at something has worked for a while.
+    exp: Number.isFinite(d.exp) ? clamp(d.exp, 0, 1e5) : Math.max(0, Math.max(...Object.values(skill)) - 3) * 2.6 * DAY,
+  };
+}
+const numbers = (a) => Object.fromEntries(Object.entries(a || {}).filter(([, v]) => Number.isFinite(v)));
+function readDay(d) {
+  if (!d || typeof d !== 'object') return null;
+  const out = newDay();
+  for (const k in out) if (typeof out[k] === 'number') out[k] = num(d[k]);
+  for (const k in out.lost) out.lost[k] = num(d.lost?.[k]);
+  for (const k of ['want', 'sold', 'missed', 'pricey', 'made']) out[k] = numbers(d[k]);
+  return out;
+}
+
+/* ------------------------------------------------------------------- world */
+
+/** The whole farm as a small picture, painted straight away. */
+export function paintFarm(ctx, farm, w, h) {
+  const s = Math.max(w / FARM_W, h / FARM_H) * 1.12;
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip(); ctx.translate((w - FARM_W * s) / 2, (h - FARM_H * s) * 0.4); ctx.scale(s, s);
+  const v = { x: 0, y: 0, w: FARM_W, h: FARM_H, px: 1 };
+  farm.paintGround(ctx, v); farm.draw(ctx, v);
+  ctx.restore();
+}
+/** A photo of the part `v` of the farm, w x h pixels, with everything that moves. */
+export function paintPhoto(ctx, world, v, w, h) {
+  const s = Math.min(w / v.w, h / v.h); v = { x: v.x - (w / s - v.w) / 2, y: v.y - (h / s - v.h) / 2, w: w / s, h: h / s, px: s };
+  ctx.fillStyle = THEMES[world.farm.def.theme].grass; ctx.fillRect(0, 0, w, h);
+  ctx.save(); ctx.scale(s, s); ctx.translate(-v.x, -v.y);
+  world.farm.paintGround(ctx, v); world.farm.draw(ctx, v);
+  for (const q of world.particles) q.draw(ctx);
+  world.farm.toys.drawOver(ctx); world.life?.drawOver(ctx); world.show?.drawOver(ctx);
+  for (const c of world.life ? veil(world) : []) { ctx.fillStyle = c; ctx.fillRect(v.x, v.y, v.w, v.h); }
+  world.life?.shine(ctx);
+  ctx.restore();
+}
+
+export class World extends Moments {
+  /** What the evening card tells when it is tapped: the best seller, what slowed the farm down most, and who worked hardest. */
+  review(d) {
+    const f = this.farm, top = (o) => Object.entries(o).filter(([t, n]) => n > 0 && GOODS[t]).sort((a, b) => b[1] - a[1])[0], best = top(d.sold), out = top(d.missed);
+    const dear = Object.values(d.pricey).reduce((a, n) => a + n, 0), worst = Math.max(out?.[1] || 0, d.lost.queue * 2, dear);
+    const slow = worst < 2 ? null : worst === out?.[1] ? { icon: out[0], n: out[1], why: f.shelves[out[0]] ? reason(f, out[0]) : '' } : worst === dear ? { icon: 'tag', n: dear, kind: 'price' } : { icon: 'register', n: d.lost.queue, kind: 'queue' };
+    const w = [...f.workers].sort((a, b) => b.busyT - a.busyT)[0];
+    return { best: best && { type: best[0], n: best[1] }, slow, star: w && w.busyT > 5 ? { name: w.name, id: w.id, part: clamp(w.busyT / Math.max(w.workT, w.busyT), 0, 1) } : null };
+  }
+  /** Plays the level `key`. `from` is the farm as it was at its start, `gifts` are Rose's gifts,
+      `save` is a level somebody left in the middle. */
+  constructor(key, { from = null, gifts = [], workers = [], save = null, chest = null, kept = null, post = null, canOpen = null } = {}) {
+    super();
+    this.chest = chest || new Chest();
+    this.kept = !!kept;         // a finished farm that the player came back to
+    this.post = post;           // asks the journey for postcards from the other farms
+    this.canOpen = canOpen;     // whether this state still waits for its grand opening
+    this.show = null;           // the grand opening, while it runs
+    this.toys = kept ? kept.toys : this.chest.toys;    // where the things from the catalog stand here
+    this.first = true;          // the goal of this level was never reached before
+    this.tab = [];              // machines bought in this level, in case it is given up
+    this.level = levelAt(key);
+    this.state = STATES[this.level.state];
+    this.gifts = arr(gifts).filter((g) => GIFTS[g]);
+    Object.assign(this, { time: 0, money: 0, input: { x: 0, y: 0 }, up: { speed: 0, carry: 0, harvest: 0 }, fly: [], floats: [], particles: [], shake: 0, calm: false });
+    this.events = [];           // { type, ... } drained by main.js for the page
+    this.played = 0;            // seconds in this level
+    this.marks = new Set();     // things the player has done at least once in this level
+    this.nextId = 1;
+    this.talking = false;       // somebody is telling a story
+    this.reached = false;
+    this.player = new Player(800, 560);
+    this.setupDays();
+    this.setupPlans();
+    this.setupMoments();
+    const s = save || from;
+    this.money = s ? num(s.money) : this.state.money;
+    this.setupBills(this.level, this.money, save ? 0 : num(s?.pace));
+    for (const k in this.up) this.up[k] = num(s?.up?.[k], PERSONAL[k].cost.length);
+    this.farm = null;
+    this.nextId = 1 + Math.max(0, ...arr(s?.farm?.workers).map((w) => num(w?.id)), ...workers.map((w) => num(w.id)));
+    this.farm = new Farm(this, s?.farm);
+    if (save) this.load(save);
+    else {
+      this.farm.today = newDay(); this.farm.yesterday = null; this.farm.miss = {};
+      this.farm.cash.bank(this.farm);
+      for (const d of workers.map(readWorker).filter(Boolean)) { const w = this.farm.join({ ...d, id: this.nextId++, job: null, asks: 0, denied: 0, mood: Math.max(70, d.mood) }); if (!this.has('mood')) w.wage = this.fair(w); }
+      if (this.level.abs === 11) { const best = [...this.farm.workers].sort((a, b) => b.skill.field - a.skill.field)[0]; if (best) this.farm.assign(best, 'machine:dock'); this.marks.clear(); }
+      this.refreshPool();
+      this.newSky();
+      this.newOffers();
+    }
+    ground.tiles.clear();
+  }
+
+  get width() { return FARM_W; }
+  get playerSpeed() { return 240 * (1 + this.up.speed * 0.08) * (this.farm?.tractor.rider ? 1 + this.farm.tractor.lv * 0.12 : 1); }
+  get harvestRate() { return 1 + this.up.harvest * 0.2; }
+  mark(name) { this.marks.add(name); }
+  /** How strong one of Rose's gifts is, or 1 without it. */
+  gift(id) { return this.gifts.includes(id) ? GIFTS[id].v : 1; }
+  spend(cost) { this.money -= cost; this.farm.today.spent += cost; }
+  buyPersonal(id) {
+    const cost = PERSONAL[id].cost[this.up[id]];
+    if (cost === undefined || this.money < cost) return false;
+    this.spend(cost);
+    this.up[id]++;
+    return true;
+  }
+
+  /* ------------------------------------------------------------- machines */
+
+  /** Machines that are useful in this state. */
+  get gearHere() { const kinds = Object.values(this.state.machines || {}).map((m) => m.kind), ok = { fields: true, boat: this.sea, cow: kinds.includes('cow'), house: kinds.includes('house'), pen: kinds.includes('cow') || kinds.includes('dock') }; return Object.keys(GEAR).filter((k) => ok[GEAR[k].needs]); }
+  /** Pays for something that belongs to the whole journey: from the fund, or from this farm the first
+      time a level is played. On a second visit the farm's money was counted before. */
+  affords(cost, from) { return from === 'fund' ? this.chest.fund >= cost : (this.first || this.kept) && this.money >= cost; }
+  pay(cost, from) { if (!this.affords(cost, from)) return false; if (from === 'fund') this.chest.fund -= cost; else this.spend(cost); return true; }
+  /** Which money can pay for something that belongs to the journey: the fund first, then the farm. */
+  purse(cost) { return ['fund', 'farm'].find((from) => this.affords(cost, from)) || null; }
+  /** Whether something from the catalog was bought. It may be put away. */
+  owns(id) { return this.chest.toys[id] !== undefined; }
+  buyToy(id, from) {
+    if (!TOYS[id] || this.owns(id) || !this.pay(TOYS[id].cost, from)) return false;
+    // Bought once, it is there for every farm. On a kept farm it takes a place of its own.
+    this.chest.toys[id] = freePlaces(this.chest.toys, id)[0] || '';
+    if (this.kept) this.toys[id] = freePlaces(this.toys, id)[0] || '';
+    if (isStyle(id)) repaint();
+    this.tab.push({ kind: 'toy', id, level: 1, cost: TOYS[id].cost, from });
+    this.farm.toys.pop(id);
+    return true;
+  }
+  /** Puts a thing on a place, or away when `at` is ''. If something else that also fits stands there, the two change places. */
+  moveToy(id, at) {
+    if (!this.owns(id) || (at && !placesFor(id).includes(at))) return false;
+    const old = this.toys[id] || '', other = at && !isStyle(id) && Object.keys(this.toys).find((o) => o !== id && this.toys[o] === at);
+    if (other) this.toys[other] = old && placesFor(other).includes(old) ? old : '';
+    this.toys[id] = at; this.farm.toys.pop(id);
+    if (isStyle(id)) repaint();
+    return true;
+  }
+  /** The next step of Rose's farmhouse. */
+  buyHouse(from) {
+    const { own } = this.chest, next = HOMES[own.house];
+    if (!next || !this.pay(next.cost, from)) return false;
+    own.house++; this.tab.push({ kind: 'house', level: own.house, cost: next.cost, from }); this.farm.meadow.pop('house'); this.farm.sfx('fanfare');
+    return true;
+  }
+  /** A gift to the town of this state. */
+  buyTown(id, from) {
+    const p = TOWN[this.state.id][id];
+    if (!p || this.chest.town[id] || !this.pay(p.cost, from)) return false;
+    this.chest.town[id] = true; this.tab.push({ kind: 'town', id, level: 1, cost: p.cost, from }); this.farm.meadow.pop(id); this.farm.sfx('fanfare');
+    return true;
+  }
+  buyGear(kind, from) {
+    const { own } = this.chest, f = this.farm, next = GEAR[kind]?.levels[own[kind]];
+    if (!next || !this.pay(next.cost, from)) return false;
+    own[kind]++;
+    this.tab.push({ kind, level: own[kind], cost: next.cost, from });
+    this.mark('gear');
+    if (kind === 'tractor') {
+      const t = f.tractor;
+      t.lv = own.tractor; t.age = 0;
+      if (!f.workers.some((x) => !x.job || x.job.k === 'tractor')) { const x = f.workers.filter((h) => h.job.k !== 'till' && h.job.id !== 'dock').sort((a, b) => (b.job.k === 'field') - (a.job.k === 'field') || b.skill.field - a.skill.field)[0]; if (x) f.assign(x, 'tractor:'); }
+      this.dust(t.x, t.y); this.confetti(t.x, t.y - 40, 40); this.ring(t.x, t.y);
+    } else { const d = f.machines.find((m) => m.kind === 'dock'); if (d) this.confetti(d.x - 150, d.y, 40); }
+    f.sfx('fanfare');
+    this.events.push({ type: 'gear', kind, name: next.name });
+    return true;
+  }
+
+  /* ----------------------------------------------------------------- update */
+
+  /** The part of the land that belongs on a photo of the whole farm. */
+  get area() { return { x: 0, y: 0, w: FARM_W, h: this.bottom }; }
+  /** The south end of the land. The meadow across the road opens when something stands there. */
+  get bottom() { return this.farm?.meadow.open ? MEADOW.bottom : FARM_H; }
+  /** Rose cuts a ribbon. `look` is what she looks like. */
+  open(look) { this.landAll(); this.show = new Opening(this, look); }
+  /** Every site and plot is used, and every building is as good as it can be. */
+  get full() { const f = this.farm; return !f.pads.length && !f.lots.length && f.keys().every((k) => k.startsWith('shelf') || f.upLevel(k) >= 3); }
+
+  update(dt) {
+    this.time += dt;
+    if (this.show && !this.show.update(dt, this)) { this.show = null; this.events.push({ type: 'showEnd' }); }
+    if (this.running && this.staying && (this.fullT = (this.fullT || 0) - dt) <= 0) { this.fullT = 1; if (!this.farm.works.length && this.canOpen?.() && this.full) this.events.push({ type: 'opening' }); }
+    this.shake = this.calm ? 0 : Math.max(0, this.shake - dt * 3);
+    if (this.running) {
+      this.played += dt;
+      this.player.update(dt, this.farm);
+      this.collide(this.player, dt);
+      this.farm.update(dt);
+      this.updateMoments(dt);
+    } else if (this.phase === 'night' && !this.paused) this.night(dt);
+    for (const list of [this.fly, this.floats, this.particles]) {
+      let n = 0;
+      // Compact in place. New entries may be appended while an item lands.
+      for (let i = 0; i < list.length; i++) if (list[i].update(dt, this)) list[n++] = list[i];
+      list.length = n;
+    }
+    if (this.running) { this.tick(dt); this.checkGoal(); }
+  }
+  /** Everything in the air arrives at once, for closing time. */
+  landAll() { for (let i = 0; i < this.fly.length; i++) this.fly[i].onLand(); this.fly.length = 0; }
+
+  /** Circle vs. rectangles, plus the outer edge. */
+  collide(c, dt) {
+    const wide = this.farm.meadow.open;
+    for (const s of wide ? [...this.farm.solids, ...FRONT, ...this.farm.meadow.solids] : this.farm.solids) {
+      const nx = clamp(c.x, s.x, s.x + s.w), ny = clamp(c.y, s.y, s.y + s.h);
+      const dx = c.x - nx, dy = c.y - ny, d2 = dx * dx + dy * dy;
+      if (d2 >= c.r * c.r) continue;
+      if (d2 > 1e-6) { const d = Math.sqrt(d2), k = (c.r - d) / d; c.x += dx * k; c.y += dy * k; continue; }
+      // A building popped up around the player: slide out through the closest side.
+      const sides = [[c.x - s.x, -1, 0], [s.x + s.w - c.x, 1, 0], [c.y - s.y, 0, -1], [s.y + s.h - c.y, 0, 1]];
+      const [, ux, uy] = sides.reduce((a, b) => (b[0] < a[0] ? b : a));
+      c.x += ux * 620 * dt;
+      c.y += uy * 620 * dt;
+    }
+    c.x = clamp(c.x, EDGE, FARM_W - EDGE);
+    c.y = clamp(c.y, TOP, wide ? MEADOW.bottom - 40 : BOTTOM);
+  }
+
+  /* ---------------------------------------------------------------- effects */
+
+  send(type, x, y, to, onLand, opts) {
+    const f = new FlyItem(type, x, y, to, onLand, opts);
+    this.fly.push(f);
+    return f;
+  }
+  float(text, x, y, color, size) { this.floats.push(new FloatText(text, x, y, color, size)); }
+  puff(x, y, n = 5, color = '#fff') {
+    for (let i = 0; i < n; i++) this.particles.push(new Particle(x, y, { color, vx: rand(-55, 55), vy: rand(-80, -10), size: rand(2, 4.5), life: rand(0.25, 0.5), g: 120 }));
+  }
+  steam(x, y) {
+    this.particles.push(new Particle(x, y, { color: '#fff', kind: 'steam', vx: rand(-6, 12), vy: rand(-46, -30), size: rand(6, 10), life: rand(0.8, 1.3), g: 0 }));
+  }
+  confetti(x, y, n) {
+    const cols = ['#ff6b5e', '#ffc93d', '#4fc3f7', '#7ed957', '#ff8fc7', '#fff'];
+    for (let i = 0; i < (this.calm ? n / 5 : n); i++) {
+      const a = rand(0, TAU), v = rand(110, 380);
+      this.particles.push(new Particle(x, y, { color: pick(cols), kind: 'confetti', vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 170, size: rand(5, 9), life: rand(0.7, 1.4), g: 560 }));
+    }
+  }
+  ring(x, y) { this.particles.push(new Particle(x, y, { color: '#fff', kind: 'ring', vx: 0, vy: 0, size: 160, life: 0.6, g: 0 })); }
+  dust(x, y, n = 16) {
+    for (let i = 0; i < (this.calm ? 0 : n); i++) { const a = i / n * TAU; this.particles.push(new Particle(x + Math.cos(a) * 60, y + Math.sin(a) * 14, { color: '#e9d9b4', kind: 'steam', vx: Math.cos(a) * rand(60, 130), vy: Math.sin(a) * 30 - rand(4, 26), size: rand(8, 15), life: rand(0.45, 0.8), g: 0 })); }
+  }
+  coins(x, y, n = 14) {
+    for (let i = 0; i < (this.calm ? 3 : n); i++) this.send('coin', x, y, { x: x + rand(-120, 120), y: y + rand(10, 70) }, () => {}, { dur: rand(0.5, 0.9), h: rand(50, 110), s: 1, delay: i * 0.02 });
+  }
+
+  /* ------------------------------------------------------------ persistence */
+
+  /** The farm as it is now, to start the next level with. */
+  snapshot() {
+    this.landAll(); this.farm.close(); this.landAll(); this.farm.cash.bank(this.farm);
+    const usual = this.history.filter((d) => !this.isEvent(d.day)), days = (usual.length ? usual : this.history).slice(-2), pace = days.reduce((a, d) => a + d.earned - d.wages, 0) / (days.length || 1);
+    return { money: this.money, pace: Math.max(0, Math.round(pace)), up: { ...this.up }, farm: this.farm.serialize() };
+  }
+  /** Roughly what a farm is worth, to compare two of them. */
+  get worth() { const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0); return this.money + sum(this.farm.base) + sum(this.farm.spentOn) + this.farm.workers.length * 60; }
+  serialize() {
+    return {
+      key: this.level.key, gifts: [...this.gifts], money: this.money, up: { ...this.up }, day: this.day, t: this.t, phase: this.phase === 'done' ? this.wonIn : this.phase, won: this.won, played: Math.floor(this.played), marks: [...this.marks],
+      bills: this.bills, lv: this.lv, reached: this.reached, history: this.history, report: this.report, pool: this.pool, posters: this.posters, ordered: this.ordered,
+      skies: this.skies, news: this.news, trip: this.trip, tripDay: this.tripDay, sailed: this.sailed, trips: this.trips, offers: this.offers, contract: this.contract, nextId: this.nextId, first: this.first, tab: this.tab, fun: this.packMoments(), farm: this.farm.serialize(),
+    };
+  }
+  load(s) {
+    this.day = Math.max(1, num(s.day, 999));
+    this.resumed = true; this.first = s.first !== false;
+    this.tab = arr(s.tab).filter((x) => x && (this.chest.own[x.kind] !== undefined || (x.kind === 'toy' && TOYS[x.id]) || (x.kind === 'town' && TOWN[this.state.id][x.id])) && Number.isFinite(x.level) && Number.isFinite(x.cost)).slice(0, 60);
+    this.t = Number.isFinite(s.t) ? clamp(s.t, 0, this.dayLen) : 0;
+    this.played = num(s.played);
+    this.marks = new Set(arr(s.marks).filter((x) => typeof x === 'string'));
+    arr(s.bills).slice(0, this.bills.length).forEach((b, i) => { if (b) Object.assign(this.bills[i], { day: num(b.day, 999), amount: num(b.amount), late: !!b.late, paid: !!b.paid, tries: num(b.tries, 9) }); });
+    for (const k in this.lv) this.lv[k] = k === 'sold' ? numbers(s.lv?.sold) : num(s.lv?.[k]);
+    this.reached = !!s.reached;
+    this.won = num(s.won, 3); this.staying = this.won > 0;
+    this.history = arr(s.history).filter((h) => h && Number.isFinite(h.earned) && Number.isFinite(h.wages)).slice(-10);
+    this.pool = arr(s.pool).map(readWorker).filter(Boolean).slice(0, 3);
+    this.posters = num(s.posters); this.ordered = numbers(s.ordered);
+    for (const d in s.skies || {}) if (typeof s.skies[d] === 'string') this.skies[+d] = s.skies[d];
+    for (const d in s.news || {}) if (typeof s.news[d] === 'string') this.news[+d] = s.news[d];
+    this.trip = TRIPS[s.trip] ? s.trip : 'near'; this.tripDay = num(s.tripDay); this.sailed = num(s.sailed); this.trips = num(s.trips ?? 1, 9);
+    const order = (c) => c && typeof c.who === 'string' && this.farm.shelves[c.type] && Number.isFinite(c.n) && Number.isFinite(c.pay);
+    this.offers = arr(s.offers).filter(order).slice(0, 3);
+    this.contract = order(s.contract) ? s.contract : null;
+    this.nextId = Math.max(this.nextId, num(s.nextId));
+    this.report = s.report && typeof s.report === 'object' && Array.isArray(s.report.notes) ? s.report : null;
+    // Somebody who left during the short night starts with the next morning.
+    if (s.phase === 'night' && this.report) { this.phase = 'night'; this.morning(); }
+    if (!this.pool.length) this.refreshPool();
+    this.newSky();
+    this.loadMoments(s.fun);
+  }
+
+  /* ---------------------------------------------------------------- drawing */
+
+  draw(ctx, view) {
+    this.drawGround(ctx, view);
+    this.farm.draw(ctx, view);
+    const vis = (e) => e.x > view.x - 60 && e.x < view.x + view.w + 60;
+    for (const f of this.fly) if (vis(f)) f.draw(ctx);
+    for (const q of this.particles) if (vis(q)) q.draw(ctx);
+    this.farm.drawOver(ctx);
+    if (this.show) this.show.drawOver(ctx); else this.drawMoments(ctx);
+    for (const f of this.floats) if (vis(f)) f.draw(ctx);
+  }
+
+  /** Blits the ground from cached tiles, painting any that are missing. */
+  drawGround(ctx, v) {
+    if (ground.px !== v.px) { ground.px = v.px; ground.tiles.clear(); }
+    const size = 768 / v.px;       // each tile is 768 device pixels square
+    const i0 = Math.floor(v.x / size), i1 = Math.floor((v.x + v.w) / size), j0 = Math.floor(v.y / size), j1 = Math.floor((v.y + v.h) / size);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const key = `${i},${j}`;
+      let c = ground.tiles.get(key);
+      if (!c) {
+        c = document.createElement('canvas'); c.width = c.height = 768;
+        const g = c.getContext('2d', { alpha: false }), x = i * size, y = j * size;
+                g.setTransform(v.px, 0, 0, v.px, -i * 768, -j * 768);
+        this.farm.paintGround(g, { x, y, w: size, h: size });
+      } else ground.tiles.delete(key);
+      ground.tiles.set(key, c);    // most recently used goes last
+      ctx.drawImage(c, i * size, j * size, size, size);
+    }
+    const keep = (i1 - i0 + 2) * (j1 - j0 + 2) + 6;
+    for (const k of ground.tiles.keys()) { if (ground.tiles.size <= keep) break; ground.tiles.delete(k); }
+  }
+}
+
+
+
+/* --------------------------------------------------------------------- art */
+
+function drawPlanter(ctx, x, y) {
+  ctx.fillStyle = 'rgba(60,50,20,.2)'; ctx.beginPath(); ctx.ellipse(x, y, 20, 7, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#c9704a'; rr(ctx, x - 14, y - 20, 28, 21, 6); ctx.fill();
+  ctx.fillStyle = '#dd8459'; rr(ctx, x - 16, y - 23, 32, 8, 4); ctx.fill();
+  ctx.fillStyle = '#4fa556'; ctx.beginPath(); ctx.arc(x - 8, y - 30, 11, 0, TAU); ctx.arc(x + 8, y - 30, 11, 0, TAU); ctx.arc(x, y - 38, 12, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#ffd0dd';
+  for (const [a, b] of [[-9, -33], [7, -29], [1, -41]]) { ctx.beginPath(); ctx.arc(x + a, y + b, 3.4, 0, TAU); ctx.fill(); }
+}
+
+function drawBarn(ctx, x, y, icon, wall, light) {
+  ctx.fillStyle = 'rgba(60,50,20,.2)'; ctx.beginPath(); ctx.ellipse(x + 6, y + 1, 112, 17, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = wall; rr(ctx, x - 90, y - 78, 180, 80, 6); ctx.fill();
+  ctx.strokeStyle = 'rgba(60,20,10,.22)'; ctx.lineWidth = 2;
+  ctx.beginPath(); for (let i = -72; i < 90; i += 18) { ctx.moveTo(x + i, y - 76); ctx.lineTo(x + i, y); } ctx.stroke();
+  // Gambrel roof.
+  ctx.fillStyle = '#7b4a35'; ctx.beginPath(); ctx.moveTo(x - 104, y - 70); ctx.lineTo(x - 72, y - 116); ctx.lineTo(x, y - 146); ctx.lineTo(x + 72, y - 116); ctx.lineTo(x + 104, y - 70); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = light; ctx.beginPath(); ctx.moveTo(x - 82, y - 70); ctx.lineTo(x - 62, y - 106); ctx.lineTo(x, y - 131); ctx.lineTo(x + 62, y - 106); ctx.lineTo(x + 82, y - 70); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#fff3dc'; rr(ctx, x - 17, y - 112, 34, 28, 6); ctx.fill();
+  ctx.fillStyle = '#5b3a2a'; rr(ctx, x - 13, y - 108, 26, 20, 4); ctx.fill();
+  drawIcon(ctx, icon, x, y - 97, 0.8);
+  ctx.fillStyle = '#fff3dc'; rr(ctx, x - 36, y - 57, 72, 59, 5); ctx.fill();
+  ctx.fillStyle = wall; ctx.fillRect(x - 31, y - 52, 29, 53); ctx.fillRect(x + 2, y - 52, 29, 53);
+  ctx.strokeStyle = '#fff3dc'; ctx.lineWidth = 4;
+  ctx.beginPath();
+  for (const o of [-31, 2]) { ctx.moveTo(x + o, y - 52); ctx.lineTo(x + o + 29, y); ctx.moveTo(x + o + 29, y - 52); ctx.lineTo(x + o, y); }
+  ctx.stroke();
+}
+
+/* Props are painted around (0, 0), the middle of their front edge. */
+const fillRR = (c, color, x, y, w, h, r) => { c.fillStyle = color; rr(c, x, y, w, h, r); c.fill(); };
+const PROP_ART = {
+  hay(c) {
+    c.fillStyle = 'rgba(58,48,16,.2)'; c.beginPath(); c.ellipse(3, 0, 38, 9, 0, 0, TAU); c.fill();
+    fillRR(c, '#c98a1f', -34, -40, 68, 41, 12); fillRR(c, '#eeb23a', -34, -42, 68, 36, 12); fillRR(c, '#ffd261', -31, -42, 62, 18, 9);
+    c.lineCap = 'round'; c.lineWidth = 2; c.strokeStyle = '#d39a28'; c.beginPath();
+    for (const [x, y] of [[-26, -18], [-8, -15], [10, -19], [22, -13], [-18, -9]]) { c.moveTo(x, y); c.lineTo(x + 9, y - 2); }
+    c.stroke();
+    c.strokeStyle = '#ffe493'; c.beginPath();
+    for (const [x, y] of [[-23, -35], [-2, -32], [17, -36]]) { c.moveTo(x, y); c.lineTo(x + 10, y + 2); }
+    c.stroke();
+    c.strokeStyle = '#eeb23a'; c.lineWidth = 3; c.beginPath();
+    for (const [x, y, a, b] of [[-32, -30, -39, -34], [33, -26, 40, -30], [-14, -41, -17, -47], [14, -41, 18, -47]]) { c.moveTo(x, y); c.lineTo(a, b); }
+    c.stroke();
+    c.strokeStyle = '#a8562f'; c.lineWidth = 3.2; c.beginPath(); for (const x of [-15, 15]) { c.moveTo(x, -41); c.lineTo(x, -1); } c.stroke();
+  },
+  crate(c, x, y, fill) {
+    if (fill) for (let i = 0; i < 6; i++) drawIcon(c, fill, x - 13 + (i % 3) * 13, y - 39 + Math.floor(i / 3) * 7, 0.72);
+    else { fillRR(c, '#d99a4e', x - 23, y - 43, 46, 14, 4); c.fillStyle = '#b97a37'; c.fillRect(x - 19, y - 37, 38, 2.5); }
+    fillRR(c, '#8f5a27', x - 23, y - 33, 46, 34, 4); fillRR(c, '#c98a43', x - 20, y - 30, 40, 28, 2);
+    c.strokeStyle = '#a86f33'; c.lineWidth = 6; c.beginPath(); c.moveTo(x - 17, y - 5); c.lineTo(x + 17, y - 27); c.stroke();
+    fillRR(c, '#e2a75c', x - 23, y - 34, 46, 7, 3); fillRR(c, '#e2a75c', x - 23, y - 6, 46, 7, 3);
+    fillRR(c, '#d99a4e', x - 23, y - 33, 6, 33, 3); fillRR(c, '#d99a4e', x + 17, y - 33, 6, 33, 3);
+  },
+  crates(c, fill) {
+    c.fillStyle = 'rgba(58,48,16,.2)'; c.beginPath(); c.ellipse(3, 0, 54, 10, 0, 0, TAU); c.fill();
+    PROP_ART.crate(c, -24, 0); PROP_ART.crate(c, 25, 0, fill); PROP_ART.crate(c, -20, -36, fill);
+  },
+  barrel(c) {
+    c.fillStyle = 'rgba(58,48,16,.2)'; c.beginPath(); c.ellipse(2, 0, 25, 8, 0, 0, TAU); c.fill();
+    fillRR(c, '#8f5a27', -20, -44, 40, 46, 13); fillRR(c, '#b97a3a', -17, -44, 34, 44, 11); fillRR(c, '#cf9150', -10, -42, 9, 40, 4);
+    fillRR(c, '#e9dfcd', -20.5, -33, 41, 6, 3); fillRR(c, '#e9dfcd', -20.5, -13, 41, 6, 3);
+    c.fillStyle = '#7a4a22'; c.beginPath(); c.ellipse(0, -43, 16, 6, 0, 0, TAU); c.fill();
+    c.fillStyle = '#d99a4e'; c.beginPath(); c.ellipse(0, -44, 13, 4.4, 0, 0, TAU); c.fill();
+  },
+};
