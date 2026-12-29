@@ -24,8 +24,9 @@ It is plain JavaScript and Canvas with no dependencies. After changing anything 
 | **Version 1**, about running around | https://ishtiakm.github.io/sunny-acres/ | the main folder | tag `v1.0`, branch `version-1` |
 | **Version 2**, about running a business | https://ishtiakm.github.io/sunny-acres/v2/ | `v2/` | tags `v2.0`, `v2.1` and so on |
 | **Version 3**, a story in short levels | https://ishtiakm.github.io/sunny-acres/v3/ | `v3/` | tags `v3.0`, `v3.1` and so on |
+| **Version 4**, one farm and Rose's old photo (part 1: Iowa) | https://ishtiakm.github.io/sunny-acres/v4/ | `v4/` | tags `v4.0`, `v4.1` and so on |
 
-They share no files and no saved games, so each one can be changed or deleted without touching the others. What changed is listed in `v2/CHANGELOG.md` and `v3/CHANGELOG.md`.
+They share no files and no saved games, so each one can be changed or deleted without touching the others. What changed is listed in `v2/CHANGELOG.md`, `v3/CHANGELOG.md` and `v4/CHANGELOG.md`.
 
 **Tag a version after merging it** (here 3.0; raise `VERSION` in `v3/js/rules.js` for the next one):
 
