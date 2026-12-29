@@ -1234,7 +1234,7 @@ class Actor {
     if (!this.crop) {
       let best = reach;
       for (const k in w.plots) {
-        if (only && only !== k) continue;
+        if (only && only !== k || this === w.player && w.fussy && w.room(k) <= this.stack.filter((t) => t === k).length) continue;
         for (const c of w.plots[k].crops) {
           const d = dist(this.x, this.y, c.x, c.y);
           if (c.ripe && !c.by && !c.gold && d < best) { best = d; this.crop = c; }
@@ -1991,7 +1991,8 @@ class Compost {
     this.dwell = still && dist(p.x, p.y, this.x, this.y - 6) < 44 ? this.dwell + dt : 0;
     if (this.dwell < 0.6) return;
     this.dwell = 0.5;
-    const q = p.take();
+    const spare = w.fussy ? p.stack.findLast((t) => w.room(t) <= 0) : p.stack.at(-1);
+    const q = spare && p.take(spare);
     if (q) w.send(q.type, q.x, q.y, { x: this.x, y: this.y - 34 }, () => { this.bump = 1; w.sfx('pop', 0, 0.5); w.puff(this.x, this.y - 34, 3, '#a5dd7c'); });
   }
   draw(ctx) {
@@ -5118,6 +5119,11 @@ M.effects = (() => {
 
 const { GEAR, HOMES, LAST_CALL, PERSONAL, RUSH, TICKETS, TOWN, TOYS } = M.rules;
 const { isStyle, placesFor } = M.toys;
+const { WET } = M.entities;
+const { single } = M.levels;
+
+/** The first field of this state that is no pond. The cards use it as an example. */
+const fieldOf = (w) => Object.keys(w.state.crops).find((t) => !WET.has(t));
 
 const num = (n) => (Math.abs(n - Math.round(n)) < 0.05 || n >= 30 ? `${Math.round(n)}` : n.toFixed(1)), pc = (n) => `${Math.round(n * 1000) / 10}%`;
 const FLOW = Array.from({ length: 50 }, (_, i) => RUSH.peaks.reduce((a, [at, n, w]) => a + n * Math.exp(-((((i + 0.5) / 50 - at) / w) ** 2)), RUSH.base)).reduce((a, n) => a + n, 0) / 50;
@@ -5129,7 +5135,7 @@ function measure(w) {
     patience: f.patience(true),
     crowd: f.arrival() / f.flow() * FLOW * (w.dayLen - LAST_CALL),
     tip: f.register.tips + f.charm('tip'),
-    grow: f.growth('wheat'),
+    grow: f.growth(fieldOf(w)),
     walk: f.homeWalk * w.gift('boots'),
     ovens: f.hurry({ kind: 'house', speed: 1 }),
     cows: f.hurry({ kind: 'cow', speed: 1 }),
@@ -5148,7 +5154,7 @@ const say = {
   patience: (a, b, it) => `Shoppers wait ${num(a)} seconds. ${it}: ${num(b)}.`,
   crowd: (a, b, it) => `About ${Math.round(a)} shoppers come to a market. ${it}: ${Math.round(b)}.`,
   tip: (a, b, it) => `Shoppers tip ${pc(a)}. ${it}: ${pc(b)}.`,
-  grow: (a, b, it, w) => { const g = w.farm.plots.wheat ? w.state.crops?.wheat?.grow || w.farm.def.crops.wheat.grow : 5; return `Wheat grows in ${(g / a).toFixed(1)} seconds. ${it}: ${(g / b).toFixed(1)}.`; },
+  grow: (a, b, it, w) => { const t = fieldOf(w), g = w.state.crops[t].grow; return `${single(t)}${t === 'wheat' ? ' grows' : 's grow'} in ${(g / a).toFixed(1)} seconds. ${it}: ${(g / b).toFixed(1)}.`; },
   cows: (a, b, it, w) => { const r = w.farm.def.machines.cow?.rate || 2; return `The cows give milk every ${(r / a).toFixed(1)} seconds. ${it}: ${(r / b).toFixed(1)}.`; },
 };
 const FULL = { patience: 'Your shoppers are already as patient as they can be.', crowd: 'Rides and shows already bring as many shoppers as they can.', tip: 'Tips from the garden are already as high as they can be.', grow: 'The fields are already as fast as bees can make them.' };
@@ -6936,7 +6942,7 @@ const {
 
 const { GROWN, drawWorks, dress } = M.looks;
 const { GOODS, STATES } = M.levels;
-const { UNIT, GEAR, GIFTS, HOMES, LAST_CALL, FAIR_TIME, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TEAM, TOWN, TOYS, TRAITS, TRIPS, UPGRADES } = M.rules;
+const { UNIT, GEAR, GIFTS, HOMES, LAST_CALL, FAIR_TIME, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TEAM, TOWN, TOYS, TRAITS, TRIPS } = M.rules;
 const { newDay } = M.market;
 const { Worker } = M.staff;
 const { Builds } = M.upgrades;
@@ -7467,6 +7473,11 @@ class Farm extends Builds {
   }
   /** Everything that takes a delivery, apart from shelves. */
   targets() { const l = this.machines.flatMap((m) => m.ports); if (this.ice) l.push(...this.ice.bins); if (this.world.contract && this.world.yard) l.push(this.world.yard); l.push(...this.world.cars.wants); return l; }
+  /** While somebody learns a kitchen with two ingredients: hands never fill with what has no place,
+      and the compost leaves what is still needed. */
+  get fussy() { return this.world.guided && this.machines.some((m) => m.ports.length > 1); }
+  /** How many more of `type` fit on its shelf and into the kitchens. */
+  room(type) { return (this.shelves[type]?.space || 0) + this.targets().reduce((n, t) => n + (t.needs === type ? t.space : 0), 0); }
   /** Units of `type` that shoppers still want to pick up. */
   demand(type) {
     let n = 0;
@@ -8898,7 +8909,7 @@ function createUI(app) {
     },
     menu() {
       const w = W();
-      return { title: 'Menu', icon: 'deed', badge: `Version ${VERSION}`, html: `<div class="menu">${w && w.has('loan') ? btn('bank', w.bill ? `Ms. Penny: ${usd(w.bill.amount)} to pay back` : 'Ms. Penny from the bank') : ''}${w && !w.guided ? btn('book', 'The challenge book') : ''}${w && !w.guided ? btn('toMap', 'To the map') : ''}${btn('mute', audio.muted ? 'Turn sound and music on' : 'Turn sound and music off')}${btn('album', 'Photos and postcards')}${btn('help', 'How to play')}${btn('feedback', 'Send feedback')}${btn('resetAsk', 'Erase the whole journey', {}, 'danger')}</div><p class="soft">Your game saves itself.</p>` };
+      return { title: 'Menu', icon: 'deed', badge: `Version ${VERSION}`, html: `<div class="menu">${w && w.has('loan') ? btn('bank', w.bill ? `Ms. Penny: ${usd(w.bill.amount)} to pay back` : 'Ms. Penny from the bank') : ''}${w && !w.guided ? btn('book', 'The challenge book') : ''}${w ? btn('toMap', 'To the map') : ''}${btn('mute', audio.muted ? 'Turn sound and music on' : 'Turn sound and music off')}${btn('album', 'Photos and postcards')}${btn('help', 'How to play')}${btn('feedback', 'Send feedback')}${btn('resetAsk', 'Erase the whole journey', {}, 'danger')}</div><p class="soft">Your game saves itself.</p>` };
     },
     resetAsk() { return { title: 'Erase everything?', icon: 'sad', html: `<p>This erases your farm and your photos in version 4. It cannot be undone. Versions 1, 2 and 3 are not touched.</p><div class="row">${btn('back', 'Keep playing')}${btn('reset', 'Erase', {}, 'danger')}</div>` }; },
     feedback() {
@@ -9442,7 +9453,7 @@ function startFarm(id) {
   for (const k in hud) delete hud[k];
   $('map').hidden = true; document.body.classList.remove('on-map');
   $('toast').classList.remove('show'); toasts.length = 0; $('strip').hidden = true;
-  tripsOpen = false; glided = '';
+  tripsOpen = false; tripsAsked = 0; glided = '';
   banner(going ? `Welcome back to ${world.state.name}` : world.state.name, world.state.farm);
   const first = FIRST[id] || FIRST.iowa;
   if (!going) story(first.start);
@@ -9822,7 +9833,7 @@ function updateHud(dt) {
   if (g) { set('goalN', g.note, (v) => { $('goalN').textContent = v; }); set('goalBar', Math.round(clamp(g.n / g.of, 0, 1) * 100), (v) => { $('goalFill').style.width = `${v}%`; if (v === 100) again($('goal'), 'done'); }); }
 
   // Buttons appear when there is a reason to want them.
-  for (const [id, on] of [['btnStaff', w.has('staff')], ['btnBoard', w.has('board') && market], ['btnPrices', w.has('prices') && market], ['btnShop', w.has('shop') && !w.guided], ['btnDeco', w.has('decorate') && calm], ['btnPhoto', w.has('photo')], ['btnCam', w.has('camera')], ['btnMoon', w.phase === 'evening' && (w.day >= 3 || w.expert || w.fairs > 0)], ['btnReceipt', w.phase === 'evening' && !!w.report && stripT <= 0], ['btnMenu', w.baked], ['btnMute', !phone && w.baked]]) set(id, !!on, (v) => { $(id).hidden = !v; });
+  for (const [id, on] of [['btnStaff', w.has('staff')], ['btnBoard', w.has('board') && market], ['btnPrices', w.has('prices') && market], ['btnShop', w.has('shop') && !w.guided], ['btnDeco', w.has('decorate') && calm], ['btnPhoto', w.has('photo')], ['btnCam', w.has('camera')], ['btnMoon', w.phase === 'evening' && (w.day >= 3 || w.expert || w.fairs > 0)], ['btnReceipt', w.phase === 'evening' && !!w.report && stripT <= 0], ['btnMenu', true], ['btnMute', !phone && w.baked]]) set(id, !!on, (v) => { $(id).hidden = !v; });
   set('moon', w.moon, (v) => { $('btnMoon').firstElementChild.replaceChildren(iconCanvas(v ? 'sun' : 'moon', 28)); });
   set('dot', f.workers.some((x) => x.asks || x.warned) || (!f.workers.length && w.money >= w.hireFee), (v) => { $('btnStaff').querySelector('.dot').hidden = !v; });
   set('picture', w.tale.picture, (v) => { const b = $('btnPhoto'), name = v === 'hotel' ? 'Hotel Rosa' : 'Rose\'s old photo'; b.dataset.tip = name; b.setAttribute('aria-label', name); });
@@ -9852,11 +9863,11 @@ function updateHud(dt) {
 const short = (v) => (v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}k` : Math.round(v));
 /** Florida: where the boat goes. The plan stays, so this only opens by itself until the player has chosen
     once; later the boat button opens it. */
-let tripsOpen = false, tripsT = 0;
+let tripsOpen = false, tripsT = 0, tripsAsked = 0;
 function updateTrips(dt) {
   const w = world, dock = dockOf(), cap = dock?.captain(w.farm);
   set('btnBoat', !!dock && w.phase === 'day' && !assigning, (v) => { $('btnBoat').hidden = !v; });
-  if (dock && !w.tripDay && w.phase === 'day' && !speech && w.t < w.dayLen - LAST_CALL - 25) tripsOpen = true;
+  if (dock && !w.tripDay && tripsAsked !== w.day && w.phase === 'day' && !speech && w.t < w.dayLen - LAST_CALL - 25) { tripsOpen = true; tripsAsked = w.day; }
   if (tripsT > 0 && (tripsT -= dt) <= 0) tripsOpen = false;
   const on = tripsOpen && dock && w.phase === 'day' && !ui.isOpen && !assigning && !speech;
   const key = !on ? '' : !cap ? 'none' : `${w.trip}|${w.tripDay > 0}|${Object.keys(TRIPS).map((t) => [t, dock.runs(w.farm, t), ...Object.entries(dock.guess(w.farm, t, cap)).flat()].join(',')).join('|')}`;

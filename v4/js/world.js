@@ -9,7 +9,7 @@ import {
 import './goods.js';
 import { GROWN, drawWorks, dress } from './looks.js';
 import { GOODS, STATES } from './levels.js';
-import { UNIT, GEAR, GIFTS, HOMES, LAST_CALL, FAIR_TIME, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TEAM, TOWN, TOYS, TRAITS, TRIPS, UPGRADES } from './rules.js';
+import { UNIT, GEAR, GIFTS, HOMES, LAST_CALL, FAIR_TIME, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TEAM, TOWN, TOYS, TRAITS, TRIPS } from './rules.js';
 import { newDay } from './market.js';
 import { Worker } from './staff.js';
 import { Builds } from './upgrades.js';
@@ -540,6 +540,11 @@ export class Farm extends Builds {
   }
   /** Everything that takes a delivery, apart from shelves. */
   targets() { const l = this.machines.flatMap((m) => m.ports); if (this.ice) l.push(...this.ice.bins); if (this.world.contract && this.world.yard) l.push(this.world.yard); l.push(...this.world.cars.wants); return l; }
+  /** While somebody learns a kitchen with two ingredients: hands never fill with what has no place,
+      and the compost leaves what is still needed. */
+  get fussy() { return this.world.guided && this.machines.some((m) => m.ports.length > 1); }
+  /** How many more of `type` fit on its shelf and into the kitchens. */
+  room(type) { return (this.shelves[type]?.space || 0) + this.targets().reduce((n, t) => n + (t.needs === type ? t.space : 0), 0); }
   /** Units of `type` that shoppers still want to pick up. */
   demand(type) {
     let n = 0;

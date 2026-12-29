@@ -365,7 +365,7 @@ export class Actor {
     if (!this.crop) {
       let best = reach;
       for (const k in w.plots) {
-        if (only && only !== k) continue;
+        if (only && only !== k || this === w.player && w.fussy && w.room(k) <= this.stack.filter((t) => t === k).length) continue;
         for (const c of w.plots[k].crops) {
           const d = dist(this.x, this.y, c.x, c.y);
           if (c.ripe && !c.by && !c.gold && d < best) { best = d; this.crop = c; }
@@ -1122,7 +1122,8 @@ export class Compost {
     this.dwell = still && dist(p.x, p.y, this.x, this.y - 6) < 44 ? this.dwell + dt : 0;
     if (this.dwell < 0.6) return;
     this.dwell = 0.5;
-    const q = p.take();
+    const spare = w.fussy ? p.stack.findLast((t) => w.room(t) <= 0) : p.stack.at(-1);
+    const q = spare && p.take(spare);
     if (q) w.send(q.type, q.x, q.y, { x: this.x, y: this.y - 34 }, () => { this.bump = 1; w.sfx('pop', 0, 0.5); w.puff(this.x, this.y - 34, 3, '#a5dd7c'); });
   }
   draw(ctx) {

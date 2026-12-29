@@ -362,7 +362,7 @@ function startFarm(id) {
   for (const k in hud) delete hud[k];
   $('map').hidden = true; document.body.classList.remove('on-map');
   $('toast').classList.remove('show'); toasts.length = 0; $('strip').hidden = true;
-  tripsOpen = false; glided = '';
+  tripsOpen = false; tripsAsked = 0; glided = '';
   banner(going ? `Welcome back to ${world.state.name}` : world.state.name, world.state.farm);
   const first = FIRST[id] || FIRST.iowa;
   if (!going) story(first.start);
@@ -742,7 +742,7 @@ function updateHud(dt) {
   if (g) { set('goalN', g.note, (v) => { $('goalN').textContent = v; }); set('goalBar', Math.round(clamp(g.n / g.of, 0, 1) * 100), (v) => { $('goalFill').style.width = `${v}%`; if (v === 100) again($('goal'), 'done'); }); }
 
   // Buttons appear when there is a reason to want them.
-  for (const [id, on] of [['btnStaff', w.has('staff')], ['btnBoard', w.has('board') && market], ['btnPrices', w.has('prices') && market], ['btnShop', w.has('shop') && !w.guided], ['btnDeco', w.has('decorate') && calm], ['btnPhoto', w.has('photo')], ['btnCam', w.has('camera')], ['btnMoon', w.phase === 'evening' && (w.day >= 3 || w.expert || w.fairs > 0)], ['btnReceipt', w.phase === 'evening' && !!w.report && stripT <= 0], ['btnMenu', w.baked], ['btnMute', !phone && w.baked]]) set(id, !!on, (v) => { $(id).hidden = !v; });
+  for (const [id, on] of [['btnStaff', w.has('staff')], ['btnBoard', w.has('board') && market], ['btnPrices', w.has('prices') && market], ['btnShop', w.has('shop') && !w.guided], ['btnDeco', w.has('decorate') && calm], ['btnPhoto', w.has('photo')], ['btnCam', w.has('camera')], ['btnMoon', w.phase === 'evening' && (w.day >= 3 || w.expert || w.fairs > 0)], ['btnReceipt', w.phase === 'evening' && !!w.report && stripT <= 0], ['btnMenu', true], ['btnMute', !phone && w.baked]]) set(id, !!on, (v) => { $(id).hidden = !v; });
   set('moon', w.moon, (v) => { $('btnMoon').firstElementChild.replaceChildren(iconCanvas(v ? 'sun' : 'moon', 28)); });
   set('dot', f.workers.some((x) => x.asks || x.warned) || (!f.workers.length && w.money >= w.hireFee), (v) => { $('btnStaff').querySelector('.dot').hidden = !v; });
   set('picture', w.tale.picture, (v) => { const b = $('btnPhoto'), name = v === 'hotel' ? 'Hotel Rosa' : 'Rose\'s old photo'; b.dataset.tip = name; b.setAttribute('aria-label', name); });
@@ -772,11 +772,11 @@ function updateHud(dt) {
 const short = (v) => (v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}k` : Math.round(v));
 /** Florida: where the boat goes. The plan stays, so this only opens by itself until the player has chosen
     once; later the boat button opens it. */
-let tripsOpen = false, tripsT = 0;
+let tripsOpen = false, tripsT = 0, tripsAsked = 0;
 function updateTrips(dt) {
   const w = world, dock = dockOf(), cap = dock?.captain(w.farm);
   set('btnBoat', !!dock && w.phase === 'day' && !assigning, (v) => { $('btnBoat').hidden = !v; });
-  if (dock && !w.tripDay && w.phase === 'day' && !speech && w.t < w.dayLen - LAST_CALL - 25) tripsOpen = true;
+  if (dock && !w.tripDay && tripsAsked !== w.day && w.phase === 'day' && !speech && w.t < w.dayLen - LAST_CALL - 25) { tripsOpen = true; tripsAsked = w.day; }
   if (tripsT > 0 && (tripsT -= dt) <= 0) tripsOpen = false;
   const on = tripsOpen && dock && w.phase === 'day' && !ui.isOpen && !assigning && !speech;
   const key = !on ? '' : !cap ? 'none' : `${w.trip}|${w.tripDay > 0}|${Object.keys(TRIPS).map((t) => [t, dock.runs(w.farm, t), ...Object.entries(dock.guess(w.farm, t, cap)).flat()].join(',')).join('|')}`;

@@ -3,6 +3,11 @@
 
 import { GEAR, HOMES, LAST_CALL, PERSONAL, RUSH, TICKETS, TOWN, TOYS } from './rules.js';
 import { isStyle, placesFor } from './toys.js';
+import { WET } from './entities.js';
+import { single } from './levels.js';
+
+/** The first field of this state that is no pond. The cards use it as an example. */
+const fieldOf = (w) => Object.keys(w.state.crops).find((t) => !WET.has(t));
 
 const num = (n) => (Math.abs(n - Math.round(n)) < 0.05 || n >= 30 ? `${Math.round(n)}` : n.toFixed(1)), pc = (n) => `${Math.round(n * 1000) / 10}%`;
 const FLOW = Array.from({ length: 50 }, (_, i) => RUSH.peaks.reduce((a, [at, n, w]) => a + n * Math.exp(-((((i + 0.5) / 50 - at) / w) ** 2)), RUSH.base)).reduce((a, n) => a + n, 0) / 50;
@@ -14,7 +19,7 @@ export function measure(w) {
     patience: f.patience(true),
     crowd: f.arrival() / f.flow() * FLOW * (w.dayLen - LAST_CALL),
     tip: f.register.tips + f.charm('tip'),
-    grow: f.growth('wheat'),
+    grow: f.growth(fieldOf(w)),
     walk: f.homeWalk * w.gift('boots'),
     ovens: f.hurry({ kind: 'house', speed: 1 }),
     cows: f.hurry({ kind: 'cow', speed: 1 }),
@@ -33,7 +38,7 @@ const say = {
   patience: (a, b, it) => `Shoppers wait ${num(a)} seconds. ${it}: ${num(b)}.`,
   crowd: (a, b, it) => `About ${Math.round(a)} shoppers come to a market. ${it}: ${Math.round(b)}.`,
   tip: (a, b, it) => `Shoppers tip ${pc(a)}. ${it}: ${pc(b)}.`,
-  grow: (a, b, it, w) => { const g = w.farm.plots.wheat ? w.state.crops?.wheat?.grow || w.farm.def.crops.wheat.grow : 5; return `Wheat grows in ${(g / a).toFixed(1)} seconds. ${it}: ${(g / b).toFixed(1)}.`; },
+  grow: (a, b, it, w) => { const t = fieldOf(w), g = w.state.crops[t].grow; return `${single(t)}${t === 'wheat' ? ' grows' : 's grow'} in ${(g / a).toFixed(1)} seconds. ${it}: ${(g / b).toFixed(1)}.`; },
   cows: (a, b, it, w) => { const r = w.farm.def.machines.cow?.rate || 2; return `The cows give milk every ${(r / a).toFixed(1)} seconds. ${it}: ${(r / b).toFixed(1)}.`; },
 };
 const FULL = { patience: 'Your shoppers are already as patient as they can be.', crowd: 'Rides and shows already bring as many shoppers as they can.', tip: 'Tips from the garden are already as high as they can be.', grow: 'The fields are already as fast as bees can make them.' };
