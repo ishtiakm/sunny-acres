@@ -3,6 +3,7 @@
 // Sounds go through w.sfx(), which stays silent for farms the player is not on.
 
 import { EFFECT } from './rules.js';
+import { GOODS } from './levels.js';
 
 /** How buildings look at each stage. looks.js fills this in. */
 export const LOOKS = {};
@@ -778,6 +779,7 @@ export class Machine {
     this.age += dt;
     this.hop = Math.max(0, this.hop - dt * 3);
     for (const p of this.ports) p.bump = Math.max(0, p.bump - dt * 5);
+    this.lackT = this.output < this.outCap - 1 && this.ports.some((p) => !p.count) ? (this.lackT || 0) + dt : 0;
     if (!this.busy) { this.t = Math.min(this.t, 0.5); return; }
     this.t += dt / this.rate * w.hurry(this);
     if (this.t < 1) return;
@@ -815,6 +817,17 @@ export class Machine {
       for (let i = 0; i < Math.min(n, 15); i++) drawIcon(ctx, type, x - 17 + (i % 3) * 17 + (Math.floor(i / 3) % 2) * 3, y - 20 - Math.floor(i / 3) * 10, 0.86);
       ctx.fillStyle = 'rgba(255,255,255,.22)'; rr(ctx, x - 28, y - 17, 56, 5, 3); ctx.fill();
     });
+  }
+  /** The ingredient that has been missing for a while, or null. */
+  get lacks() { return this.lackT > 2.5 ? this.ports.find((p) => !p.count)?.needs || null : null; }
+  /** Says clearly what the building waits for. */
+  drawLack(ctx, w) {
+    const type = this.lacks;
+    if (!type || !w.world.trading) return;
+    const text = `Needs ${GOODS[type]}`; ctx.font = `800 15px ${FONT}`;
+    const tw = ctx.measureText(text).width + 52, x = this.x, y = this.y - (this.kind === 'house' ? 62 : 46) + Math.sin(w.time * 4) * 2;
+    box(ctx, 'rgba(58,48,16,.22)', x - tw / 2, y - 14, tw, 34, 17); box(ctx, '#fffaf0', x - tw / 2, y - 17, tw, 34, 17);
+    drawIcon(ctx, type, x - tw / 2 + 20, y, 0.9); label(ctx, text, x + 14, y + 1, 15, '#b0503a');
   }
   bar(ctx, x, y) {
     if (!this.t) return;
@@ -861,9 +874,9 @@ export class Pen extends Machine {
     this.animals = [];
     this.grow(0);
   }
-  /** Each "more" upgrade adds a cow. */
+  /** Each "more" upgrade adds a cow, or two hens. */
   grow(more) {
-    const { x, y } = this, n = 2 + more;
+    const { x, y } = this, n = this.kind === 'coop' ? 5 + more * 2 : 2 + more;
     while (this.animals.length < n) {
       const i = this.animals.length, ax = x + rand(-80, 80), ay = y + rand(-20, 60);
       this.animals.push({ x: ax, y: ay, tx: ax, ty: ay, d: i % 2 ? 1 : -1, p: i * 1.7, s: 0 });
@@ -888,9 +901,20 @@ export class Pen extends Machine {
   collect(add, ctx, w) {
     const s = elastic(this.age / 0.8), { x, y } = this, wrap = (fn) => () => scaled(ctx, x, y, s, s, fn);
     add(y - 80, wrap(() => sprite(ctx, `penB|${lk(this)}`, x, y, ...LOOKS.penSize, (c) => LOOKS.penBack(c, this))));
-    for (const c of this.animals) add(c.y, wrap(() => this.cow(ctx, c, w)));
+    for (const c of this.animals) add(c.y, wrap(() => (this.kind === 'coop' ? this.hen(ctx, c, w) : this.cow(ctx, c, w))));
     add(y + 85, wrap(() => { sprite(ctx, `penF|${lk(this)}`, x, y, ...LOOKS.penSize, (c) => LOOKS.penFront(c, this)); this.bar(ctx, x, y + 99); }));
     this.collectCrates(add, ctx, wrap);
+  }
+  hen(ctx, c, w) {
+    const peck = c.s ? 0 : Math.max(0, Math.sin(w.time * 5 + c.p)) * 5, hop = Math.sin(this.hop * Math.PI) * 8 + Math.abs(Math.sin(c.p)) * 2 * c.s;
+    shadow(ctx, c.x, c.y, 15, 5);
+    ctx.save(); ctx.translate(c.x, c.y - hop); ctx.scale(c.d, 1);
+    ctx.strokeStyle = '#e59a2c'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-4, -8); ctx.lineTo(-4, 0); ctx.moveTo(4, -8); ctx.lineTo(4, 0); ctx.stroke();
+    disc(ctx, '#e6d3b8', -13, -21, 6, 8); disc(ctx, '#fff8ea', -1, -16, 14, 11); disc(ctx, '#ecdcc0', -3, -15, 7, 5.5);
+    disc(ctx, '#e8412f', 11, -35 + peck, 4, 4.5); disc(ctx, '#fff8ea', 10, -27 + peck, 8, 8.5);
+    ctx.fillStyle = '#f0a22e'; ctx.beginPath(); ctx.moveTo(17, -29 + peck); ctx.lineTo(24, -26 + peck); ctx.lineTo(17, -24 + peck); ctx.fill();
+    disc(ctx, '#e8412f', 15, -21 + peck, 2.4, 3.4); disc(ctx, '#2e221c', 12.5, -29 + peck, 1.6, 2);
+    ctx.restore();
   }
   cow(ctx, c, w) {
     const b = Math.sin(c.p) * 1.4 * c.s, chew = c.s ? 0 : Math.sin(w.time * 4 + c.p) * 1.5, hop = Math.sin(this.hop * Math.PI) * 7;
@@ -914,7 +938,7 @@ export class Pen extends Machine {
 /* =================================================================== market */
 
 export const SHELF_TINT = {
-  wheat: '#e6b23c', tomato: '#e8604c', bread: '#cf8240', milk: '#5b9fdf', apple: '#d2405a', corn: '#eab92f', tortilla: '#d99a48',
+  wheat: '#e6b23c', tomato: '#e8604c', bread: '#cf8240', milk: '#5b9fdf', apple: '#d2405a', egg: '#d9a86c', pizza: '#d9713a', pie: '#c9803a', cake: '#ec7fa6', corn: '#eab92f', tortilla: '#d99a48',
   cheese: '#f0b429', chili: '#d9382c', orange: '#f59a35', juice: '#f0832a', fish: '#3f97b0', grill: '#c9702a', lime: '#7fc241',
 };
 
@@ -1113,6 +1137,14 @@ export class Pad {
       const tw = ctx.measureText(text).width + 26;
       box(ctx, 'rgba(50,36,24,.2)', x - tw / 2, y + 31, tw, 30, 15); box(ctx, '#fffaf0', x - tw / 2, y + 28, tw, 30, 15);
       label(ctx, text, x, y + 44, 16, can ? '#23854a' : '#4a3526');
+      // The sign of a shop shows its recipe: egg + milk = cake.
+      const r = this.def.recipe;
+      if (r) {
+        const rw = 34 * (r.length + 1) + 18 * r.length + 14; let q = x - rw / 2 + 24;
+        box(ctx, 'rgba(50,36,24,.2)', x - rw / 2, y - 93, rw, 36, 12); box(ctx, '#fff3d8', x - rw / 2, y - 96, rw, 36, 12);
+        r.forEach((t, i) => { if (i) { label(ctx, '+', q - 26, y - 77, 18, '#8c5a2d'); } drawIcon(ctx, t, q, y - 78, 0.95); q += 52; });
+        label(ctx, '=', q - 26, y - 77, 18, '#8c5a2d'); drawIcon(ctx, this.def.icon, q, y - 78, 1.05);
+      }
     });
   }
 }

@@ -1,9 +1,9 @@
-// What is broken on Rose's farm, and what it looks like while it comes back, one repair after the other.
+// What is left of Rose's old farm. It is only decoration, and it disappears for free when something is built there.
 
-import { CropPlot, House, Pen, box, disc, drawIcon, label, rr, scaled, shadow, sprite } from './entities.js';
+import { CropPlot, House, Pen, box, disc, label, rr, shadow, sprite } from './entities.js';
 import { ATTRACTION, Perk } from './places.js';
-import { signOf } from './story.js';
 import { HOUSE_AT, paintHouse } from './meadow.js';
+import { STATES } from './levels.js';
 
 const DUST = 'rgba(158,138,112,.62)';
 const poly = (c, col, pts) => { c.fillStyle = col; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); };
@@ -17,37 +17,20 @@ const plank = (c, x, y, a, w = 60, col = '#a97a4a') => { c.save(); c.translate(x
 
 /* ----------------------------------------------------- one drawing per thing */
 
-const cold = new House('bakery', { look: ['#ffe6bb', '#b5533d', '#ea6a55'], makes: 'bread', rate: 2, needs: [] }, 0, 0, true);
+const IOWA = STATES[0], SPOT = { bakery: [840, 240], pizza: [1300, 240], pie: [2310, 760], cake: [700, 965] };
+/** The buildings of the state as they once were, by the id of their site. The photo and the cards paint them. */
+const models = {};
+export function model(id) {
+  const m = IOWA.machines[id], c = IOWA.crops[id];
+  return models[id] ||= m?.kind === 'house' ? new House(id, m, ...SPOT[id], true) : m ? new Pen(id, m, 316, m.kind === 'coop' ? 420 : 690, true) : c ? field(id, ...(id === 'apple' ? [2250, 965, 270, 200] : [660, 690, 236, 176])) : null;
+}
+function field(type, x, y, w, h) { const p = new CropPlot(type, x, y, w, h, 1, 1, 0); for (const c of p.crops) c.pop = 1; return p; }
+/** A shop with cold ovens. */
+const ruin = (add, ctx, id, f) => { const m = model(id); add(m.y - 4, () => { ctx.save(); ctx.translate(m.x, m.y); old(ctx, id, 0, 0, -130, -200, 260, 220, (c) => { const { x, y } = m; m.x = m.y = 0; m.house(c, f); m.x = x; m.y = y; plank(c, -20, -34, 0.25, 74); plank(c, 14, -24, -0.3, 66); weed(c, -84, 4, 1.2); weed(c, 78, 5); }); ctx.restore(); }); };
 
-function oven(c, n) {
-  shadow(c, 4, 2, 70, 13);
-  box(c, '#a5583f', -58, -30, 116, 32, 6); for (let i = 0; i < 5; i++) box(c, '#bf6c4f', -54 + i * 22, -26 + (i % 2) * 10, 19, 8, 2);
-  disc(c, '#a5583f', 0, -30, 56, 48); disc(c, '#c9785a', -4, -34, 48, 41);
-  for (const [x, y] of [[-34, -50], [-8, -64], [20, -58], [34, -40], [-20, -38]]) box(c, 'rgba(120,58,40,.35)', x, y, 15, 6, 2);
-  box(c, '#8a4a36', 14, -98, 20, 34, 3); box(c, '#a5583f', 10, -102, 28, 9, 3);
-  disc(c, '#3b2721', -4, -22, 25, 20); box(c, '#3b2721', -29, -22, 50, 20, 2);
-  if (n > 0) { disc(c, '#ff9a3d', -4, -12, 17, 11); disc(c, '#ffd75e', -4, -9, 9, 7); }
-  else { line(c, '#4a2c22', 5, [[12, -82], [4, -64], [18, -52], [8, -36], [22, -24]]); disc(c, '#7a6a5c', -4, -8, 16, 6); }
-}
-function bench(c, n) {
-  const col = n > 2 ? '#e8705a' : '#b98a55', dark = n > 2 ? '#b94a38' : '#8c6238';
-  shadow(c, 0, 2, 46, 8);
-  for (const x of [-34, 28]) box(c, dark, x, -20, 7, 22, 2);
-  box(c, col, -42, -24, 84, 9, 4); box(c, col, -42, -42, 84, 9, 4); for (const x of [-34, 28]) box(c, dark, x, -42, 6, 24, 2);
-}
-/** The bread corner of the school children. */
-function school(add, ctx, x, y, n) {
-  add(y + 40, () => {
-    const paint = n > 2;
-    if (n > 0) sprite(ctx, `s-oven|${n}`, x, y + 40, -80, -112, 160, 124, (c) => oven(c, n)); else old(ctx, 's-oven', x, y + 40, -80, -112, 160, 124, (c) => oven(c, 0));
-    if (paint) sprite(ctx, 's-roof', x, y + 40, -96, -170, 192, 180, (c) => { for (const s of [-84, 76]) box(c, '#fff6e0', s, -120, 8, 122, 3); for (let i = 0; i < 8; i++) { box(c, i % 2 ? '#fff6e0' : '#e8705a', -92 + i * 23, -140, 23, 24, 2); disc(c, i % 2 ? '#fff6e0' : '#e8705a', -80.5 + i * 23, -116, 11.5, 8); } label(c, 'WARM BREAD', 0, -152, 17, '#fff', '#b94a38', 5); });
-  });
-  if (n > 1) add(y + 104, () => sprite(ctx, `s-bench|${n}`, x + 6, y + 104, -50, -50, 100, 60, (c) => bench(c, n)));
-  else add(y + 100, () => old(ctx, 's-planks', x + 6, y + 100, -60, -30, 120, 44, (c) => { plank(c, -14, -4, 0.18, 74); plank(c, 16, -9, -0.3, 60); weed(c, 44, 0); weed(c, -48, 2, 0.8); }));
-}
 /** The beds where the ribbon tomatoes grew. The real field takes their place in the end. */
-function garden(add, ctx, x, y, n, time) {
-  const W = 236, H = 176, l = x - W / 2, t = y - H / 2;
+function garden(add, ctx, x, y) {
+  const n = 0, W = 236, H = 176, l = x - W / 2, t = y - H / 2;
   add(t - 40, () => sprite(ctx, `g-soil|${n > 1}`, x, y, -W / 2 - 14, -H / 2 - 14, W + 28, H + 30, (c) => {
     box(c, 'rgba(58,48,16,.13)', -W / 2, -H / 2 + 6, W, H, 22); box(c, n > 1 ? '#a8784a' : '#a59a6c', -W / 2, -H / 2, W, H, 22);
     for (let i = 0; i < 4; i++) box(c, n > 1 ? '#8d6039' : '#978c60', -W / 2 + 16, -H / 2 + 17 + i * 38, W - 32, 22, 10);
@@ -77,16 +60,15 @@ function hole(ctx, x, y) {
     plank(c, -22, -94, 0.7, 44); plank(c, 22, -112, -0.5, 40); line(c, '#e8d9a8', 2, [[2, -140], [-6, -104]]); line(c, '#e8d9a8', 2, [[12, -136], [4, -100]]);
   });
 }
-/** A small brook with the bridge to the apple trees. */
-function orchard(add, ctx, x, y, n, time) {
-  const bx = x + 156;
-  add(y - 130, () => {
-    sprite(ctx, 'o-brook', bx, y, -40, -120, 80, 250, (c) => { c.strokeStyle = '#c9b377'; c.lineWidth = 38; c.lineCap = 'round'; c.beginPath(); c.moveTo(-4, -96); c.quadraticCurveTo(16, -40, 0, 0); c.quadraticCurveTo(-14, 50, 4, 104); c.stroke(); c.strokeStyle = '#63bfe0'; c.lineWidth = 27; c.stroke(); c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 3; c.setLineDash([12, 22]); c.stroke(); c.setLineDash([]); });
-    if (n > 0) sprite(ctx, 'o-bridge', bx, y, -50, -36, 100, 72, (c) => { box(c, 'rgba(58,48,16,.2)', -44, -20, 88, 48, 5); for (let i = 0; i < 8; i++) box(c, i % 2 ? '#c98a4c' : '#b97b40', -44 + i * 11, -24, 10, 46, 2); box(c, '#8c5a2d', -46, -28, 92, 7, 3); box(c, '#8c5a2d', -46, 20, 92, 7, 3); });
-    else old(ctx, 'o-bridge', bx, y, -56, -40, 112, 84, (c) => { for (const i of [0, 1, 6, 7]) box(c, '#b97b40', -44 + i * 11, -24 + (i % 3) * 3, 10, 44, 2); plank(c, -4, 14, 0.9, 50); plank(c, 14, -12, -0.4, 40); });
-  });
-  if (n > 1) return;
-  for (let i = 0; i < 6; i++) { const tx = x - 78 + (i % 3) * 78, ty = y - 30 + Math.floor(i / 3) * 84; add(ty, () => old(ctx, `o-tree|${i % 2}`, tx, ty, -44, -84, 88, 92, (c) => { shadow(c, 0, 1, 26, 7); line(c, '#8a6038', 11, [[0, 0], [-2, -34]]); line(c, '#8a6038', 6, [[-2, -32], [-20, -58]]); line(c, '#8a6038', 6, [[-2, -34], [16, -62]]); line(c, '#8a6038', 4, [[-12, -48], [-26, -50]]); line(c, '#8a6038', 4, [[8, -50], [24, -50]]); if (i % 2) disc(c, '#a3a85c', 18, -64, 12, 9); })); }
+/** What the hens left behind: a hut that leans to one side, and an empty yard. */
+function henhouse(add, ctx, x, y) {
+  add(y - 100, () => old(ctx, 'c-yard', x, y, -140, -104, 280, 214, (c) => { box(c, '#b9a06a', -116, -70, 232, 152, 20); box(c, '#cbb27c', -108, -62, 216, 136, 16); for (let i = 0; i < 8; i++) disc(c, '#a8905c', -84 + (i * 61) % 180, -40 + (i * 43) % 100, 10, 4); }));
+  add(y + 8, () => old(ctx, 'c-hut', x, y + 8, -110, -110, 220, 130, (c) => { shadow(c, -20, 2, 48, 9); c.save(); c.translate(-20, 0); c.rotate(-0.09); box(c, '#a86f3b', -40, -52, 80, 54, 4); box(c, '#5b3a2a', -10, -34, 22, 28, 5); poly(c, '#8f2c20', [[-52, -48], [0, -88], [52, -48]]); poly(c, '#b5533d', [[-40, -52], [0, -82], [40, -52]]); c.restore(); plank(c, 58, -4, 0.4, 62); weed(c, 40, 4, 1.2); weed(c, -76, 2); }));
+  add(y + 80, () => old(ctx, 'c-rail', x, y + 80, -130, -40, 260, 56, (c) => { for (const px of [-112, -40, 104]) box(c, '#8c5a2d', px, -34, 9, 36, 3); box(c, '#c98a4c', -112, -26, 80, 6, 3); plank(c, 40, -2, 0.12, 90); weed(c, 78, 2); }));
+}
+/** Trees that have slept for a long time. */
+function bare(add, ctx, x, y) {
+  for (let i = 0; i < 6; i++) { const tx = x - 84 + (i % 3) * 84, ty = y - 30 + Math.floor(i / 3) * 84; add(ty, () => old(ctx, `o-tree|${i % 2}`, tx, ty, -44, -84, 88, 92, (c) => { shadow(c, 0, 1, 26, 7); line(c, '#8a6038', 11, [[0, 0], [-2, -34]]); line(c, '#8a6038', 6, [[-2, -32], [-20, -58]]); line(c, '#8a6038', 6, [[-2, -34], [16, -62]]); line(c, '#8a6038', 4, [[-12, -48], [-26, -50]]); line(c, '#8a6038', 4, [[8, -50], [24, -50]]); if (i % 2) disc(c, '#a3a85c', 18, -64, 12, 9); })); }
 }
 function mill(add, ctx, x, y) {
   add(y, () => old(ctx, 'w-mill', x, y, -64, -154, 130, 166, (c) => {
@@ -102,60 +84,45 @@ function arch(c, whole) {
   label(c, 'COUNTY FAIR', 0, -143, 26, '#fff', '#2a5d88', 6);
   for (const px of [-112, 104]) { line(c, '#fff6e0', 4, [[px + 6, -128], [px + 6, -186]]); poly(c, px < 0 ? '#ffc93d' : '#7ed957', [[px + 8, -186], [px + 42, -176], [px + 8, -164]]); }
 }
-function meadow(add, ctx, x, y, n, time) {
-  if (n > 1) {
-    add(y, () => { sprite(ctx, 'f-arch', x, y, -150, -196, 310, 210, (c) => arch(c, true)); for (let i = 0; i < 9; i++) disc(ctx, (i + Math.floor(time * 3)) % 2 ? '#fff3b0' : '#ffb01f', x - 116 + i * 29, y - 171, 4.5); });
-    return;
-  }
-  add(y, () => old(ctx, `f-arch|${n}`, x, y, -170, -150, 340, 175, (c) => { arch(c, false); c.save(); c.translate(-10, 6); c.rotate(0.05); box(c, '#3f7fb5', -100, -26, 200, 34, 10); label(c, 'COUNTY FAIR', 0, -9, 21, '#fff', '#2a5d88', 5); c.restore(); }));
-  if (n < 1) for (let i = 0; i < 22; i++) { const wx = 480 + (i * 211) % 1250, wy = 1370 + (i * 97) % 430; add(wy, () => old(ctx, `f-bush|${i % 3}`, wx, wy, -44, -50, 88, 60, (c) => { if (i % 3) { disc(c, '#7f9a4c', -10, -14, 24, 17); disc(c, '#8fab58', 10, -18, 20, 16); weed(c, 28, 0, 1.3); } else { plank(c, 0, -4, 0.3, 70); weed(c, -24, 2, 1.4); weed(c, 22, 0, 1.2); } })); }
-}
-/** A small wooden sign that says: this is broken. It glows a little when the money is there. */
-function sign(ctx, x, y, icon, ready, time) {
-  const s = ready ? 1 + Math.sin(time * 4) * 0.045 : 1;
-  scaled(ctx, x, y, s, s, () => {
-    sprite(ctx, `r-sign|${icon}|${ready}`, x, y, -34, -78, 68, 84, (c) => {
-      shadow(c, 2, 1, 18, 5); box(c, '#8c5a2d', -4, -40, 9, 42, 3); box(c, 'rgba(58,48,16,.25)', -27, -71, 56, 42, 9); box(c, ready ? '#2f9e55' : '#a8743f', -29, -74, 58, 42, 9); box(c, '#fff3d8', -25, -70, 50, 34, 7);
-      c.save(); c.globalAlpha = ready ? 1 : 0.8; drawIcon(c, icon, -7, -53, 0.95); c.restore(); disc(c, ready ? '#2f9e55' : '#c97a3a', 15, -46, 9); label(c, '!', 15, -45, 13, '#fff');
-    });
-  });
+function entrance(add, ctx, x, y, whole, time) {
+  if (whole) { add(y, () => { sprite(ctx, 'f-arch', x, y, -150, -196, 310, 210, (c) => arch(c, true)); for (let i = 0; i < 9; i++) disc(ctx, (i + Math.floor(time * 3)) % 2 ? '#fff3b0' : '#ffb01f', x - 116 + i * 29, y - 171, 4.5); }); return; }
+  add(y, () => old(ctx, 'f-arch|0', x, y, -170, -150, 340, 175, (c) => { arch(c, false); c.save(); c.translate(-10, 6); c.rotate(0.05); box(c, '#3f7fb5', -100, -26, 200, 34, 10); label(c, 'COUNTY FAIR', 0, -9, 21, '#fff', '#2a5d88', 5); c.restore(); }));
 }
 
 /* ------------------------------------------------------------ on the farm */
 
 /** What Rose's photo shows of things that are not back yet: the farm as it once was. */
-let ghosts = null;
+let turning = null;
 function collectGhosts(add, ctx, w) {
-  const f = w.farm, t = 0.4, whole = (id) => w.whole(id), crop = (type, at, k) => { const p = new CropPlot(type, at[0], at[1], 236, 176, 1, 1, k); for (const c of p.crops) c.pop = 1; return p; };
-  ghosts = ghosts || { bakery: cold, garden: crop('tomato', [660, 690], 1), orchard: crop('apple', [350, 420], 0), milk: new Pen('cow', { kind: 'cow', needs: ['wheat'], makes: 'milk', rate: 1 }, 316, 690, true), windmill: new Perk('windmill', { name: '', icon: 'wheat' }, 590, 250, true) };
-  const field = (p) => { add(p.y - 200, () => p.drawSoil(ctx)); p.collect(add, ctx, f); };
-  if (!whole('bakery')) add(236, () => { ctx.save(); ctx.translate(840, 240); cold.house(ctx, f); ctx.restore(); });
-  const [sx, sy] = w.thing('school').at; school(add, ctx, sx, sy, 3);
-  if (!whole('garden')) field(ghosts.garden);
-  if (!whole('orchard')) field(ghosts.orchard);
-  orchard(add, ctx, 350, 420, 2, t);
-  if (!whole('milk')) { add(490, () => ghosts.milk.drawFloor(ctx)); ghosts.milk.collect(add, ctx, f); }
-  if (!whole('windmill')) ghosts.windmill.collect(add, ctx, { time: t });
-  meadow(add, ctx, ...w.thing('meadow').at, 2, t);
+  const f = w.farm, t = 0.4;
+  turning ||= new Perk('windmill', { name: '', icon: 'wheat' }, 590, 250, true);
+  for (const { id } of w.things) {
+    const m = w.whole(id) ? null : model(id);
+    if (!m) continue;
+    if (m.crops) { add(m.y - 200, () => m.drawSoil(ctx)); m.collect(add, ctx, f); }
+    else if (m.animals) { add(m.y - 200, () => m.drawFloor(ctx)); m.collect(add, ctx, f); }
+    else add(m.y - 4, () => m.house(ctx, f));
+  }
+  if (!w.whole('windmill')) turning.collect(add, ctx, { time: t });
+  entrance(add, ctx, ...w.thing('meadow').at, true, t);
   if (!f.meadow.house) add(HOUSE_AT.y, () => { ctx.save(); ctx.translate(HOUSE_AT.x, HOUSE_AT.y); paintHouse(ctx, 1); ctx.restore(); });
   add(1560, () => ATTRACTION.iowa(ctx, 790, 1560, t));
 }
-/** Everything of the story that stands on the farm. `add` sorts it with the rest by the y of its feet. */
+/** Everything old that stands on the farm. `add` sorts it with the rest by the y of its feet. */
 export function collectStory(add, ctx, w) {
   if (!w.things.length) return;
   if (w.photoAll) { collectGhosts(add, ctx, w); return; }
-  const f = w.farm, t = w.calm ? 0 : w.time, n = (id) => w.stepsDone(id), at = (id) => w.thing(id).at, pop = (id, fn) => fn(...at(id), n(id), t);
-  if (!f.unlocked.has('bakery')) add(236, () => { ctx.save(); ctx.translate(840, 240); old(ctx, 'bakery', 0, 0, -130, -190, 260, 210, (c) => cold.house(c, f)); ctx.restore(); });
-  pop('school', (x, y, k) => school(add, ctx, x, y, k));
-  if (!w.whole('garden')) pop('garden', (x, y, k) => garden(add, ctx, x, y, k, t));
-  if (!w.whole('milk')) pop('milk', (x, y, k) => yard(add, ctx, x, y, k));
-  if (n('milk') < 1) add(250.5, () => hole(ctx, 330, 250));
-  pop('orchard', (x, y, k) => orchard(add, ctx, x, y, k, t));
-  if (!w.whole('windmill')) mill(add, ctx, 590, 250);
+  const f = w.farm, t = w.calm ? 0 : w.time, gone = (id) => !w.whole(id), at = (id) => w.thing(id).at;
+  // Old ground lies under its building site.
+  const under = (id) => { const p = f.pads.find((q) => q.id === id); return p ? (y, fn) => add(Math.min(y, p.y - 42), fn) : add; };
+  for (const id of ['bakery', 'pizza', 'cake']) if (gone(id)) ruin(add, ctx, id, f);
+  if (gone('tomato')) garden(under('tomato'), ctx, ...at('tomato'));
+  if (gone('coop')) henhouse(under('coop'), ctx, ...at('coop'));
+  if (gone('cow')) { yard(under('cow'), ctx, ...at('cow'), 0); add(250.5, () => hole(ctx, 330, 250)); }
+  if (gone('windmill')) mill(add, ctx, 590, 250);
+  if (f.fieldOpen) { if (gone('pie')) ruin(add, ctx, 'pie', f); if (gone('apple')) bare(under('apple'), ctx, ...at('apple')); }
   if (f.meadow.open) {
-    pop('meadow', (x, y, k) => meadow(add, ctx, x, y, k, t));
+    entrance(add, ctx, ...at('meadow'), !gone('meadow'), t);
     if (!f.meadow.house) add(1560, () => old(ctx, 'house', 240, 1560, -170, -270, 340, 312, (c) => paintHouse(c, 1)));
   }
-  if (!w.has('repairs') || w.hideSigns || w.show) return;
-  for (const q of w.things) if (q.sign && w.mayRepair(q.id)) { const [x, y] = signOf(w, q); add(y, () => sign(ctx, x, y, q.icon, w.money >= w.repair(q.id).cost, t)); }
 }

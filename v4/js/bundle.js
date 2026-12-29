@@ -242,7 +242,7 @@ const UNIT = 75;
 /** Two busy times in every market: [when, how strong, how long]. The rest is calmer, so the average stays 1. */
 const RUSH = { base: 0.74, peaks: [[0.46, 0.62, 0.1], [0.86, 0.72, 0.075]] };
 /** Rose's word gets around: how many shoppers come at first, and what brings more of them. */
-const CROWD = { start: 0.74, word: [0, 0.14, 0.24, 0.3], building: 0.08, upgrade: 0.035, repair: 0.035, project: 0.1, idle: 0.35, most: 1.9 };
+const CROWD = { start: 0.74, word: [0, 0.14, 0.24, 0.3], building: 0.08, upgrade: 0.035, built: 0.05, idle: 0.35, most: 1.9 };
 const LAST_CALL = 8;        // nobody new arrives this many seconds before sunset
 
 /** The light of a day, as shares of its length: when the gold of the morning is gone, when the sky turns orange,
@@ -311,6 +311,10 @@ const UPGRADES = {
     [o('more', 'Another cow', 1.05), was(o('thrift', 'Better barn', 0.85))],
     [o('more', 'Another cow', 1.05), o('quality', 'Fresh clover', 1.1)],
     [o('thrift', 'Better barn', 0.85), o('quality', 'Fresh clover', 1.1)]] },
+  coop: { cost: 70, levels: [
+    [o('more', 'Two more hens', 1.05)],
+    [o('more', 'Two more hens', 1.05), o('quality', 'Golden corn', 1.1)],
+    [o('thrift', 'Cozy nests', 0.85), o('quality', 'Golden corn', 1.1)]] },
   dock: { cost: 90, levels: [
     [o('engine', 'Faster engine', 1.05), o('hull', 'Strong hull', 0.9)],
     [o('engine', 'Faster engine', 1.05), o('quality', 'Fresh bait', 1.1)],
@@ -563,8 +567,9 @@ M.levels = (() => {
 // To add a state, copy a block, give it a new id and a place on the map, and remove `soon`.
 //
 // Farm:   `order` is the order of the shelves. Positions are measured on one farm (see SLOTS in world.js).
-//         `pads` are building sites with a fixed place. A pad with `story` is not for sale by itself: it belongs to
-//         something in Rose's photo (see story.js). `event` is the big celebration of the state.
+//         `pads` are building sites with a fixed place. `needs` is what must stand first, `shops` how many of the
+//         state's `main` buildings, and `free` sites do not count for `sites`, the number of sites that show at once.
+//         `event` is the big celebration of the state.
 // `next`  marks states that come back in the next part of version 4. Their old levels are kept here until then.
 
 const M1 = [840, 200], M2 = [1300, 200], B = [660, 690], C = [350, 420], PEN = [316, 690];
@@ -573,19 +578,31 @@ const BAKERY = ['#ffe6bb', '#b5533d', '#ea6a55'];
 const STATES = [
   {
     id: 'iowa', name: 'Iowa', farm: 'Rose\'s First Stand', theme: 'spring', money: 0, tune: 0,
-    crops: { wheat: { slot: 'A', grow: 5 }, tomato: { slot: 'B', grow: 6.5 }, apple: { slot: 'C', grow: 9 } },
-    prices: { wheat: 3, bread: 6, tomato: 5, milk: 7, apple: 7 },
-    order: ['wheat', 'bread', 'tomato', 'milk', 'apple'],
+    crops: { wheat: { slot: 'A', grow: 5 }, tomato: { slot: 'B', grow: 6.5 }, apple: { slot: 'D', grow: 8 } },
+    prices: { wheat: 3, bread: 6, tomato: 5, egg: 5, milk: 7, pizza: 14, apple: 7, pie: 17, cake: 22 },
+    order: ['wheat', 'bread', 'tomato', 'egg', 'milk', 'pizza', 'apple', 'pie', 'cake'],
     machines: {
       bakery: { name: 'Bakery', kind: 'house', slot: 'M1', needs: ['wheat'], makes: 'bread', rate: 1.5, look: BAKERY },
-      cow: { name: 'Cow pen', kind: 'cow', slot: 'PEN', needs: ['wheat'], makes: 'milk', rate: 2.2 },
+      coop: { name: 'Chicken coop', kind: 'coop', slot: 'COOP', needs: ['wheat'], makes: 'egg', rate: 1.8 },
+      cow: { name: 'Cows', kind: 'cow', slot: 'PEN', needs: ['wheat'], makes: 'milk', rate: 2.2 },
+      pizza: { name: 'Pizza oven', kind: 'house', slot: 'M2', needs: ['wheat', 'tomato'], makes: 'pizza', rate: 2.4, look: ['#fff1d8', '#7d4a2e', '#4fa556'] },
+      pie: { name: 'Pie shop', kind: 'house', slot: 'M3', needs: ['apple', 'wheat'], makes: 'pie', rate: 2.6, look: ['#ffe9c4', '#8a4a26', '#e0842e'] },
+      cake: { name: 'Cake shop', kind: 'house', slot: 'M4', needs: ['egg', 'milk'], makes: 'cake', rate: 2.8, look: ['#ffe4ec', '#a8577e', '#f08fb4'] },
     },
+    sites: 3, main: ['pizza', 'pie', 'cake'],
     pads: [
-      { id: 'bakery', label: 'Light the oven', cost: 18, at: [840, 300],  icon: 'bread',  needs: [], level: 1 },
-      { id: 'sign',   label: 'Roadside sign', cost: 30,  at: [1650, 590], icon: 'news', needs: ['bakery'], level: 1 },
-      { id: 'tomato', label: 'Tomato field',  cost: 60,  at: B,   icon: 'tomato', needs: ['bakery'], story: 'garden' },
-      { id: 'cow',    label: 'Cow pen',       cost: 110, at: PEN, icon: 'milk',   needs: ['bakery'], story: 'milk' },
-      { id: 'apple',  label: 'Apple orchard', cost: 130, at: C,   icon: 'apple',  needs: ['bakery'], story: 'orchard' },
+      { id: 'bakery', label: 'Light the oven', cost: 18, at: [840, 300], icon: 'bread', needs: [], level: 1 },
+      { id: 'sign', label: 'Roadside sign', cost: 45, at: [1690, 590], icon: 'news', needs: ['bakery'], level: 1, free: true },
+      { id: 'tomato', label: 'Tomato field', cost: 60, at: B, icon: 'tomato', needs: ['bakery'] },
+      { id: 'coop', label: 'Chicken coop', cost: 120, at: [316, 420], icon: 'egg', needs: ['bakery'] },
+      { id: 'cow', label: 'Cows', cost: 200, at: PEN, icon: 'milk', needs: ['bakery'] },
+      { id: 'pizza', label: 'Rose\'s pizza oven', cost: 400, at: [1300, 300], icon: 'pizza', needs: ['tomato'] },
+      { id: 'field', label: 'Rose\'s back field', cost: 900, at: [1775, 800], icon: 'plot', needs: ['pizza', 'coop', 'cow'] },
+      { id: 'windmill', label: 'Windmill', cost: 1300, at: [494, 268], icon: 'wheat', needs: ['pizza', 'coop', 'cow'] },
+      { id: 'apple', label: 'Apple orchard', cost: 350, at: [2250, 965], icon: 'apple', needs: ['field'] },
+      { id: 'pie', label: 'Rose\'s pie shop', cost: 750, at: [2310, 818], icon: 'pie', needs: ['apple'] },
+      { id: 'cake', label: 'Rose\'s cake shop', cost: 1200, at: [700, 1026], icon: 'cake', needs: ['field'] },
+      { id: 'meadow', label: 'Fair entrance', cost: 2500, at: [1150, 1450], icon: 'flag', needs: [], shops: 2, free: true },
     ],
     event: { name: 'County fair', crowd: 1.9 },
     card: { title: 'Greetings from Iowa', text: 'The blue ribbon hangs above the oven again.' },
@@ -666,7 +683,7 @@ const STATES = [
 
 /** Plain names for goods, used in sentences. */
 const GOODS = {
-  wheat: 'wheat', bread: 'bread', tomato: 'tomatoes', milk: 'milk', apple: 'apples', corn: 'corn', tortilla: 'tortillas', cheese: 'cheese', chili: 'chilies',
+  wheat: 'wheat', bread: 'bread', tomato: 'tomatoes', milk: 'milk', apple: 'apples', egg: 'eggs', pizza: 'pizza', pie: 'pies', cake: 'cakes', corn: 'corn', tortilla: 'tortillas', cheese: 'cheese', chili: 'chilies',
   orange: 'oranges', juice: 'juice', fish: 'fish', grill: 'grilled fish', lime: 'limes',
 };
 /** 'Tomato' for 'tomatoes': used in names such as 'Tomato field'. */
@@ -744,7 +761,7 @@ const NEWS = [
 const HELP = [
   { id: 'controls', icon: 'hand', name: 'Controls', text: 'Drag anywhere to walk, or use the arrow keys or WASD. Tap a building, a sign or a worker to open its card. Space pauses the market.' },
   { id: 'day', icon: 'sun', name: 'The three parts of a day', text: 'In the morning and in the evening nothing runs away: walk, build, decorate, shop. The market opens when you turn the big sign, and it lasts longer when your farm is bigger. "Close" ends it early. You keep everything.' },
-  { id: 'rose', icon: 'camera', name: 'Rose\'s old photo', feature: 'photo', text: 'It shows your farm as it once was. Tap something brown to see what it was, who misses it and what it costs. When it is repaired, its colors come back. Two of the three things Rose misses most bring the fair home. The rest can wait forever.' },
+  { id: 'rose', icon: 'camera', name: 'Rose\'s old photo', feature: 'photo', text: 'It shows your farm as it once was. Tap something brown to see what it was and what it costs. When you build it, its colors come back. Two of Rose\'s three shops bring the fair home.' },
   { id: 'fair', icon: 'flag', name: 'The fair', feature: 'fair', text: 'When the old entrance stands again, you pick the day of the fair in the photo. It is one long market on your own land. It cannot go wrong.' },
   { id: 'shop', icon: 'truck', name: 'The shop', feature: 'shop', text: 'Eight pictures, and behind each one everything of its kind. The heart on a card makes it your next wish, and a small bar shows how close you are. You pay one price: the travel fund goes first, the farm pays the rest.' },
   { id: 'catalog', icon: 'heart', name: 'Decorating', feature: 'decorate', text: 'Animals, rides, gardens and colors make the farm yours. Each one also helps a little: more shoppers, more patience or better tips. "Decorate" shows every free place. Nothing here is ever needed.' },
@@ -775,6 +792,7 @@ M.entities = (() => {
 // Sounds go through w.sfx(), which stays silent for farms the player is not on.
 
 const { EFFECT } = M.rules;
+const { GOODS } = M.levels;
 
 /** How buildings look at each stage. looks.js fills this in. */
 const LOOKS = {};
@@ -1550,6 +1568,7 @@ class Machine {
     this.age += dt;
     this.hop = Math.max(0, this.hop - dt * 3);
     for (const p of this.ports) p.bump = Math.max(0, p.bump - dt * 5);
+    this.lackT = this.output < this.outCap - 1 && this.ports.some((p) => !p.count) ? (this.lackT || 0) + dt : 0;
     if (!this.busy) { this.t = Math.min(this.t, 0.5); return; }
     this.t += dt / this.rate * w.hurry(this);
     if (this.t < 1) return;
@@ -1587,6 +1606,17 @@ class Machine {
       for (let i = 0; i < Math.min(n, 15); i++) drawIcon(ctx, type, x - 17 + (i % 3) * 17 + (Math.floor(i / 3) % 2) * 3, y - 20 - Math.floor(i / 3) * 10, 0.86);
       ctx.fillStyle = 'rgba(255,255,255,.22)'; rr(ctx, x - 28, y - 17, 56, 5, 3); ctx.fill();
     });
+  }
+  /** The ingredient that has been missing for a while, or null. */
+  get lacks() { return this.lackT > 2.5 ? this.ports.find((p) => !p.count)?.needs || null : null; }
+  /** Says clearly what the building waits for. */
+  drawLack(ctx, w) {
+    const type = this.lacks;
+    if (!type || !w.world.trading) return;
+    const text = `Needs ${GOODS[type]}`; ctx.font = `800 15px ${FONT}`;
+    const tw = ctx.measureText(text).width + 52, x = this.x, y = this.y - (this.kind === 'house' ? 62 : 46) + Math.sin(w.time * 4) * 2;
+    box(ctx, 'rgba(58,48,16,.22)', x - tw / 2, y - 14, tw, 34, 17); box(ctx, '#fffaf0', x - tw / 2, y - 17, tw, 34, 17);
+    drawIcon(ctx, type, x - tw / 2 + 20, y, 0.9); label(ctx, text, x + 14, y + 1, 15, '#b0503a');
   }
   bar(ctx, x, y) {
     if (!this.t) return;
@@ -1633,9 +1663,9 @@ class Pen extends Machine {
     this.animals = [];
     this.grow(0);
   }
-  /** Each "more" upgrade adds a cow. */
+  /** Each "more" upgrade adds a cow, or two hens. */
   grow(more) {
-    const { x, y } = this, n = 2 + more;
+    const { x, y } = this, n = this.kind === 'coop' ? 5 + more * 2 : 2 + more;
     while (this.animals.length < n) {
       const i = this.animals.length, ax = x + rand(-80, 80), ay = y + rand(-20, 60);
       this.animals.push({ x: ax, y: ay, tx: ax, ty: ay, d: i % 2 ? 1 : -1, p: i * 1.7, s: 0 });
@@ -1660,9 +1690,20 @@ class Pen extends Machine {
   collect(add, ctx, w) {
     const s = elastic(this.age / 0.8), { x, y } = this, wrap = (fn) => () => scaled(ctx, x, y, s, s, fn);
     add(y - 80, wrap(() => sprite(ctx, `penB|${lk(this)}`, x, y, ...LOOKS.penSize, (c) => LOOKS.penBack(c, this))));
-    for (const c of this.animals) add(c.y, wrap(() => this.cow(ctx, c, w)));
+    for (const c of this.animals) add(c.y, wrap(() => (this.kind === 'coop' ? this.hen(ctx, c, w) : this.cow(ctx, c, w))));
     add(y + 85, wrap(() => { sprite(ctx, `penF|${lk(this)}`, x, y, ...LOOKS.penSize, (c) => LOOKS.penFront(c, this)); this.bar(ctx, x, y + 99); }));
     this.collectCrates(add, ctx, wrap);
+  }
+  hen(ctx, c, w) {
+    const peck = c.s ? 0 : Math.max(0, Math.sin(w.time * 5 + c.p)) * 5, hop = Math.sin(this.hop * Math.PI) * 8 + Math.abs(Math.sin(c.p)) * 2 * c.s;
+    shadow(ctx, c.x, c.y, 15, 5);
+    ctx.save(); ctx.translate(c.x, c.y - hop); ctx.scale(c.d, 1);
+    ctx.strokeStyle = '#e59a2c'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-4, -8); ctx.lineTo(-4, 0); ctx.moveTo(4, -8); ctx.lineTo(4, 0); ctx.stroke();
+    disc(ctx, '#e6d3b8', -13, -21, 6, 8); disc(ctx, '#fff8ea', -1, -16, 14, 11); disc(ctx, '#ecdcc0', -3, -15, 7, 5.5);
+    disc(ctx, '#e8412f', 11, -35 + peck, 4, 4.5); disc(ctx, '#fff8ea', 10, -27 + peck, 8, 8.5);
+    ctx.fillStyle = '#f0a22e'; ctx.beginPath(); ctx.moveTo(17, -29 + peck); ctx.lineTo(24, -26 + peck); ctx.lineTo(17, -24 + peck); ctx.fill();
+    disc(ctx, '#e8412f', 15, -21 + peck, 2.4, 3.4); disc(ctx, '#2e221c', 12.5, -29 + peck, 1.6, 2);
+    ctx.restore();
   }
   cow(ctx, c, w) {
     const b = Math.sin(c.p) * 1.4 * c.s, chew = c.s ? 0 : Math.sin(w.time * 4 + c.p) * 1.5, hop = Math.sin(this.hop * Math.PI) * 7;
@@ -1686,7 +1727,7 @@ class Pen extends Machine {
 /* =================================================================== market */
 
 const SHELF_TINT = {
-  wheat: '#e6b23c', tomato: '#e8604c', bread: '#cf8240', milk: '#5b9fdf', apple: '#d2405a', corn: '#eab92f', tortilla: '#d99a48',
+  wheat: '#e6b23c', tomato: '#e8604c', bread: '#cf8240', milk: '#5b9fdf', apple: '#d2405a', egg: '#d9a86c', pizza: '#d9713a', pie: '#c9803a', cake: '#ec7fa6', corn: '#eab92f', tortilla: '#d99a48',
   cheese: '#f0b429', chili: '#d9382c', orange: '#f59a35', juice: '#f0832a', fish: '#3f97b0', grill: '#c9702a', lime: '#7fc241',
 };
 
@@ -1885,6 +1926,14 @@ class Pad {
       const tw = ctx.measureText(text).width + 26;
       box(ctx, 'rgba(50,36,24,.2)', x - tw / 2, y + 31, tw, 30, 15); box(ctx, '#fffaf0', x - tw / 2, y + 28, tw, 30, 15);
       label(ctx, text, x, y + 44, 16, can ? '#23854a' : '#4a3526');
+      // The sign of a shop shows its recipe: egg + milk = cake.
+      const r = this.def.recipe;
+      if (r) {
+        const rw = 34 * (r.length + 1) + 18 * r.length + 14; let q = x - rw / 2 + 24;
+        box(ctx, 'rgba(50,36,24,.2)', x - rw / 2, y - 93, rw, 36, 12); box(ctx, '#fff3d8', x - rw / 2, y - 96, rw, 36, 12);
+        r.forEach((t, i) => { if (i) { label(ctx, '+', q - 26, y - 77, 18, '#8c5a2d'); } drawIcon(ctx, t, q, y - 78, 0.95); q += 52; });
+        label(ctx, '=', q - 26, y - 77, 18, '#8c5a2d'); drawIcon(ctx, this.def.icon, q, y - 78, 1.05);
+      }
     });
   }
 }
@@ -2290,7 +2339,7 @@ LOOKS.penBack = (c, b) => {
     const x = -62, w = 88;
     box(c, lv === 3 ? '#c0402f' : '#a86f3b', x - w / 2, -86, w, 50, 4); box(c, '#5b3a2a', x - w / 2 + 9, -74, w - 18, 39, 6); box(c, '#f0cf6a', x - w / 2 + 11, -46, w - 22, 11, 5);
     poly(c, lv === 3 ? '#8f2c20' : '#7a5636', [[x - w / 2 - 9, -80], [x - 26, -112], [x + 26, -112], [x + w / 2 + 9, -80]]); poly(c, lv === 3 ? '#fff6e6' : '#c98a4c', [[x - w / 2, -83], [x - 23, -108], [x + 23, -108], [x + w / 2, -83]]);
-    if (lv === 3) { disc(c, GOLD, x, -96, 11); disc(c, '#fff6e0', x, -96, 9); drawIcon(c, 'milk', x, -96, 0.5); }
+    if (lv === 3) { disc(c, GOLD, x, -96, 11); disc(c, '#fff6e0', x, -96, 9); drawIcon(c, b.makes || 'milk', x, -96, 0.5); }
   }
   if (lv) { box(c, '#7a5636', 30, -64, 66, 14, 5); box(c, '#f0cf6a', 33, -69, 60, 10, 5); }
   if (barn) for (let i = 0; i < 2; i++) { const x = 92 + i * 17; box(c, '#9aa7b5', x - 7, -60, 14, 20, 4); box(c, '#d5dee6', x - 5, -59, 6, 18, 3); box(c, '#9aa7b5', x - 4, -65, 8, 6, 2); }
@@ -2390,7 +2439,7 @@ function drawWorks(c, x, y, w, t) {
 LOOKS.preview = (c, b, kind, list, w, h) => {
   const o = { id: b.id, type: b.type, makes: b.makes, look: b.look, x: 0, y: 0, w: b.w, h: b.h };
   dress(o, list);
-  const [L, T, W, H] = { house: [-124, -190, 248, 204], field: [-b.w / 2 - 40, -b.h / 2 - 72, b.w + 80, b.h + 98], cow: [-134, -124, 268, 226], dock: [-86, -106, 176, 130], shelf: [-84, -128, 168, 172], till: [-98, -122, 196, 160] }[kind], s = Math.min(w / W, h / H);
+  const [L, T, W, H] = { house: [-124, -190, 248, 204], field: [-b.w / 2 - 40, -b.h / 2 - 72, b.w + 80, b.h + 98], cow: [-134, -124, 268, 226], coop: [-134, -124, 268, 226], dock: [-86, -106, 176, 130], shelf: [-84, -128, 168, 172], till: [-98, -122, 196, 160] }[kind], s = Math.min(w / W, h / H);
   c.save(); c.translate(w / 2 - (L + W / 2) * s, h / 2 - (T + H / 2) * s); c.scale(s, s);
   if (kind === 'house') { shadow(c, 6, 1, 92, 15); LOOKS.house(c, o); for (const [x, q] of LOOKS.ovens(o)) { box(c, 'rgba(255,140,40,.9)', x - q * 0.3, -32, q * 0.6, 23, 8); box(c, 'rgba(255,222,110,.9)', x - q * 0.18, -23, q * 0.36, 13, 5); } }
   else if (kind === 'field') {
@@ -2398,9 +2447,9 @@ LOOKS.preview = (c, b, kind, list, w, h) => {
     Object.assign(f, { lv: o.lv, opt: o.opt });
     LOOKS.soil(c, f);
     [...LOOKS.fieldTop(f), ...f.crops.map((p) => [p.y, () => { c.save(); c.translate(p.x, p.y); p.paint(c, 2); c.restore(); }])].sort((p, q) => p[0] - q[0]).forEach(([, fn]) => fn(c));
-  } else if (kind === 'cow') {
+  } else if (kind === 'cow' || kind === 'coop') {
     LOOKS.penFloor(c, o); LOOKS.penBack(c, o);
-    for (let i = 0; i < 2 + opt(o, 'more'); i++) Pen.prototype.cow.call({ hop: 0 }, c, { x: [-55, 45, -5, 78][i], y: [-4, 18, 62, 66][i], d: i % 2 ? -1 : 1, p: i, s: 0 }, { time: i });
+    for (let i = 0; i < (kind === 'coop' ? Math.min(4, 3 + opt(o, 'more')) : 2 + opt(o, 'more')); i++) Pen.prototype[kind === 'coop' ? 'hen' : 'cow'].call({ hop: 0 }, c, { x: [-55, 45, -5, 78][i], y: [-4, 18, 62, 66][i], d: i % 2 ? -1 : 1, p: i, s: 0 }, { time: i });
     LOOKS.penFront(c, o);
   } else if (kind === 'dock') { disc(c, '#6fcbe6', 0, 14, 84, 13); LOOKS.boat(c, o); }
   else if (kind === 'shelf') { LOOKS.shelf(c, o); for (let i = 0; i < 10 + opt(o, 'space') * 5; i++) { const z = Math.floor(i / 10), k = i % 10; drawIcon(c, b.type, -42 + (k % 5) * 21 + z * 3, -20 + Math.floor(k / 5) * 18 - z * 9, 0.92); } LOOKS.shelfFront(c, o); }
@@ -2484,12 +2533,14 @@ class Market {
     const a = pickOne(types), out = [];
     const want = (t) => { const o = { type: t, n: n(t), got: 0 }; if (this.blocked(t)) { this.wanted(o); this.missed(o, 'empty'); } else out.push(o); };
     want(a);
-    if (types.length > 1 && (!out.length || Math.random() < 0.42)) want(pickOne(types.filter((t) => t !== a)));
+    // The more there is, the more kinds go into one basket.
+    const left = types.filter((t) => t !== a), many = types.length;
+    if (many > 1 && (!out.length || Math.random() < 0.42 + Math.max(0, many - 3) * 0.06)) { const b = pickOne(left); want(b); if (many > 4 && Math.random() < 0.08 * (many - 4)) want(pickOne(left.filter((t) => t !== b))); }
     return out.length ? out : null;
   }
   /** Two rushes in every market, and a calmer time around them. */
   flow() { const p = this.world.t / this.world.dayLen; return this.world.guided ? 1 : RUSH.peaks.reduce((a, [at, n, w]) => a + n * Math.exp(-(((p - at) / w) ** 2)), RUSH.base); }
-  /** Every building, upgrade and repair brings more people to the farm. */
+  /** Every building and upgrade brings more people to the farm. */
   crowd() {
     const w = this.world, ups = this.keys().reduce((a, k) => a + (k.startsWith('shelf') ? 0 : this.upLevel(k)), 0);
     return Math.min(CROWD.most, CROWD.start + CROWD.word[Math.min(w.day, CROWD.word.length) - 1] + CROWD.building * Math.max(0, this.keys().filter((k) => !k.startsWith('shelf')).length - 2) + CROWD.upgrade * ups + (w.storyCrowd || 0));
@@ -2612,6 +2663,8 @@ function candidate(world, level, want) {
 
 const SAVED = ['id', 'name', 'look', 'skill', 'trait', 'wage', 'mood', 'job', 'asks', 'denied', 'warned', 'dayOff', 'days', 'exp'];
 
+/** A kitchen with two crates: what is missing most comes first, and a full crate waits for the other one. */
+const missing = (m, p) => (m.ports.length < 2 ? 0 : clamp((Math.min(...m.ports.filter((q) => q !== p).map((q) => q.count)) - p.count) * 0.3, -1.6, 1.2));
 class Worker extends Actor {
   constructor(d, x, y) {
     super(x, y);
@@ -2629,7 +2682,7 @@ class Worker extends Actor {
     if (!job) return 3;
     const m = job.k === 'machine' && w.machines.find((x) => x.id === job.id), s = this.skill[m?.kind === 'dock' ? 'field' : JOB_SKILL[job.k]];
     let bonus = 0;
-    if (this.trait === 'animals') bonus = m?.kind === 'cow' ? 1 : -0.3;
+    if (this.trait === 'animals') bonus = m?.kind === 'cow' || m?.kind === 'coop' ? 1 : -0.3;
     if (this.trait === 'chatty' && job.k === 'stock') bonus = 0.4;
     if (this.trait === 'strong' && job.k === 'field') bonus = 0.4;
     return clamp(s + bonus, 1, 5);
@@ -2640,7 +2693,7 @@ class Worker extends Actor {
   pace(w, kind) {
     let k = (STAFF.pace[0] + STAFF.pace[1] * this.skill[kind]) * this.moodFactor * w.world.gift('boots') * (this.rank > 2 ? RANK.pace : 1);
     if (this.trait === 'owl') k *= w.world.t < 25 ? 0.75 : 1.14;
-    if (this.trait === 'animals') { const m = this.task?.m; k *= m?.kind === 'cow' ? 1.28 : 0.96; }
+    if (this.trait === 'animals') { const m = this.task?.m; k *= m?.kind === 'cow' || m?.kind === 'coop' ? 1.28 : 0.96; }
     return k;
   }
   tillSpeed(w) { return this.pace(w, 'shop') * (sameJob(this.job, { k: 'till' }) ? STAFF.focus : 1) * (this.trait === 'chatty' ? 0.82 : 1); }
@@ -2656,7 +2709,7 @@ class Worker extends Actor {
     }
     for (const m of w.machines) {
       if (!(all || (k === 'machine' && job.id === m.id))) continue;
-      for (const p of m.ports) if (p.space > 2) add(p.needs, p, 'kitchen', 1.5 + (1 - Math.min(1, (m.output + p.count) / 8)) * 1.6 + (w.short(m.makes) ? 1.8 : 0), m);
+      for (const p of m.ports) if (p.space > 2) add(p.needs, p, 'kitchen', missing(m, p) + 1.5 + (1 - Math.min(1, (m.output + p.count) / 8)) * 1.6 + (w.short(m.makes) ? 1.8 : 0), m);
       this.offer(w, m.makes, 'kitchen', add, m);
     }
     if (all || k === 'stock') for (const type in w.shelves) { this.toShelf(w, type, 'shop', add, null); this.toYard(w, type, 'shop', add, null); }
@@ -2676,7 +2729,7 @@ class Worker extends Actor {
   offer(w, type, kind, add, m) {
     this.toShelf(w, type, kind, add, m);
     this.toYard(w, type, kind, add, m);
-    for (const o of w.machines) for (const p of o.ports) if (p.needs === type && p.space > 2) add(type, p, kind, 1.2 + (1 - Math.min(1, (o.output + p.count) / 8)) * 1.5 + (w.short(o.makes) ? 1.5 : 0), m);
+    for (const o of w.machines) for (const p of o.ports) if (p.needs === type && p.space > 2) add(type, p, kind, missing(o, p) + (o.ports.length > 1 ? 1.6 : 1.2) + (1 - Math.min(1, (o.output + p.count) / 8)) * 1.5 + (w.short(o.makes) ? 1.5 : 0), m);
   }
 
   choose(w, job) {
@@ -2769,8 +2822,8 @@ class Worker extends Actor {
     if (!f.hit && this.goto(w, dt, f.x + f.side * 15, f.y)) { this.fx = -f.side * 0.8; this.fy = 0.2; f.there = true; if (f.with.five?.there && f.with.five.with === this) { f.hit = f.with.five.hit = true; f.t = f.with.five.t = 0.7; w.sfx('pop', 9); w.float('★', f.x, f.y - 74, '#f2a81d', 26); } }
     if (f.t <= 0) this.five = null;
   }
-  homeX(w) { return w.ox + 548 + (w.workers.indexOf(this) % 6) * 52; }
-  homeY(w) { return 812 + Math.floor(w.workers.indexOf(this) / 6) * 34; }
+  homeX(w) { return 592 + (w.workers.indexOf(this) % 6) * 46; }
+  homeY(w) { return 1012 + Math.floor(w.workers.indexOf(this) / 6) * 25; }
 
   /** The register is a place to stand, not an errand. */
   wantsTill(w, was) {
@@ -2981,7 +3034,7 @@ class Builds extends Market {
   /** What a machine that works all the time adds, for example 0.08 for 8% faster. */
   gearBonus(kind, what) { return GEAR[kind].levels[this.world.chest.own[kind] - 1]?.[what] || 0; }
   /** Everything that makes kitchens and pens faster. */
-  hurry(m) { return m.speed * this.world.gift('oven') * (m.id === 'bakery' ? this.world.ovenHelp : 1) * (this.perk('windmill') ? 1.4 : 1) * (m.kind === 'cow' ? 1 + this.gearBonus('milker', 'speed') : 1); }
+  hurry(m) { return m.speed * this.world.gift('oven') * (this.perk('windmill') ? 1.4 : 1) * (m.kind === 'cow' ? 1 + this.gearBonus('milker', 'speed') : 1); }
 
   /** The most a field or machine could make in one market, now or after one more improvement. */
   capacity(type, plus) {
@@ -4110,7 +4163,7 @@ const { CHARM, TOYS } = M.rules;
 /** Free places that every farm has. */
 const PLACES = {
   a: { x: 975, y: 935, name: 'By the way out', floor: true }, b: { x: 1360, y: 900, name: 'In the middle', floor: true }, c: { x: 1420, y: 640, name: 'Behind the line', floor: true }, d: { x: 1700, y: 610, name: 'At the wall', floor: true },
-  e: { x: 610, y: 955, name: 'By the road' }, f: { x: 1510, y: 195, name: 'Behind the market' }, g: { x: 1690, y: 195, name: 'In the far corner' }, h: { x: 105, y: 450, name: 'On the meadow' },
+  e: { x: 105, y: 745, name: 'By the pond' }, f: { x: 1510, y: 195, name: 'Behind the market' }, g: { x: 1690, y: 195, name: 'In the far corner' }, h: { x: 105, y: 450, name: 'On the meadow' },
   till: { x: 1062, y: 712, up: 60, name: 'On the counter' }, truck: { x: 470, y: 993, up: 62, name: 'On the truck' },
   // The meadow across the road.
   ma: { x: 1770, y: 1530, name: 'Meadow, on the right', across: true, big: true }, mb: { x: 1365, y: 1825, name: 'Meadow, in the middle', across: true, big: true }, mc: { x: 880, y: 1825, name: 'Meadow, on the left', across: true, big: true },
@@ -4475,7 +4528,7 @@ class Meadow {
   get gifted() { return townOf(this.f.def.id).map((id, i) => (this.world.chest.town[id] ? TOWN_AT[i] : null)).filter(Boolean); }
   get house() { return this.world.chest.own.house || 0; }
   /** Whether anything stands across the road. */
-  get open() { return this.house > 0 || this.gifts.length > 0 || this.f.toys.across || this.world.repairs?.meadow > 0; }
+  get open() { return this.house > 0 || this.gifts.length > 0 || this.f.toys.across || this.f.shops >= 2 || this.f.unlocked.has('meadow'); }
   pop(id) { this.age[id] = 0; }
   update(dt) {
     for (const id in this.age) if ((this.age[id] += dt) > 1) delete this.age[id];
@@ -4586,7 +4639,7 @@ class Helpers {
   job() {
     const f = this.f; let best = null, top = 2;
     for (const m of f.machines) {
-      if ((m.kind !== 'cow' && m.kind !== 'dock') || m.output < 3) continue;
+      if ((m.kind !== 'cow' && m.kind !== 'coop' && m.kind !== 'dock') || m.output < 3) continue;
       const s = f.shelves[m.makes], port = f.targets().filter((q) => q.needs === m.makes && q.space > 1).sort((a, b) => a.count - b.count)[0], room = (s?.space || 0) + (port?.space || 0), n = Math.min(m.output, room);
       if (n > top) { top = n; best = { m, port: port && (!s || port.count <= s.count) ? port : null, s }; }
     }
@@ -5720,7 +5773,7 @@ class Life {
     const w = this.w, f = w.farm, h = hour(w), on = [];
     if (h < LIGHT.lamps) return;
     for (const g of f.greens) if (g.k === 'lamp') on.push([g.x, g.y - 62, 78]);
-    for (const m of f.machines) if (m.kind === 'house') on.push([m.x - 38, m.y - 62, 40], [m.x + 38, m.y - 62, 40]); else if (m.kind === 'cow') on.push([m.x - 60, m.y - 70, 44]);
+    for (const m of f.machines) if (m.kind === 'house') on.push([m.x - 38, m.y - 62, 40], [m.x + 38, m.y - 62, 40]); else if (m.kind === 'cow' || m.kind === 'coop') on.push([m.x - 60, m.y - 70, 44]);
     on.push([330, 214, 62], [f.register.x, f.register.y - 40, 84], [540, 1034, 40], [1150, 1006, 58], [1580, 1006, 58], [890, 420, 60], [1735, 420, 60], [1312, 340, 84]);
     on.push(...f.toys.lamps(), ...f.meadow.lamps());
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -5746,115 +5799,103 @@ const { rand } = M.entities;
 const { CHALLENGES, CROWD, FAIR, GEAR, HOMES, ORDER, PERSONAL, TOWN, TOYS } = M.rules;
 const { Ride } = M.vehicles;
 
-/** Everything in the photo of a state.
-    `main`   one of the three things Rose misses most. Two of them bring the fair back.
-    `steps`  the repairs. `cost` is money, nothing else is ever needed. `spot` is what the camera looks at.
-    `was` / `miss` / `brings`  what it was, who misses it, what it brings. `say` is Rose before and after. */
+/** Everything in the photo of a state. Each `id` is also the building site of that name in levels.js, which has the price.
+    `main`   one of Rose's three shops. Two of them bring the fair back.
+    `was` / `miss` / `brings`  what it was, who misses it, what it brings. `say` is Rose before and after.
+    `ride`   who comes by when it opens: [vehicle, where it stops]. */
 const STORY = {
   iowa: {
     things: [
-      { id: 'bakery', name: 'Rose\'s old bakery', at: [840, 180], was: 'The first warm oven in the county.', miss: 'Rose', brings: 'Bread', steps: [{ name: 'Light the oven', cost: 18 }] },
-      { id: 'school', name: 'Bread for the school children', short: 'the school oven', main: true, at: [1300, 210], sign: [1450, 262], icon: 'bread',
-        was: 'They ate warm bread here every morning. Then the oven cracked.', miss: 'The school children', brings: 'More bread, and the school bus',
-        steps: [{ name: 'Mend the cracked oven', cost: 240 }, { name: 'Bring back the children\'s bench', cost: 340 }, { name: 'A new coat of paint', cost: 1100 }],
-        say: ['The whole class used to sit right here, with butter on their noses.', 'Listen! That is the school bus. They remember!'], photo: 'The first class photo' },
-      { id: 'garden', name: 'Rose\'s garden', short: 'Rose\'s garden', main: true, at: [660, 690], sign: [780, 792], icon: 'tomato',
-        was: 'Rose\'s ribbon tomatoes grew here. Now it is full of weeds.', miss: 'Rose and the neighbors', brings: 'Tomatoes to sell',
-        steps: [{ name: 'Mend the fence', cost: 220 }, { name: 'Pull out the weeds', cost: 320 }, { name: 'Plant the first tomatoes', cost: 1000 }],
-        say: ['My tomatoes won a ribbon once. The weeds have won everything since.', 'Old Walter took one bite and tore up his MegaMart card!'], photo: 'Walter and the first tomato' },
-      { id: 'milk', name: 'Milk from the red barn', short: 'the red barn', main: true, at: [316, 690], sign: [440, 795], icon: 'milk',
-        was: 'The whole town got its milk here. Now rain comes through the roof.', miss: 'The whole town', brings: 'Cows and milk to sell',
-        steps: [{ name: 'Close the hole in the roof', cost: 320, at: [330, 230] }, { name: 'Hang the gate again', cost: 420 }, { name: 'Bring the cows home', cost: 1400 }],
-        say: ['I can still hear the milk cans. The cows are at my cousin\'s, and she wants her kitchen back.', 'The milk cart! It has not been through that gate for twenty years.'], photo: 'The milk cart rolls again' },
-      { id: 'orchard', name: 'The bridge to the orchard', short: 'the orchard', at: [350, 420], sign: [520, 505], icon: 'apple',
-        was: 'Apple pie started on the other side of this bridge.', miss: 'Everybody who likes pie', brings: 'Apples to sell',
-        steps: [{ name: 'Build the bridge again', cost: 900 }, { name: 'Wake up the apple trees', cost: 1400 }],
-        say: ['Mind the gap, dear. I lost a good shoe in there.', 'Apples! Now I have no excuse not to bake.'], photo: 'Over the bridge again' },
-      { id: 'windmill', name: 'The windmill', short: 'the windmill', at: [590, 210], sign: [668, 262], icon: 'wheat',
-        was: 'It turned the big wheel in every kitchen.', miss: 'The bakery', brings: 'Kitchens and cows work faster',
-        steps: [{ name: 'Give it new sails', cost: 1300 }],
+      { id: 'bakery', name: 'Rose\'s old bakery', at: [840, 180], was: 'The first warm oven in the county.', miss: 'Rose', brings: 'Bread', say: ['', ''] },
+      { id: 'tomato', name: 'Rose\'s tomato field', at: [660, 690], was: 'Rose\'s ribbon tomatoes grew here.', miss: 'Rose and the neighbors', brings: 'Tomatoes',
+        say: ['My tomatoes won a ribbon once. The weeds have won everything since.', 'Red ones! I can smell the summer.'], photo: 'The first tomatoes' },
+      { id: 'coop', name: 'The chicken coop', at: [316, 420], was: 'Twelve hens lived here, and one very loud rooster.', miss: 'The early birds', brings: 'Eggs',
+        say: ['The hens moved in with my cousin. She wants her sofa back.', 'Listen to them gossip! They have a lot to catch up on.'], photo: 'The hens are home' },
+      { id: 'cow', name: 'Cows in the red barn', at: [316, 690], was: 'The whole town got its milk here.', miss: 'The whole town', brings: 'Milk', ride: ['wagon', 480],
+        say: ['I can still hear the milk cans.', 'The milk cart! It has not come by for twenty years.'], photo: 'The milk cart rolls again' },
+      { id: 'pizza', name: 'Rose\'s pizza oven', main: true, at: [1300, 200], was: 'Friday was pizza day, for the whole town.', miss: 'Old Walter', brings: 'Pizza',
+        say: ['Old Walter still asks me about Friday pizza.', 'Walter took one bite and tore up his MegaMart card!'], photo: 'Walter and the first pizza' },
+      { id: 'field', name: 'Rose\'s back field', at: [2180, 470], was: 'My orchard and my pie shop stood behind that fence.', miss: 'Rose', brings: 'New land, and room for three more shelves',
+        say: ['There is so much more behind that fence, dear.', 'Look how big it is! I had forgotten the view.'], photo: 'The fence is open' },
+      { id: 'windmill', name: 'The windmill', at: [590, 210], was: 'It turned the big wheel in every kitchen.', miss: 'Every kitchen', brings: 'All kitchens run 40% faster',
         say: ['It only ever stopped for lunch. And then for twenty years.', 'Round and round! I am dizzy with joy.'], photo: 'The windmill turns' },
-      { id: 'house', name: 'A light in Rose\'s farmhouse', short: 'Rose\'s house', home: true, icon: 'house', was: 'Rose lived here. The light went out when she left.', miss: 'Rose', brings: 'Rose comes home', steps: [],
+      { id: 'apple', name: 'The apple orchard', at: [2250, 965], was: 'The best climbing trees in Iowa.', miss: 'Everybody who likes pie', brings: 'Apples',
+        say: ['I know every branch. I fell off most of them.', 'Apples! Now I have no excuse not to bake.'], photo: 'The orchard wakes up' },
+      { id: 'pie', name: 'Rose\'s pie shop', main: true, at: [2310, 700], was: 'People drove two hours for a slice.', miss: 'Everybody who likes pie', brings: 'Pie',
+        say: ['The recipe? It never left my apron.', 'The first pie from my recipe. It tastes like home.'], photo: 'The first pie' },
+      { id: 'cake', name: 'Rose\'s cake shop', main: true, at: [700, 900], was: 'Every birthday in town began here.', miss: 'The school children', brings: 'Cake, and the school bus', ride: ['bus', 1365],
+        say: ['The whole class sat right here, with cream on their noses.', 'Listen! That is the school bus. They remember!'], photo: 'The first class photo' },
+      { id: 'house', name: 'A light in Rose\'s farmhouse', short: 'Rose\'s house', home: true, icon: 'house', was: 'Rose lived here. The light went out when she left.', miss: 'Rose', brings: 'Rose comes home',
         say: ['I left the kettle on the stove. It must be ready by now.', 'Home. And you even found my kettle.'], photo: 'Rose is home' },
-      { id: 'meadow', name: 'The old fair meadow', short: 'the meadow', icon: 'flag', across: true, at: [1150, 1390], sign: [1330, 1420],
-        was: 'The county fair stood here every summer.', miss: 'All of Iowa', brings: 'Room for rides, and for the fair',
-        steps: [{ name: 'Clear the meadow', cost: 1500 }, { name: 'Put up the fair entrance', cost: 4200 }],
+      { id: 'meadow', name: 'The fair entrance', across: true, at: [1150, 1390], was: 'The county fair stood here every summer.', miss: 'All of Iowa', brings: 'The fair, and room for the big rides', ride: ['wagon', 980],
         say: ['The Ferris wheel stood right there. I was never sick on it. Hardly ever.', 'It is standing again! Now we only need a fair.'], photo: 'The old fair entrance' },
     ],
     fair: { name: 'The fair', say: ['When you are ready, dear. The fair has waited for twenty years, it can wait for one more market.', 'I had one blue ribbon. Now there are two.'] },
   },
 };
 
-/** How close the player has to stand to a sign. */
-const NEAR = 84;
-/** Where the sign of a broken thing stands. The one for the meadow waits at the farm gate until the way is free. */
-const signOf = (w, t) => (t.id === 'meadow' && !w.stepsDone('meadow') ? [1300, 1030] : t.sign);
-/** The broken thing whose sign is near a point, or null. */
-function thingAt(w, x, y, r) { return !w.has('repairs') ? null : w.things.find((t) => t.sign && w.mayRepair(t.id) && Math.hypot(x - signOf(w, t)[0], y - signOf(w, t)[1] + 20) < r) || null; }
+/* What the repairs of version 4.0 cost, and which buildings a finished one became. */
+const OLD = { school: [240, 340, 1100], garden: [220, 320, 1000], milk: [320, 420, 1400], orchard: [900, 1400], windmill: [1300], meadow: [1500, 4200] };
+const NOW = { school: ['tomato', 'pizza'], garden: ['tomato'], milk: ['cow'], orchard: ['field', 'apple'], windmill: ['windmill'], meadow: ['meadow'] };
+/** A farm from version 4.0: finished repairs become buildings, and money in unfinished ones goes back to the player. */
+function modernize(s) {
+  const old = s?.story?.repairs;
+  if (!old || !s.farm) return s;
+  s = JSON.parse(JSON.stringify(s));
+  const have = new Set(Array.isArray(s.farm.unlocked) ? s.farm.unlocked : []);
+  let back = 0;
+  for (const id in OLD) {
+    const n = Number.isFinite(old[id]) ? Math.max(0, Math.min(OLD[id].length, Math.floor(old[id]))) : 0;
+    if (n === OLD[id].length) for (const b of NOW[id]) have.add(b); else for (let i = 0; i < n; i++) back += OLD[id][i];
+  }
+  if (have.has('apple')) have.add('field');
+  delete s.story.repairs;
+  s.farm.unlocked = [...have];
+  s.money = (Number.isFinite(s.money) ? s.money : 0) + back;
+  s.refund = back;
+  return s;
+}
 
 class Story extends Moments {
   setupStory() {
-    this.repairs = {};               // how many repairs are done in each project
     this.fairs = 0;
     this.wish = null;                // { kind, id }: the player's own next wish
     this.order = null;               // an accepted offer for this market
     this.orderAt = 0;
     this.challenge = null;           // the entry of the challenge book that runs in the next market
     this.stars = {};                 // entries that were done
-    this.scene = null;               // a happy moment after the last repair of a project
+    this.scene = null;               // a happy moment after something came back
   }
-  packStory() { const { repairs, fairs, wish, order, challenge, stars } = this; return { repairs, fairs, wish, order, challenge, stars }; }
+  packStory() { const { fairs, wish, order, challenge, stars } = this; return { fairs, wish, order, challenge, stars }; }
   loadStory(s = {}) {
     const n = (v, m) => (Number.isFinite(v) ? Math.min(m, Math.max(0, Math.floor(v))) : 0);
-    for (const t of this.things) this.repairs[t.id] = n(s.repairs?.[t.id], t.steps.length);
     this.fairs = n(s.fairs, 9999);
-    this.wish = typeof s.wish?.kind === 'string' ? { kind: s.wish.kind, id: s.wish.id } : null;
+    this.wish = typeof s.wish?.kind === 'string' && s.wish.kind !== 'thing' ? { kind: s.wish.kind, id: s.wish.id } : null;
     const o = s.order; this.order = o && this.farm.shelves[o.type] && Number.isFinite(o.n) && Number.isFinite(o.pay) ? { ...o } : null;
     this.challenge = CHALLENGES.some((c) => c.id === s.challenge?.id) ? { ...s.challenge } : null;
     for (const c of CHALLENGES) if (s.stars?.[c.id]) this.stars[c.id] = true;
   }
 
-  /* --------------------------------------------------------------- repairs */
+  /* ------------------------------------------------------------- Rose's photo */
 
   get things() { return STORY[this.state.id]?.things || []; }
   thing(id) { return this.things.find((t) => t.id === id); }
-  stepsDone(id) { return id === 'house' ? this.chest.own.house : id === 'bakery' ? +this.farm.unlocked.has('bakery') : this.repairs[id] || 0; }
-  whole(id) { const t = this.thing(id); return id === 'house' ? this.chest.own.house > 0 : !!t && this.stepsDone(id) >= t.steps.length; }
-  /** The next repair of a project, or null. */
-  repair(id) { const t = this.thing(id); return t && !t.home ? t.steps[this.stepsDone(id)] || null : null; }
-  get mainDone() { return this.things.filter((t) => t.main && this.whole(t.id)).length; }
-  /** The meadow can be cleared when two of the three things Rose misses most are back. */
-  mayRepair(id) { return !!this.repair(id) && id !== 'bakery' && (id !== 'meadow' || this.mainDone >= 2); }
+  /** Whether it stands again. */
+  whole(id) { return id === 'house' ? this.chest.own.house > 0 : !!this.farm?.unlocked.has(id); }
+  /** How many of Rose's three shops are open. */
+  get mainDone() { return this.farm.shops; }
   get fairReady() { return this.whole('meadow'); }
-  /** The project that is worth a look now: one that was begun, else the cheapest next step. */
-  get nextThing() {
-    const open = this.things.filter((t) => this.mayRepair(t.id));
-    return open.sort((a, b) => (b.id === 'meadow') - (a.id === 'meadow') || (this.stepsDone(b.id) > 0) - (this.stepsDone(a.id) > 0) || !!b.main - !!a.main || this.repair(a.id).cost - this.repair(b.id).cost)[0] || null;
-  }
-  get storyCrowd() { return this.things.reduce((a, t) => a + (t.id === 'bakery' || t.home ? 0 : this.stepsDone(t.id) * CROWD.repair + (this.whole(t.id) ? CROWD.project : 0)), 0); }
+  /** The building site that is worth a look now: one with money in it, else the cheapest. */
+  get nextThing() { return this.farm.pads.filter((p) => this.thing(p.id)).sort((a, b) => (b.id === 'meadow') - (a.id === 'meadow') || (b.paid > 0) - (a.paid > 0) || a.remaining - b.remaining)[0] || null; }
+  get storyCrowd() { return this.things.reduce((a, t) => a + (t.id === 'bakery' || t.home || !this.whole(t.id) ? 0 : CROWD.built), 0); }
 
-  /** Pays for one repair. The place changes at once. */
-  fix(id) {
-    if (!this.mayRepair(id)) return false;
-    const t = this.thing(id), s = this.repair(id), f = this.farm;
-    if (this.money < s.cost) return false;
-    this.spend(s.cost);
-    this.repairs[id] = this.stepsDone(id) + 1;
-    const last = this.whole(id), [x, y] = s.at || t.at;
-    if (last && f.def.pads?.some((p) => p.story === id)) { const p = f.def.pads.find((q) => q.story === id); f.base[p.id] = s.cost; f.build(p.id, false); f.refreshPads(false); }
-    if (last && id === 'windmill') f.build('windmill', false);
-    this.dust(x, y + 6); this.confetti(x, y - 30, last ? 60 : 26); this.ring(x, y);
-    f.sfx(last ? 'fanfare' : 'upgrade');
-    for (const w of f.workers) w.happyT = 2;
-    this.events.push({ type: 'fixed', id, step: this.stepsDone(id), last, at: { x, y } });
-    if (last) this.playScene(id);
-    return true;
-  }
-  /** The happy moment when a project is done: somebody comes by who missed it. */
-  playScene(id) {
-    const ride = { school: ['bus', 1365], milk: ['wagon', 480], meadow: ['wagon', 980] }[id];
-    this.scene = { id, t: 0, ride: ride && !this.surprise ? new Ride(...ride) : null };
+  /** A site from the photo is paid for: somebody comes by who missed it. */
+  cameBack(id) {
+    const t = this.thing(id);
+    if (!t || id === 'bakery') return;
+    this.scene = { id, t: 0, ride: t.ride && !this.surprise ? new Ride(...t.ride) : null };
     if (this.scene.ride) { this.rides.push(this.scene.ride); this.farm.sfx('horn'); }
+    this.events.push({ type: 'fixed', id, at: { x: t.at[0], y: t.at[1] } });
   }
   updateScene(dt) {
     const s = this.scene;
@@ -5865,8 +5906,6 @@ class Story extends Moments {
     if (s.ride) s.ride.leave(1);
     this.scene = null;
   }
-  /** How strong a repaired thing helps: the second oven makes the bakery faster. */
-  get ovenHelp() { return 1 + 0.2 * (this.stepsDone('school') > 0) + 0.15 * this.whole('school'); }
 
   /* -------------------------------------------------------------- the wish */
 
@@ -5878,7 +5917,6 @@ class Story extends Moments {
     if (kind === 'house') { const h = HOMES[o.house]; return h ? { name: h.name, cost: h.cost, own: true } : null; }
     if (kind === 'town') { const t = TOWN[this.state.id]?.[id]; return t && !this.chest.town[id] ? { name: t.name, cost: t.cost, own: true } : null; }
     if (kind === 'me') { const c = PERSONAL[id]?.cost[this.up[id]]; return c ? { name: PERSONAL[id].name, cost: c } : null; }
-    if (kind === 'thing') { const s = this.repair(id); return s ? { name: s.name, cost: s.cost, icon: this.thing(id).icon } : null; }
     if (kind === 'up') { const c = this.farm.building(id) && this.farm.cheapest(id); return c ? { name: (this.farm.option(id, this.farm.nextUp(id)) || this.farm.offers(id)[0]).name, cost: c } : null; }
     if (kind === 'pad') { const p = this.farm.pads.find((x) => x.id === id); return p ? { name: p.def.label, cost: p.remaining } : null; }
     return null;
@@ -5965,7 +6003,7 @@ class Story extends Moments {
   updateStory(dt) { this.updateScene(dt); if (this.trading) { this.watchOrder(); this.watchChallenge(); } }
 }
 
-return { STORY, NEAR, signOf, thingAt, Story };
+return { STORY, modernize, Story };
 })();
 
 /* guide.js */
@@ -5982,17 +6020,17 @@ const share = (f, t) => (f.shelves[t] ? f.shelves[t].count / f.shelves[t].cap : 
 const INTROS = [
   { id: 'present', when: 'evening', gives: ['decorate'], late: 1, need: () => true, say: 'A little present, dear: a bench for tired feet. Put it wherever you like.' },
   { id: 'upgrade', when: 'market', late: 2, need: (w) => w.t > 14, found: (w) => w.marks.has('upgraded'), say: 'See the little plus signs? They make a thing bigger. Try the one you like.' },
-  { id: 'repairs', when: 'morning', late: 3, need: (w) => w.day >= 2, found: (w) => w.marks.has('openThing'), say: 'Look around in the daylight. I put a little sign at the three things I miss most.' },
+  { id: 'repairs', when: 'morning', late: 3, need: (w) => w.day >= 2, found: (w) => w.marks.has('openThing'), say: 'Look around in the daylight. The green squares are places from my photo.' },
   { id: 'shop', when: 'evening', late: 2, need: (w) => w.day >= 2, found: (w) => w.marks.has('openShop'), say: 'My truck is here, and it is full! Have a look at the shop when you like.' },
   { id: 'staff', when: 'market', late: 3, need: (w) => w.emptyT > 14 || w.day >= 2, found: (w) => w.farm.workers.length > 0, say: (w) => `You run and run, dear. ${w.pool[0]?.name || 'Cleo'} next door is looking for work.` },
   { id: 'express', when: 'market', gives: ['express'], late: 5, need: (w) => w.farm.queue.length >= 6, rush: true, say: 'Such a long line! Ring the bell, and everybody pays at once.' },
-  { id: 'fair', when: 'evening', gives: ['fair'], late: 99, need: (w) => w.mainDone > 0, say: 'The county wrote! If two of my three old places are back, the fair wants to come home.' },
+  { id: 'fair', when: 'evening', gives: ['fair'], late: 99, need: (w) => w.mainDone > 0, say: 'The county wrote! When two of my three shops are open, the fair wants to come home.' },
   { id: 'camera', when: 'evening', gives: ['camera'], late: 6, need: (w) => w.day >= 3, say: 'What a pretty evening. Here is my old camera, take a picture!' },
   { id: 'harvest', when: 'market', gives: ['harvest'], late: 7, need: (w) => Object.keys(w.farm.plots).length > 1 && w.day >= 2 && w.t > 60, say: 'Two fields now! Try this: one tap, and a whole field is picked.' },
   { id: 'board', when: 'evening', gives: ['board'], late: 9, need: (w) => Object.keys(w.farm.shelves).length > 3, say: 'Four kinds of goods! This board shows what sells and what is missing.' },
   { id: 'crop', when: 'market', gives: ['crop'], late: 6, need: (w) => w.day >= 4 && w.t > 110, say: 'Did you see that? Now and then a plant turns to gold. Tap it quickly!' },
   { id: 'merchant', when: 'market', late: 7, need: (w) => w.day >= 5 && w.t > 100, found: (w) => w.marks.has('merchant'), say: 'That is Barnaby, an old friend. He buys what you have too much of.' },
-  { id: 'bus', when: 'market', gives: ['bus'], late: 7, need: (w) => w.whole('school') && w.t > 25, say: 'Children on the way! Fill the shelves, they are quick and hungry.' },
+  { id: 'bus', when: 'market', gives: ['bus'], late: 7, need: (w) => w.whole('cake') && w.t > 25, say: 'Children on the way! Fill the shelves, they are quick and hungry.' },
   { id: 'loan', when: 'calm', late: 99, need: (w) => w.day >= 3 && !!w.loanOffer && w.money < w.perMarket * 0.35, found: (w) => w.loans > 0, say: 'Ms. Penny from the bank says hello. If you ever want a small loan, ask her. You do not have to.' },
   { id: 'book', when: 'calm', gives: ['book'], late: 6, need: (w) => w.day >= 5, say: 'My old challenge book! Only for fun, and only when you feel like it.' },
   { id: 'order', when: 'market', gives: ['order'], late: 8, need: (w) => w.day >= 5 && w.t > 90, say: 'The diner in town may ask for help now and then. You can always say no.' },
@@ -6048,12 +6086,12 @@ return { INTROS, Guide };
 
 /* broken.js */
 M.broken = (() => {
-// What is broken on Rose's farm, and what it looks like while it comes back, one repair after the other.
+// What is left of Rose's old farm. It is only decoration, and it disappears for free when something is built there.
 
-const { CropPlot, House, Pen, box, disc, drawIcon, label, rr, scaled, shadow, sprite } = M.entities;
+const { CropPlot, House, Pen, box, disc, label, rr, shadow, sprite } = M.entities;
 const { ATTRACTION, Perk } = M.places;
-const { signOf } = M.story;
 const { HOUSE_AT, paintHouse } = M.meadow;
+const { STATES } = M.levels;
 
 const DUST = 'rgba(158,138,112,.62)';
 const poly = (c, col, pts) => { c.fillStyle = col; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); };
@@ -6067,37 +6105,20 @@ const plank = (c, x, y, a, w = 60, col = '#a97a4a') => { c.save(); c.translate(x
 
 /* ----------------------------------------------------- one drawing per thing */
 
-const cold = new House('bakery', { look: ['#ffe6bb', '#b5533d', '#ea6a55'], makes: 'bread', rate: 2, needs: [] }, 0, 0, true);
+const IOWA = STATES[0], SPOT = { bakery: [840, 240], pizza: [1300, 240], pie: [2310, 760], cake: [700, 965] };
+/** The buildings of the state as they once were, by the id of their site. The photo and the cards paint them. */
+const models = {};
+function model(id) {
+  const m = IOWA.machines[id], c = IOWA.crops[id];
+  return models[id] ||= m?.kind === 'house' ? new House(id, m, ...SPOT[id], true) : m ? new Pen(id, m, 316, m.kind === 'coop' ? 420 : 690, true) : c ? field(id, ...(id === 'apple' ? [2250, 965, 270, 200] : [660, 690, 236, 176])) : null;
+}
+function field(type, x, y, w, h) { const p = new CropPlot(type, x, y, w, h, 1, 1, 0); for (const c of p.crops) c.pop = 1; return p; }
+/** A shop with cold ovens. */
+const ruin = (add, ctx, id, f) => { const m = model(id); add(m.y - 4, () => { ctx.save(); ctx.translate(m.x, m.y); old(ctx, id, 0, 0, -130, -200, 260, 220, (c) => { const { x, y } = m; m.x = m.y = 0; m.house(c, f); m.x = x; m.y = y; plank(c, -20, -34, 0.25, 74); plank(c, 14, -24, -0.3, 66); weed(c, -84, 4, 1.2); weed(c, 78, 5); }); ctx.restore(); }); };
 
-function oven(c, n) {
-  shadow(c, 4, 2, 70, 13);
-  box(c, '#a5583f', -58, -30, 116, 32, 6); for (let i = 0; i < 5; i++) box(c, '#bf6c4f', -54 + i * 22, -26 + (i % 2) * 10, 19, 8, 2);
-  disc(c, '#a5583f', 0, -30, 56, 48); disc(c, '#c9785a', -4, -34, 48, 41);
-  for (const [x, y] of [[-34, -50], [-8, -64], [20, -58], [34, -40], [-20, -38]]) box(c, 'rgba(120,58,40,.35)', x, y, 15, 6, 2);
-  box(c, '#8a4a36', 14, -98, 20, 34, 3); box(c, '#a5583f', 10, -102, 28, 9, 3);
-  disc(c, '#3b2721', -4, -22, 25, 20); box(c, '#3b2721', -29, -22, 50, 20, 2);
-  if (n > 0) { disc(c, '#ff9a3d', -4, -12, 17, 11); disc(c, '#ffd75e', -4, -9, 9, 7); }
-  else { line(c, '#4a2c22', 5, [[12, -82], [4, -64], [18, -52], [8, -36], [22, -24]]); disc(c, '#7a6a5c', -4, -8, 16, 6); }
-}
-function bench(c, n) {
-  const col = n > 2 ? '#e8705a' : '#b98a55', dark = n > 2 ? '#b94a38' : '#8c6238';
-  shadow(c, 0, 2, 46, 8);
-  for (const x of [-34, 28]) box(c, dark, x, -20, 7, 22, 2);
-  box(c, col, -42, -24, 84, 9, 4); box(c, col, -42, -42, 84, 9, 4); for (const x of [-34, 28]) box(c, dark, x, -42, 6, 24, 2);
-}
-/** The bread corner of the school children. */
-function school(add, ctx, x, y, n) {
-  add(y + 40, () => {
-    const paint = n > 2;
-    if (n > 0) sprite(ctx, `s-oven|${n}`, x, y + 40, -80, -112, 160, 124, (c) => oven(c, n)); else old(ctx, 's-oven', x, y + 40, -80, -112, 160, 124, (c) => oven(c, 0));
-    if (paint) sprite(ctx, 's-roof', x, y + 40, -96, -170, 192, 180, (c) => { for (const s of [-84, 76]) box(c, '#fff6e0', s, -120, 8, 122, 3); for (let i = 0; i < 8; i++) { box(c, i % 2 ? '#fff6e0' : '#e8705a', -92 + i * 23, -140, 23, 24, 2); disc(c, i % 2 ? '#fff6e0' : '#e8705a', -80.5 + i * 23, -116, 11.5, 8); } label(c, 'WARM BREAD', 0, -152, 17, '#fff', '#b94a38', 5); });
-  });
-  if (n > 1) add(y + 104, () => sprite(ctx, `s-bench|${n}`, x + 6, y + 104, -50, -50, 100, 60, (c) => bench(c, n)));
-  else add(y + 100, () => old(ctx, 's-planks', x + 6, y + 100, -60, -30, 120, 44, (c) => { plank(c, -14, -4, 0.18, 74); plank(c, 16, -9, -0.3, 60); weed(c, 44, 0); weed(c, -48, 2, 0.8); }));
-}
 /** The beds where the ribbon tomatoes grew. The real field takes their place in the end. */
-function garden(add, ctx, x, y, n, time) {
-  const W = 236, H = 176, l = x - W / 2, t = y - H / 2;
+function garden(add, ctx, x, y) {
+  const n = 0, W = 236, H = 176, l = x - W / 2, t = y - H / 2;
   add(t - 40, () => sprite(ctx, `g-soil|${n > 1}`, x, y, -W / 2 - 14, -H / 2 - 14, W + 28, H + 30, (c) => {
     box(c, 'rgba(58,48,16,.13)', -W / 2, -H / 2 + 6, W, H, 22); box(c, n > 1 ? '#a8784a' : '#a59a6c', -W / 2, -H / 2, W, H, 22);
     for (let i = 0; i < 4; i++) box(c, n > 1 ? '#8d6039' : '#978c60', -W / 2 + 16, -H / 2 + 17 + i * 38, W - 32, 22, 10);
@@ -6127,16 +6148,15 @@ function hole(ctx, x, y) {
     plank(c, -22, -94, 0.7, 44); plank(c, 22, -112, -0.5, 40); line(c, '#e8d9a8', 2, [[2, -140], [-6, -104]]); line(c, '#e8d9a8', 2, [[12, -136], [4, -100]]);
   });
 }
-/** A small brook with the bridge to the apple trees. */
-function orchard(add, ctx, x, y, n, time) {
-  const bx = x + 156;
-  add(y - 130, () => {
-    sprite(ctx, 'o-brook', bx, y, -40, -120, 80, 250, (c) => { c.strokeStyle = '#c9b377'; c.lineWidth = 38; c.lineCap = 'round'; c.beginPath(); c.moveTo(-4, -96); c.quadraticCurveTo(16, -40, 0, 0); c.quadraticCurveTo(-14, 50, 4, 104); c.stroke(); c.strokeStyle = '#63bfe0'; c.lineWidth = 27; c.stroke(); c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 3; c.setLineDash([12, 22]); c.stroke(); c.setLineDash([]); });
-    if (n > 0) sprite(ctx, 'o-bridge', bx, y, -50, -36, 100, 72, (c) => { box(c, 'rgba(58,48,16,.2)', -44, -20, 88, 48, 5); for (let i = 0; i < 8; i++) box(c, i % 2 ? '#c98a4c' : '#b97b40', -44 + i * 11, -24, 10, 46, 2); box(c, '#8c5a2d', -46, -28, 92, 7, 3); box(c, '#8c5a2d', -46, 20, 92, 7, 3); });
-    else old(ctx, 'o-bridge', bx, y, -56, -40, 112, 84, (c) => { for (const i of [0, 1, 6, 7]) box(c, '#b97b40', -44 + i * 11, -24 + (i % 3) * 3, 10, 44, 2); plank(c, -4, 14, 0.9, 50); plank(c, 14, -12, -0.4, 40); });
-  });
-  if (n > 1) return;
-  for (let i = 0; i < 6; i++) { const tx = x - 78 + (i % 3) * 78, ty = y - 30 + Math.floor(i / 3) * 84; add(ty, () => old(ctx, `o-tree|${i % 2}`, tx, ty, -44, -84, 88, 92, (c) => { shadow(c, 0, 1, 26, 7); line(c, '#8a6038', 11, [[0, 0], [-2, -34]]); line(c, '#8a6038', 6, [[-2, -32], [-20, -58]]); line(c, '#8a6038', 6, [[-2, -34], [16, -62]]); line(c, '#8a6038', 4, [[-12, -48], [-26, -50]]); line(c, '#8a6038', 4, [[8, -50], [24, -50]]); if (i % 2) disc(c, '#a3a85c', 18, -64, 12, 9); })); }
+/** What the hens left behind: a hut that leans to one side, and an empty yard. */
+function henhouse(add, ctx, x, y) {
+  add(y - 100, () => old(ctx, 'c-yard', x, y, -140, -104, 280, 214, (c) => { box(c, '#b9a06a', -116, -70, 232, 152, 20); box(c, '#cbb27c', -108, -62, 216, 136, 16); for (let i = 0; i < 8; i++) disc(c, '#a8905c', -84 + (i * 61) % 180, -40 + (i * 43) % 100, 10, 4); }));
+  add(y + 8, () => old(ctx, 'c-hut', x, y + 8, -110, -110, 220, 130, (c) => { shadow(c, -20, 2, 48, 9); c.save(); c.translate(-20, 0); c.rotate(-0.09); box(c, '#a86f3b', -40, -52, 80, 54, 4); box(c, '#5b3a2a', -10, -34, 22, 28, 5); poly(c, '#8f2c20', [[-52, -48], [0, -88], [52, -48]]); poly(c, '#b5533d', [[-40, -52], [0, -82], [40, -52]]); c.restore(); plank(c, 58, -4, 0.4, 62); weed(c, 40, 4, 1.2); weed(c, -76, 2); }));
+  add(y + 80, () => old(ctx, 'c-rail', x, y + 80, -130, -40, 260, 56, (c) => { for (const px of [-112, -40, 104]) box(c, '#8c5a2d', px, -34, 9, 36, 3); box(c, '#c98a4c', -112, -26, 80, 6, 3); plank(c, 40, -2, 0.12, 90); weed(c, 78, 2); }));
+}
+/** Trees that have slept for a long time. */
+function bare(add, ctx, x, y) {
+  for (let i = 0; i < 6; i++) { const tx = x - 84 + (i % 3) * 84, ty = y - 30 + Math.floor(i / 3) * 84; add(ty, () => old(ctx, `o-tree|${i % 2}`, tx, ty, -44, -84, 88, 92, (c) => { shadow(c, 0, 1, 26, 7); line(c, '#8a6038', 11, [[0, 0], [-2, -34]]); line(c, '#8a6038', 6, [[-2, -32], [-20, -58]]); line(c, '#8a6038', 6, [[-2, -34], [16, -62]]); line(c, '#8a6038', 4, [[-12, -48], [-26, -50]]); line(c, '#8a6038', 4, [[8, -50], [24, -50]]); if (i % 2) disc(c, '#a3a85c', 18, -64, 12, 9); })); }
 }
 function mill(add, ctx, x, y) {
   add(y, () => old(ctx, 'w-mill', x, y, -64, -154, 130, 166, (c) => {
@@ -6152,65 +6172,50 @@ function arch(c, whole) {
   label(c, 'COUNTY FAIR', 0, -143, 26, '#fff', '#2a5d88', 6);
   for (const px of [-112, 104]) { line(c, '#fff6e0', 4, [[px + 6, -128], [px + 6, -186]]); poly(c, px < 0 ? '#ffc93d' : '#7ed957', [[px + 8, -186], [px + 42, -176], [px + 8, -164]]); }
 }
-function meadow(add, ctx, x, y, n, time) {
-  if (n > 1) {
-    add(y, () => { sprite(ctx, 'f-arch', x, y, -150, -196, 310, 210, (c) => arch(c, true)); for (let i = 0; i < 9; i++) disc(ctx, (i + Math.floor(time * 3)) % 2 ? '#fff3b0' : '#ffb01f', x - 116 + i * 29, y - 171, 4.5); });
-    return;
-  }
-  add(y, () => old(ctx, `f-arch|${n}`, x, y, -170, -150, 340, 175, (c) => { arch(c, false); c.save(); c.translate(-10, 6); c.rotate(0.05); box(c, '#3f7fb5', -100, -26, 200, 34, 10); label(c, 'COUNTY FAIR', 0, -9, 21, '#fff', '#2a5d88', 5); c.restore(); }));
-  if (n < 1) for (let i = 0; i < 22; i++) { const wx = 480 + (i * 211) % 1250, wy = 1370 + (i * 97) % 430; add(wy, () => old(ctx, `f-bush|${i % 3}`, wx, wy, -44, -50, 88, 60, (c) => { if (i % 3) { disc(c, '#7f9a4c', -10, -14, 24, 17); disc(c, '#8fab58', 10, -18, 20, 16); weed(c, 28, 0, 1.3); } else { plank(c, 0, -4, 0.3, 70); weed(c, -24, 2, 1.4); weed(c, 22, 0, 1.2); } })); }
-}
-/** A small wooden sign that says: this is broken. It glows a little when the money is there. */
-function sign(ctx, x, y, icon, ready, time) {
-  const s = ready ? 1 + Math.sin(time * 4) * 0.045 : 1;
-  scaled(ctx, x, y, s, s, () => {
-    sprite(ctx, `r-sign|${icon}|${ready}`, x, y, -34, -78, 68, 84, (c) => {
-      shadow(c, 2, 1, 18, 5); box(c, '#8c5a2d', -4, -40, 9, 42, 3); box(c, 'rgba(58,48,16,.25)', -27, -71, 56, 42, 9); box(c, ready ? '#2f9e55' : '#a8743f', -29, -74, 58, 42, 9); box(c, '#fff3d8', -25, -70, 50, 34, 7);
-      c.save(); c.globalAlpha = ready ? 1 : 0.8; drawIcon(c, icon, -7, -53, 0.95); c.restore(); disc(c, ready ? '#2f9e55' : '#c97a3a', 15, -46, 9); label(c, '!', 15, -45, 13, '#fff');
-    });
-  });
+function entrance(add, ctx, x, y, whole, time) {
+  if (whole) { add(y, () => { sprite(ctx, 'f-arch', x, y, -150, -196, 310, 210, (c) => arch(c, true)); for (let i = 0; i < 9; i++) disc(ctx, (i + Math.floor(time * 3)) % 2 ? '#fff3b0' : '#ffb01f', x - 116 + i * 29, y - 171, 4.5); }); return; }
+  add(y, () => old(ctx, 'f-arch|0', x, y, -170, -150, 340, 175, (c) => { arch(c, false); c.save(); c.translate(-10, 6); c.rotate(0.05); box(c, '#3f7fb5', -100, -26, 200, 34, 10); label(c, 'COUNTY FAIR', 0, -9, 21, '#fff', '#2a5d88', 5); c.restore(); }));
 }
 
 /* ------------------------------------------------------------ on the farm */
 
 /** What Rose's photo shows of things that are not back yet: the farm as it once was. */
-let ghosts = null;
+let turning = null;
 function collectGhosts(add, ctx, w) {
-  const f = w.farm, t = 0.4, whole = (id) => w.whole(id), crop = (type, at, k) => { const p = new CropPlot(type, at[0], at[1], 236, 176, 1, 1, k); for (const c of p.crops) c.pop = 1; return p; };
-  ghosts = ghosts || { bakery: cold, garden: crop('tomato', [660, 690], 1), orchard: crop('apple', [350, 420], 0), milk: new Pen('cow', { kind: 'cow', needs: ['wheat'], makes: 'milk', rate: 1 }, 316, 690, true), windmill: new Perk('windmill', { name: '', icon: 'wheat' }, 590, 250, true) };
-  const field = (p) => { add(p.y - 200, () => p.drawSoil(ctx)); p.collect(add, ctx, f); };
-  if (!whole('bakery')) add(236, () => { ctx.save(); ctx.translate(840, 240); cold.house(ctx, f); ctx.restore(); });
-  const [sx, sy] = w.thing('school').at; school(add, ctx, sx, sy, 3);
-  if (!whole('garden')) field(ghosts.garden);
-  if (!whole('orchard')) field(ghosts.orchard);
-  orchard(add, ctx, 350, 420, 2, t);
-  if (!whole('milk')) { add(490, () => ghosts.milk.drawFloor(ctx)); ghosts.milk.collect(add, ctx, f); }
-  if (!whole('windmill')) ghosts.windmill.collect(add, ctx, { time: t });
-  meadow(add, ctx, ...w.thing('meadow').at, 2, t);
+  const f = w.farm, t = 0.4;
+  turning ||= new Perk('windmill', { name: '', icon: 'wheat' }, 590, 250, true);
+  for (const { id } of w.things) {
+    const m = w.whole(id) ? null : model(id);
+    if (!m) continue;
+    if (m.crops) { add(m.y - 200, () => m.drawSoil(ctx)); m.collect(add, ctx, f); }
+    else if (m.animals) { add(m.y - 200, () => m.drawFloor(ctx)); m.collect(add, ctx, f); }
+    else add(m.y - 4, () => m.house(ctx, f));
+  }
+  if (!w.whole('windmill')) turning.collect(add, ctx, { time: t });
+  entrance(add, ctx, ...w.thing('meadow').at, true, t);
   if (!f.meadow.house) add(HOUSE_AT.y, () => { ctx.save(); ctx.translate(HOUSE_AT.x, HOUSE_AT.y); paintHouse(ctx, 1); ctx.restore(); });
   add(1560, () => ATTRACTION.iowa(ctx, 790, 1560, t));
 }
-/** Everything of the story that stands on the farm. `add` sorts it with the rest by the y of its feet. */
+/** Everything old that stands on the farm. `add` sorts it with the rest by the y of its feet. */
 function collectStory(add, ctx, w) {
   if (!w.things.length) return;
   if (w.photoAll) { collectGhosts(add, ctx, w); return; }
-  const f = w.farm, t = w.calm ? 0 : w.time, n = (id) => w.stepsDone(id), at = (id) => w.thing(id).at, pop = (id, fn) => fn(...at(id), n(id), t);
-  if (!f.unlocked.has('bakery')) add(236, () => { ctx.save(); ctx.translate(840, 240); old(ctx, 'bakery', 0, 0, -130, -190, 260, 210, (c) => cold.house(c, f)); ctx.restore(); });
-  pop('school', (x, y, k) => school(add, ctx, x, y, k));
-  if (!w.whole('garden')) pop('garden', (x, y, k) => garden(add, ctx, x, y, k, t));
-  if (!w.whole('milk')) pop('milk', (x, y, k) => yard(add, ctx, x, y, k));
-  if (n('milk') < 1) add(250.5, () => hole(ctx, 330, 250));
-  pop('orchard', (x, y, k) => orchard(add, ctx, x, y, k, t));
-  if (!w.whole('windmill')) mill(add, ctx, 590, 250);
+  const f = w.farm, t = w.calm ? 0 : w.time, gone = (id) => !w.whole(id), at = (id) => w.thing(id).at;
+  // Old ground lies under its building site.
+  const under = (id) => { const p = f.pads.find((q) => q.id === id); return p ? (y, fn) => add(Math.min(y, p.y - 42), fn) : add; };
+  for (const id of ['bakery', 'pizza', 'cake']) if (gone(id)) ruin(add, ctx, id, f);
+  if (gone('tomato')) garden(under('tomato'), ctx, ...at('tomato'));
+  if (gone('coop')) henhouse(under('coop'), ctx, ...at('coop'));
+  if (gone('cow')) { yard(under('cow'), ctx, ...at('cow'), 0); add(250.5, () => hole(ctx, 330, 250)); }
+  if (gone('windmill')) mill(add, ctx, 590, 250);
+  if (f.fieldOpen) { if (gone('pie')) ruin(add, ctx, 'pie', f); if (gone('apple')) bare(under('apple'), ctx, ...at('apple')); }
   if (f.meadow.open) {
-    pop('meadow', (x, y, k) => meadow(add, ctx, x, y, k, t));
+    entrance(add, ctx, ...at('meadow'), !gone('meadow'), t);
     if (!f.meadow.house) add(1560, () => old(ctx, 'house', 240, 1560, -170, -270, 340, 312, (c) => paintHouse(c, 1)));
   }
-  if (!w.has('repairs') || w.hideSigns || w.show) return;
-  for (const q of w.things) if (q.sign && w.mayRepair(q.id)) { const [x, y] = signOf(w, q); add(y, () => sign(ctx, x, y, q.icon, w.money >= w.repair(q.id).cost, t)); }
 }
 
-return { collectStory };
+return { model, collectStory };
 })();
 
 /* world.js */
@@ -6236,6 +6241,7 @@ const { ATTRACTION, Lot, Perk, drawFlags, drawSign, drawTruck } = M.places;
 const { BAY, Dock, Pier, Rod, coast, drawAir, drawWater } = M.sea;
 const { Chest } = M.chest;
 const { Guide } = M.guide;
+const { modernize } = M.story;
 const { collectStory } = M.broken;
 const { Tractor } = M.gear;
 const { Opening } = M.opening;
@@ -6247,25 +6253,29 @@ const { problems, reason } = M.advice;
 
 /* ------------------------------------------------------------------ layout */
 
-const FARM_W = 1900;
+/** The width of the farm, and the width with Rose's back field. */
+const FARM_W = 1900, FIELD_W = 2540;
 const FARM_H = 1320;
 const WAY_Y = 1640;                                   // the path through the meadow
 /** Where the player's feet may go. */
 const EDGE = 62, TOP = 92, BOTTOM = 1074;
-const MARKET = { x: 870, y: 300, w: 890, h: 730 };
+const MARKET = { x: 870, y: 300, w: 976, h: 730 }, BACK = { x: 1830, y: 300, w: 576, h: 300 };
 const DOOR_IN = 1580, DOOR_OUT = 1150, FENCE_Y = 1096, ROAD_Y = 1200;
-const FRONT = [[40, DOOR_OUT - 62], [DOOR_OUT + 62, DOOR_IN - 62], [DOOR_IN + 62, FARM_W - 40]].map(([a, b]) => ({ x: a, y: FENCE_Y - 8, w: b - a, h: 10 }));
+/** The front fence, piece by piece. */
+const front = (right) => [[40, DOOR_OUT - 62], [DOOR_OUT + 62, DOOR_IN - 62], [DOOR_IN + 62, right - 40]];
+const FRONT = (right) => front(right).map(([a, b]) => ({ x: a, y: FENCE_Y - 8, w: b - a, h: 10 }));
 /** Farmhands cross between the fields, the back of the shelves and the market floor here. */
 const NORTH = { x: 858, y: 352 }, SOUTH = { x: 858, y: 588 };
+const NORTH2 = { x: 2412, y: 352 }, SOUTH2 = { x: 2412, y: 588 };
 
 const SLOTS = {
-  A: { x: 660, y: 420, w: 236, h: 176 }, B: { x: 660, y: 690, w: 236, h: 176 }, C: { x: 350, y: 420, w: 270, h: 200 },
-  PEN: { x: 316, y: 690 }, M1: { x: 840, y: 240 }, M2: { x: 1300, y: 240 }, DOCK: { x: 455, y: 806 },
+  A: { x: 660, y: 420, w: 236, h: 176 }, B: { x: 660, y: 690, w: 236, h: 176 }, C: { x: 350, y: 420, w: 270, h: 200 }, D: { x: 2250, y: 965, w: 270, h: 200 },
+  PEN: { x: 316, y: 690 }, COOP: { x: 316, y: 420 }, M1: { x: 840, y: 240 }, M2: { x: 1300, y: 240 }, M3: { x: 2310, y: 760 }, M4: { x: 700, y: 965 }, DOCK: { x: 455, y: 806 },
 };
-const SHELF_X = [970, 1135, 1300, 1465, 1630], SHELF_Y = 420;
+const SHELF_X = [970, 1135, 1300, 1465, 1630, 1782, 1960, 2125, 2290], SHELF_Y = 420;
 const POND = { x: 300, y: 965, rx: 150, ry: 66 };
 const BARN = { x: 330, y: 250 };
-const PARKED = { x: 480, y: 1052 };                    // Rose's truck
+const PARKED = { x: 128, y: 1068 };                    // Rose's truck
 const SHOW = { x: 1590, y: 262 };                      // the attraction of a big event
 const PROP_SIZE = { hay: [66, 28], crates: [92, 34], barrel: [40, 20] };
 const PERK_AT = { windmill: [590, 250], sign: [1722, 1090], ice: [660, 730] };
@@ -6279,7 +6289,7 @@ const THEMES = {
 const PROPS = {
   iowa: [
     ...[1262, 1330, 1398, 1466].map((x) => ['hay', x, 1012]), ['hay', 148, 262], ['hay', 196, 286], ['hay', 104, 288],
-    ['crates', 1690, 905, 'apple'], ['crates', 1100, 236, 'tomato'], ['barrel', 1172, 236], ['barrel', 1716, 700], ['barrel', 1692, 728],
+    ['barrel', 1816, 700], ['barrel', 1792, 724],
   ],
   texas: [['hay', 148, 262], ['hay', 196, 286], ['crates', 1690, 905, 'chili'], ['barrel', 1716, 740], ['barrel', 1690, 764], ...[1262, 1330, 1398, 1466].map((x) => ['hay', x, 1012])],
   florida: [['crates', 148, 262, 'orange'], ['crates', 1690, 905, 'lime'], ['barrel', 1716, 740], ['barrel', 1690, 764], ['crates', 1330, 1012, 'orange'], ['barrel', 540, 1040], ['barrel', 580, 1046]],
@@ -6303,12 +6313,16 @@ const decor = (() => {
   for (let y = 190; y < 1060; y += 105 + r() * 60) {
     trees.push({ x: 6 + r() * 10, y, s: 0.85 + r() * 0.3, v: (r() * 3) | 0 });
   }
-  for (const [x, y] of [[890, 1012], [1735, 1012], [1735, 330], [1080, 1050], [1222, 1050], [1508, 1050], [1652, 1050]]) bushes.push({ x, y });
+  // The same for the back field. It only shows when the fence is open.
+  for (let i = 0; i < 90; i++) { const x = FARM_W + r() * (FIELD_W - FARM_W), y = r() * MEADOW.bottom; if ((y > BACK.y - 24 && y < BACK.y + BACK.h + 24 && x < BACK.x + BACK.w + 20) || (y > ROAD_Y - 90 && y < ROAD_Y + 70)) continue; tufts.push({ x, y, k: r() < 0.3 ? 1 : 0, c: ['#fff', '#ffe27a', '#ffb3c8'][(r() * 3) | 0] }); }
+  for (let x = FARM_W + 20; x < FIELD_W; x += 88 + r() * 40) trees.push({ x, y: 48 + r() * 16, s: 0.85 + r() * 0.35, v: (r() * 3) | 0 }, { x: x + 40, y: 1308 + r() * 10, s: 0.8 + r() * 0.3, v: (r() * 3) | 0 });
+  for (const [x, y] of [[890, 1012], [1080, 1050], [1222, 1050], [1508, 1050], [1652, 1050]]) bushes.push({ x, y });
   return { tufts, trees, bushes };
 })();
 const ground = { px: 0, tiles: new Map() };
 /** The ground is painted again, because something flat has changed. */
 function repaint() { ground.tiles.clear(); }
+const isPen = (b) => b.kind === 'cow' || b.kind === 'coop';
 /* -------------------------------------------------------------------- farm */
 
 class Farm extends Builds {
@@ -6359,6 +6373,12 @@ class Farm extends Builds {
     this.spawnT = 1.2;
   }
 
+  /** How many of Rose's shops are open. */
+  get shops() { return (this.def.main || []).filter((id) => this.unlocked.has(id)).length; }
+  /** Rose's back field, and how far the land goes. */
+  get fieldOpen() { return this.unlocked.has('field') || (!!this.world.photoAll && !!this.world.things.length); }
+  get right() { return this.fieldOpen ? FIELD_W : FARM_W; }
+
   /* ------------------------------------------------------ shared with World */
 
   get time() { return this.world.time; }
@@ -6404,7 +6424,7 @@ class Farm extends Builds {
     if (lot) { this.placed[id] = lotId; this.lots = this.lots.filter((l) => l.id !== lotId); }
     if (m) {
       const s = lot ? { x: lot.at[0], y: lot.at[1] + (m.kind === 'house' ? 40 : 0) } : SLOTS[m.slot];
-      const made = new { house: House, cow: Pen, dock: Dock }[m.kind](id, m, s.x, s.y, instant);
+      const made = new { house: House, cow: Pen, coop: Pen, dock: Dock }[m.kind](id, m, s.x, s.y, instant);
       Object.assign(made, { name: m.name, kind: m.kind });
       this.machines.push(made);
       this.solids.push(made.solid);
@@ -6413,6 +6433,7 @@ class Farm extends Builds {
       this.addPlot(id, lot ? { x: lot.at[0], y: lot.at[1] } : SLOTS[c.slot], instant); this.addShelf(id, instant);
       if (!instant) this.plots[id].crops.forEach((x, i) => { x.pop = -0.5 - i * 0.28; });
     }
+    else if (id === 'field' || id === 'meadow') repaint();
     else {
       const [x, y] = lot ? [lot.at[0], lot.at[1] + (id === 'ponies' ? 10 : 45)] : PERK_AT[id], p = new Perk(id, PERKS[id] || NOTES[id], x, y, instant);
       this.perks.push(p);
@@ -6420,14 +6441,18 @@ class Farm extends Builds {
     }
   }
   /** Where a building stands, for the camera and the celebration. */
-  spot(id) { const b = this.building(id) || this.perks.find((p) => p.id === id); return b ? { x: b.x, y: b.y } : null; }
+  spot(id) { const b = this.building(id) || this.perks.find((p) => p.id === id), t = b ? null : this.world.thing(id); if (t) return { x: t.at[0], y: t.at[1] }; return b ? { x: b.x, y: b.y } : null; }
   exists(to) { return to instanceof Shelf ? this.shelves[to.type] === to : !to.m || this.machines.includes(to.m); }
 
   refreshPads(instant) {
     const n = this.world.level.n, { def } = this;
     for (const d of def.pads || []) {
-      if (d.story || d.level > n || this.unlocked.has(d.id) || this.pads.some((p) => p.id === d.id)) continue;
-      if (d.needs.every((x) => this.unlocked.has(x))) this.pads.push(new Pad({ ...d, x: d.at[0], y: d.at[1] }, this.savedPaid?.[d.id] || 0, instant));
+      if (d.level > n || this.unlocked.has(d.id) || this.pads.some((p) => p.id === d.id)) continue;
+      const paid = this.savedPaid?.[d.id] || 0;
+      // Only the next few sites show, so that nobody has to choose between ten things. What has money in it always shows.
+      if (!paid && !d.free && this.pads.filter((p) => !p.def.free).length >= (def.sites || 99)) continue;
+      const recipe = def.machines[d.id]?.needs;
+      if (d.needs.every((x) => this.unlocked.has(x)) && this.shops >= (d.shops || 0)) this.pads.push(new Pad({ ...d, x: d.at[0], y: d.at[1], recipe: recipe?.length > 1 ? recipe : null }, paid, instant));
     }
     for (const l of def.lots || []) {
       if (l.level > n || Object.values(this.placed).includes(l.id) || this.lots.some((x) => x.id === l.id) || this.pads.some((p) => p.def.lot === l.id)) continue;
@@ -6484,6 +6509,14 @@ class Farm extends Builds {
     this.build(pad.id, false, pad.def.lot);
     this.refreshPads(false);
     this.celebrate(pad.id, pad.def.label);
+    if (pad.id === 'field') this.openField();
+    this.world.cameBack(pad.id);
+  }
+  /** The old fence falls, and the land behind it wakes up. */
+  openField() {
+    const W = this.world;
+    for (let y = 130; y < 1080; y += 95) { W.dust(FARM_W - 40, y, 6); this.send('plank', FARM_W - 40, y, { x: FARM_W + rand(60, 300), y: y + rand(-40, 60) }, () => {}, { dur: rand(0.6, 1.1), h: rand(80, 170), delay: y / 1600 }); }
+    for (let i = 0; i < 5; i++) W.confetti(FARM_W + 90 + i * 110, 300 + (i % 2) * 260, 30);
   }
   /** A new building: noise, dust, confetti and cheering. */
   celebrate(id, name) {
@@ -6694,12 +6727,15 @@ class Farm extends Builds {
     const row = Math.floor(i / 8), c = i % 8;
     return { x: this.register.x + 98 + (row % 2 ? 7 - c : c) * 54, y: this.register.y + 2 + row * 52 };
   }
+  /** Ways between the fields in the west, the lane behind the shelves, and the market floor with the land in the east. */
   waypoints(x0, y0, x1, y1) {
     const zone = (x, y) => (x < NORTH.x ? 0 : y < 400 ? 1 : 2), a = zone(x0, y0), b = zone(x1, y1);
     if (a === b) return [];
     const N = { x: NORTH.x, y: NORTH.y }, S = { x: SOUTH.x, y: SOUTH.y };
     if (a + b === 1) return [N];
     if (a + b === 2) return [S];
+    // Around the shelves on the shorter side.
+    if (this.fieldOpen && NORTH2.x * 2 - x0 - x1 < x0 + x1 - NORTH.x * 2) { const n = { ...NORTH2 }, s2 = { ...SOUTH2 }; return a === 1 ? [n, s2] : [s2, n]; }
     return a === 1 ? [N, S] : [S, N];
   }
   /** Everything that takes a delivery, apart from shelves. */
@@ -6771,23 +6807,24 @@ class Farm extends Builds {
     this.register.drawFloor(ctx, this);
     this.cash.drawFloor(ctx);
     this.world.yard?.drawFloor(ctx);
-    if (!this.world.photoAll) { for (const l of this.lots) l.draw(ctx, this); for (const pad of this.pads) pad.draw(ctx, this); this.spots.draw(ctx); }
+    if (!this.world.photoAll) { for (const l of this.lots) l.draw(ctx, this); this.spots.draw(ctx); }
     this.rod?.draw(ctx, this);
     this.pier?.draw(ctx, this);
 
     // Painter's algorithm: anything standing up is sorted by the y of its feet.
     const list = [];
     const add = (y, fn) => list.push({ y, fn });
-    for (const t of decor.trees) if (vis(t.x, t.y, 120) && !(this.bay && t.x < 60 && t.y > BAY.y - 20 && t.y < 1100)) add(t.y, () => drawTree(ctx, t.x, t.y, t.s, t.v + th.leaf, time));
+    for (const t of decor.trees) if (t.x < this.right && vis(t.x, t.y, 120) && !(this.bay && t.x < 60 && t.y > BAY.y - 20 && t.y < 1100)) add(t.y, () => drawTree(ctx, t.x, t.y, t.s, t.v + th.leaf, time));
     for (const b of decor.bushes) if (vis(b.x, b.y, 60)) add(b.y, () => sprite(ctx, 'planter', b.x, b.y, -22, -52, 44, 62, (c) => drawPlanter(c, 0, 0)));
     for (const o of this.props) if (vis(o.x, o.y, 110)) add(o.y, () => sprite(ctx, `prop|${o.kind}|${o.fill}`, o.x, o.y, -56, -96, 116, 108, (c) => PROP_ART[o.kind](c, o.fill)));
     add(BARN.y, () => sprite(ctx, `barn|${this.def.id}`, BARN.x, BARN.y, -112, -150, 234, 172, (c) => drawBarn(c, 0, 0, this.def.order[0], ...th.barn)));
     add(PARKED.y, () => drawTruck(ctx, PARKED.x, PARKED.y, 1, 0, 1, truckTint(this.world)));
     this.toys.collect(add, ctx, vis); this.meadow.collect(add, ctx, vis); collectStory(add, ctx, this.world); this.helpers.collect(add, ctx);
+    if (!this.world.photoAll) for (const pad of this.pads) add(pad.y - 41, () => pad.draw(ctx, this));
     add(FENCE_Y, () => this.drawFrontFence(ctx, th));
     if (party) add(SHOW.y, () => ATTRACTION[this.def.id](ctx, SHOW.x, SHOW.y, time));
     this.greens.forEach((g) => { if (vis(g.x, g.y, 90)) add(g.y, () => sprite(ctx, `green|${g.k}|${g.v}|${g.gold}`, g.x, g.y, -24, -82, 48, 90, (c) => LOOKS.green(c, g))); });
-    for (const o of this.works) { const f = o.b.w && o.b.h; add(o.b.y + (f ? o.b.h / 2 : o.b.kind === 'cow' ? 88 : 28), () => drawWorks(ctx, o.b.x, o.b.y + (f ? o.b.h / 2 : o.b.kind === 'cow' ? 80 : 4), f ? o.b.w : o.b.kind === 'cow' ? 230 : 150, o.t)); }
+    for (const o of this.works) { const f = o.b.w && o.b.h; add(o.b.y + (f ? o.b.h / 2 : isPen(o.b) ? 88 : 28), () => drawWorks(ctx, o.b.x, o.b.y + (f ? o.b.h / 2 : isPen(o.b) ? 80 : 4), f ? o.b.w : isPen(o.b) ? 230 : 150, o.t)); }
     for (const k in this.plots) this.plots[k].collect(add, ctx, this);
     for (const m of this.machines) m.collect(add, ctx, this);
     for (const p of this.perks) p.collect(add, ctx, this);
@@ -6815,6 +6852,7 @@ class Farm extends Builds {
     this.register.drawProgress(ctx, this);
     this.player.drawOverlay(ctx, this);
     for (const h of this.workers) h.drawOverlay(ctx, this);
+    for (const m of this.machines) m.drawLack(ctx, this);
     for (const k in this.signs) drawSign(ctx, this.signs[k], this.time);
   }
 
@@ -6828,9 +6866,7 @@ class Farm extends Builds {
 
   drawFrontFence(ctx, th) {
     const name = this.def.name.toUpperCase(), W = name.length * 15 + 46;
-    drawFenceH(ctx, 40, DOOR_OUT - 62, FENCE_Y);
-    drawFenceH(ctx, DOOR_OUT + 62, DOOR_IN - 62, FENCE_Y);
-    drawFenceH(ctx, DOOR_IN + 62, FARM_W - 40, FENCE_Y);
+    for (const [a, b] of front(this.right)) drawFenceH(ctx, a, b, FENCE_Y);
     const x = (DOOR_IN + DOOR_OUT) / 2;
     const tint = SIGNS[this.world.toys.signs];
     sprite(ctx, `sign|${this.def.id}|${tint}`, x, FENCE_Y, -W / 2 - 4, -88, W + 8, 94, (c) => {
@@ -6858,10 +6894,10 @@ class Farm extends Builds {
     const near = (t) => t.x > v.x - 10 && t.x < v.x + v.w + 10 && t.y > v.y - 10 && t.y < v.y + v.h + 10;
     ctx.lineWidth = 2.2; ctx.strokeStyle = th.blade;
     ctx.beginPath();
-    for (const t of decor.tufts) if (!t.k && near(t)) { ctx.moveTo(t.x - 5, t.y - 6); ctx.lineTo(t.x - 1, t.y); ctx.moveTo(t.x, t.y - 9); ctx.lineTo(t.x, t.y); ctx.moveTo(t.x + 5, t.y - 6); ctx.lineTo(t.x + 1, t.y); }
+    for (const t of decor.tufts) if (!t.k && t.x < this.right && near(t)) { ctx.moveTo(t.x - 5, t.y - 6); ctx.lineTo(t.x - 1, t.y); ctx.moveTo(t.x, t.y - 9); ctx.lineTo(t.x, t.y); ctx.moveTo(t.x + 5, t.y - 6); ctx.lineTo(t.x + 1, t.y); }
     ctx.stroke();
     for (const t of decor.tufts) {
-      if (!t.k || !near(t)) continue;
+      if (!t.k || t.x > this.right || !near(t)) continue;
       ctx.fillStyle = t.c;
       ctx.beginPath();
       for (let a = 0; a < 5; a++) { const q = a / 5 * TAU; ctx.moveTo(t.x + Math.cos(q) * 3.4 + 2.6, t.y + Math.sin(q) * 3.4); ctx.arc(t.x + Math.cos(q) * 3.4, t.y + Math.sin(q) * 3.4, 2.6, 0, TAU); }
@@ -6871,28 +6907,28 @@ class Farm extends Builds {
 
     if (this.bay) this.paintBay(ctx); else this.paintPond(ctx);
 
-    // Market floor.
-    const m = MARKET;
-    ctx.fillStyle = 'rgba(70,60,20,.16)'; rr(ctx, m.x - 10, m.y - 4, m.w + 20, m.h + 22, 28); ctx.fill();
-    ctx.fillStyle = th.trim; rr(ctx, m.x - 10, m.y - 10, m.w + 20, m.h + 20, 26); ctx.fill();
+    // Market floor, and its second part in the back field.
+    const m = MARKET, right = this.right, parts = this.fieldOpen ? [m, BACK] : [m], shape = (d, dy = 0, r = 18) => { ctx.beginPath(); for (const q of parts) ctx.roundRect(q.x - d, q.y - d + dy, q.w + d * 2, q.h + d * 2, r); };
+    ctx.fillStyle = 'rgba(70,60,20,.16)'; shape(10, 12, 28); ctx.fill();
+    ctx.fillStyle = th.trim; shape(10, 0, 26); ctx.fill();
     ctx.save();
-    rr(ctx, m.x, m.y, m.w, m.h, 18); ctx.clip();
-    ctx.fillStyle = th.floor; ctx.fillRect(m.x, m.y, m.w, m.h);
+    shape(0); ctx.clip();
+    ctx.fillStyle = th.floor; ctx.fillRect(m.x, m.y, 1700, m.h);
     ctx.fillStyle = th.tile;
-    for (let j = 0; j * 58 < m.h; j++) for (let i = 0; i * 58 < m.w; i++) if ((i + j) & 1) ctx.fillRect(m.x + i * 58, m.y + j * 58, 58, 58);
+    for (let j = 0; j * 58 < m.h; j++) for (let i = 0; i * 58 < 1700; i++) if ((i + j) & 1) ctx.fillRect(m.x + i * 58, m.y + j * 58, 58, 58);
     ctx.fillStyle = 'rgba(214,92,76,.2)'; rr(ctx, 1082, 716, 442, 50, 16); ctx.fill();
     ctx.restore();
 
     // Paths to the road, the road, and a crossing at each door.
     ctx.fillStyle = '#efdfb4';
     for (const x of [DOOR_IN, DOOR_OUT]) { const y = m.y + m.h + 8, h = MEADOW.bottom + 1400 - y; if (way && x + 56 > v.x && x - 56 < v.x + v.w) paintWay(ctx, x - 56, y, 112, h, way); else ctx.fillRect(x - 56, y, 112, h); }
-    if (this.meadow.open) { if (way && v.y + v.h > WAY_Y - 30) paintWay(ctx, 40, WAY_Y - 26, FARM_W - 80, 52, way); else { rr(ctx, 40, WAY_Y - 24, FARM_W - 80, 48, 20); ctx.fill(); } }
+    if (this.meadow.open) { if (way && v.y + v.h > WAY_Y - 30) paintWay(ctx, 40, WAY_Y - 26, right - 80, 52, way); else { rr(ctx, 40, WAY_Y - 24, right - 80, 48, 20); ctx.fill(); } }
     ctx.fillStyle = '#ddd2bb'; ctx.fillRect(v.x, ROAD_Y - 82, v.w, 40);
     ctx.fillStyle = '#c8bca2'; ctx.fillRect(v.x, ROAD_Y - 45, v.w, 6);
     ctx.fillStyle = '#7d8590'; ctx.fillRect(v.x, ROAD_Y - 39, v.w, 90);
     ctx.fillStyle = '#c8bca2'; ctx.fillRect(v.x, ROAD_Y + 50, v.w, 7);
     ctx.fillStyle = '#f3ecd6';
-    for (let x = 20; x < FARM_W; x += 76) if (Math.abs(x + 21 - DOOR_IN) > 90 && Math.abs(x + 21 - DOOR_OUT) > 90) { rr(ctx, x, ROAD_Y + 3, 42, 6, 3); ctx.fill(); }
+    for (let x = 20; x < right; x += 76) if (Math.abs(x + 21 - DOOR_IN) > 90 && Math.abs(x + 21 - DOOR_OUT) > 90) { rr(ctx, x, ROAD_Y + 3, 42, 6, 3); ctx.fill(); }
     for (const x of [DOOR_IN, DOOR_OUT]) for (let i = -2; i <= 2; i++) { rr(ctx, x + i * 23 - 7, ROAD_Y - 33, 14, 78, 3); ctx.fill(); }
 
     for (const [x, text, c] of [[DOOR_IN, 'IN', '#46a861'], [DOOR_OUT, 'OUT', '#d8604e']]) {
@@ -6901,9 +6937,9 @@ class Farm extends Builds {
       ctx.fillText(text, x, 1007);
     }
 
-    paintFenceH(ctx, 40, FARM_W - 40, 82);
+    paintFenceH(ctx, 40, right - 40, 82);
     paintFenceV(ctx, 40, 82, this.bay ? BAY.y - 20 : FENCE_Y);
-    paintFenceV(ctx, FARM_W - 40, 82, FENCE_Y);
+    paintFenceV(ctx, right - 40, 82, FENCE_Y);
   }
   paintPond(ctx) {
     const blob = (c, x, y, a, b) => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, y, a, b, 0, 0, TAU); ctx.fill(); };
@@ -6985,6 +7021,7 @@ class World extends Guide {
       `save` is a level somebody left in the middle. */
   constructor(key, { from = null, gifts = [], workers = [], save = null, chest = null, post = null, expert = false } = {}) {
     super();
+    save = modernize(save); from = modernize(from);
     this.chest = chest || new Chest();
     this.post = post;           // asks the journey for postcards from the other farms
     this.show = null;           // the grand opening, while it runs
@@ -7013,6 +7050,7 @@ class World extends Guide {
     this.farm = null;
     this.nextId = 1 + Math.max(0, ...arr(s?.farm?.workers).map((w) => num(w?.id)), ...workers.map((w) => num(w.id)));
     this.farm = new Farm(this, s?.farm);
+    if (s?.refund) this.events.push({ type: 'toast', text: `Repairs are gone. You get $${s.refund.toLocaleString('en-US')} back` });
     if (save) this.load(save);
     else {
       this.farm.today = newDay(); this.farm.yesterday = null; this.farm.miss = {};
@@ -7025,7 +7063,7 @@ class World extends Guide {
     ground.tiles.clear();
   }
 
-  get width() { return FARM_W; }
+  get width() { return this.farm?.right || FARM_W; }
   get playerSpeed() { return (this.errand ? 330 : 240) * (1 + this.up.speed * 0.08) * (this.farm?.tractor.rider ? 1 + this.farm.tractor.lv * 0.12 : 1); }
   get harvestRate() { return 1 + this.up.harvest * 0.2; }
   mark(name) { this.marks.add(name); }
@@ -7043,7 +7081,7 @@ class World extends Guide {
   /* ------------------------------------------------------------- machines */
 
   /** Machines that are useful on this farm as it is now. */
-  get gearHere() { const kinds = this.farm.machines.map((m) => m.kind), ok = { fields: true, boat: this.sea, cow: kinds.includes('cow'), house: kinds.includes('house'), pen: kinds.includes('cow') || kinds.includes('dock') }; return Object.keys(GEAR).filter((k) => ok[GEAR[k].needs]); }
+  get gearHere() { const kinds = this.farm.machines.map((m) => m.kind), ok = { fields: true, boat: this.sea, cow: kinds.includes('cow'), house: kinds.includes('house'), pen: kinds.includes('cow') || kinds.includes('coop') || kinds.includes('dock') }; return Object.keys(GEAR).filter((k) => ok[GEAR[k].needs]); }
   /** Things that travel along have one price. The travel fund pays first, the farm pays the rest. */
   get wallet() { return this.chest.fund + this.money; }
   /** How a price would be split: { fund, farm }, or null when there is not enough money. */
@@ -7118,7 +7156,7 @@ class World extends Guide {
     if (e.there) return;
     // Look for a way at the start, and again when something is in the way.
     e.stuck = Math.hypot(p.vx, p.vy) < 30 ? e.stuck + dt : 0;
-    if (!e.path || e.stuck > 0.6) { const wide = this.farm.meadow.open; e.stuck = 0; e.path = route(wide ? [...this.farm.solids, ...FRONT, ...this.farm.meadow.solids] : this.farm.solids, { l: EDGE, t: TOP, r: this.width - EDGE, b: wide ? MEADOW.bottom - 40 : BOTTOM }, p.x, p.y, at.x, at.y); }
+    if (!e.path || e.stuck > 0.6) { const wide = this.farm.meadow.open; e.stuck = 0; e.path = route(wide ? [...this.farm.solids, ...FRONT(this.width), ...this.farm.meadow.solids] : this.farm.solids, { l: EDGE, t: TOP, r: this.width - EDGE, b: wide ? MEADOW.bottom - 40 : BOTTOM }, p.x, p.y, at.x, at.y); }
     const q = e.path[0], d = Math.hypot(q.x - p.x, q.y - p.y);
     if (d < 16 && e.path.length > 1) { e.path.shift(); return; }
     const k = Math.min(1, d / 40); this.input.x = (q.x - p.x) / d * k; this.input.y = (q.y - p.y) / d * k;
@@ -7127,7 +7165,7 @@ class World extends Guide {
   /* ----------------------------------------------------------------- update */
 
   /** The part of the land that belongs on a photo of the whole farm. */
-  get area() { return { x: 0, y: 0, w: FARM_W, h: this.bottom }; }
+  get area() { return { x: 0, y: 0, w: this.width, h: this.bottom }; }
   /** The south end of the land. The meadow across the road opens when something stands there. */
   get bottom() { return this.farm?.meadow.open ? MEADOW.bottom : FARM_H; }
   /** Rose cuts a ribbon. `look` is what she looks like. */
@@ -7160,7 +7198,7 @@ class World extends Guide {
   /** Circle vs. rectangles, plus the outer edge. */
   collide(c, dt) {
     const wide = this.farm.meadow.open;
-    for (const s of wide ? [...this.farm.solids, ...FRONT, ...this.farm.meadow.solids] : this.farm.solids) {
+    for (const s of wide ? [...this.farm.solids, ...FRONT(this.width), ...this.farm.meadow.solids] : this.farm.solids) {
       const nx = clamp(c.x, s.x, s.x + s.w), ny = clamp(c.y, s.y, s.y + s.h);
       const dx = c.x - nx, dy = c.y - ny, d2 = dx * dx + dy * dy;
       if (d2 >= c.r * c.r) continue;
@@ -7171,7 +7209,7 @@ class World extends Guide {
       c.x += ux * 620 * dt;
       c.y += uy * 620 * dt;
     }
-    c.x = clamp(c.x, EDGE, FARM_W - EDGE);
+    c.x = clamp(c.x, EDGE, this.width - EDGE);
     c.y = clamp(c.y, TOP, wide ? MEADOW.bottom - 40 : BOTTOM);
   }
 
@@ -7427,7 +7465,7 @@ const LESSONS = [
   { id: 'open', calm: true, stay: true, say: 'Turn the sign when you are ready. The market opens!', when: (w) => w.baked && w.marks.has('openRose'), at: () => ui('#btnMarket'), done: (w) => w.has('market') },
   { id: 'job', say: 'Tap your helper and give them a job. They keep at it all day.', when: (w) => w.farm.workers.length > 0 && w.farm.workers[0].age > 3 && !w.farm.workers.some((x) => x.job), at: (w) => { const x = w.farm.workers[0]; return x && { x: x.x, y: x.y, h: 85 }; }, done: (w) => w.farm.workers.some((x) => x.job) },
   { id: 'ride', say: 'Somebody drives the tractor for you. Or walk to it and take a ride, just for fun!', when: (w) => w.farm.tractor.lv > 0 && w.farm.tractor.state === 'park' && w.t > 25, at: (w) => ({ x: w.farm.tractor.x, y: w.farm.tractor.y, h: 100 }), done: (w) => w.marks.has('rode') },
-  { id: 'mend', calm: true, say: 'Walk up to a sign, or tap it. It tells you what is broken.', when: (w) => w.has('repairs') && w.phase === 'morning' && !w.marks.has('openThing'), at: (w) => { const t = w.things.find((x) => x.main && !w.whole(x.id)); return t && { x: t.sign[0], y: t.sign[1], h: 80 }; }, done: (w) => w.marks.has('openThing') },
+  { id: 'mend', calm: true, say: 'Stand still on a green square. Coins fly in, and it is built.', when: (w) => w.day >= 2 && w.phase === 'morning' && w.farm.unlocked.size < 3, at: (w) => { const p = w.nextThing; return p && { x: p.x, y: p.y, h: 60 }; }, done: (w) => w.farm.unlocked.size > 2 },
 ];
 
 /** The lesson to show now, or null. `seen` holds the ids that are over. */
@@ -7584,20 +7622,20 @@ M.photo = (() => {
 const { setPixelScale } = M.entities;
 
 /** What the photo shows, in farm units. */
-const ROSE_VIEW = { x: 60, y: 70, w: 1640, h: 1560 };
+const ROSE_VIEW = { x: 60, y: 70, w: 2420, h: 1600 };
 /** Where the colors come back: ellipses [x, y, rx, ry]. */
 const SPOTS = {
-  bakery: [[840, 170, 175, 165]], school: [[1300, 190, 165, 185]], garden: [[660, 690, 185, 150]], milk: [[330, 185, 160, 135], [316, 700, 190, 150]],
-  orchard: [[380, 425, 220, 145]], windmill: [[590, 165, 105, 130]], house: [[240, 1480, 190, 180]], meadow: [[1150, 1310, 205, 165]], fair: [[790, 1480, 170, 190]],
+  bakery: [[840, 170, 175, 165]], tomato: [[660, 690, 185, 140]], coop: [[316, 420, 185, 145]], cow: [[330, 185, 160, 135], [316, 700, 190, 150]], pizza: [[1300, 170, 185, 165]], windmill: [[590, 165, 105, 130]],
+  field: [[2180, 440, 400, 230]], apple: [[2250, 960, 210, 140]], pie: [[2310, 680, 190, 160]], cake: [[700, 890, 185, 160]], house: [[240, 1480, 190, 180]], meadow: [[1150, 1310, 205, 165]], fair: [[790, 1480, 170, 190]],
 };
 /** Where a finger taps each thing. */
-const TAPS = { bakery: [840, 170], school: [1300, 180], garden: [660, 690], milk: [316, 680], orchard: [370, 420], windmill: [590, 160], house: [240, 1480], meadow: [1150, 1310], fair: [790, 1470] };
+const TAPS = { bakery: [840, 170], tomato: [660, 660], coop: [316, 420], cow: [316, 690], pizza: [1300, 180], windmill: [590, 160], field: [2080, 420], apple: [2250, 980], pie: [2310, 700], cake: [700, 920], house: [240, 1480], meadow: [1150, 1310], fair: [790, 1470] };
 /** How much of its color a thing has: 0 to 1. */
 function colorOf(w, id) {
   if (id === 'fair') return w.fairs > 0 ? 1 : 0;
   if (w.whole(id)) return 1;
-  const t = w.thing(id), n = w.stepsDone(id);
-  return n && t.steps.length ? 0.5 * n / t.steps.length : 0;
+  const p = w.farm.pads.find((x) => x.id === id);
+  return p ? 0.5 * p.paid / p.def.cost : 0;
 }
 function paintRose(canvas, world) {
   const W = canvas.width, H = canvas.height, s = Math.max(W / ROSE_VIEW.w, H / ROSE_VIEW.h), c = canvas.getContext('2d');
@@ -7645,6 +7683,7 @@ const { rankLook, rankOf, rankPart } = M.staff;
 const { answers, reason } = M.advice;
 const { paintCard } = M.map;
 const { ROSE_VIEW, TAPS, colorOf, paintRose } = M.photo;
+const { model } = M.broken;
 const { paintGear } = M.gear;
 const { charmText, isStyle, paintToy, placesFor, styleName } = M.toys;
 const { paintHouse, paintProject } = M.meadow;
@@ -7776,14 +7815,13 @@ function createUI(app) {
     if (kind === 'house') { const n = HOMES[o.house], x = n || HOMES[o.house - 1]; return { kind, id: 'house', lv: n ? o.house + 1 : o.house, name: `Rose's ${x.name.toLowerCase()}`, cost: n?.cost || 0, info: `${x.info}.`, own: o.house > 0, done: !n, fund: true, icon: 'house' }; }
     if (kind === 'town') { const p = TOWN[w.state.id]?.[id]; return p && { kind, id, name: p.name, cost: p.cost, info: `${p.info}.`, gain: `${Math.round(TOWN.crowd * 100)}% more shoppers`, own: !!w.chest.town[id], done: !!w.chest.town[id], fund: true, icon: 'heart', verb: 'Give' }; }
     if (kind === 'me') { const p = PERSONAL[id], l = w.up[id], c = p?.cost[l]; return p && { kind, id, name: p.name, cost: c || 0, info: `${p.info}.`, own: l > 0, done: c === undefined, note: 'The best', icon: p.icon, step: `${l} of ${p.cost.length}` }; }
-    if (kind === 'pad') { const p = f.pads.find((x) => x.id === id); return p && { kind, id, name: p.def.label, cost: p.remaining, info: 'A new place for your farm.', icon: p.def.icon }; }
+    if (kind === 'pad') { const p = f.pads.find((x) => x.id === id); return p && { kind, id, name: p.def.label, cost: p.remaining, icon: p.def.icon }; }
     if (kind === 'up') { const c = f.cheapest(id); return f.building(id) && { kind, id, name: keyName(f, id), cost: c || 0, own: false, done: !c, note: 'The best' }; }
-    if (kind === 'thing') { const t = w.thing(id), s = t && w.repair(id); return s && { kind, id, name: t.name, cost: s.cost, wait: w.mayRepair(id) ? '' : 'Two old places first', icon: t.icon }; }
     return null;
   }
   function itemsOf(w, tile) {
     const f = w.farm, t = TILES[tile], out = [];
-    if (tile === 'build') { for (const k of [...Object.keys(f.plots), ...f.machines.map((m) => m.id), ...Object.keys(f.shelves).map((s) => `shelf:${s}`), 'till']) out.push(['up', k]); for (const p of f.pads) out.push(['pad', p.id]); if (w.has('repairs')) for (const q of w.things) if (!q.home && q.id !== 'bakery' && !w.whole(q.id)) out.push(['thing', q.id]); }
+    if (tile === 'build') { for (const k of [...Object.keys(f.plots), ...f.machines.map((m) => m.id), ...Object.keys(f.shelves).map((s) => `shelf:${s}`), 'till']) out.push(['up', k]); for (const p of f.pads) out.push(['pad', p.id]); }
     else if (tile === 'gear') out.push(...Object.keys(GEAR).map((k) => ['gear', k]));
     else if (tile === 'home') out.push(['house', 'house'], ...Object.keys(TOWN[w.state.id] || {}).map((k) => ['town', k]));
     else if (tile === 'you') out.push(...Object.keys(PERSONAL).map((k) => ['me', k]));
@@ -7794,7 +7832,7 @@ function createUI(app) {
   /** At most three things that can be paid for and help today. */
   function niceNow(w) {
     const f = w.farm, out = [], can = (x) => x && !x.wait && !x.done && x.cost > 0 && x.cost <= (x.fund ? w.wallet : w.money), add = (x) => { if (can(x) && out.length < 3 && !out.some((y) => y.kind === x.kind && y.id === x.id)) out.push(x); };
-    if (w.nextThing && w.has('repairs')) add({ ...findItem(w, 'thing', w.nextThing.id), name: w.repair(w.nextThing.id).name });
+    if (w.nextThing) add(findItem(w, 'pad', w.nextThing.id));
     for (const s of Object.values(f.signs)) if (f.building(s.key)) add(findItem(w, 'up', s.key));
     const gear = itemsOf(w, 'gear').filter(can)[0]; if (gear && (gear.id !== 'tractor' || Object.keys(f.plots).length > 1 || w.expert)) add(gear);
     add(Object.keys(TOYS).map((id) => findItem(w, 'toy', id)).filter((x) => can(x) && x.cost > w.wallet * 0.12).sort((a, b) => a.cost - b.cost)[tiny(w) % 3]);
@@ -7883,8 +7921,9 @@ function createUI(app) {
     pad({ key }) {
       const f = F(), w = W(), p = f.pads.find((x) => x.id === key);
       if (!p) return VIEWS.building({ key });
+      if (w.thing(key) && key !== 'bakery') return VIEWS.thing({ id: key });
       const m = f.def.machines[key], what = key === 'bakery' ? 'The oven has been cold for twenty years. Warm it up, and there is bread again.' : m ? `Turns ${m.needs.map((t) => GOODS[t]).join(' and ')} into ${GOODS[m.makes]}. Each sells for ${usd(f.price(m.makes))}.` : key === 'sign' ? '15% more shoppers will find you.' : key === 'ice' ? 'Fish keeps overnight, so nothing spoils.' : `Grows ${GOODS[key]}. Each sells for ${usd(f.price(key))}.`;
-      return { title: p.def.label, icon: p.def.icon, html: `<p class="big">${what}</p><div class="row">${btn('close', 'Not now')}${btn('buyPad', `Build it ${usd(p.remaining)}`, { key, disabled: w.money < p.remaining || undefined }, 'go')}</div><div class="row">${heart(w, { kind: 'pad', id: key })}</div>` };
+      return { title: p.def.label, icon: p.def.icon, html: `<p class="big">${what}</p><div class="row">${btn('close', 'Not now')}${btn('buyPad', `Build it ${usd(p.remaining)}`, { key, disabled: w.money < 1 || undefined }, 'go')}</div><div class="row">${heart(w, { kind: 'pad', id: key })}</div>` };
     },
 
     /* ------------------------------------------------ problems and answers */
@@ -7982,7 +8021,7 @@ function createUI(app) {
       return { title: TOYS[id].name, icon: 'heart', html: `<div class="styles">${placesFor(id).map((p) => `<button type="button" class="opt ${p === at ? 'mine' : ''}" data-act="styled" data-id="${id}" data-at="${p}" aria-pressed="${p === at}"><i data-toy="${id}" data-at="${p}"></i><small>${styleName(id, p)}</small></button>`).join('')}</div><div class="row">${at ? btn('styled', 'As it was before', { id, at: '' }, 'small') : ''}${btn('close', 'Done', {}, 'go')}</div>` };
     },
     /** The player's own next wish. */
-    wish() { const h = W().wishNow; return h ? (h.kind === 'thing' ? VIEWS.thing({ id: h.id }) : h.kind === 'up' ? VIEWS.building({ key: h.id }) : VIEWS.item(h)) : VIEWS.shop(); },
+    wish() { const h = W().wishNow; return h ? (h.kind === 'pad' ? VIEWS.pad({ key: h.id }) : h.kind === 'up' ? VIEWS.building({ key: h.id }) : VIEWS.item(h)) : VIEWS.shop(); },
     /** Rose's first present: something to put up. */
     present() {
       const opt = (id) => `<button type="button" class="good" data-act="gift" data-id="${id}">${artOf({ kind: 'toy', id }, 120, 90, true)}<b>${{ bench: 'A bench', sunflower: 'A flower bed' }[id]}</b><small>A present</small></button>`;
@@ -7993,22 +8032,23 @@ function createUI(app) {
 
     rose({ first }) {
       const w = W(), one = (id) => { const [x, y] = TAPS[id], v = ROSE_VIEW, k = colorOf(w, id), name = id === 'fair' ? 'The fair' : w.thing(id).name; return `<button type="button" class="spotb ${k >= 1 ? 'ok' : ''}" data-act="thing" data-id="${id}" style="left:${(x - v.x) / v.w * 100}%;top:${(y - v.y) / v.h * 100}%" aria-label="${esc(name)}${k >= 1 ? ', repaired' : ''}"></button>`; };
-      const main = w.things.filter((t) => t.main), open = w.has('repairs');
+      const main = w.things.filter((t) => t.main), open = !w.guided;
       return { title: 'Rose\'s old photo', icon: 'camera', topic: 'rose', wide: true, cls: 'rosecard', html: `<div class="roseframe"><i data-rose="1"></i>${open ? w.things.map((t) => one(t.id)).join('') + one('fair') : ''}</div>
-        ${first ? '<p class="big">This is how it was. Bring it back, in your own way.</p>' : !open ? '<p class="big">So much is still brown. One thing after the other, dear.</p>' : w.fairReady || w.fairs ? `<p class="big">${w.fairPlanned ? 'The fair opens with the next market!' : w.fairs ? 'The fair can come back whenever you like.' : 'Everything is ready for the fair. When you are ready, too.'}</p>` : `<div class="miss"><h3>What Rose misses most <small>any two bring the fair back</small></h3>${main.map((t) => `<button type="button" class="missing ${w.whole(t.id) ? 'ok' : ''}" data-act="thing" data-id="${t.id}">${ico(t.icon, 28)}<b>${t.name}</b><span class="pips">${t.steps.map((_, i) => `<i class="${i < w.stepsDone(t.id) ? 'on' : ''}"></i>`).join('')}</span></button>`).join('')}${w.mainDone >= 2 ? `<button type="button" class="missing" data-act="thing" data-id="meadow">${ico('flag', 28)}<b>The old fair meadow</b><span class="pips">${w.thing('meadow').steps.map((_, i) => `<i class="${i < w.stepsDone('meadow') ? 'on' : ''}"></i>`).join('')}</span></button>` : ''}</div>`}
+        ${first ? '<p class="big">This is how it was. Bring it back, in your own way.</p>' : !open ? '<p class="big">So much is still brown. One thing after the other, dear.</p>' : w.fairReady || w.fairs ? `<p class="big">${w.fairPlanned ? 'The fair opens with the next market!' : w.fairs ? 'The fair can come back whenever you like.' : 'Everything is ready for the fair. When you are ready, too.'}</p>` : `<div class="miss"><h3>Rose's three shops <small>any two bring the fair back</small></h3>${main.map((t) => `<button type="button" class="missing ${w.whole(t.id) ? 'ok' : ''}" data-act="thing" data-id="${t.id}">${ico(t.id, 28)}<b>${t.name}</b><span class="pips"><i class="${w.whole(t.id) ? 'on' : ''}"></i></span></button>`).join('')}${w.mainDone >= 2 ? `<button type="button" class="missing" data-act="thing" data-id="meadow">${ico('flag', 28)}<b>The fair entrance</b><span class="pips"><i></i></span></button>` : ''}</div>`}
         <div class="row">${w.fairReady && !w.fairPlanned && w.phase !== 'day' ? btn('fair', w.fairs ? 'Hold the fair again' : 'Bring the fair home', {}, 'go') : btn('close', first ? 'Thank you, Rose' : 'Close', {}, first ? 'go' : '')}</div>` };
     },
     /** Something in the photo: what it was, who misses it, what it costs and what it brings. */
     thing({ id }) {
       const w = W();
-      if (id === 'fair') return { title: 'The county fair', icon: 'flag', html: `<p class="big">It stood across the road every summer. Then it stopped coming.</p><ul class="facts2"><li>${ico('smile', 26)}<span><small>Who misses it</small><b>All of Iowa</b></span></li></ul><p>${w.fairs ? 'It is back! You can hold it again whenever you like.' : w.fairReady ? 'The entrance stands. You choose the day.' : w.mainDone >= 2 ? 'Clear the meadow first, and put up the old entrance.' : 'It wants to come home when two of the three things Rose misses most are back.'}</p><div class="row">${w.fairReady && !w.fairPlanned && w.phase !== 'day' ? btn('fair', 'Hold the fair', {}, 'go') : btn('back', 'Good')}</div>` };
+      if (id === 'fair') return { title: 'The county fair', icon: 'flag', html: `<p class="big">It stood across the road every summer. Then it stopped coming.</p><ul class="facts2"><li>${ico('smile', 26)}<span><small>Who misses it</small><b>All of Iowa</b></span></li></ul><p>${w.fairs ? 'It is back! You can hold it again whenever you like.' : w.fairReady ? 'The entrance stands. You choose the day.' : w.mainDone >= 2 ? 'Now it only needs its old entrance, across the road.' : 'It wants to come home when two of Rose\'s three shops are open.'}</p><div class="row">${w.fairReady && !w.fairPlanned && w.phase !== 'day' ? btn('fair', 'Hold the fair', {}, 'go') : btn('back', 'Good')}</div>` };
       if (id === 'house') { const n = w.chest.own.house; return n && !HOMES[n] ? { title: 'Rose\'s farmhouse', icon: 'house', html: '<p class="big">The nicest house far and wide.</p>' } : VIEWS.item({ kind: 'house', id: 'house' }); }
-      const t = w.thing(id), s = w.repair(id), n = w.stepsDone(id), can = w.mayRepair(id), poor = s && w.money < s.cost;
-      return { title: t.name, icon: t.icon || 'bread', cls: 'thing', topic: 'rose', html: `<p class="big">${t.was}</p><ul class="facts2"><li>${ico('smile', 26)}<span><small>Who misses it</small><b>${t.miss}</b></span></li><li>${ico('heart', 26)}<span><small>What it brings</small><b>${t.brings}</b></span></li></ul>
-        <div class="steps2">${t.steps.map((q, i) => `<div class="${i < n ? 'ok' : i === n ? 'now' : ''}"><i>${i < n ? '✓' : i + 1}</i><b>${q.name}</b><span>${i < n ? '' : usd(q.cost)}</span></div>`).join('')}</div>
-        ${!s ? '<p class="gain">It is back, and everybody loves it.</p>' : !can ? '<p class="soft">First bring back two of the three things Rose misses most.</p>' : poor ? `<div class="meter"><i style="width:${clamp(w.money / s.cost * 100, 2, 100)}%"></i></div><p class="soft">${usd(s.cost - w.money)} more to save. Nobody is in a hurry.</p>` : ''}
-        ${s && can ? btn('fixThing', poor ? usd(s.cost) : `${s.name} ${usd(s.cost)}`, { id, disabled: poor || undefined }, 'go wideb') : ''}
-        <div class="row">${id === 'bakery' ? '' : btn('visit', 'Show me', { id }, 'small')}${s && can ? heart(w, { kind: 'thing', id }) : ''}${poor && can && w.has('loan') && w.loanOffer && w.money + w.loanOffer.get >= s.cost ? btn('bank', 'Ask Ms. Penny', {}, 'small') : ''}</div>` };
+      const f = F(), t = w.thing(id), d = f.def.pads.find((x) => x.id === id), p = f.pads.find((x) => x.id === id), done = w.whole(id), m = f.def.machines[id], sells = m ? m.makes : f.def.crops[id] ? id : null, cost = p ? p.remaining : d.cost, poor = w.money < cost;
+      const miss = d.needs.filter((x) => !f.unlocked.has(x)).map((x) => f.def.pads.find((q) => q.id === x)), need = done || p ? '' : d.shops && w.mainDone < d.shops ? 'First open two of Rose\'s three shops.' : miss.length ? `First: ${miss.map((q) => q.label.toLowerCase().replace('rose\'s ', '')).join(', ')}.` : 'It is next, as soon as one of the green squares is built.';
+      return { title: t.name, icon: d.icon, cls: 'thing', topic: 'rose', html: `<div class="thingtop">${artOf({ kind: 'pad', id }, 150, 118)}<div>${m?.needs.length > 1 ? `<p class="recipe">${m.needs.map((q) => ico(q, 30)).join('<b>+</b>')}<b>=</b>${ico(m.makes, 34)}</p>` : ''}<p class="big">${sells ? `${m ? `Turns ${m.needs.map((q) => GOODS[q]).join(' and ')} into ${GOODS[sells]}.` : `Grows ${GOODS[sells]}.`} Each sells for <b>${usd(f.price(sells))}</b>.` : `${t.brings}.`}</p></div></div>
+        <p class="rosesay"><i data-who="rose" data-sz="38"></i><span>"${done ? t.say[1] : t.say[0]}"</span></p>
+        ${done ? '<p class="gain">It is back, and everybody loves it.</p>' : need ? `<p class="soft">${need}</p>` : poor ? `<div class="meter"><i style="width:${clamp((w.money + p.paid) / d.cost * 100, 2, 100)}%"></i></div><p class="soft">${usd(cost - w.money)} more to earn.${p.paid ? ` ${usd(p.paid)} is already in.` : ' You can pay a part of it now.'}</p>` : ''}
+        ${p ? btn('buyPad', poor && w.money > 0 ? `Put in ${usd(w.money)} now` : `Build it ${usd(cost)}`, { key: id, disabled: w.money < 1 || undefined }, 'go wideb') : done && f.building(id) ? btn('building', 'Make it bigger', { key: id }, 'go wideb') : ''}
+        <div class="row">${id === 'bakery' ? '' : btn('visit', 'Show me', { id }, 'small')}${p ? heart(w, { kind: 'pad', id }) : ''}${poor && p && w.has('loan') && w.loanOffer && w.money + w.loanOffer.get >= cost ? btn('bank', 'Ask Ms. Penny', {}, 'small') : ''}</div>` };
     },
     /** After the first fair: the ribbon, and the two photos side by side. */
     ribbon() {
@@ -8104,7 +8144,7 @@ function createUI(app) {
     sign: (d) => { if (W().sign(+d.i)) { good(); close(true); } }, first: (d) => { W().contract.first = !!d.v; done(); }, packShelf: () => { W().packShelf(); good(); if (W().contract) render(); else close(true); },
     payNow: () => { if (W().payNow()) { good(); close(true); } },
     finds: () => push('finds'),
-    tile: (d) => push('tile', { id: d.id }), item: (d) => (d.kind === 'up' ? push('building', { key: d.id }) : d.kind === 'thing' ? push('thing', { id: d.id }) : d.kind === 'pad' ? push('pad', { key: d.id }) : push('item', { kind: d.kind, id: d.id })),
+    tile: (d) => push('tile', { id: d.id }), item: (d) => (d.kind === 'up' ? push('building', { key: d.id }) : d.kind === 'pad' ? push('pad', { key: d.id }) : push('item', { kind: d.kind, id: d.id })),
     heart: (d) => { W().setWish(d.kind, d.id); audio.pop(6); app.save(); render(); },
     buyItem: ({ kind, id }) => {
       const w = W();
@@ -8116,7 +8156,6 @@ function createUI(app) {
     },
     gift: (d) => { const w = W(); if (!w.owns(d.id)) { w.chest.toys[d.id] = ''; w.farm.toys.pop(d.id); } audio.fanfare(); app.save(); close(true); app.place(d.id, true); },
     thing: (d) => push('thing', { id: d.id }), visit: (d) => { close(true); app.visit(d.id); },
-    fixThing: (d) => { if (W().fix(d.id)) { app.save(); close(true); } },
     fair: () => { if (W().planFair()) { audio.fanfare(); app.save(); close(true); } },
     challenge: (d) => { if (W().tryChallenge(d.id)) done(); }, closeEarly: () => { close(true); app.close(); },
     bank: () => push('bank'), borrow: () => { if (W().borrow()) { app.save(); close(true); } },
@@ -8146,7 +8185,7 @@ function createUI(app) {
     const paint = {
       toy: (t) => paintToy(g, id, at, w, h, id === 'cat' ? 0 : t), gear: (t) => { g.translate(0, kindMoves(id) ? -bounce(t * 1.6) * 0.5 : 0); paintGear(g, id, +lv || 1, w, h); },
       town: (t) => paintProject(g, id, w, h, t), house: () => { const n = +lv || 1, s = Math.min(w / [170, 215, 260, 330][n - 1], h / [150, 180, 235, 290][n - 1]); g.translate(w / 2, h - 6); g.scale(s, s); paintHouse(g, n); },
-      up: () => (id === 'till' ? ic('cash', 60)(0) : LOOKS.preview(g, f.building(id), f.kindOf(id), f.ups[id] || [], w, h)), me: ic(PERSONAL[id]?.icon || 'boots', 74), pad: ic(f.pads.find((p) => p.id === id)?.def.icon || 'plot', 60), thing: ic(W().thing(id)?.icon || 'heart', 60),
+      up: () => (id === 'till' ? ic('cash', 60)(0) : LOOKS.preview(g, f.building(id), f.kindOf(id), f.ups[id] || [], w, h)), me: ic(PERSONAL[id]?.icon || 'boots', 74), pad: () => { const m = W().state.id === 'iowa' && model(id); if (m) LOOKS.preview(g, m, m.crops ? 'field' : m.animals ? m.kind : 'house', [], w, h); else ic({ windmill: 'mill' }[id] || f.def.pads?.find((p) => p.id === id)?.icon || 'plot', 74)(0); },
     }[kind];
     const draw = (t) => { g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); g.save(); paint(t); g.restore(); };
     draw(0.4);
@@ -8234,7 +8273,7 @@ M.main = (() => {
 // Boot, game loop, input, camera, the HUD, the map, story bubbles, guidance and saving.
 
 const { audio } = M.audio;
-const { FARM_H, FARM_W, paintPhoto } = M.world;
+const { FARM_H, paintPhoto } = M.world;
 const { STAGE } = M.opening;
 const { Life, veil } = M.life;
 const { clamp, dist, lerp, setPixelScale } = M.entities;
@@ -8246,7 +8285,6 @@ const { YARD } = M.bay;
 const { STATES } = M.levels;
 const { Journey, playable } = M.journey;
 const { CHALLENGES } = M.rules;
-const { NEAR, thingAt } = M.story;
 const { currentLesson } = M.lessons;
 const { DOTS, MAP_H, MAP_W, NAMES, SOON, paintMap, paintTruck, road } = M.map;
 const { createUI, faceCanvas, iconCanvas, toyCanvas, usd, wishCanvas } = M.ui;
@@ -8429,8 +8467,6 @@ function hit(sx, sy, touch) {
   const inside = (b, l, t, r, bb) => x > b.x + l && x < b.x + r && y > b.y + t && y < b.y + bb;
   const pad = f.pads.find((p) => inside(p, -78, -52, 78, 62)), lot = f.lots.find((p) => inside(p, -82, -58, 82, 60));
   if (pad) return ['pad', { key: pad.id }];
-  const broken = thingAt(world, x, y, touch ? 58 : 46);
-  if (broken) return ['thing', { id: broken.id }];
   if (lot) return ['lot', { id: lot.id }];
   const r = touch ? 46 : 32, near = f.workers.filter((w) => !w.away && dist(x, y, w.x, w.y - 32) < r).sort((a, b) => dist(x, y, a.x, a.y - 32) - dist(x, y, b.x, b.y - 32))[0];
   if (near) return ['worker', { id: near.id }];
@@ -8572,7 +8608,7 @@ const app = {
   build(kind, key, id) { world.sendFarmer(kind, key, id); save(); },
   close: closeEarly, next: nextMarket, showOff, toMorning: () => { if (world.morning()) { audio.click(); save(); } },
   /** The camera goes to something in the old photo. */
-  visit(id) { const t = world.thing(id), at = id === 'house' ? HOUSE_AT : { x: (t.sign || t.at)[0], y: (t.sign || t.at)[1] }; if (at.y > FARM_H && !world.farm.meadow.open) { lookAt({ x: at.x, y: FARM_H - 60 }, 2.4, true); return; } lookAt({ x: at.x, y: at.y - 40 }, 2.6, true); },
+visit(id) { const p = world.farm.pads.find((q) => q.id === id), t = world.thing(id), at = id === 'house' ? HOUSE_AT : p || { x: t.at[0], y: t.at[1] }; if (at.y > FARM_H && !world.farm.meadow.open) { lookAt({ x: at.x, y: FARM_H - 60 }, 2.4, true); return; } lookAt({ x: Math.min(at.x, world.width - 60), y: at.y - 40 }, 2.6, true); },
 };
 const ui = createUI(app);
 
@@ -8681,7 +8717,6 @@ press('btnClose', () => ui.open('closeAsk'));
 press('btnMarket', nextMarket);
 $('btnMarket').addEventListener('animationend', (e) => { if (e.animationName === 'flip') $('btnMarket').classList.remove('flip'); });
 press('btnMorning', () => app.toMorning());
-press('btnHere', () => { const h = hereNow(); if (h) ui.open('thing', { id: h.thing }); });
 press('btnRide', () => { const t = world?.farm.tractor; if (!t || !world.running) return; if (t.rider) { t.dismount(world.farm); audio.click(); } else t.mount(world.farm); });
 press('btnMenu', () => ui.open('menu'));
 for (const s of document.querySelectorAll('[data-dock]')) s.append(iconCanvas(s.dataset.dock, 32));
@@ -8759,7 +8794,7 @@ function readEvents() {
   const p = world.player;
   for (const e of world.events.splice(0)) {
     if (e.type === 'unlock') {
-      if (e.id !== 'bakery') toast(`${e.label} built!`); save();
+      if (e.id !== 'bakery' && !world.thing(e.id)) toast(`${e.label} built!`); save();
       if (!world.calm && dist(e.at.x, e.at.y, p.x, p.y) > 230) focus = { ...e.at, y: e.at.y - 40, glide: true, look: true, until: performance.now() + 1500 };
       if (e.id === 'bakery') { story(FIRST.oven); banner('The oven is warm again', 'Rose\'s old bakery'); }
     } else if (e.type === 'toast') toast(e.text);
@@ -8808,7 +8843,7 @@ function handPhoto() { story(FIRST.photo, () => ui.open('rose', { first: true })
 const POINT = {
   staff: () => ({ ui: ['#btnStaff'] }), express: () => ({ ui: ['#power-express'] }), harvest: () => ({ ui: ['#power-harvest'] }), shop: () => ({ ui: ['#btnShop'] }), camera: () => ({ ui: ['#btnCam'] }), board: () => ({ ui: ['#btnBoard'] }), book: () => ({ ui: ['#btnBook'] }), fair: () => ({ ui: ['#btnPhoto'] }),
   upgrade: (w) => { const b = w.farm.building(w.slowKey || 'bakery'); return b && { x: b.x, y: b.y, h: b.kind === 'house' ? 150 : 85 }; },
-  repairs: (w) => { const t = w.things.find((x) => x.main && !w.whole(x.id)); return t && { x: t.sign[0], y: t.sign[1], h: 80 }; },
+  repairs: (w) => { const p = w.nextThing; return p && { x: p.x, y: p.y, h: 70 }; },
   crop: (w) => w.surprise?.c && { x: w.surprise.c.x, y: w.surprise.c.y, h: 90 },
 };
 const DONE = { staff: (w) => w.farm.workers.length > 0, express: (w) => w.marks.has('express'), harvest: (w) => w.marks.has('harvest'), shop: (w) => w.marks.has('openShop'), board: (w) => w.marks.has('openBoard'), upgrade: (w) => w.marks.has('upgraded'), crop: (w) => w.surprise?.k !== 'crop', camera: () => !!shoot, repairs: (w) => w.marks.has('openThing') };
@@ -8819,7 +8854,7 @@ function introduce(e) {
   later.push(() => {
     if (e.id === 'present') { ui.open('present'); return; }
     if (e.id === 'shop') { const t = { x: 480, y: 1010 }; audio.horn(); showOff(t, 2.6); }
-    if (e.id === 'repairs') tour(world.things.filter((t) => t.main));
+    if (e.id === 'repairs') tour(world.farm.pads.filter((q) => world.thing(q.id)).slice(0, 3));
     show();
   });
 }
@@ -8827,23 +8862,23 @@ function introduce(e) {
 function tour(list) {
   const [t, ...rest] = list;
   if (!t || !world || world.phase === 'day' || Math.hypot(world.input.x, world.input.y) > 0.1) return;
-  lookAt({ x: t.at[0], y: t.at[1] }, 1.9, true);
+  lookAt({ x: t.x, y: t.y }, 1.9, true);
   setTimeout(() => tour(rest), 1900);
 }
-/** A repair is done: the camera shows it, and Rose has one line before and one after each project. */
+/** Something from the photo stands again: the camera shows it, somebody comes by, and Rose has one line. */
 function fixed(e) {
-  const t = world.thing(e.id);
-  save(); showOff({ x: e.at.x, y: e.at.y - 40 }, e.last ? 5 : 2.6);
-  if (e.last) {
-    banner('It is back!', t.name);
-    // The happy moment gets a photo of its own, when everybody is there.
-    setTimeout(() => { if (world?.thing(e.id) === t) momentPhoto(t); }, 3600);
-    later.push(() => story([['rose', t.say[1]]]));
-    if (e.id !== 'meadow' && world.mainDone === 2 && t.main) later.push(() => story(FAIRTALK.meadow));
-    if (e.id === 'meadow') later.push(() => story(FAIRTALK.ready));
-  } else if (e.step === 1) later.push(() => story([['rose', t.say[0]]]));
+  const t = world.thing(e.id), big = e.id === 'field' || e.id === 'meadow';
+  save();
+  if (world.phase !== 'day' || big) showOff({ x: e.at.x, y: e.at.y - 40 }, big ? 5 : 3.6);
+  banner(big ? 'New land!' : 'It is back!', t.name);
+  // The happy moment gets a photo of its own, when everybody is there.
+  setTimeout(() => { if (world?.thing(e.id) === t) momentPhoto(t); }, 3600);
+  const say = [['rose', t.say[1]]];
+  if (t.main && world.mainDone === 2) say.push(...FAIRTALK.meadow.slice(0, 1));
+  if (e.id === 'meadow') say.splice(0, 1, ...FAIRTALK.ready);
+  if (world.phase === 'day') story(say.slice(0, 2)); else later.push(() => story(say.slice(0, 2)));
 }
-function momentPhoto(t) { const [x, y] = t.at, w = 640, h = 420; takePhoto({ x: clamp(x - w / 2, 0, FARM_W - w), y: Math.max(0, y - h * 0.62), w, h }, 640, t.photo, true); }
+function momentPhoto(t) { const [x, y] = t.at, w = 640, h = 420; takePhoto({ x: clamp(x - w / 2, 0, world.width - w), y: Math.max(0, y - h * 0.62), w, h }, 640, t.photo, true); }
 
 /* ------------------------------------------------------ the end of a market */
 
@@ -8929,15 +8964,9 @@ function goalNow() {
   if (o) return { icon: iconCanvas(o.type, 30), key: `o${o.type}`, text: o.who, n: o.got, of: o.n, note: `${o.got}/${o.n}`, card: ['orderCard', {}] };
   if (c) return { icon: iconCanvas('book', 30), key: c.id, text: c.name, n: w.challenge.got, of: c.n, note: `${short(w.challenge.got)}/${short(c.n)}`, card: ['book', {}] };
   if (h) return { icon: wishCanvas(h, 34), key: h.kind + h.id, text: h.name, n: h.have, of: h.cost, note: h.have >= h.cost ? 'Yours!' : usd(h.cost), card: ['wish', {}] };
-  if (t && w.has('repairs')) { const s = w.repair(t.id); return { icon: iconCanvas(t.icon, 30), key: t.id + s.name, text: s.name, n: Math.min(w.money, s.cost), of: s.cost, note: w.money >= s.cost ? 'Ready!' : usd(s.cost), card: ['thing', { id: t.id }] }; }
+  if (t) return { icon: iconCanvas(t.def.icon, 30), key: t.id, text: t.def.label, n: Math.min(t.def.cost, w.money + t.paid), of: t.def.cost, note: w.money >= t.remaining ? 'Ready!' : usd(t.remaining), card: ['thing', { id: t.id }] };
   return null;
 }
-/** What the player stands next to: a building site, or the sign at something broken. */
-function hereNow() {
-  const w = world, p = w.player, t = thingAt(w, p.x, p.y, NEAR), s = t && w.repair(t.id);
-  return s ? { thing: t.id, text: `${s.name}, ${usd(s.cost)}` } : null;
-}
-
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function updateHud(dt) {
   bannerT = Math.max(0, bannerT - dt);
@@ -8969,8 +8998,6 @@ function updateHud(dt) {
     const [m, text] = v.split('|');
     $('btnMorning').hidden = m !== 'true'; $('signText').textContent = text;
   });
-  const h = free1 && !ui.isOpen && !speech ? hereNow() : null;
-  set('here', h ? h.text : '', (v) => { $('btnHere').hidden = !v; $('btnHere').textContent = v; });
 
   // One goal at a time, and only during a market.
   const g = market && free1 ? goalNow() : null;
@@ -8982,7 +9009,7 @@ function updateHud(dt) {
   set('moon', w.moon, (v) => { $('btnMoon').firstElementChild.replaceChildren(iconCanvas(v ? 'sun' : 'moon', 28)); });
   set('dot', f.workers.some((x) => x.asks || x.warned) || (!f.workers.length && w.money >= w.hireFee), (v) => { $('btnStaff').querySelector('.dot').hidden = !v; });
   // The old photo on the button shows the farm as it is now. Painting it takes a moment, so it waits for a change.
-  if (w.has('photo')) set('mini', `${w.things.map((t) => w.stepsDone(t.id)).join('')}|${w.fairs}|${Object.keys(w.toys).length}`, () => { const c = $('btnPhoto').firstElementChild; paintMini(c, w); setPixelScale(cam.scale * dpr); again($('btnPhoto'), 'pop'); });
+  if (w.has('photo')) set('mini', `${w.things.map((t) => +w.whole(t.id)).join('')}|${w.fairs}|${Object.keys(w.toys).length}`, () => { const c = $('btnPhoto').firstElementChild; paintMini(c, w); setPixelScale(cam.scale * dpr); again($('btnPhoto'), 'pop'); });
   const next = market && w.notice(w.day + 1), c = market && w.contract;
   set('sky', next ? `${w.notice(w.day).sky.icon}|${next.icon}|${next.types[0] || ''}|${next.text}` : '', (v) => {
     $('btnSky').hidden = !v;
@@ -9037,7 +9064,7 @@ function showMap(id) {
   ui.close(true); if (assigning) endAssign();
   world = null; speech = null; hint = null; talk.length = 0; later.length = 0; dropInput();
   $('map').hidden = false; document.body.classList.add('on-map');
-  for (const k of ['bubble', 'trips', 'ring', 'finger', 'btnBoat', 'deal', 'power-harvest', 'power-express', 'btnRide', 'signs', 'btnHere', 'strip']) $(k).hidden = true;
+  for (const k of ['bubble', 'trips', 'ring', 'finger', 'btnBoat', 'deal', 'power-harvest', 'power-express', 'btnRide', 'signs', 'strip']) $(k).hidden = true;
   $('toast').classList.remove('show'); toasts.length = 0;
   layoutMap();
   pickStop(id);
@@ -9164,7 +9191,7 @@ function render(dt) {
     const party = world.show ? { x: STAGE.x, y: STAGE.y + 20 } : null, on = world.show ? party : focus || party;
     if (on) { cam.x = lerp(cam.x, on.x, k * 0.6); cam.y = lerp(cam.y, on.y, k * 0.6); }
     else if (!free) { cam.x = lerp(cam.x, p.x + p.vx * 0.16, k); cam.y = lerp(cam.y, p.y - 30 + p.vy * 0.12, k); }
-    cam.x = clamp(cam.x, w / 2, Math.max(w / 2, FARM_W - w / 2)); cam.y = clamp(cam.y, h / 2 - headroom, Math.max(h / 2 - headroom, world.bottom + footroom - h / 2 + (roadT > 0 ? (phone ? 190 : 60) * Math.min(1, roadT) / cam.scale : 0)));
+    cam.x = clamp(cam.x, w / 2, Math.max(w / 2, world.width - w / 2)); cam.y = clamp(cam.y, h / 2 - headroom, Math.max(h / 2 - headroom, world.bottom + footroom - h / 2 + (roadT > 0 ? (phone ? 190 : 60) * Math.min(1, roadT) / cam.scale : 0)));
     roadT = focus?.road ? Math.min(1, roadT + dt * 2) : Math.max(0, roadT - dt * 1.5);
     x = cam.x - w / 2; y = cam.y - h / 2;
     if (world.shake > 0) { x += Math.sin(world.time * 71) * 5 * world.shake; y += Math.cos(world.time * 83) * 5 * world.shake; }
@@ -9174,7 +9201,7 @@ function render(dt) {
   x = Math.round(x * s) / s; y = Math.round(y * s) / s;
   Object.assign(view, { x, y, w, h });
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (assigning || shoot || x < 0 || x + w > FARM_W) { ctx.fillStyle = '#8fd16a'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+  if (assigning || shoot || x < 0 || x + w > world.width) { ctx.fillStyle = '#8fd16a'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
   ctx.setTransform(s, 0, 0, s, -x * s, -y * s);
   world.draw(ctx, { x: x - 2, y: y - 2, w: w + 4, h: h + 4, px: s });
   if (target && !target.el && !ui.isOpen && !assigning) drawGuide({ h: 85, ...target }, x, y, w, h);

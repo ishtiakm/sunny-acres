@@ -112,7 +112,7 @@ export class Life {
     const w = this.w, f = w.farm, h = hour(w), on = [];
     if (h < LIGHT.lamps) return;
     for (const g of f.greens) if (g.k === 'lamp') on.push([g.x, g.y - 62, 78]);
-    for (const m of f.machines) if (m.kind === 'house') on.push([m.x - 38, m.y - 62, 40], [m.x + 38, m.y - 62, 40]); else if (m.kind === 'cow') on.push([m.x - 60, m.y - 70, 44]);
+    for (const m of f.machines) if (m.kind === 'house') on.push([m.x - 38, m.y - 62, 40], [m.x + 38, m.y - 62, 40]); else if (m.kind === 'cow' || m.kind === 'coop') on.push([m.x - 60, m.y - 70, 44]);
     on.push([330, 214, 62], [f.register.x, f.register.y - 40, 84], [540, 1034, 40], [1150, 1006, 58], [1580, 1006, 58], [890, 420, 60], [1735, 420, 60], [1312, 340, 84]);
     on.push(...f.toys.lamps(), ...f.meadow.lamps());
     ctx.save(); ctx.globalCompositeOperation = 'lighter';

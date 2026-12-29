@@ -15,7 +15,7 @@ export const UNIT = 75;
 /** Two busy times in every market: [when, how strong, how long]. The rest is calmer, so the average stays 1. */
 export const RUSH = { base: 0.74, peaks: [[0.46, 0.62, 0.1], [0.86, 0.72, 0.075]] };
 /** Rose's word gets around: how many shoppers come at first, and what brings more of them. */
-export const CROWD = { start: 0.74, word: [0, 0.14, 0.24, 0.3], building: 0.08, upgrade: 0.035, repair: 0.035, project: 0.1, idle: 0.35, most: 1.9 };
+export const CROWD = { start: 0.74, word: [0, 0.14, 0.24, 0.3], building: 0.08, upgrade: 0.035, built: 0.05, idle: 0.35, most: 1.9 };
 export const LAST_CALL = 8;        // nobody new arrives this many seconds before sunset
 
 /** The light of a day, as shares of its length: when the gold of the morning is gone, when the sky turns orange,
@@ -84,6 +84,10 @@ export const UPGRADES = {
     [o('more', 'Another cow', 1.05), was(o('thrift', 'Better barn', 0.85))],
     [o('more', 'Another cow', 1.05), o('quality', 'Fresh clover', 1.1)],
     [o('thrift', 'Better barn', 0.85), o('quality', 'Fresh clover', 1.1)]] },
+  coop: { cost: 70, levels: [
+    [o('more', 'Two more hens', 1.05)],
+    [o('more', 'Two more hens', 1.05), o('quality', 'Golden corn', 1.1)],
+    [o('thrift', 'Cozy nests', 0.85), o('quality', 'Golden corn', 1.1)]] },
   dock: { cost: 90, levels: [
     [o('engine', 'Faster engine', 1.05), o('hull', 'Strong hull', 0.9)],
     [o('engine', 'Faster engine', 1.05), o('quality', 'Fresh bait', 1.1)],

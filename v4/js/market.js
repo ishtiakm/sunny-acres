@@ -63,12 +63,14 @@ export class Market {
     const a = pickOne(types), out = [];
     const want = (t) => { const o = { type: t, n: n(t), got: 0 }; if (this.blocked(t)) { this.wanted(o); this.missed(o, 'empty'); } else out.push(o); };
     want(a);
-    if (types.length > 1 && (!out.length || Math.random() < 0.42)) want(pickOne(types.filter((t) => t !== a)));
+    // The more there is, the more kinds go into one basket.
+    const left = types.filter((t) => t !== a), many = types.length;
+    if (many > 1 && (!out.length || Math.random() < 0.42 + Math.max(0, many - 3) * 0.06)) { const b = pickOne(left); want(b); if (many > 4 && Math.random() < 0.08 * (many - 4)) want(pickOne(left.filter((t) => t !== b))); }
     return out.length ? out : null;
   }
   /** Two rushes in every market, and a calmer time around them. */
   flow() { const p = this.world.t / this.world.dayLen; return this.world.guided ? 1 : RUSH.peaks.reduce((a, [at, n, w]) => a + n * Math.exp(-(((p - at) / w) ** 2)), RUSH.base); }
-  /** Every building, upgrade and repair brings more people to the farm. */
+  /** Every building and upgrade brings more people to the farm. */
   crowd() {
     const w = this.world, ups = this.keys().reduce((a, k) => a + (k.startsWith('shelf') ? 0 : this.upLevel(k)), 0);
     return Math.min(CROWD.most, CROWD.start + CROWD.word[Math.min(w.day, CROWD.word.length) - 1] + CROWD.building * Math.max(0, this.keys().filter((k) => !k.startsWith('shelf')).length - 2) + CROWD.upgrade * ups + (w.storyCrowd || 0));

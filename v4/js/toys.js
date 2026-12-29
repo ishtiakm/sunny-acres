@@ -9,7 +9,7 @@ import { CHARM, TOYS } from './rules.js';
 /** Free places that every farm has. */
 export const PLACES = {
   a: { x: 975, y: 935, name: 'By the way out', floor: true }, b: { x: 1360, y: 900, name: 'In the middle', floor: true }, c: { x: 1420, y: 640, name: 'Behind the line', floor: true }, d: { x: 1700, y: 610, name: 'At the wall', floor: true },
-  e: { x: 610, y: 955, name: 'By the road' }, f: { x: 1510, y: 195, name: 'Behind the market' }, g: { x: 1690, y: 195, name: 'In the far corner' }, h: { x: 105, y: 450, name: 'On the meadow' },
+  e: { x: 105, y: 745, name: 'By the pond' }, f: { x: 1510, y: 195, name: 'Behind the market' }, g: { x: 1690, y: 195, name: 'In the far corner' }, h: { x: 105, y: 450, name: 'On the meadow' },
   till: { x: 1062, y: 712, up: 60, name: 'On the counter' }, truck: { x: 470, y: 993, up: 62, name: 'On the truck' },
   // The meadow across the road.
   ma: { x: 1770, y: 1530, name: 'Meadow, on the right', across: true, big: true }, mb: { x: 1365, y: 1825, name: 'Meadow, in the middle', across: true, big: true }, mc: { x: 880, y: 1825, name: 'Meadow, on the left', across: true, big: true },

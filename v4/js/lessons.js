@@ -20,7 +20,7 @@ export const LESSONS = [
   { id: 'open', calm: true, stay: true, say: 'Turn the sign when you are ready. The market opens!', when: (w) => w.baked && w.marks.has('openRose'), at: () => ui('#btnMarket'), done: (w) => w.has('market') },
   { id: 'job', say: 'Tap your helper and give them a job. They keep at it all day.', when: (w) => w.farm.workers.length > 0 && w.farm.workers[0].age > 3 && !w.farm.workers.some((x) => x.job), at: (w) => { const x = w.farm.workers[0]; return x && { x: x.x, y: x.y, h: 85 }; }, done: (w) => w.farm.workers.some((x) => x.job) },
   { id: 'ride', say: 'Somebody drives the tractor for you. Or walk to it and take a ride, just for fun!', when: (w) => w.farm.tractor.lv > 0 && w.farm.tractor.state === 'park' && w.t > 25, at: (w) => ({ x: w.farm.tractor.x, y: w.farm.tractor.y, h: 100 }), done: (w) => w.marks.has('rode') },
-  { id: 'mend', calm: true, say: 'Walk up to a sign, or tap it. It tells you what is broken.', when: (w) => w.has('repairs') && w.phase === 'morning' && !w.marks.has('openThing'), at: (w) => { const t = w.things.find((x) => x.main && !w.whole(x.id)); return t && { x: t.sign[0], y: t.sign[1], h: 80 }; }, done: (w) => w.marks.has('openThing') },
+  { id: 'mend', calm: true, say: 'Stand still on a green square. Coins fly in, and it is built.', when: (w) => w.day >= 2 && w.phase === 'morning' && w.farm.unlocked.size < 3, at: (w) => { const p = w.nextThing; return p && { x: p.x, y: p.y, h: 60 }; }, done: (w) => w.farm.unlocked.size > 2 },
 ];
 
 /** The lesson to show now, or null. `seen` holds the ids that are over. */

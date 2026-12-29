@@ -243,7 +243,7 @@ LOOKS.penBack = (c, b) => {
     const x = -62, w = 88;
     box(c, lv === 3 ? '#c0402f' : '#a86f3b', x - w / 2, -86, w, 50, 4); box(c, '#5b3a2a', x - w / 2 + 9, -74, w - 18, 39, 6); box(c, '#f0cf6a', x - w / 2 + 11, -46, w - 22, 11, 5);
     poly(c, lv === 3 ? '#8f2c20' : '#7a5636', [[x - w / 2 - 9, -80], [x - 26, -112], [x + 26, -112], [x + w / 2 + 9, -80]]); poly(c, lv === 3 ? '#fff6e6' : '#c98a4c', [[x - w / 2, -83], [x - 23, -108], [x + 23, -108], [x + w / 2, -83]]);
-    if (lv === 3) { disc(c, GOLD, x, -96, 11); disc(c, '#fff6e0', x, -96, 9); drawIcon(c, 'milk', x, -96, 0.5); }
+    if (lv === 3) { disc(c, GOLD, x, -96, 11); disc(c, '#fff6e0', x, -96, 9); drawIcon(c, b.makes || 'milk', x, -96, 0.5); }
   }
   if (lv) { box(c, '#7a5636', 30, -64, 66, 14, 5); box(c, '#f0cf6a', 33, -69, 60, 10, 5); }
   if (barn) for (let i = 0; i < 2; i++) { const x = 92 + i * 17; box(c, '#9aa7b5', x - 7, -60, 14, 20, 4); box(c, '#d5dee6', x - 5, -59, 6, 18, 3); box(c, '#9aa7b5', x - 4, -65, 8, 6, 2); }
@@ -343,7 +343,7 @@ export function drawWorks(c, x, y, w, t) {
 LOOKS.preview = (c, b, kind, list, w, h) => {
   const o = { id: b.id, type: b.type, makes: b.makes, look: b.look, x: 0, y: 0, w: b.w, h: b.h };
   dress(o, list);
-  const [L, T, W, H] = { house: [-124, -190, 248, 204], field: [-b.w / 2 - 40, -b.h / 2 - 72, b.w + 80, b.h + 98], cow: [-134, -124, 268, 226], dock: [-86, -106, 176, 130], shelf: [-84, -128, 168, 172], till: [-98, -122, 196, 160] }[kind], s = Math.min(w / W, h / H);
+  const [L, T, W, H] = { house: [-124, -190, 248, 204], field: [-b.w / 2 - 40, -b.h / 2 - 72, b.w + 80, b.h + 98], cow: [-134, -124, 268, 226], coop: [-134, -124, 268, 226], dock: [-86, -106, 176, 130], shelf: [-84, -128, 168, 172], till: [-98, -122, 196, 160] }[kind], s = Math.min(w / W, h / H);
   c.save(); c.translate(w / 2 - (L + W / 2) * s, h / 2 - (T + H / 2) * s); c.scale(s, s);
   if (kind === 'house') { shadow(c, 6, 1, 92, 15); LOOKS.house(c, o); for (const [x, q] of LOOKS.ovens(o)) { box(c, 'rgba(255,140,40,.9)', x - q * 0.3, -32, q * 0.6, 23, 8); box(c, 'rgba(255,222,110,.9)', x - q * 0.18, -23, q * 0.36, 13, 5); } }
   else if (kind === 'field') {
@@ -351,9 +351,9 @@ LOOKS.preview = (c, b, kind, list, w, h) => {
     Object.assign(f, { lv: o.lv, opt: o.opt });
     LOOKS.soil(c, f);
     [...LOOKS.fieldTop(f), ...f.crops.map((p) => [p.y, () => { c.save(); c.translate(p.x, p.y); p.paint(c, 2); c.restore(); }])].sort((p, q) => p[0] - q[0]).forEach(([, fn]) => fn(c));
-  } else if (kind === 'cow') {
+  } else if (kind === 'cow' || kind === 'coop') {
     LOOKS.penFloor(c, o); LOOKS.penBack(c, o);
-    for (let i = 0; i < 2 + opt(o, 'more'); i++) Pen.prototype.cow.call({ hop: 0 }, c, { x: [-55, 45, -5, 78][i], y: [-4, 18, 62, 66][i], d: i % 2 ? -1 : 1, p: i, s: 0 }, { time: i });
+    for (let i = 0; i < (kind === 'coop' ? Math.min(4, 3 + opt(o, 'more')) : 2 + opt(o, 'more')); i++) Pen.prototype[kind === 'coop' ? 'hen' : 'cow'].call({ hop: 0 }, c, { x: [-55, 45, -5, 78][i], y: [-4, 18, 62, 66][i], d: i % 2 ? -1 : 1, p: i, s: 0 }, { time: i });
     LOOKS.penFront(c, o);
   } else if (kind === 'dock') { disc(c, '#6fcbe6', 0, 14, 84, 13); LOOKS.boat(c, o); }
   else if (kind === 'shelf') { LOOKS.shelf(c, o); for (let i = 0; i < 10 + opt(o, 'space') * 5; i++) { const z = Math.floor(i / 10), k = i % 10; drawIcon(c, b.type, -42 + (k % 5) * 21 + z * 3, -20 + Math.floor(k / 5) * 18 - z * 9, 0.92); } LOOKS.shelfFront(c, o); }
