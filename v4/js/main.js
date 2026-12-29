@@ -184,7 +184,7 @@ function readInput() {
   }
   const d = Math.hypot(x, y);
   if (d > 1) { x /= d; y /= d; }
-  if (d > 0.1) focus = null;
+  if (d > 0.1) { focus = null; world.errand = null; }
   world.input.x = x; world.input.y = y;
 }
 
@@ -335,6 +335,8 @@ const app = {
   toMap() { showMap(world.state.id); },
   reset() { store.del(SAVE_KEY); store.del(PHOTO_KEY); photos = []; journey = new Journey(null); world = null; showMap('iowa'); },
   start(expert) { journey.expert = expert; startFarm('iowa'); },
+  /** "Build it": the farmer walks there alone. */
+  build(kind, key, id) { world.sendFarmer(kind, key, id); save(); },
   close: closeEarly, next: nextMarket, showOff, toMorning: () => { if (world.morning()) { audio.click(); save(); } },
   /** The camera goes to something in the old photo. */
   visit(id) { const t = world.thing(id), at = id === 'house' ? HOUSE_AT : { x: (t.sign || t.at)[0], y: (t.sign || t.at)[1] }; if (at.y > FARM_H && !world.farm.meadow.open) { lookAt({ x: at.x, y: FARM_H - 60 }, 2.4, true); return; } lookAt({ x: at.x, y: at.y - 40 }, 2.6, true); },
@@ -446,7 +448,7 @@ press('btnClose', () => ui.open('closeAsk'));
 press('btnMarket', nextMarket);
 $('btnMarket').addEventListener('animationend', (e) => { if (e.animationName === 'flip') $('btnMarket').classList.remove('flip'); });
 press('btnMorning', () => app.toMorning());
-press('btnHere', () => { const h = hereNow(); if (!h) return; if (h.pad) { if (world.farm.buyPad(h.pad)) save(); else ui.open('pad', { key: h.pad }); } else ui.open('thing', { id: h.thing }); });
+press('btnHere', () => { const h = hereNow(); if (h) ui.open('thing', { id: h.thing }); });
 press('btnRide', () => { const t = world?.farm.tractor; if (!t || !world.running) return; if (t.rider) { t.dismount(world.farm); audio.click(); } else t.mount(world.farm); });
 press('btnMenu', () => ui.open('menu'));
 for (const s of document.querySelectorAll('[data-dock]')) s.append(iconCanvas(s.dataset.dock, 32));
@@ -532,6 +534,7 @@ function readEvents() {
     else if (e.type === 'rank') toast(`${e.name} is now ${['', 'trained', 'an expert', 'a master'][e.rank]}! ${RANKS[e.rank].info}`);
     else if (e.type === 'lot') { if (!ui.isOpen && !assigning) ui.open('lot', { id: e.id }); }
     else if (e.type === 'baked') { later.push(handPhoto); save(); }
+    else if (e.type === 'choose') { if (!ui.isOpen && !assigning) ui.open('building', { key: e.key }); }
     else if (e.type === 'intro') introduce(e);
     else if (e.type === 'fixed') fixed(e);
     else if (e.type === 'loan') { audio.cash(4); world.coins(p.x, p.y - 40, 14); toast(`${usd(e.get)} from Ms. Penny`); save(); }
@@ -698,9 +701,7 @@ function goalNow() {
 }
 /** What the player stands next to: a building site, or the sign at something broken. */
 function hereNow() {
-  const w = world, p = w.player, pad = w.phase !== 'day' && w.farm.pads.find((x) => x.near);
-  if (pad) return { pad: pad.id, text: `Build: ${pad.def.label}, ${usd(pad.remaining)}` };
-  const t = thingAt(w, p.x, p.y, NEAR), s = t && w.repair(t.id);
+  const w = world, p = w.player, t = thingAt(w, p.x, p.y, NEAR), s = t && w.repair(t.id);
   return s ? { thing: t.id, text: `${s.name}, ${usd(s.cost)}` } : null;
 }
 

@@ -140,7 +140,7 @@ export class Story extends Moments {
     if (kind === 'town') { const t = TOWN[this.state.id]?.[id]; return t && !this.chest.town[id] ? { name: t.name, cost: t.cost, own: true } : null; }
     if (kind === 'me') { const c = PERSONAL[id]?.cost[this.up[id]]; return c ? { name: PERSONAL[id].name, cost: c } : null; }
     if (kind === 'thing') { const s = this.repair(id); return s ? { name: s.name, cost: s.cost, icon: this.thing(id).icon } : null; }
-    if (kind === 'up') { const c = this.farm.building(id) && this.farm.cheapest(id); return c ? { name: this.farm.options(id)[this.farm.upLevel(id)][0].name, cost: c } : null; }
+    if (kind === 'up') { const c = this.farm.building(id) && this.farm.cheapest(id); return c ? { name: (this.farm.option(id, this.farm.nextUp(id)) || this.farm.offers(id)[0]).name, cost: c } : null; }
     if (kind === 'pad') { const p = this.farm.pads.find((x) => x.id === id); return p ? { name: p.def.label, cost: p.remaining } : null; }
     return null;
   }

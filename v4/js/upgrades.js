@@ -7,7 +7,7 @@ import { GOODS } from './levels.js';
 import { dress } from './looks.js';
 
 export class Builds extends Market {
-  setupBuilds() { this.ups = {}; this.spentOn = {}; }
+  setupBuilds() { this.ups = {}; this.spentOn = {}; this.upPaid = {}; this.upPick = {}; }
 
   /** What makes `type`: a field or a machine. */
   source(type) { return this.plots[type] || this.machines.find((m) => m.makes === type); }
@@ -28,17 +28,30 @@ export class Builds extends Market {
     const u = UPGRADES[this.kindOf(key)], level = this.upLevel(key), opt = u.levels[level]?.find((x) => x.id === id);
     return opt ? Math.round(u.cost * LEVEL_COST[level] * opt.cost * this.k / 5) * 5 : 0;
   }
-  /** The cheapest next improvement of a building, or null. */
-  cheapest(key) { const l = this.options(key)[this.upLevel(key)]; return l ? Math.min(...l.map((x) => this.upCost(key, x.id))) : null; }
+  option(key, id) { return this.options(key)[this.upLevel(key)]?.find((x) => x.id === id); }
+  /** What can be chosen for the next step: one thing at first, then one of two. Empty at the top. */
+  offers(key) { return (this.options(key)[this.upLevel(key)] || []).filter((x) => !x.old); }
+  /** The next step, when it is clear which one: the only one, or the one that was chosen. */
+  nextUp(key) { const l = this.offers(key); return l.length === 1 ? l[0].id : l.some((x) => x.id === this.upPick[key]) ? this.upPick[key] : null; }
+  /** What is still to pay for the next improvement of a building, or null at the top. */
+  cheapest(key) { const l = this.offers(key), id = this.nextUp(key); return l.length ? Math.max(1, Math.min(...l.filter((x) => !id || x.id === id).map((x) => this.upCost(key, x.id))) - (this.upPaid[key] || 0)) : null; }
+  /** Pays for a step in one go. The game itself lets the farmer walk there instead: see spots.js. */
   upgrade(key, id) {
-    const cost = this.upCost(key, id);
-    if (!cost || this.world.money < cost) return false;
-    this.world.spend(cost);
-    this.spentOn[key] = (this.spentOn[key] || 0) + cost;
-    const b = this.building(key);
+    const cost = this.upCost(key, id), left = Math.max(0, cost - (this.upPaid[key] || 0));
+    if (!cost || this.world.money < left) return false;
+    this.world.spend(left);
+    return this.finishUp(key, id);
+  }
+  /** A step is paid for: the thing grows. */
+  finishUp(key, id) {
+    this.spentOn[key] = (this.spentOn[key] || 0) + this.upCost(key, id);
+    delete this.upPaid[key]; delete this.upPick[key];
+    const b = this.building(key), had = b.crops?.length;
     b.work ||= 0.001;               // the crew hammers for a moment before the new look pops up
     (this.ups[key] ||= []).push(id);
     this.applyUps(key);
+    // New plants pop up one after the other.
+    if (had) b.crops.slice(had).forEach((c, i) => { c.pop = -1 - i * 0.28; c.g = 0.7; });
     this.world.lv.up++;
     const type = this.typeOf(key);
     if (type) this.miss[type] = 0;

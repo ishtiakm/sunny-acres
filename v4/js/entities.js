@@ -405,7 +405,7 @@ export class Player extends Actor {
   constructor(x, y) {
     super(x, y);
     this.look = { skin: '#f8cda4', hair: '#7a4a28', shirt: '#e8503f', apron: '#4579c4', shoes: '#6b4430', hat: 'straw', band: '#d8503f' };
-    this.maxT = 0;
+    this.maxT = 0; this.stillT = 0;
   }
   update(dt, w) {
     this.cap = 6 + w.up.carry * 2;
@@ -413,6 +413,8 @@ export class Player extends Actor {
     this.vx = lerp(this.vx, w.input.x * sp, k); this.vy = lerp(this.vy, w.input.y * sp, k);
     this.x += this.vx * dt; this.y += this.vy * dt;
     this.animate(dt);
+    // Seconds of standing still with nothing else to do.
+    this.stillT = Math.hypot(this.vx, this.vy) > 14 || w.input.x || w.input.y || this.crop || this.xfer || w.world.trading && this.incoming ? 0 : this.stillT + dt;
     this.riding = w.tractor?.rider === this;
     // Outside the market nothing is picked up or put down by walking past.
     if (!w.world.trading) { this.release(); this.maxT = 0; return; }
@@ -627,12 +629,13 @@ class Crop {
   update(dt) {
     const was = this.stage;
     if (this.g < 1) this.g = Math.min(1, this.g + dt / this.grow);
-    if (this.stage !== was) this.pop = 0;
+    if (this.stage !== was && this.pop > 0) this.pop = 0;
     this.pop = Math.min(1, this.pop + dt / 0.6);
   }
   get stage() { return this.g < 0.38 ? 0 : this.g < 1 ? 1 : 2; }
 
   draw(ctx, w) {
+    if (this.pop < 0) return;       // not planted yet
     const { x, y } = this, s = 0.55 + 0.45 * elastic(this.pop), st = this.stage;
     const near = clamp(1 - dist(x, y, w.player.x, w.player.y) / 40, 0, 1);
     const lean = Math.sin(w.time * 1.8 + this.sway) * 0.045 + (x < w.player.x ? -1 : 1) * near * 0.28;
@@ -1078,35 +1081,18 @@ export class Compost {
 
 export class Pad {
   constructor(def, paid, instant) {
-    Object.assign(this, { def, id: def.id, x: def.x, y: def.y, paid, age: instant ? 9 : -0.35, dwell: 0, acc: 0, coinT: 0, press: 0, draining: false, armed: false });
+    Object.assign(this, { def, id: def.id, x: def.x, y: def.y, paid, age: instant ? 9 : -0.35, press: 0, armed: false });
   }
   get remaining() { return this.def.cost - this.paid; }
-  /** Outside the market a site never takes money by itself. The page shows a button when the player stands on it. */
-  idle(dt, w) {
-    this.age += dt; this.dwell = 0; this.draining = false; this.armed = false;
-    this.near = this.age > 0.4 && Math.abs(w.player.x - this.x) < 74 && Math.abs(w.player.y - this.y) < 52;
-    this.press = lerp(this.press, this.near ? 1 : 0, 1 - Math.exp(-14 * dt));
-  }
-  update(dt, w) {
+  /** Works the same in the market and in the calm time: whoever stands still on it pays. `pour` moves the coins (spots.js). */
+  update(dt, w, pour, still) {
     this.age += dt;
     const p = w.player, on = this.age > 0.4 && Math.abs(p.x - this.x) < 66 && Math.abs(p.y - this.y) < 44;
-    // A pad that appears under the player waits until they step off it first.
+    // A site that appears under the player waits until they step off it first.
     if (!on && this.age > 0.4) this.armed = true;
     this.press = lerp(this.press, on ? 1 : 0, 1 - Math.exp(-14 * dt));
-    this.dwell = on && this.armed ? this.dwell + dt : 0;
-    // A short dwell avoids spending money when merely running across.
-    this.draining = this.dwell > 0.18 && w.money > 0;
-    if (!this.draining) { this.acc = 0; return; }
-    this.acc += dt * Math.max(45, this.def.cost * 0.75);
-    const n = Math.min(Math.floor(this.acc), w.money, this.remaining);
-    this.acc -= Math.floor(this.acc);
-    w.money -= n; this.paid += n;
-    this.coinT -= dt;
-    if (this.coinT <= 0) {
-      this.coinT = 0.045;
-      w.send('coin', p.x + rand(-8, 8), p.y - 34, { x: this.x + rand(-34, 34), y: this.y + rand(-18, 18) }, () => {}, { dur: 0.34, h: 56, s: 0.72 });
-    }
-    w.sfx('tick', this.paid / this.def.cost);
+    if (!on || !this.armed || p.stillT < still || w.money <= 0) return;
+    this.paid += pour(w, this, this.x, this.y, this.def.cost, this.remaining, dt);
     if (this.remaining <= 0) w.unlockPad(this);
   }
   draw(ctx, w) {

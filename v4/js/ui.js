@@ -223,12 +223,12 @@ export function createUI(app) {
       if (key === 'tractor') return VIEWS.item({ kind: 'gear', id: 'tractor' });
       if (!b) return VIEWS.shop();
       const type = f.typeOf(key), shelf = key.startsWith('shelf:'), make = !shelf && key !== 'till', dock = key === 'dock', day = f.today;
-      const here = f.workers.filter((x) => f.jobKey(x.job) === f.jobKey(f.jobFor(key))), lv = f.upLevel(key), opts = f.options(key)[lv];
+      const here = f.workers.filter((x) => f.jobKey(x.job) === f.jobKey(f.jobFor(key))), lv = f.upLevel(key), opts = f.offers(key).length ? f.offers(key) : null;
       const stat = dock ? `The boat went out ${w.sailed === w.day ? w.trips : 0} times today and caught <b>${day.landed || 0}</b> fish.${day.angled ? ` The angler caught ${day.angled}.` : ''}` : make ? `Makes up to <b>${f.capacity(type)}</b> per market. ${day.made[type] || 0} made today.` : shelf ? `<b>${day.sold[type] || 0}</b> sold today. Holds ${b.cap}.` : `<b>${day.served}</b> shoppers paid today.`;
-      const box = (o) => { const cost = f.upCost(key, o.id), poor = w.money < cost; return `<button type="button" class="opt" data-act="upgrade" data-key="${key}" data-id="${o.id}"${poor ? ' disabled' : ''}><span class="nowafter" aria-hidden="true"><i data-look="${key}"></i><em>→</em><i data-look="${key}" data-next="${o.id}"></i></span><b>${o.name}</b><small>${f.effect(key, o.id)}</small><span>${usd(cost)}${poor ? `<em> ${usd(cost - w.money)} more to earn</em>` : ''}</span></button>`; };
+      const box = (o) => { const cost = Math.max(1, f.upCost(key, o.id) - (f.upPaid[key] || 0)), poor = w.money < cost; return `<button type="button" class="opt" data-act="upgrade" data-key="${key}" data-id="${o.id}"${poor ? ' disabled' : ''}><span class="nowafter" aria-hidden="true"><i data-look="${key}"></i><em>→</em><i data-look="${key}" data-next="${o.id}"></i></span><b>${o.name}</b><small>${f.effect(key, o.id)}</small><span class="${poor ? '' : 'yes'}">${poor ? usd(cost) : `Build it ${usd(cost)}`}${poor ? `<em> ${usd(cost - w.money)} more to earn</em>` : ''}</span></button>`; };
       return {
         title: keyName(f, key), icon: type || 'cash', topic: 'upgrades', cls: 'buildcard',
-        html: `<p>${stat}</p>${opts ? `<div class="grid2">${opts.map(box).join('')}</div>` : `<div class="line glad">${ico('trophy')}<p>This is as good as it gets!</p></div>`}
+        html: `<p>${stat}</p>${opts ? `<div class="${opts.length > 1 ? 'grid2' : 'one'}">${opts.map(box).join('')}</div>` : `<div class="line glad">${ico('trophy')}<p>This is as good as it gets!</p></div>`}
           ${lv ? `<p class="soft got">${f.ups[key].map((id, i) => `✓ ${f.options(key)[i].find((o) => o.id === id).name}`).join('  ')}</p>` : ''}
           ${w.has('staff') ? `<div class="line">${here.length ? here.map((x) => `<button type="button" class="mini" data-act="worker" data-id="${x.id}" aria-label="${esc(x.name)}">${face(x, 36)}</button>`).join('') + `<p>${here.map((x) => esc(x.name)).join(', ')}</p>` : `${ico('farmer')}<p>Nobody works here all the time.</p>`}${btn('addWorker', here.length ? 'Change' : 'Add worker', { key }, 'small')}</div>` : ''}${dock ? `<div class="line">${ico('bottle')}<p>Rare things from the sea: ${Object.keys(FINDS).filter((k) => w.chest.finds[k]).length} of ${Object.keys(FINDS).length}</p>${btn('finds', 'Look', {}, 'small')}</div>` : ''}${opts ? `<div class="row">${heart(w, { kind: 'up', id: key })}</div>` : ''}${sellRow(f, key)}`,
       };
@@ -250,7 +250,7 @@ export function createUI(app) {
       const f = F(), w = W(), p = f.pads.find((x) => x.id === key);
       if (!p) return VIEWS.building({ key });
       const m = f.def.machines[key], what = key === 'bakery' ? 'The oven has been cold for twenty years. Warm it up, and there is bread again.' : m ? `Turns ${m.needs.map((t) => GOODS[t]).join(' and ')} into ${GOODS[m.makes]}. Each sells for ${usd(f.price(m.makes))}.` : key === 'sign' ? '15% more shoppers will find you.' : key === 'ice' ? 'Fish keeps overnight, so nothing spoils.' : `Grows ${GOODS[key]}. Each sells for ${usd(f.price(key))}.`;
-      return { title: p.def.label, icon: p.def.icon, html: `<p class="big">${what}</p><div class="row">${btn('close', 'Not now')}${btn('buyPad', `Build ${usd(p.remaining)}`, { key, disabled: w.money < p.remaining || undefined }, 'go')}</div><div class="row">${heart(w, { kind: 'pad', id: key })}</div>` };
+      return { title: p.def.label, icon: p.def.icon, html: `<p class="big">${what}</p><div class="row">${btn('close', 'Not now')}${btn('buyPad', `Build it ${usd(p.remaining)}`, { key, disabled: w.money < p.remaining || undefined }, 'go')}</div><div class="row">${heart(w, { kind: 'pad', id: key })}</div>` };
     },
 
     /* ------------------------------------------------ problems and answers */
@@ -449,8 +449,8 @@ export function createUI(app) {
     addWorker: (d) => push('addWorker', { key: d.key }),
     pickWorker: (d) => { F().assign(person(d.id), d.key); good(); back(); },
     building: (d) => push('building', { key: d.key }),
-    upgrade: (d) => { if (F().upgrade(d.key, d.id)) { good(); close(true); } },
-    buyPad: (d) => { if (F().buyPad(d.key)) { app.save(); close(true); } },
+    upgrade: (d) => { app.build('up', d.key, d.id); audio.click(); close(true); },
+    buyPad: (d) => { app.build('pad', d.key); audio.click(); close(true); },
     buildOn: (d) => { if (F().buildOn(d.lot, d.id)) { app.save(); close(true); } },
     sellAsk: (d) => push('sellAsk', { key: d.key }), sellYes: (d) => { if (F().sell(d.key)) { audio.cash(3); app.save(); close(true); } },
     fixIt: (d) => push('fix', { type: d.type }),
@@ -461,7 +461,7 @@ export function createUI(app) {
       if (d.do === 'crates' && !f.buyCrates(d.type)) return;
       if (d.do === 'price') { f.level[d.type] = Math.min(PRICES.length - 1, f.priceLevel(d.type) + 1); f.miss[d.type] = 0; w.mark('priced'); }
       if (d.do === 'trip') { w.chooseTrip(d.id); f.miss.fish = 0; app.toast(`Next trip: ${TRIPS[d.id].name.toLowerCase()}`); }
-      if (d.do === 'upgrade' && !f.upgrade(d.key, d.id)) return;
+      if (d.do === 'upgrade') { app.build('up', d.key, d.id); audio.click(); close(true); return; }
       good(); close(true);
     },
     price: (d) => { F().level[d.type] = +d.i; W().mark('priced'); done(); },

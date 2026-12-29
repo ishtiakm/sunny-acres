@@ -71,16 +71,17 @@ export const MOOD = { yes: 16, no: -7, later: 7, goodJob: 5, badJob: -5, dayOff:
 
 /* ------------------------------------------------------- building upgrades */
 
-/** Three levels per building. At each level the player picks one of two options. */
-const o = (id, name, cost) => ({ id, name, cost });
+/** Three levels per building. The first one is fixed, after that the player picks one of two options.
+    `old` ones are not offered any more, but farms from version 4.0 may have them. */
+const o = (id, name, cost) => ({ id, name, cost }), was = (x) => ({ ...x, old: true });
 const PLANTS = o('more', 'More plants', 1), GROWTH = o('fast', 'Better soil', 0.9), TASTY = o('quality', 'Finer seeds', 1.1);
 const OVEN = (n) => o('more', n, 1.05), THRIFT = o('thrift', 'Careful recipe', 0.85), FINE = o('quality', 'Secret recipe', 1.1);
-const HOUSE = (a, b) => [[OVEN(a), THRIFT], [OVEN(b), FINE], [THRIFT, FINE]];
+const HOUSE = (a, b) => [[OVEN(a), was(THRIFT)], [OVEN(b), FINE], [THRIFT, FINE]];
 export const UPGRADES = {
-  field: { cost: 70, levels: [[PLANTS, GROWTH], [GROWTH, TASTY], [PLANTS, TASTY]] },
+  field: { cost: 70, levels: [[PLANTS, was(GROWTH)], [GROWTH, TASTY], [PLANTS, TASTY]] },
   house: { cost: 85, levels: HOUSE('Second oven', 'Third oven') },
   cow: { cost: 85, levels: [
-    [o('more', 'Another cow', 1.05), o('thrift', 'Better barn', 0.85)],
+    [o('more', 'Another cow', 1.05), was(o('thrift', 'Better barn', 0.85))],
     [o('more', 'Another cow', 1.05), o('quality', 'Fresh clover', 1.1)],
     [o('thrift', 'Better barn', 0.85), o('quality', 'Fresh clover', 1.1)]] },
   dock: { cost: 90, levels: [
@@ -88,11 +89,11 @@ export const UPGRADES = {
     [o('engine', 'Faster engine', 1.05), o('quality', 'Fresh bait', 1.1)],
     [o('hull', 'Strong hull', 0.9), o('quality', 'Fresh bait', 1.1)]] },
   shelf: { cost: 40, levels: [
-    [o('space', 'Bigger shelf', 0.9), o('display', 'Pretty display', 1.1)],
+    [o('space', 'Bigger shelf', 0.9), was(o('display', 'Pretty display', 1.1))],
     [o('space', 'Bigger shelf', 0.9), o('sign', 'Big sign', 1)],
     [o('display', 'Pretty display', 1.1), o('sign', 'Big sign', 1)]] },
   till: { cost: 70, levels: [
-    [o('scan', 'Quick scanner', 1), o('tips', 'Tip jar', 1.1)],
+    [o('scan', 'Quick scanner', 1), was(o('tips', 'Tip jar', 1.1))],
     [o('scan', 'Quick scanner', 1), o('sweets', 'Free sweets', 0.8)],
     [o('sweets', 'Free sweets', 0.8), o('tips', 'Tip jar', 1.1)]] },
 };
