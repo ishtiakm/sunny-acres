@@ -1272,6 +1272,8 @@ class Actor {
   }
 }
 
+/** How near a field the player must be to pick from it, where the state is `careful`. */
+const CLOSE = 14;
 class Player extends Actor {
   constructor(x, y) {
     super(x, y);
@@ -1290,7 +1292,7 @@ class Player extends Actor {
     // Outside the market nothing is picked up or put down by walking past.
     if (!w.world.trading) { this.release(); this.maxT = 0; return; }
     if (!this.riding) {
-      const at = w.def.careful ? this.field(w, dt) : undefined;
+      const at = w.def.careful ? this.field(w) : undefined;
       if (at === null) this.release(); else this.harvest(w, dt, w.harvestRate, 98, at); // reaches a whole plot from its middle
     }
     if (!this.xfer) this.transfer(w);
@@ -1298,16 +1300,10 @@ class Player extends Actor {
     if (full && !this.maxT) w.sfx('full');
     this.maxT = full ? this.maxT + dt : 0;
   }
-  /** The field the player works in, or null. Only one at a time, and walking past does not count. */
-  field(w, dt) {
-    let at = null, best = 46;
-    for (const k in w.plots) {
-      const p = w.plots[k], d = Math.hypot(Math.max(0, Math.abs(this.x - p.x) - p.w / 2), Math.max(0, Math.abs(this.y - p.y) - p.h / 2));
-      if (d < best) { best = d; at = k; }
-    }
-    this.atT = at && at === this.atField ? this.atT + dt : 0; this.atField = at;
-    const walking = (w.input.x || w.input.y) && Math.hypot(this.vx, this.vy) > 60;
-    return at && (!walking || best < 14 && this.atT > 0.9) ? at : null;
+  /** The field the player has stepped up to, or null. The paths between the fields are too far away to pick anything. */
+  field(w) {
+    for (const k in w.plots) { const p = w.plots[k]; if (Math.abs(this.x - p.x) < p.w / 2 + CLOSE && Math.abs(this.y - p.y) < p.h / 2 + CLOSE) return k; }
+    return null;
   }
   /** At the ice house you put down what you bring. Come with free hands and stand still, and you take something out. */
   atIce(w) {
@@ -8267,7 +8263,7 @@ const IOWA = [
 ];
 /** The first dish at the pier: scoop, sell, plant limes, light the grill, sell three. */
 const FLORIDA = [
-  { id: 'f-pick', stay: true, say: 'Stop at the pond. You scoop the fish out by yourself.', at: (w) => plot(w, 'fish'), done: (w) => w.player.stack.length > 4 || w.farm.shelves.fish.count > 2 || w.farm.stats.served > 0 },
+  { id: 'f-pick', stay: true, say: 'Walk into the pond. You scoop the fish out by yourself.', at: (w) => plot(w, 'fish'), done: (w) => w.player.stack.length > 4 || w.farm.shelves.fish.count > 2 || w.farm.stats.served > 0 },
   { id: 'f-shelf', stay: true, say: 'Now carry them to the fish shelf.', at: (w) => shelf(w, 'fish'), done: (w) => w.farm.shelves.fish.count > 3 || w.farm.queue.length > 0 || w.farm.stats.served > 0 },
   { id: 'f-sell', stay: true, say: 'People want to pay! Stand on SELL, then grab the money.', at: (w) => (w.farm.cash.value && !w.farm.queue.length ? { x: w.farm.cash.x, y: w.farm.cash.y, h: 60 } : w.farm.queue.length || !w.farm.stats.served ? { x: w.farm.register.x, y: w.farm.register.y - 60, h: 60 } : null), done: (w) => w.money > 5 || w.farm.unlocked.has('lime') },
   { id: 'f-lime', stay: true, say: 'My grill needs limes. Earn $20 and stand on the green square!', at: (w) => (w.money + 3 >= (w.farm.pads.find((p) => p.id === 'lime')?.remaining || 0) ? pad(w, 'lime') : null), done: (w) => w.farm.unlocked.has('lime') },
