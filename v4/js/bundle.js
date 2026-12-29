@@ -408,8 +408,6 @@ const POWERS = {
   harvest: { name: 'Big Harvest', icon: 'wheat', days: 0.75, time: 1.7, each: 2 },                 // `each` is how much every plant gives
   express: { name: 'Express Checkout', icon: 'cash', days: 0.65, time: 4, tip: 0.05, most: 0.6 },  // each person in line tips more than the one before
 };
-/** How much both buttons fill up when a step of the goal is reached. */
-const STEP_CHARGE = 0.35;
 /** `at` is when a surprise may come, `end` how long before sunset none begins, `crop` how long a plant glows. */
 const SURPRISE = { kinds: ['bus', 'crop', 'merchant'], first: [30, 50], gap: [55, 85], most: 3, end: 40, crop: 22, deal: 24 };
 /** `kids` on board: at least, and more for each shelf. `good` is the share to serve for the bonus. */
@@ -502,8 +500,6 @@ const TOWN = {
 /** A finished farm sends a small part of its usual day to the travel fund while the player is somewhere else.
     `rank` is what each rank of the manager adds, `days` how many of the last days count, `most` the largest postcard. */
 const KEEP = { share: 0.1, rank: 0.03, days: 3, most: 480 };
-/** What a second and a third star put into Rose's travel fund, for each state. */
-const STAR_FUND = [[30, 50], [60, 90], [90, 140]];
 
 /* ---------------------------------------------------------- Texas: the land */
 
@@ -555,7 +551,7 @@ const COLLECTION = 300;
 
 const CONTRACT = { offers: 3, fine: 0.25, pay: [1.4, 2], days: [1, 2], size: 0.55 };
 
-return { VERSION, MARKET_TIME, FAIR_TIME, UNIT, RUSH, CROWD, LAST_CALL, LIGHT, MAX_STAFF, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, RANKS, RANK, MOOD, UPGRADES, EFFECT, LEVEL_COST, PERSONAL, GIFTS, GEAR, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, POWERS, STEP_CHARGE, SURPRISE, BUS, MERCHANT_DEAL, PRIZE, FAIR, ORDER, CHALLENGES, BANK, TOYS, CHARM, HOMES, TOWN, KEEP, STAR_FUND, PERKS, TRIPS, BOAT_REST, ANGLER, LANDING, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, FINDS, COLLECTION, CONTRACT };
+return { VERSION, MARKET_TIME, FAIR_TIME, UNIT, RUSH, CROWD, LAST_CALL, LIGHT, MAX_STAFF, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, RANKS, RANK, MOOD, UPGRADES, EFFECT, LEVEL_COST, PERSONAL, GIFTS, GEAR, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, POWERS, SURPRISE, BUS, MERCHANT_DEAL, PRIZE, FAIR, ORDER, CHALLENGES, BANK, TOYS, CHARM, HOMES, TOWN, KEEP, PERKS, TRIPS, BOAT_REST, ANGLER, LANDING, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, FINDS, COLLECTION, CONTRACT };
 })();
 
 /* levels.js */
@@ -4078,7 +4074,7 @@ const STRINGS = { shop: [[880, 520, 1310, 500], [1310, 500, 1745, 520], [880, 98
 /** A picture for the catalog. */
 function paintToy(c, id, at, w, h, t) {
   const s = ({ fountain: 0.62, balloon: 0.56, goose: 0.86, pinwheels: 0.82, fireworks: 0.96, dog: 1.25, cat: 1.4, hats: 1.05, paint: 0.62, lights: 0.72, ferris: 0.29, carousel: 0.34, train: 0.38, stage: 0.36, pond: 0.38, bench: 0.95, picnic: 0.82, tree: 0.6, sunflower: 0.78, beehive: 0.9, butterfly: 0.72, bubbles: 0.5, popcorn: 0.74, kite: 0.42, trampoline: 0.62, scarecrow: 0.82, parrot: 0.8, pony: 0.82, outfits: 1.05, horn: 1.05, roofs: 0.86, signs: 0.86, fences: 0.9, paths: 0.95 }[id] || 0.6) * Math.min(w, h) / 74;
-  c.save(); c.translate(w / 2, h - 7); c.scale(s, s); ART[id](c, t ?? (id === 'cat' ? 0 : 0.4), { at }); c.restore();
+  c.save(); c.translate(w / 2, h - 7); c.scale(s, s); ART[id](c, t ?? (id === 'cat' ? 0 : 0.4), { at: PLACES[at] ? undefined : at }); c.restore();
 }
 
 /* ------------------------------------------------------------- on the farm */
@@ -6878,8 +6874,8 @@ class World extends Guide {
 
   /* ------------------------------------------------------------- machines */
 
-  /** Machines that are useful in this state. */
-  get gearHere() { const kinds = Object.values(this.state.machines || {}).map((m) => m.kind), ok = { fields: true, boat: this.sea, cow: kinds.includes('cow'), house: kinds.includes('house'), pen: kinds.includes('cow') || kinds.includes('dock') }; return Object.keys(GEAR).filter((k) => ok[GEAR[k].needs]); }
+  /** Machines that are useful on this farm as it is now. */
+  get gearHere() { const kinds = this.farm.machines.map((m) => m.kind), ok = { fields: true, boat: this.sea, cow: kinds.includes('cow'), house: kinds.includes('house'), pen: kinds.includes('cow') || kinds.includes('dock') }; return Object.keys(GEAR).filter((k) => ok[GEAR[k].needs]); }
   /** Things that travel along have one price. The travel fund pays first, the farm pays the rest. */
   get wallet() { return this.chest.fund + this.money; }
   /** How a price would be split: { fund, farm }, or null when there is not enough money. */
@@ -7774,7 +7770,7 @@ function createUI(app) {
     /** Everything of one kind: pictures with a name and a price, the cheapest first. */
     tile({ id }) {
       const w = W(), t = TILES[id], list = itemsOf(w, id);
-      return { title: t.name, icon: t.icon, topic: { build: 'upgrades', gear: 'machines' }[id] || 'catalog', cls: 'shop', html: `${fundLine(w)}<div class="goodsgrid">${list.map((x) => `<button type="button" class="good ${x.own ? 'own' : ''} ${x.wait ? 'wait' : ''}" data-act="item" data-kind="${x.kind}" data-id="${esc(x.id)}">${artOf(x, 104, 78)}<b>${x.name}</b><small>${x.wait ? x.wait : x.own ? (x.note || 'Yours') : usd(x.cost)}</small>${isWish(w, x) ? `<em>${ico('heart', 20)}</em>` : ''}</button>`).join('')}</div>` };
+      return { title: t.name, icon: t.icon, topic: { build: 'upgrades', gear: 'machines' }[id] || 'catalog', cls: 'shop', html: `${id === 'build' || id === 'you' ? '' : fundLine(w)}<div class="goodsgrid">${list.map((x) => `<button type="button" class="good ${x.own ? 'own' : ''} ${x.wait ? 'wait' : ''}" data-act="item" data-kind="${x.kind}" data-id="${esc(x.id)}">${artOf(x, 104, 78)}<b>${x.name}</b><small>${x.wait ? x.wait : x.own ? (x.note || 'Yours') : usd(x.cost)}</small>${isWish(w, x) ? `<em>${ico('heart', 20)}</em>` : ''}</button>`).join('')}</div>` };
     },
     /** One thing: it moves, it says what it does, and there is one button. */
     item({ kind, id }) {

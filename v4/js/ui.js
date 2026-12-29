@@ -330,7 +330,7 @@ export function createUI(app) {
     /** Everything of one kind: pictures with a name and a price, the cheapest first. */
     tile({ id }) {
       const w = W(), t = TILES[id], list = itemsOf(w, id);
-      return { title: t.name, icon: t.icon, topic: { build: 'upgrades', gear: 'machines' }[id] || 'catalog', cls: 'shop', html: `${fundLine(w)}<div class="goodsgrid">${list.map((x) => `<button type="button" class="good ${x.own ? 'own' : ''} ${x.wait ? 'wait' : ''}" data-act="item" data-kind="${x.kind}" data-id="${esc(x.id)}">${artOf(x, 104, 78)}<b>${x.name}</b><small>${x.wait ? x.wait : x.own ? (x.note || 'Yours') : usd(x.cost)}</small>${isWish(w, x) ? `<em>${ico('heart', 20)}</em>` : ''}</button>`).join('')}</div>` };
+      return { title: t.name, icon: t.icon, topic: { build: 'upgrades', gear: 'machines' }[id] || 'catalog', cls: 'shop', html: `${id === 'build' || id === 'you' ? '' : fundLine(w)}<div class="goodsgrid">${list.map((x) => `<button type="button" class="good ${x.own ? 'own' : ''} ${x.wait ? 'wait' : ''}" data-act="item" data-kind="${x.kind}" data-id="${esc(x.id)}">${artOf(x, 104, 78)}<b>${x.name}</b><small>${x.wait ? x.wait : x.own ? (x.note || 'Yours') : usd(x.cost)}</small>${isWish(w, x) ? `<em>${ico('heart', 20)}</em>` : ''}</button>`).join('')}</div>` };
     },
     /** One thing: it moves, it says what it does, and there is one button. */
     item({ kind, id }) {

@@ -817,8 +817,8 @@ export class World extends Guide {
 
   /* ------------------------------------------------------------- machines */
 
-  /** Machines that are useful in this state. */
-  get gearHere() { const kinds = Object.values(this.state.machines || {}).map((m) => m.kind), ok = { fields: true, boat: this.sea, cow: kinds.includes('cow'), house: kinds.includes('house'), pen: kinds.includes('cow') || kinds.includes('dock') }; return Object.keys(GEAR).filter((k) => ok[GEAR[k].needs]); }
+  /** Machines that are useful on this farm as it is now. */
+  get gearHere() { const kinds = this.farm.machines.map((m) => m.kind), ok = { fields: true, boat: this.sea, cow: kinds.includes('cow'), house: kinds.includes('house'), pen: kinds.includes('cow') || kinds.includes('dock') }; return Object.keys(GEAR).filter((k) => ok[GEAR[k].needs]); }
   /** Things that travel along have one price. The travel fund pays first, the farm pays the rest. */
   get wallet() { return this.chest.fund + this.money; }
   /** How a price would be split: { fund, farm }, or null when there is not enough money. */

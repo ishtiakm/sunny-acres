@@ -181,8 +181,6 @@ export const POWERS = {
   harvest: { name: 'Big Harvest', icon: 'wheat', days: 0.75, time: 1.7, each: 2 },                 // `each` is how much every plant gives
   express: { name: 'Express Checkout', icon: 'cash', days: 0.65, time: 4, tip: 0.05, most: 0.6 },  // each person in line tips more than the one before
 };
-/** How much both buttons fill up when a step of the goal is reached. */
-export const STEP_CHARGE = 0.35;
 /** `at` is when a surprise may come, `end` how long before sunset none begins, `crop` how long a plant glows. */
 export const SURPRISE = { kinds: ['bus', 'crop', 'merchant'], first: [30, 50], gap: [55, 85], most: 3, end: 40, crop: 22, deal: 24 };
 /** `kids` on board: at least, and more for each shelf. `good` is the share to serve for the bonus. */
@@ -275,8 +273,6 @@ export const TOWN = {
 /** A finished farm sends a small part of its usual day to the travel fund while the player is somewhere else.
     `rank` is what each rank of the manager adds, `days` how many of the last days count, `most` the largest postcard. */
 export const KEEP = { share: 0.1, rank: 0.03, days: 3, most: 480 };
-/** What a second and a third star put into Rose's travel fund, for each state. */
-export const STAR_FUND = [[30, 50], [60, 90], [90, 140]];
 
 /* ---------------------------------------------------------- Texas: the land */
 

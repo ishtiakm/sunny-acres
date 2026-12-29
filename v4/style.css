@@ -362,8 +362,9 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 /* Every button is big enough for a finger. */
 .close { width: 44px; height: 44px; } .btn.small { height: 44px; border-radius: 22px; } .tabs button { height: 44px; } .phone .pill.clock, .phone .goalchip { height: 44px; }
 .phone #hud > #goal { flex: 1 1 0; min-width: 118px; max-width: none; }
-.phone #dock small { font-size: 11.5px; }
+.phone #dock button { width: 60px; } .phone #dock small { font-size: 11.5px; }
 @media (min-width: 621px) and (min-height: 501px) { .roseframe { width: min(100%, 52vh); } }
 @media (max-height: 500px) and (min-width: 621px) { .steps2 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .steps2 > div { padding: 7px 8px; gap: 6px; font-size: 14px; } .thing p.big { margin-bottom: 6px; } .thing .facts2 { margin-bottom: 7px; } .itempic { height: 104px; } .itempic .look { zoom: .58; } .item .wideb, .thing .wideb { height: 46px; } }
 .phone #hud { gap: 5px 4px; padding-left: max(6px, env(safe-area-inset-left)); padding-right: max(6px, env(safe-area-inset-right)); } .phone .pill.money { font-size: 17px; padding: 0 10px 0 7px; gap: 4px; } .phone .photochip { width: 50px; }
 .phone:not(.sideways) .pill.clock .sky { display: none; }
+.phone:not(.sideways):not(.calm) #hud::after { content: ""; order: 4; flex: 0 0 100%; height: 0; margin-bottom: -5px; }

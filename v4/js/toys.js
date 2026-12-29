@@ -134,7 +134,7 @@ const STRINGS = { shop: [[880, 520, 1310, 500], [1310, 500, 1745, 520], [880, 98
 /** A picture for the catalog. */
 export function paintToy(c, id, at, w, h, t) {
   const s = ({ fountain: 0.62, balloon: 0.56, goose: 0.86, pinwheels: 0.82, fireworks: 0.96, dog: 1.25, cat: 1.4, hats: 1.05, paint: 0.62, lights: 0.72, ferris: 0.29, carousel: 0.34, train: 0.38, stage: 0.36, pond: 0.38, bench: 0.95, picnic: 0.82, tree: 0.6, sunflower: 0.78, beehive: 0.9, butterfly: 0.72, bubbles: 0.5, popcorn: 0.74, kite: 0.42, trampoline: 0.62, scarecrow: 0.82, parrot: 0.8, pony: 0.82, outfits: 1.05, horn: 1.05, roofs: 0.86, signs: 0.86, fences: 0.9, paths: 0.95 }[id] || 0.6) * Math.min(w, h) / 74;
-  c.save(); c.translate(w / 2, h - 7); c.scale(s, s); ART[id](c, t ?? (id === 'cat' ? 0 : 0.4), { at }); c.restore();
+  c.save(); c.translate(w / 2, h - 7); c.scale(s, s); ART[id](c, t ?? (id === 'cat' ? 0 : 0.4), { at: PLACES[at] ? undefined : at }); c.restore();
 }
 
 /* ------------------------------------------------------------- on the farm */
