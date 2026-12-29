@@ -112,7 +112,7 @@ export class Days extends Bank {
     const f = this.farm, d = f.today, open = this.t;
     this.phase = 'evening'; this.moon = false;
     this.endSurprise(); this.wave = null; this.express = null;
-    this.landAll(); this.clearRoad(); f.close(); this.landAll();
+    this.cars.close(); this.landAll(); this.clearRoad(); f.close(); this.landAll();
     f.cash.bank(f);
     d.wages = this.wageBill(open);
     const unpaid = Math.max(0, d.wages - this.money);
@@ -125,8 +125,8 @@ export class Days extends Bank {
     this.sea?.night(this, d);
     this.contractNight();
     this.bookNight();
-    const deal = this.offerNight(), fair = this.fairNight(d), pay = this.settle(), more = this.review?.(d);
-    this.report = { more, deal, fair, early: !!early, spent: d.spent, day: this.day, earned: d.earned, wages: d.wages, unpaid, served: d.served, lost: d.lost.empty + d.lost.queue + d.lost.price, spoiled: d.spoiled, pay, money: this.money, notes: [], posts };
+    const fair = this.fairNight(d), pay = this.settle(), more = this.review?.(d);
+    this.report = { more, fair, tickets: d.tickets, cars: { full: d.carsFull, part: d.carsPart, pay: d.carsPay }, early: !!early, spent: d.spent, day: this.day, earned: d.earned, wages: d.wages, unpaid, served: d.served, lost: d.lost.empty + d.lost.queue + d.lost.price, spoiled: d.spoiled, pay, money: this.money, notes: [], posts };
     this.sleep();
     this.events.push({ type: 'sunset' });
     return true;

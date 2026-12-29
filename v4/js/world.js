@@ -19,6 +19,7 @@ import { ATTRACTION, Lot, Perk, drawFlags, drawSign, drawTruck } from './places.
 import { BAY, Dock, Pier, Rod, coast, drawAir, drawWater } from './sea.js';
 import { Chest } from './chest.js';
 import { Guide } from './guide.js';
+import { GATE, LOTS } from './cars.js';
 import { modernize } from './story.js';
 import { collectStory } from './broken.js';
 import { Tractor } from './gear.js';
@@ -40,7 +41,7 @@ const EDGE = 62, TOP = 92, BOTTOM = 1074;
 const MARKET = { x: 870, y: 300, w: 976, h: 730 }, BACK = { x: 1830, y: 300, w: 576, h: 300 };
 const DOOR_IN = 1580, DOOR_OUT = 1150, FENCE_Y = 1096, ROAD_Y = 1200;
 /** The front fence, piece by piece. */
-const front = (right) => [[40, DOOR_OUT - 62], [DOOR_OUT + 62, DOOR_IN - 62], [DOOR_IN + 62, right - 40]];
+const front = (right) => { const [a, b] = GATE(LOTS[0]), [c, d] = GATE(LOTS[1]); return [[40, DOOR_OUT - 62], [DOOR_OUT + 62, DOOR_IN - 62], [DOOR_IN + 62, a], ...(right > FARM_W ? [[b, c], [d, right - 40]] : [[b, right - 40]])]; };
 const FRONT = (right) => front(right).map(([a, b]) => ({ x: a, y: FENCE_Y - 8, w: b - a, h: 10 }));
 /** Farmhands cross between the fields, the back of the shelves and the market floor here. */
 const NORTH = { x: 858, y: 352 }, SOUTH = { x: 858, y: 588 };
@@ -220,7 +221,7 @@ export class Farm extends Builds {
   }
   /** Where a building stands, for the camera and the celebration. */
   spot(id) { const b = this.building(id) || this.perks.find((p) => p.id === id), t = b ? null : this.world.thing(id); if (t) return { x: t.at[0], y: t.at[1] }; return b ? { x: b.x, y: b.y } : null; }
-  exists(to) { return to instanceof Shelf ? this.shelves[to.type] === to : !to.m || this.machines.includes(to.m); }
+  exists(to) { return to.car ? to.car.open : to instanceof Shelf ? this.shelves[to.type] === to : !to.m || this.machines.includes(to.m); }
 
   refreshPads(instant) {
     const n = this.world.level.n, { def } = this;
@@ -517,7 +518,7 @@ export class Farm extends Builds {
     return a === 1 ? [N, S] : [S, N];
   }
   /** Everything that takes a delivery, apart from shelves. */
-  targets() { const l = this.machines.flatMap((m) => m.ports); if (this.world.contract && this.world.yard) l.push(this.world.yard); return l; }
+  targets() { const l = this.machines.flatMap((m) => m.ports); if (this.world.contract && this.world.yard) l.push(this.world.yard); l.push(...this.world.cars.wants); return l; }
   /** Units of `type` that shoppers still want to pick up. */
   demand(type) {
     let n = 0;
@@ -585,6 +586,7 @@ export class Farm extends Builds {
     this.register.drawFloor(ctx, this);
     this.cash.drawFloor(ctx);
     this.world.yard?.drawFloor(ctx);
+    for (const c of this.world.cars.list) c.drawFloor(ctx);
     if (!this.world.photoAll) { for (const l of this.lots) l.draw(ctx, this); this.spots.draw(ctx); }
     this.rod?.draw(ctx, this);
     this.pier?.draw(ctx, this);
@@ -612,12 +614,14 @@ export class Farm extends Builds {
     this.cash.collect(add, ctx);
     this.tractor.collect(add, ctx, this);
     add(this.compost.y, () => this.compost.draw(ctx));
+    for (const c of this.world.cars.list) add(c.y, () => c.draw(ctx, this));
     for (const r of this.world.rides) if (vis(r.x, r.y, 330)) add(r.y, () => r.draw(ctx, this));
     this.world.life?.collect(add, ctx, vis);
     if (this.world.show) this.world.show.collect(add, ctx);
     else for (const a of [this.player, ...this.workers, ...this.customers]) if (vis(a.x, a.y, 320)) add(a.y, () => a.draw(ctx, this));
     list.sort((a, b) => a.y - b.y);
     for (const e of list) e.fn();
+    for (const c of this.world.cars.list) c.drawOver(ctx, time);
     if (party) { drawFlags(ctx, 880, 560, 1320, 540, time); drawFlags(ctx, 1320, 540, 1750, 560, time + 1); drawFlags(ctx, 890, 1016, 1150, 1004, time); drawFlags(ctx, 1580, 1004, 1750, 1016, time); }
   }
 
@@ -709,6 +713,13 @@ export class Farm extends Builds {
     for (let x = 20; x < right; x += 76) if (Math.abs(x + 21 - DOOR_IN) > 90 && Math.abs(x + 21 - DOOR_OUT) > 90) { rr(ctx, x, ROAD_Y + 3, 42, 6, 3); ctx.fill(); }
     for (const x of [DOOR_IN, DOOR_OUT]) for (let i = -2; i <= 2; i++) { rr(ctx, x + i * 23 - 7, ROAD_Y - 33, 14, 78, 3); ctx.fill(); }
 
+    // The loading place, and the way to it from the road.
+    if (this.world.things.length && !this.world.photoAll) for (const { x, y } of this.fieldOpen ? LOTS : LOTS.slice(0, 1)) {
+      ctx.fillStyle = '#b9b2a4'; rr(ctx, x - 70, y + 30, 140, ROAD_Y - y - 66, 14); ctx.fill();
+      ctx.fillStyle = '#a59d8d'; rr(ctx, x - 92, y - 62, 184, 124, 20); ctx.fill(); ctx.fillStyle = '#c4bdaf'; rr(ctx, x - 86, y - 60, 172, 112, 16); ctx.fill();
+      ctx.strokeStyle = '#f3ecd6'; ctx.lineWidth = 5; ctx.setLineDash([16, 12]); rr(ctx, x - 78, y - 52, 156, 96, 12); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = `800 17px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('ORDERS', x, y + 27);
+    }
     for (const [x, text, c] of [[DOOR_IN, 'IN', '#46a861'], [DOOR_OUT, 'OUT', '#d8604e']]) {
       ctx.fillStyle = c; rr(ctx, x - 42, 990, 84, 32, 9); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.font = `800 17px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1034,7 +1045,7 @@ export class World extends Guide {
     return {
       key: this.level.key, gifts: [...this.gifts], money: this.money, up: { ...this.up }, day: this.day, t: this.t, len: this.len, phase: this.phase, open: this.open, unlocks: [...this.unlocks], fairDay: this.fairDay, played: Math.floor(this.played), marks: [...this.marks],
       bills: this.bills, loans: this.loans, lv: this.lv, history: this.history, report: this.report, pool: this.pool, posters: this.posters, ordered: this.ordered,
-      skies: this.skies, news: this.news, trip: this.trip, tripDay: this.tripDay, sailed: this.sailed, trips: this.trips, offers: this.offers, contract: this.contract, nextId: this.nextId, fun: this.packMoments(), story: this.packStory(), guide: this.packGuide(), farm: this.farm.serialize(),
+      skies: this.skies, news: this.news, trip: this.trip, tripDay: this.tripDay, sailed: this.sailed, trips: this.trips, offers: this.offers, contract: this.contract, nextId: this.nextId, fun: this.packMoments(), cars: this.cars.pack(), story: this.packStory(), guide: this.packGuide(), farm: this.farm.serialize(),
     };
   }
   load(s) {
@@ -1063,6 +1074,7 @@ export class World extends Guide {
     if (!this.pool.length) this.refreshPool();
     this.newSky();
     this.loadMoments(s.fun);
+    if (this.phase === 'day') this.cars.load(s.cars);
     this.loadStory(s.story);
     this.loadGuide(s.guide);
   }

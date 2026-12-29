@@ -23,7 +23,7 @@ export const INTROS = [
   { id: 'bus', when: 'market', gives: ['bus'], late: 7, need: (w) => w.whole('cake') && w.t > 25, say: 'Children on the way! Fill the shelves, they are quick and hungry.' },
   { id: 'loan', when: 'calm', late: 99, need: (w) => w.day >= 3 && !!w.loanOffer && w.money < w.perMarket * 0.35, found: (w) => w.loans > 0, say: 'Ms. Penny from the bank says hello. If you ever want a small loan, ask her. You do not have to.' },
   { id: 'book', when: 'calm', gives: ['book'], late: 6, need: (w) => w.day >= 5, say: 'My old challenge book! Only for fun, and only when you feel like it.' },
-  { id: 'order', when: 'market', gives: ['order'], late: 8, need: (w) => w.day >= 5 && w.t > 90, say: 'The diner in town may ask for help now and then. You can always say no.' },
+  { id: 'car', when: 'market', need: (w) => !!w.cars.waiting, found: (w) => w.marks.has('carDone'), say: 'A car! Carry it the goods from its bubble. Or tap it to send a helper.' },
 ];
 /** What a player who knows the game gets at once. */
 const EXPERT = INTROS.filter((i) => !['fair', 'harvest', 'board', 'bus'].includes(i.id)).flatMap((i) => i.gives || [i.id]);

@@ -402,7 +402,7 @@ export function createUI(app) {
       const w = W(), r = w.report;
       if (!r) return { title: 'No market yet', icon: 'receipt', html: '' };
       const m = r.more || {}, line = (name, v, cls = '') => `<div class="rline ${cls}"><span>${name}</span><b>${v}</b></div>`, rest = [];
-      if (r.deal) rest.push(`${r.deal.who} got ${r.deal.got} of ${r.deal.n}. No harm done.`);
+      if (r.cars?.full || r.cars?.part) rest.push(`Order cars: ${r.cars.full} full${r.cars.part ? `, ${r.cars.part} half full` : ''}. They paid ${usd(r.cars.pay)}.`);
       if (r.fair) rest.push(`A present from the county: ${usd(r.fair.prize)} for the travel fund.`);
       if (r.pay?.kind === 'paid') rest.push(`Ms. Penny got ${usd(r.pay.amount)}.`);
       if (r.pay?.kind === 'late') rest.push(`Ms. Penny waits one more market for ${usd(r.pay.amount)}.`);
@@ -413,8 +413,6 @@ export function createUI(app) {
         ${m.best ? `<div class="line">${ico(m.best.type, 30)}<p><b>Best seller:</b> ${m.best.n} ${GOODS[m.best.type]}</p></div>` : ''}<div class="line">${ico(!m.slow ? 'smile' : m.slow.kind === 'queue' ? 'clock' : m.slow.icon, 30)}<p><b>What was missing:</b> ${!m.slow ? EVENING.fine : m.slow.kind ? EVENING[m.slow.kind](m.slow.n) : `${EVENING.empty(GOODS[m.slow.icon], m.slow.n)} ${m.slow.why}`}</p></div>${m.star ? `<div class="line">${ico('star', 30)}<p>${esc(EVENING.star(m.star.name, Math.round(m.star.part * 100)))}</p></div>` : ''}${rest.map((t) => `<p class="soft">${t}</p>`).join('')}` };
     },
     closeAsk() { return { title: 'Close the market now?', icon: 'moon', html: `<p class="big">You keep all your money and all your goods.</p><div class="row">${btn('close', 'Stay open')}${btn('closeEarly', 'Close', {}, 'go')}</div>` }; },
-    /** An order that was accepted. */
-    orderCard() { const o = W().order; return o ? { title: esc(o.who), icon: o.type, html: `<p class="big">${o.n} ${GOODS[o.type]} before sunset: ${usd(o.pay)} on top.</p><div class="meter"><i style="width:${o.got / o.n * 100}%"></i></div><p>${o.got} of ${o.n} are sold. If it does not work out, nothing happens.</p><div class="row">${btn('close', 'Good', {}, 'go')}</div>` } : VIEWS.rose({}); },
     /** The challenge book. Only for fun. */
     book() {
       const w = W(), list = CHALLENGES.filter((c) => (!c.type || F().shelves[c.type]) && (!c.needs || w.has(c.needs))), market = w.phase === 'day', more = CHALLENGES.length - list.length;

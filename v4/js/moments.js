@@ -3,6 +3,7 @@
 
 import { Customer, TREES, clamp, disc, dist, label, pick, rand } from './entities.js';
 import { BUS, MERCHANT_DEAL, POWERS, PRIZE, SURPRISE, TOYS } from './rules.js';
+import { Cars } from './cars.js';
 import { Orders } from './bay.js';
 import { Ride } from './vehicles.js';
 
@@ -37,6 +38,7 @@ export class Moments extends Orders {
     this.wave = null;                // Big Harvest while it rolls
     this.express = null;             // Express Checkout while it lasts
     this.rides = [];                 // vehicles on the road
+    this.cars = new Cars(this);      // cars that wait for an order
     this.surprise = null;            // the bus, the golden crop or the merchant
     this.surprises = 0;              // how many came in this market
     this.surpriseAt = rand(...SURPRISE.first);   // counted in seconds that the market was open, so closing early brings no extra ones
@@ -63,6 +65,7 @@ export class Moments extends Orders {
     this.moveRides(dt);
   }
   moveRides(dt) {
+    this.cars.update(dt);
     for (const r of this.rides) r.update(dt);
     if (this.rides.some((r) => r.gone)) this.rides = this.rides.filter((r) => !r.gone);
   }

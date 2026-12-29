@@ -72,7 +72,7 @@ export class Life {
       for (const r of w.rides) if (r.x > c.x) stop = Math.min(stop, r.x - 210);
       const want = clamp((stop - c.x) * 1.8, 0, c.top); c.v += clamp(want - c.v, -900 * dt, 260 * dt); c.x += Math.max(0, c.v) * dt; ahead = c.x;
     }
-    this.cars = this.cars.filter((c) => c.x < 2060);
+    this.cars = this.cars.filter((c) => c.x < w.width + 160);
   }
   /** What stands or drives among the people. */
   collect(add, ctx, vis) {

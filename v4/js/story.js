@@ -1,10 +1,10 @@
 // Rose's old photo: what is broken on the farm, who misses it, and what happens when it comes back.
-// The texts and prices are at the top. The rules for repairs, the fair, the wish, orders and the challenge book follow.
+// The texts and prices are at the top. The rules for repairs, the fair, the wish and the challenge book follow.
 // World inherits from Story.
 
 import { Moments } from './moments.js';
 import { rand } from './entities.js';
-import { CHALLENGES, CROWD, FAIR, GEAR, HOMES, ORDER, PERSONAL, TOWN, TOYS } from './rules.js';
+import { CHALLENGES, CROWD, FAIR, GEAR, HOMES, PERSONAL, TOWN, TOYS } from './rules.js';
 import { Ride } from './vehicles.js';
 
 /** Everything in the photo of a state. Each `id` is also the building site of that name in levels.js, which has the price.
@@ -68,18 +68,15 @@ export class Story extends Moments {
   setupStory() {
     this.fairs = 0;
     this.wish = null;                // { kind, id }: the player's own next wish
-    this.order = null;               // an accepted offer for this market
-    this.orderAt = 0;
     this.challenge = null;           // the entry of the challenge book that runs in the next market
     this.stars = {};                 // entries that were done
     this.scene = null;               // a happy moment after something came back
   }
-  packStory() { const { fairs, wish, order, challenge, stars } = this; return { fairs, wish, order, challenge, stars }; }
+  packStory() { const { fairs, wish, challenge, stars } = this; return { fairs, wish, challenge, stars }; }
   loadStory(s = {}) {
     const n = (v, m) => (Number.isFinite(v) ? Math.min(m, Math.max(0, Math.floor(v))) : 0);
     this.fairs = n(s.fairs, 9999);
     this.wish = typeof s.wish?.kind === 'string' && s.wish.kind !== 'thing' ? { kind: s.wish.kind, id: s.wish.id } : null;
-    const o = s.order; this.order = o && this.farm.shelves[o.type] && Number.isFinite(o.n) && Number.isFinite(o.pay) ? { ...o } : null;
     this.challenge = CHALLENGES.some((c) => c.id === s.challenge?.id) ? { ...s.challenge } : null;
     for (const c of CHALLENGES) if (s.stars?.[c.id]) this.stars[c.id] = true;
   }
@@ -156,30 +153,6 @@ export class Story extends Moments {
     return { prize, first };
   }
 
-  /* ---------------------------------------------- an order before sunset */
-
-  /** A restaurant asks for goods before sunset. Saying no, or being too late, costs nothing. */
-  offerOrder() {
-    const f = this.farm, left = this.dayLen - this.t;
-    if (this.order || this.eventOn || left < 90) return null;
-    const list = Object.keys(f.shelves).map((t) => ({ t, made: (f.today.sold[t] || 0) / Math.max(20, this.t) * left })).filter((x) => x.made > 8).sort(() => Math.random() - 0.5);
-    if (!list.length) return null;
-    const { t, made } = list[0], n = Math.max(8, Math.round(made * rand(...ORDER.size) / 2) * 2);
-    return { who: ORDER.who[Math.floor(rand(0, ORDER.who.length))], type: t, n, got: 0, pay: Math.max(10, Math.round(n * f.def.prices[t] * ORDER.pay / 5) * 5) };
-  }
-  takeOrder(o) { if (this.order || this.phase !== 'day') return false; this.order = { ...o, from: this.farm.today.sold[o.type] || 0 }; return true; }
-  watchOrder() {
-    const o = this.order;
-    if (!o) return;
-    o.got = Math.min(o.n, (this.farm.today.sold[o.type] || 0) - o.from);
-    if (o.got < o.n) return;
-    this.order = null;
-    this.bonus(o.pay);
-    const r = this.farm.register; this.coins(r.x, r.y - 40, 16); this.confetti(r.x, r.y - 60, 34);
-    this.events.push({ type: 'orderDone', who: o.who, pay: o.pay });
-  }
-  offerNight() { const o = this.order; this.order = null; return o ? { who: o.who, got: o.got, n: o.n } : null; }
-
   /* ----------------------------------------------------- the challenge book */
 
   /** Starts an entry for the next market. It can be tried as often as the player likes. */
@@ -208,5 +181,5 @@ export class Story extends Moments {
   }
   bookNight() { const a = this.challenge, c = a && CHALLENGES.find((x) => x.id === a.id); if (c) this.endChallenge(c, false); }
 
-  updateStory(dt) { this.updateScene(dt); if (this.trading) { this.watchOrder(); this.watchChallenge(); } }
+  updateStory(dt) { this.updateScene(dt); if (this.trading) { this.watchChallenge(); } }
 }

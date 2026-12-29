@@ -86,6 +86,7 @@ export class Worker extends Actor {
       for (const p of m.ports) if (p.space > 2) add(p.needs, p, 'kitchen', missing(m, p) + 1.5 + (1 - Math.min(1, (m.output + p.count) / 8)) * 1.6 + (w.short(m.makes) ? 1.8 : 0), m);
       this.offer(w, m.makes, 'kitchen', add, m);
     }
+    if (all || k === 'stock') { const c = w.world.cars.task(this, false); if (c) add(c.type, c.to, 'shop', 3.6, null); }
     if (all || k === 'stock') for (const type in w.shelves) { this.toShelf(w, type, 'shop', add, null); this.toYard(w, type, 'shop', add, null); }
   }
   toShelf(w, type, kind, add, m) {
@@ -107,10 +108,12 @@ export class Worker extends Actor {
   }
 
   choose(w, job) {
+    // Somebody sent them to a car: that comes first, until it is full or gone.
+    if (this.sentTo) { if (!this.sentTo.open) this.sentTo = null; else { const t = w.world.cars.task(this, true, this.sentTo); if (t) return t; } }
     let best = null, top = 0;
     const cap = this.capacity('field', w);
     this.errands(w, job, (type, to, kind, score, m) => {
-      const n = w.supply(type);
+      const n = to.car ? to.space : w.supply(type);
       if (!n) return;
       for (const h of w.workers) if (h !== this && h.task) { if (h.task.to === to) score -= 0.9; else if (h.task.type === type) score -= 0.45; }
       if (!job) score += (this.skill[kind] - 2.5) * 0.35;      // people drift to what they are good at
@@ -201,6 +204,7 @@ export class Worker extends Actor {
 
   /** The register is a place to stand, not an errand. */
   wantsTill(w, was) {
+    if (this.sentTo?.open) return false;
     const clerk = w.workers.find((h) => h.job?.k === 'till' && !h.dayOff);
     if (clerk) return clerk === this;
     if (w.workers.some((h) => h !== this && h.atTill)) return false;
@@ -218,7 +222,15 @@ export class Worker extends Actor {
     const { type, to } = this.task, plot = w.plots[type];
     if (!w.exists(to)) { this.release(); this.task = null; return; }           // it was sold
     if (this.full || (this.load && this.load >= to.space)) { this.release(); if (!this.incoming) { this.step = 'deliver'; this.wait = 0; } return; }
-    if (plot) {
+    // Goods for a car come from the crate, the shelf or the field.
+    const from = to.car && !this.crop ? to.source(w, this.task.sent) : null;
+    if (from === 's') {
+      const s = w.shelves[type];
+      this.wait = 0;
+      if (this.goto(w, dt, s.x, s.y - 48) && !this.xfer) { s.count--; this.receive(w, type, s.x, s.y - 20, true); this.xfer = 0.15; }
+      return;
+    }
+    if (plot && (!to.car || from || this.crop)) {
       let c = this.crop;
       if (!c) {
         let best = 1e9;
@@ -231,13 +243,13 @@ export class Worker extends Actor {
       }
     } else {
       const m = w.machines.find((k) => k.makes === type);
-      if (!m) { this.task = null; return; }
-      if (this.goto(w, dt, m.outX, m.outY + 10) && m.output > 0) {
+      if (!m && !to.car) { this.task = null; return; }
+      if (m && (!to.car || from) && this.goto(w, dt, m.outX, m.outY + 10) && m.output > 0) {
         this.wait = 0;
         if (!this.xfer) { m.give(w, this); this.xfer = 0.2; }
         return;
       }
-      if (m.output > 0) return;
+      if (m?.output > 0 && (!to.car || from)) return;
     }
     // Nothing left to pick: leave with what we have, or look for something else.
     this.wait += dt;
@@ -256,7 +268,7 @@ export class Worker extends Actor {
       this.xfer = 0.15;
       if (this.trait === 'clumsy' && Math.random() < 0.09) { const p = this.take(); w.puff(p.x, p.y, 6, '#d9b98a'); w.today.dropped++; return; }
       to.accept(w, this, true);
-      if (this.rank > 1 && to.space > 1 && to !== w.world.yard && Math.random() < RANK.extra) { to.count++; w.float('+1', this.x, this.y - 86, '#2f9e55', 20); }
+      if (this.rank > 1 && to.space > 1 && to !== w.world.yard && !to.car && Math.random() < RANK.extra) { to.count++; w.float('+1', this.x, this.y - 86, '#2f9e55', 20); }
       return;
     }
     // It filled up meanwhile. Try elsewhere, and in the end give the load up rather than block forever.

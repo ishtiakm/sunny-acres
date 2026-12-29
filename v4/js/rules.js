@@ -199,8 +199,11 @@ export const MERCHANT_DEAL = { most: 12, pay: 1.3 };
 export const PRIZE = [15, 45, 70];
 /** What Rose puts into the travel fund after the first fair, and after every other one. */
 export const FAIR = { prize: 500, again: 60 };
-/** A restaurant that needs something before sunset: the share of what the farm sells anyway, and what it pays on top. */
-export const ORDER = { who: ['Blue Plate Diner', 'Pizzeria Luigi', 'The Sunday Cafe', 'Hotel Prairie'], size: [0.7, 1], pay: 0.3, every: [70, 110] };
+/** Order cars. They come `from` this market on; `first` and `gap` are the seconds before one turns in, `last` how long before sunset
+    none comes any more. A car waits `time` seconds, and `each` more for every piece above `small`. `van` is the most a van takes.
+    `base`, `goods` and `hands` say how many pieces it wants, `share` how much of what the farm makes in that time.
+    `pay` is what it pays on top, `tip` for a car that is full with more than `quick` of its time left. `two` goods bring a second place. */
+export const CARS = { from: 2, first: [16, 26], gap: [14, 26], last: 38, time: 75, each: 5, small: 8, van: 15, base: 4, goods: 0.9, hands: 0.4, most: 20, share: 0.22, pay: 0.3, tip: 0.15, quick: 0.5, two: 7 };
 /** Rose's challenge book. Every entry counts in one single market. `prize` goes into the travel fund. */
 export const CHALLENGES = [
   { id: 'bread', name: 'The bread rush', k: 'sell', type: 'bread', n: 150, prize: 60, text: 'Sell 150 bread in one market.' },
