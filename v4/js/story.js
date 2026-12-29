@@ -115,16 +115,18 @@ export class Story extends Moments {
     this.stars = {};                 // the challenge book: how many stars each entry has
     this.best = {};                  // and the best result so far
     this.newStars = [];              // the stars of this market
+    this.mail = [];                  // big steps that Irrfan has not written about yet
     this.bookT = 0;
     this.scene = null;               // a happy moment after something came back
   }
-  packStory() { const { fairs, wish, stars, best, newStars } = this; return { fairs, wish, stars, best, newStars }; }
+  packStory() { const { fairs, wish, stars, best, newStars, mail } = this; return { fairs, wish, stars, best, newStars, mail }; }
   loadStory(s = {}) {
     const n = (v, m) => (Number.isFinite(v) ? Math.min(m, Math.max(0, Math.floor(v))) : 0);
     this.fairs = n(s.fairs, 9999);
     this.wish = typeof s.wish?.kind === 'string' && s.wish.kind !== 'thing' ? { kind: s.wish.kind, id: s.wish.id } : null;
     // A star from version 4.0 was just `true`.
     for (const c of CHALLENGES) { const v = s.stars?.[c.id], b = s.best?.[c.id]; if (v) this.stars[c.id] = v === true ? 1 : n(v, 3); if (Number.isFinite(b)) this.best[c.id] = b; }
+    this.mail = (Array.isArray(s.mail) ? s.mail : []).filter((id) => this.tale.letters?.[id]).slice(0, 12);
     this.newStars = (Array.isArray(s.newStars) ? s.newStars : []).filter((id) => CHALLENGES.some((c) => c.id === id)).slice(0, 60);
   }
 

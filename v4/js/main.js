@@ -531,6 +531,7 @@ function readEvents() {
   const p = world.player;
   for (const e of world.events.splice(0)) {
     if (e.type === 'unlock') {
+      if (world.tale.letters?.[e.id]) world.mail.push(e.id);
       if (e.id !== world.tale.first && !world.thing(e.id)) toast(`${e.label} built!`); save();
       if (!world.calm && dist(e.at.x, e.at.y, p.x, p.y) > 230) focus = { ...e.at, y: e.at.y - 40, glide: true, look: true, until: performance.now() + 1500 };
       if (e.id === world.tale.first) { story(FIRST[world.state.id].oven); banner(...world.tale.oven); }
@@ -613,12 +614,10 @@ function fixed(e) {
   banner(big ? 'New land!' : world.tale.back, t.name);
   // The happy moment gets a photo of its own, when everybody is there.
   setTimeout(() => { if (world?.thing(e.id) === t) momentPhoto(t); }, 3600);
-  const say = [[world.tale.who, t.say[1]]], letter = world.tale.letters?.[e.id];
+  const say = [[world.tale.who, t.say[1]]];
   if (e.id !== 'meadow' && world.state.id === 'iowa' && t.main && world.mainDone === 2) say.push(...FAIRTALK.meadow.slice(0, 1));
   if (e.id === 'meadow') say.splice(0, 1, ...FAIRTALK.ready);
   if (world.phase === 'day') story(say.slice(0, 2)); else later.push(() => story(say.slice(0, 2)));
-  // The letters to Rose wait for the calm time.
-  if (letter) later.push(() => story([[world.tale.lead, letter[0]], ['rose', letter[1]]]));
 }
 function momentPhoto(t) { const [x, y] = t.at, w = 640, h = 420; takePhoto({ x: clamp(x - w / 2, 0, world.width - w), y: Math.max(0, y - h * 0.62), w, h }, 640, t.photo, true); }
 
@@ -636,6 +635,7 @@ function sunset() {
   const gone = r.notes.find((n) => n.kind === 'quit');
   if (gone) toast(`${gone.name} was unhappy and left`);
   if (r.day === 1) later.push(() => story(FIRST[world.state.id].evening));
+  else if (world.mail.length) later.push(() => { const [a, b] = world.tale.letters[world.mail.shift()]; story([[world.tale.lead, a], ['rose', b]]); save(); });      // one letter an evening
 }
 
 /** The fair is over. Fireworks, the ribbon, and a photo with everybody. */
@@ -747,7 +747,7 @@ function updateHud(dt) {
   set('dot', f.workers.some((x) => x.asks || x.warned) || (!f.workers.length && w.money >= w.hireFee), (v) => { $('btnStaff').querySelector('.dot').hidden = !v; });
   set('picture', w.tale.picture, (v) => { const b = $('btnPhoto'), name = v === 'hotel' ? 'Hotel Rosa' : 'Rose\'s old photo'; b.dataset.tip = name; b.setAttribute('aria-label', name); });
   // The old photo on the button shows the farm as it is now. Painting it takes a moment, so it waits for a change.
-  if (w.has('photo')) set('mini', `${w.state.id}${w.things.map((t) => +w.whole(t.id)).join('')}|${w.fairs}|${Object.keys(w.toys).length}`, () => { const c = $('btnPhoto').firstElementChild; if (w.tale.picture === 'hotel') { setPixelScale(c.width / 430); paintHotel(c, (id) => w.lit(id)); } else { paintMini(c, w); setPixelScale(cam.scale * dpr); again($('btnPhoto'), 'pop'); });
+  if (w.has('photo')) set('mini', `${w.state.id}${w.things.map((t) => +w.whole(t.id)).join('')}|${w.fairs}|${Object.keys(w.toys).length}`, () => { const c = $('btnPhoto').firstElementChild; if (w.tale.picture === 'hotel') { setPixelScale(c.width / 430); paintHotel(c, (id) => w.lit(id)); } else paintMini(c, w); setPixelScale(cam.scale * dpr); again($('btnPhoto'), 'pop'); });
   const next = market && w.notice(w.day + 1), c = market && w.contract;
   set('sky', next ? `${w.notice(w.day).sky.icon}|${next.icon}|${next.types[0] || ''}|${next.text}` : '', (v) => {
     $('btnSky').hidden = !v;
