@@ -9215,7 +9215,7 @@ function readEvents() {
     else if (e.type === 'carIn') { if (!e.first) toast(`A car: ${e.wants.map((o) => `${o.n} ${GOODS[o.type]}`).join(', ')}`); }
     else if (e.type === 'carDone') { audio.fanfare(); world.mark('carDone'); toast(e.tip ? `Full! +${usd(e.pay)}, and ${usd(e.tip)} for being quick` : `Full! +${usd(e.pay)}`); }
     else if (e.type === 'carLeft') { if (world.phase === 'day') toast(e.pay ? `The car had to go. It paid ${usd(e.pay)}` : 'The car had to go. Another one will come'); }
-    else if (e.type === 'star') { audio.fanfare(); world.confetti(world.player.x, world.player.y - 80, 30); toast(`${'★'.repeat(e.n)} ${BOOK[e.id][0]}! +${usd(e.prize)}`, ['book', { id: e.id }]); }
+    else if (e.type === 'star') { audio.fanfare(); world.confetti(world.player.x, world.player.y - 80, 30); toast(`${'★'.repeat(e.n)} ${BOOK[e.id][0].replace(/!$/, '')}! +${usd(e.prize)}`, ['book', { id: e.id }]); }
     else if (e.type === 'sunset') sunset();
     else if (e.type === 'open') { free = false; stripT = 0; save(); if (world.eventOn) { banner('Tonight, on your own land', FAIRTALK.name); audio.fanfare(); } }
     else if (e.type === 'morning') { if (world.toys.horn) audio.honk(world.toys.horn); free = false; save(); }
