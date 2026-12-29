@@ -148,7 +148,7 @@ export class Worker extends Actor {
     if (this.five) { this.highFive(w, dt); this.animate(dt); return; }
     const kind = this.task?.kind || JOB_SKILL[this.job?.k] || 'field', focus = this.task?.focused ? STAFF.focus : 1;
     this.rate = this.pace(w, kind) * focus;
-    this.walkSpeed = 158 * (0.28 + 0.72 * this.rate) * (this.trait === 'strong' ? 0.9 : 1);
+    this.walkSpeed = 158 * w.homeWalk * (0.28 + 0.72 * this.rate) * (this.trait === 'strong' ? 0.9 : 1);
     this.cap = this.capacity(kind, w);
     const wasTill = this.atTill;
     this.atTill = false;

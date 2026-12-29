@@ -4,7 +4,7 @@
 import { TAU, box, clamp, disc, dist, drawPerson, elastic, pick, rand, shadow, sprite } from './entities.js';
 import { drawTruck } from './places.js';
 import { FAIR, line, tri } from './fair.js';
-import { CHARM, TOYS } from './rules.js';
+import { CHARM, TICKETS, TOYS } from './rules.js';
 
 /** Free places that every farm has. */
 export const PLACES = {
@@ -38,9 +38,7 @@ export function placesFor(id) {
 export const freePlaces = (toys, id) => placesFor(id).filter((p) => !PLACES[p] || p === toys[id] || !Object.keys(toys).some((o) => o !== id && toys[o] === p));
 /** A place for everything that is owned; an unknown one from a save gets a free one. '' means it is put away. */
 export function tidyToys(toys) { for (const id in toys) { if (!TOYS[id]) delete toys[id]; else if (toys[id] && !placesFor(id).includes(toys[id])) toys[id] = freePlaces(toys, id)[0] || ''; } return toys; }
-/** What one thing does for the farm, in words. */
-export function charmText(id) { const t = TOYS[id], n = (v) => Math.round(v * 100); return t.crowd ? `${n(t.crowd)}% more shoppers` : t.patience ? `Shoppers wait ${n(t.patience)}% longer` : `${n(t.tip)}% more tips`; }
-/** What all placed things together add to 'crowd', 'patience' or 'tip', before the size of the market counts. */
+/** What all placed things together add to 'crowd', 'patience', 'tip' or 'grow'. */
 export function charmSum(toys, kind) { let n = 0; for (const id in toys) if (toys[id]) n += TOYS[id][kind] || 0; return Math.min(CHARM[kind], n); }
 export const truckTint = (at) => PAINTS[at.toys.paint] || PAINTS.red;
 /** The hat that the whole team wears. */
@@ -140,7 +138,7 @@ export function paintToy(c, id, at, w, h, t) {
 /* ------------------------------------------------------------- on the farm */
 
 export class Toys {
-  constructor(w) { Object.assign(this, { w, move: {}, bursts: [], burstT: 0, pops: {}, splash: 0, flight: 8 }); tidyToys(w.world.toys); }
+  constructor(w) { Object.assign(this, { w, move: {}, bursts: [], burstT: 0, pops: {}, till: {}, splash: 0, flight: 8 }); tidyToys(w.world.toys); }
   get own() { return this.w.world.toys; }
   /** Where everything stands that has a place. */
   get places() { return Object.values(this.own).map((at) => PLACES[at]).filter(Boolean); }
@@ -148,14 +146,24 @@ export class Toys {
   pop(id) { this.pops[id] = 0; }
   /** Whether something from the catalog stands across the road. */
   get across() { for (const id in this.own) if (PLACES[this.own[id]]?.across) return true; return false; }
-  /** What everything here adds to 'crowd', 'patience' or 'tip'. A small market gets only a part of it. */
-  charm(kind) { return charmSum(this.own, kind) * Math.min(1, Object.keys(this.w.shelves).length / CHARM.shelves); }
+  charm(kind) { return charmSum(this.own, kind); }
+  /** Big rides sell tickets while the market is open. */
+  sellTickets(dt) {
+    const W = this.w.world;
+    for (const id in this.own) {
+      const n = TOYS[id].ticket, p = n && this.spot(id);
+      if (!p || (this.till[id] = (this.till[id] ?? rand(1, TICKETS[1])) - dt) > 0) continue;
+      this.till[id] = rand(...TICKETS);
+      this.w.ticket(n, p.x, p.y - 30); W.float(`Ticket $${n}`, p.x, p.y - 100, '#23854a', 20);
+    }
+  }
   sold() { this.splash = 1; }
   update(dt) {
     const w = this.w, W = w.world, own = this.own;
     for (const id in this.pops) if ((this.pops[id] += dt) > 1) delete this.pops[id];
     this.splash = Math.max(0, this.splash - dt * 0.8);
     if (own.dog) this.playDog(dt);
+    if (W.trading && !W.guided) this.sellTickets(dt);
     if (!W.calm) {
       if (own.cat) this.wander('cat', dt, 38, this.spot('cat').up ? 0 : 120, 9, 14);
       if (own.pony) this.wander('pony', dt, 74, 260, 2, 5);

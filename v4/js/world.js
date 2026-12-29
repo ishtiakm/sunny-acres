@@ -9,7 +9,7 @@ import {
 import './goods.js';
 import { GROWN, drawWorks, dress } from './looks.js';
 import { GOODS, STATES } from './levels.js';
-import { CHARM, UNIT, GEAR, GIFTS, HOMES, LAST_CALL, FAIR_TIME, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TEAM, TOWN, TOYS, TRAITS, TRIPS, UPGRADES } from './rules.js';
+import { UNIT, GEAR, GIFTS, HOMES, LAST_CALL, FAIR_TIME, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TEAM, TOWN, TOYS, TRAITS, TRIPS, UPGRADES } from './rules.js';
 import { newDay } from './market.js';
 import { Worker } from './staff.js';
 import { Builds } from './upgrades.js';
@@ -164,7 +164,7 @@ export class Farm extends Builds {
   /** What people wear when the whole team wears the same. */
   teamLook(look) { return teamHat(this.world, look); }
   /** What the catalog and the gifts to the town add to 'crowd', 'patience' or 'tip'. */
-  charm(kind) { return this.toys.charm(kind) + (kind === 'crowd' ? TOWN.crowd * this.meadow.gifts.length * Math.min(1, Object.keys(this.shelves).length / CHARM.shelves) : 0); }
+  charm(kind) { return this.toys.charm(kind) + (kind === 'crowd' ? TOWN.crowd * this.meadow.gifts.length : 0); }
   /** The colors that the player picked for roofs. */
   tintRoofs() { const c = ROOFS[this.world.toys.roofs]; for (const m of this.machines) if (m.kind === 'house') { m.look0 ||= m.look; m.look = c ? [m.look0[0], c[0], c[1]] : m.look0; m.tint = c ? c[0] : ''; } }
   get input() { return this.world.input; }
