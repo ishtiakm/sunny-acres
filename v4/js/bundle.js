@@ -234,7 +234,7 @@ return { audio };
 M.rules = (() => {
 // Every number that shapes the game, apart from the levels (levels.js). Data only, no logic.
 
-const VERSION = '4.3';
+const VERSION = '4.3.1';
 
 /* ------------------------------------------------------------------- time */
 
@@ -407,8 +407,8 @@ const GEAR = {
     { name: 'Big cart',    cost: 1700, load: 12, info: 'Carries 12 at a time instead of 6' },
   ] },
   skiff: { needs: 'boat', name: 'Second boat', icon: 'boat', levels: [
-    { name: 'Second boat', cost: 2200, fish: 4, info: 'Captain Pepe sails it alone and brings 4 red snapper each trip' },
-    { name: 'Big nets',    cost: 3000, fish: 7, info: 'Captain Pepe brings 7 snapper each trip instead of 4' },
+    { name: 'Second boat', cost: 2200, fish: 6, info: 'Captain Pepe sails it alone and brings 6 fish each trip' },
+    { name: 'Second boat, big nets', cost: 3000, fish: 10, info: 'Captain Pepe brings 10 fish each trip instead of 6' },
   ] },
 };
 
@@ -589,12 +589,14 @@ const PERKS = {
 /** The boat sails again and again, so these are numbers for one trip: seconds, and what comes home with a captain of three stars.
     Every catch comes home. There are no storms. */
 const TRIPS = {
-  near: { name: 'Near the shore', time: 14, catch: { snapper: 6 } },
-  reef: { name: 'The reef',       time: 21, catch: { snapper: 6, shrimp: 9 } },
-  deep: { name: 'Deep water',     time: 30, catch: { snapper: 11, crab: 14 } },
+  near: { name: 'Near the shore', time: 14, catch: { fish: 10 } },
+  reef: { name: 'The reef',       time: 21, catch: { fish: 9, shrimp: 9 } },
+  deep: { name: 'Deep water',     time: 30, catch: { fish: 16, crab: 14 } },
 };
 /** What spoils overnight. Without an ice house the neighbors buy it at sunset for this part of its price. */
-const FRESH = ['fish', 'shrimp', 'crab', 'snapper'];
+const FRESH = ['fish', 'shrimp', 'crab'];
+/** Goods that are no longer sold, and what each piece in an old save is paid back with. */
+const RETIRED = { snapper: 14 };
 const HALF = 0.5;
 /** The ice house: how many pieces it holds. */
 const ICE = { small: 60, big: 120 };
@@ -625,7 +627,7 @@ const COLLECTION = 300;
 
 const CONTRACT = { offers: 3, fine: 0.25, pay: [1.4, 2], days: [1, 2], size: 0.55 };
 
-return { VERSION, MARKET_TIME, GROWING, FAIR_TIME, UNIT, RUSH, CROWD, LAST_CALL, LIGHT, TEAM, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, RANKS, RANK, MOOD, UPGRADES, EFFECT, LEVEL_COST, REST, PERSONAL, GIFTS, GEAR, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, POWERS, SURPRISE, BUS, MERCHANT_DEAL, PRIZE, FAIR, CARS, CHALLENGES, BANK, TOYS, CHARM, TICKETS, HOME_WALK, HOMES, TOWN, KEEP, PERKS, TRIPS, FRESH, HALF, ICE, BOAT_REST, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, FINDS, COLLECTION, CONTRACT };
+return { VERSION, MARKET_TIME, GROWING, FAIR_TIME, UNIT, RUSH, CROWD, LAST_CALL, LIGHT, TEAM, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, RANKS, RANK, MOOD, UPGRADES, EFFECT, LEVEL_COST, REST, PERSONAL, GIFTS, GEAR, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, POWERS, SURPRISE, BUS, MERCHANT_DEAL, PRIZE, FAIR, CARS, CHALLENGES, BANK, TOYS, CHARM, TICKETS, HOME_WALK, HOMES, TOWN, KEEP, PERKS, TRIPS, FRESH, RETIRED, HALF, ICE, BOAT_REST, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, FINDS, COLLECTION, CONTRACT };
 })();
 
 /* levels.js */
@@ -711,20 +713,20 @@ const STATES = [
     card: { title: 'Howdy from Texas', text: 'The whole rodeo ate at our stand.' },
   },
   {
-    id: 'florida', name: 'Florida', farm: 'Irrfan\'s pier', theme: 'beach', money: 0, tune: 2, fresh: true, careful: true,
+    id: 'florida', name: 'Florida', farm: 'Irrfan\'s pier', theme: 'beach', money: 0, tune: 2, fresh: true,
     // When Florida opens. For "after the county fair in Iowa" write: opens: (farms) => farms.iowa?.story?.fairs > 0,
     opens: () => true,
     crops: {
       fish: { slot: 'A', grow: 5, kind: 'pond', name: 'Fish pond' }, lime: { slot: 'B', grow: 6, name: 'Lime trees' }, shrimp: { slot: 'C', grow: 6.5, kind: 'shallow', name: 'Shrimp pond' },
       coconut: { slot: 'D', grow: 8, kind: 'grove', name: 'Coconut palms' }, spice: { slot: 'E', grow: 7, name: 'Spice garden' }, crab: { slot: 'TRAPS', grow: 8.5, kind: 'traps', name: 'Crab traps' },
     },
-    prices: { fish: 5, lime: 4, grill: 16, shrimp: 8, coconut: 7, cshrimp: 24, crab: 10, spice: 6, scrab: 28, snapper: 14 },
-    order: ['fish', 'lime', 'grill', 'shrimp', 'crab', 'snapper', 'coconut', 'cshrimp', 'spice', 'scrab'],
+    prices: { fish: 5, lime: 4, grill: 16, shrimp: 8, coconut: 7, cshrimp: 24, crab: 10, spice: 6, scrab: 28 },
+    order: ['fish', 'lime', 'grill', 'shrimp', 'crab', 'coconut', 'cshrimp', 'spice', 'scrab'],
     machines: {
       grill: { name: 'Rosa\'s old grill', kind: 'house', slot: 'M1', needs: ['fish', 'lime'], makes: 'grill', rate: 2.2, look: ['#fff1d8', '#7d4a2e', '#f08a3c'], hut: ['#7a4a34', '#a3694a', '#b9522f', '#e07a45'] },
       shack: { name: 'The shrimp shack', kind: 'house', slot: 'M2', needs: ['shrimp', 'coconut'], makes: 'cshrimp', rate: 2.6, look: ['#e6f6f4', '#2f7f96', '#ff8f73'], hut: ['#4f8f96', '#7fc2c6', '#d9694f', '#ff9a80'] },
       crabhouse: { name: 'The crab kitchen', kind: 'house', slot: 'M5', needs: ['crab', 'spice'], makes: 'scrab', rate: 2.8, look: ['#ffe9d2', '#a03c1c', '#e8503f'], hut: ['#8a3a2c', '#c25a40', '#3f3a44', '#5f5866'], flames: true },
-      dock: { name: 'Rosa\'s boat', kind: 'dock', slot: 'DOCK', needs: [], makes: 'snapper' },
+      dock: { name: 'Rosa\'s boat', kind: 'dock', slot: 'DOCK', needs: [], makes: 'boat' },
       ice: { name: 'Ice house', kind: 'ice', slot: 'ICE', needs: [], makes: 'ice' },
       drinks: { name: 'The drinks machine', kind: 'drinks', slot: 'BAR', needs: ['lime', 'coconut'], makes: 'cooler', rate: 3.4 },
       platter: { name: 'Irrfan\'s platter', kind: 'platter', slot: 'FIRE', needs: ['grill', 'shrimp', 'crab'], makes: 'platter', rate: 4.5 },
@@ -766,7 +768,7 @@ const STATES = [
 /** Plain names for goods, used in sentences. */
 const GOODS = {
   wheat: 'wheat', bread: 'bread', tomato: 'tomatoes', milk: 'milk', apple: 'apples', egg: 'eggs', pizza: 'pizza', pie: 'pies', cake: 'cakes', corn: 'corn', tortilla: 'tortillas', cheese: 'cheese', chili: 'chilies',
-  orange: 'oranges', juice: 'juice', fish: 'fish', grill: 'grilled fish', lime: 'limes', shrimp: 'shrimp', coconut: 'coconuts', spice: 'spices', crab: 'crabs', cshrimp: 'coconut shrimp', scrab: 'spicy crab', snapper: 'red snapper', cooler: 'lime coolers', platter: 'platters', boat: 'the boat', ice: 'ice',
+  orange: 'oranges', juice: 'juice', fish: 'fish', grill: 'grilled fish', lime: 'limes', shrimp: 'shrimp', coconut: 'coconuts', spice: 'spices', crab: 'crabs', cshrimp: 'coconut shrimp', scrab: 'spicy crab', cooler: 'lime coolers', platter: 'platters', boat: 'the boat', ice: 'ice',
 };
 /** 'Tomato' for 'tomatoes': used in names such as 'Tomato field'. */
 const single = (t) => { const n = t === 'chili' ? 'chili' : GOODS[t]; return (n[0].toUpperCase() + n.slice(1)).replace(/oes$/, 'o').replace(/s$/, ''); };
@@ -862,7 +864,7 @@ const BOOK = {
   crab: ['Mind your fingers', (n) => `Sell ${n} crabs in one market.`],
   scrab: ['Hot, hot, hot!', (n) => `Sell ${n} spicy crabs in one market.`],
   dishes: ['The cook of the coast', (n) => `Sell ${n} cooked dishes in one market.`],
-  landed: ['A full boat', (n) => `Bring home ${n} snapper, shrimp and crabs by boat in one market.`],
+  landed: ['A full boat', (n) => `Bring home ${n} fish, shrimp and crabs by boat in one market.`],
   trips: ['Out and back again', (n) => `Send Rosa\'s boat out ${n} times in one market.`],
   tables: ['Please, have a seat', (n) => `Serve ${n} tables in one market.`],
   tips: ['Keep the change', (n) => `Get $${n} in tips in one market.`],
@@ -903,7 +905,7 @@ const HELP = [
   { id: 'controls', icon: 'hand', name: 'Controls', text: 'Drag anywhere to walk, or use the arrow keys or WASD. Tap a building, a sign or a worker to open its card. Space pauses the market.' },
   { id: 'day', icon: 'sun', name: 'The three parts of a day', text: 'In the morning and in the evening nothing runs away: walk, build, decorate, shop. The market opens when you turn the big sign, and it lasts longer when your farm is bigger. "Close" ends it early. You keep everything.' },
   { id: 'hotel', icon: 'house', name: 'Hotel Rosa', feature: 'photo', state: 'florida', text: 'Every window belongs to a place at your pier. Tap a dark one to see what is missing, what it costs and where it stands. When you build it, the light goes on, somebody moves in, and more guests come down to the market.' },
-  { id: 'ice', icon: 'ice', name: 'Fresh from the sea', state: 'florida', text: 'Fish, snapper, shrimp and crabs do not keep. What is left at sunset goes to Rosa\'s neighbors for half the price. With the ice house everything stays fresh. Helpers fill it when a pond is full, and fetch from it when a kitchen or a shelf runs low. You can do both, too: come with full hands to put things in, or with free hands and stand still to take some out.' },
+  { id: 'ice', icon: 'ice', name: 'Fresh from the sea', state: 'florida', text: 'Fish, shrimp and crabs do not keep. What is left at sunset goes to Rosa\'s neighbors for half the price. With the ice house everything stays fresh. Helpers fill it when a pond is full, and fetch from it when a kitchen or a shelf runs low. You can do both, too: come with full hands to put things in, or with free hands and stand still to take some out.' },
   { id: 'rose', icon: 'camera', name: 'Rose\'s old photo', feature: 'photo', state: 'iowa', text: 'It shows your farm as it once was. Tap something brown to see what it was and what it costs. When you build it, its colors come back. Two of Rose\'s three shops bring the fair home.' },
   { id: 'fair', icon: 'flag', name: 'The fair', feature: 'fair', state: 'iowa', text: 'When the old entrance stands again, you pick the day of the fair in the photo. It is one long market on your own land. It cannot go wrong.' },
   { id: 'shop', icon: 'truck', name: 'The shop', feature: 'shop', text: 'Eight pictures, and behind each one everything of its kind. The heart on a card makes it your next wish, and a small bar shows how close you are. You pay one price: the travel fund goes first, the farm pays the rest.' },
@@ -920,7 +922,7 @@ const HELP = [
   { id: 'powers', icon: 'star', name: 'Special powers', feature: 'express', text: 'The round buttons fill up while you sell. Big Harvest picks a whole field. Express Checkout lets everybody in line pay at once, and a long line tips more.' },
   { id: 'pay', icon: 'coin', name: 'Skills and pay', feature: 'wages', text: 'Stars show what people are good at, and they grow with practice. Wages are paid every evening. You can raise the pay on every worker card.' },
   { id: 'lots', icon: 'plot', name: 'Empty plots', feature: 'lots', text: 'There are more buildings than plots, so choose what fits your ranch. You can sell a building and get half the money back.' },
-  { id: 'boat', icon: 'boat', name: 'Rosa\'s boat', state: 'florida', text: 'Give somebody the job of captain. The boat sails again and again until sunset, all by itself. One tap on the boat button chooses the next trip: near the shore, the reef or deep water. It always brings red snapper, which lives only out at sea. The crew brings the catch to the kitchens, the shelves and the ice house. Nothing gets lost.' },
+  { id: 'boat', icon: 'boat', name: 'Rosa\'s boat', state: 'florida', text: 'Give somebody the job of captain. The boat sails again and again until sunset, all by itself. One tap on the boat button chooses the next trip: near the shore, the reef or deep water. The crew brings the catch to the kitchens, the shelves and the ice house. Nothing gets lost.' },
   { id: 'rest', icon: 'table', name: 'Irrfan\'s, the restaurant', state: 'florida', text: 'A hand goes up: walk to the table. Get the plates from the counter, bring them, and pick up the coins at the end. A dish costs 50% more than on the shelf, and quick service brings a tip. If it takes far too long, the guests leave, but you pay nothing. The round button takes you to the restaurant and back.' },
   { id: 'waiter', icon: 'tray', name: 'Waiters and the counter', state: 'florida', text: 'Tap the counter and choose who works there. One waiter looks after about three tables. Helpers bring finished dishes to the counter by themselves. The switch says who gets them first when there is not enough: the tables or the shelves.' },
   { id: 'festival', icon: 'flag', name: 'The seafood festival', state: 'florida', text: 'It needs six tables, three kitchens and the festival square. Then you pick the day behind the last window of the hotel. It is one long market with many more guests. It cannot go wrong.' },
@@ -1340,8 +1342,6 @@ class Actor {
   }
 }
 
-/** How near a field the player must be to pick from it, where the state is `careful`. */
-const CLOSE = 14;
 class Player extends Actor {
   constructor(x, y) {
     super(x, y);
@@ -1360,19 +1360,11 @@ class Player extends Actor {
     // Outside the market nothing is picked up or put down by walking past.
     w.rest?.rest(this);
     if (!w.world.trading) { this.release(); this.maxT = 0; return; }
-    if (!this.riding) {
-      const at = w.def.careful ? this.field(w) : undefined;
-      if (at === null) this.release(); else this.harvest(w, dt, w.harvestRate, 98, at); // reaches a whole plot from its middle
-    }
+    if (!this.riding) this.harvest(w, dt, w.harvestRate, 98); // reaches a whole plot from its middle
     if (!w.rest?.player(this, dt) && !this.xfer) this.transfer(w);
     const full = this.stack.length >= this.cap;
     if (full && !this.maxT) w.sfx('full');
     this.maxT = full ? this.maxT + dt : 0;
-  }
-  /** The field the player has stepped up to, or null. The paths between the fields are too far away to pick anything. */
-  field(w) {
-    for (const k in w.plots) { const p = w.plots[k]; if (Math.abs(this.x - p.x) < p.w / 2 + CLOSE && Math.abs(this.y - p.y) < p.h / 2 + CLOSE) return k; }
-    return null;
   }
   /** At the ice house you put down what you bring. Come with free hands and stand still, and you take something out. */
   atIce(w) {
@@ -1925,7 +1917,7 @@ class Pen extends Machine {
 
 const SHELF_TINT = {
   wheat: '#e6b23c', tomato: '#e8604c', bread: '#cf8240', milk: '#5b9fdf', apple: '#d2405a', egg: '#d9a86c', pizza: '#d9713a', pie: '#c9803a', cake: '#ec7fa6', corn: '#eab92f', tortilla: '#d99a48',
-  cheese: '#f0b429', chili: '#d9382c', shrimp: '#f08a6e', coconut: '#9a6b45', spice: '#e0a02c', crab: '#d9482f', cshrimp: '#f2a04c', scrab: '#c93a24', orange: '#f59a35', juice: '#f0832a', fish: '#3f97b0', grill: '#c9702a', lime: '#7fc241', snapper: '#d8475a',
+  cheese: '#f0b429', chili: '#d9382c', shrimp: '#f08a6e', coconut: '#9a6b45', spice: '#e0a02c', crab: '#d9482f', cshrimp: '#f2a04c', scrab: '#c93a24', orange: '#f59a35', juice: '#f0832a', fish: '#3f97b0', grill: '#c9702a', lime: '#7fc241',
 };
 
 class Shelf {
@@ -2258,7 +2250,6 @@ Object.assign(ICONS, {
   cshrimp(c) { E(c, '#6b4428', 0, 5, 12, 7); E(c, '#fff8ec', 0, 2.6, 11, 4.6); E(c, '#e9f4ec', 0, 3, 8.6, 3.2); for (const [x, r] of [[-5, -0.4], [1, 0], [6, 0.4]]) { c.save(); c.translate(x, -1); c.rotate(r); c.scale(0.56, 0.56); ICONS.shrimp(c); c.restore(); } P(c, '#59b14b', [[-1, -6], [3, -12], [5, -6]]); },
   scrab(c) { E(c, '#b9c4cc', 0, 6, 12.8, 5.4); E(c, '#fff', 0, 5, 12.2, 4.9); c.save(); c.translate(0, 0.4); c.scale(0.82, 0.82); ICONS.crab(c); c.restore(); for (const [x, y, k] of [[-6, 6.6, '#59b14b'], [5.4, 7, '#f5b82e'], [0, 8.2, '#e0432c']]) E(c, k, x, y, 1.6); P(c, '#ff8a2c', [[-3, -9], [0, -15], [3, -9]]); P(c, '#ffd75e', [[-1.4, -9], [0, -12.4], [1.4, -9]]); },
   lime(c) { E(c, '#4c9a2a', 0, 1, 10.6, 9.4); E(c, '#8fd14a', -0.7, 0.2, 9.4, 8.2); E(c, '#d9f59a', 0.6, 1, 6.4, 5.6); c.strokeStyle = '#8fd14a'; c.lineWidth = 1.3; c.beginPath(); for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; c.moveTo(0.6 - Math.cos(a) * 6, 1 - Math.sin(a) * 5.2); c.lineTo(0.6 + Math.cos(a) * 6, 1 + Math.sin(a) * 5.2); } c.stroke(); },
-  snapper(c) { P(c, '#b0304a', [[6, 0], [15, -9], [12, 0], [15, 9]]); E(c, '#b0304a', -1, 0.6, 12, 8.6); E(c, '#ec6a72', -1.4, -0.4, 11, 7.2); E(c, '#ffd9d2', -1.8, 3, 9, 3.2); P(c, '#b0304a', [[-6, -6.6], [-1, -12], [5, -10], [6, -5]]); L(c, '#b0304a', 1.3, [[-4.6, -4], [-3.4, 0], [-4.6, 4]]); E(c, '#fff', -8, -1.8, 2.4); E(c, '#2e221c', -8.4, -1.8, 1.3); },
   fish(c) { P(c, '#2f7f96', [[5, 0], [13, -7], [11, 0], [13, 7]]); E(c, '#2f7f96', -1.5, 0.6, 10, 6.8); E(c, '#5fb7cd', -1.8, -0.2, 9, 5.6); E(c, '#d9f1f5', -2, 2.4, 7.4, 2.6); P(c, '#2f7f96', [[-3, -5.4], [4, -4.6], [2, -9.4]]); E(c, '#fff', -7, -1.4, 2); E(c, '#2e221c', -7.3, -1.4, 1.1); },
   grill(c) { E(c, '#b9c4cc', 0, 5, 12.6, 5.6); E(c, '#fff', 0, 4, 12, 5.2); E(c, '#a8561f', -1, 1, 8.6, 4.8); E(c, '#e08a3c', -1.2, 0.2, 8, 4.2); P(c, '#c9702a', [[5, 0], [11, -4], [11, 4]]); for (const x of [-5, -1.4, 2.2]) L(c, '#7a3a14', 1.6, [[x + 1, -2.6], [x - 1, 3]]); E(c, '#d9f59a', 7, 6.4, 3, 2); L(c, '#fff', 1.7, [[-4, -7], [-3, -11]]); L(c, '#fff', 1.7, [[3, -7], [4, -11]]); },
   mill(c) { P(c, '#a86f3b', [[-3, -2], [3, -2], [6, 12], [-6, 12]]); c.save(); c.translate(0, -3); for (let i = 0; i < 4; i++) { c.rotate(Math.PI / 2); R(c, '#fff6e0', -2, -10, 5, 9, 1.5); L(c, '#d9a05f', 1.4, [[-2, 0], [-2, -10]]); } c.restore(); E(c, '#e8503f', 0, -3, 2.4); },
@@ -3244,8 +3235,8 @@ class Builds extends Market {
   setupBuilds() { this.ups = {}; this.spentOn = {}; this.upPaid = {}; this.upPick = {}; }
 
   /** What makes `type`: a field or a machine. */
-  source(type) { return this.plots[type] || this.machines.find((m) => m.makes === type || m.brings === type); }
-  keyOf(type) { return this.plots[type] ? type : this.machines.find((m) => m.makes === type || m.brings === type)?.id; }
+  source(type) { return this.plots[type] || this.machines.find((m) => m.makes === type); }
+  keyOf(type) { return this.plots[type] ? type : this.machines.find((m) => m.makes === type)?.id; }
   kindOf(key) {
     if (key === 'till') return 'till';
     const r = this.rest?.building(key);
@@ -3320,7 +3311,6 @@ class Builds extends Market {
   capacity(type, plus) {
     const s = this.source(type), key = this.keyOf(type);
     if (!s) return 0;
-    if (s.brings) return s.captain(this) ? s.runs(this, this.world.trip) * s.guess(this, this.world.trip)[type] : 0;
     if (s.crops) return Math.round((plus === 'more' ? [9, 12, 12][Math.min(2, this.count(key, 'more'))] : s.crops.length) * this.world.dayLen / (s.grow / this.growth(type, plus === 'fast' ? 1 : 0) + 1.6));
     const now = this.count(key, 'more'), k = this.hurry(s) * (plus === 'more' ? EFFECT.oven[Math.min(2, now + 1)] / EFFECT.oven[now] : 1);
     return Math.round(this.world.dayLen / s.rate * k);
@@ -3772,7 +3762,7 @@ const deepSea = (traps) => [
 /** Rosa's boat. With a captain it sails again and again until sunset. What it brings goes where it is needed most. */
 class Dock extends Machine {
   constructor(id, def, x, y, instant) {
-    super({ id, kind: 'dock', name: def.name, x, y, makes: 'boat', brings: 'snapper', rate: 2, outX: x + 45, outY: y - 6, outCap: 0 }, instant);
+    super({ id, kind: 'dock', name: def.name, x, y, makes: 'boat', rate: 2, outX: x + 45, outY: y - 6, outCap: 0 }, instant);
     this.solid = { x: x - 44, y: y - 46, w: 40, h: 26 };
     this.rest = 0;                   // seconds until the crew is ready again
     this.out = 0;                    // seconds left of this trip
@@ -3828,7 +3818,7 @@ class Dock extends Machine {
   /** Goes on with a trip from a save. Without a captain the catch is simply ashore. */
   unpack(s, w) {
     if (!s || !TRIPS[s.where] || !(s.out > 0 && s.out < 60 && s.long >= s.out && s.long < 60) || !s.load || typeof s.load !== 'object') return;
-    const load = Object.fromEntries(['snapper', 'fish', 'shrimp', 'crab'].filter((t) => w.shelves[t] && Number.isInteger(s.load[t]) && s.load[t] > 0 && s.load[t] < 200).map((t) => [t, s.load[t]]));
+    const load = Object.fromEntries(['fish', 'shrimp', 'crab'].filter((t) => w.shelves[t] && Number.isInteger(s.load[t]) && s.load[t] > 0 && s.load[t] < 200).map((t) => [t, s.load[t]]));
     const cap = this.captain(w);
     Object.assign(this, { out: s.out, long: s.long, load, where: s.where });
     if (cap) cap.away = true;
@@ -3883,7 +3873,7 @@ const ROUTE = {
 function drawNet(ctx, x, y, lv, fill, t, s = 1) {
   const [rope, rim, W] = [['#b9a07a', '#8c5a2d', 26], ['#4b7f96', '#a5753f', 34], ['#3f8f6a', '#e8503f', 44], ['#d99a22', '#2f6fae', 54]][lv];
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  if (fill) for (let i = 0; i < 4 + lv * 3; i++) drawIcon(ctx, 'snapper', Math.sin(i * 2.4) * W * 0.62, 6 - (i % 3) * 9 + Math.sin(t * 9 + i * 1.7) * 5, 0.75, Math.sin(t * 7 + i) * 0.5);
+  if (fill) for (let i = 0; i < 4 + lv * 3; i++) drawIcon(ctx, 'fish', Math.sin(i * 2.4) * W * 0.62, 6 - (i % 3) * 9 + Math.sin(t * 9 + i * 1.7) * 5, 0.75, Math.sin(t * 7 + i) * 0.5);
   ctx.strokeStyle = rope; ctx.lineWidth = 2.2; ctx.beginPath();
   for (let i = -3; i <= 3; i++) { ctx.moveTo(i * W / 3, -18); ctx.quadraticCurveTo(i * W / 3.2, 16, i * 3, 28); }
   for (let j = 0; j < 4; j++) { const r = W * (1 - j * 0.17); ctx.moveTo(-r, -8 + j * 10); ctx.quadraticCurveTo(0, 2 + j * 11, r, -8 + j * 10); }
@@ -4138,7 +4128,7 @@ class IceHouse extends Machine {
   constructor(id, def, x, y, instant) {
     super({ id, kind: 'ice', name: def.name, x, y, makes: 'ice', rate: 1, outX: x, outY: y + 60, outCap: 0 }, instant);
     this.solid = { x: x - 84, y: y - 40, w: 168, h: 44 };
-    this.bins = FRESH.map((t, i) => new Bin(this, t, x - 93 + i * 62, y + 44));
+    this.bins = FRESH.map((t, i) => new Bin(this, t, x - 62 + i * 62, y + 44));
   }
   get cap() { return this.lv ? ICE.big : ICE.small; }
   get busy() { return false; }
@@ -5166,20 +5156,20 @@ class Helpers {
     if (b.shop || !west(b)) { if (b.y < 330 && !b.shop) out.push({ x: WAY, y: NORTH }); else out.push({ x: WAY, y: GATE.y }, GATE, { x: GATE.x, y: BEHIND }); } else out.push({ x: WAY, y: b.y });
     out.push({ x: b.x, y: b.y }); return out;
   }
-  /** Captain Pepe sails around the bay and comes home with a few snapper. */
+  /** Captain Pepe sails around the bay and comes home with a few fish. */
   runBoat(dt) {
     const f = this.f, b = this.boat, dock = f.machines.find((m) => m.kind === 'dock'), W = f.world;
     if (!dock) return;
     if (b.state === 'home') { b.rest -= dt; if (b.rest <= 0 && W.t < W.dayLen - 24) { b.state = 'out'; b.t = 0; } return; }
     b.t += dt; const q = b.t / 21, x = b.x; b.x = SEA.x - Math.sin(q * Math.PI) * 330; b.y = SEA.y + Math.sin(q * TAU) * 34; b.dir = b.x < x ? -1 : 1; if (q > 0.5) b.load = this.spec('skiff').fish;
     if (q < 1) return;
-    const n = b.load; Object.assign(b, { ...SEA, state: 'home', rest: 6, load: 0, dir: -1 }); for (let i = 0; i < n; i++) { f.made('snapper'); f.stow('snapper', b.x + 30, b.y - 20, i * 0.06); } W.lv.catch = (W.lv.catch || 0) + n; f.today.landed += n; W.float(`+${n}`, b.x, b.y - 100, '#2f7f96', 24); f.sfx('pop', 6, 0.7);
+    const n = b.load; Object.assign(b, { ...SEA, state: 'home', rest: 6, load: 0, dir: -1 }); for (let i = 0; i < n; i++) { f.made('fish'); f.stow('fish', b.x + 30, b.y - 20, i * 0.06); } W.lv.catch = (W.lv.catch || 0) + n; f.today.landed += n; W.float(`+${n}`, b.x, b.y - 100, '#2f7f96', 24); f.sfx('pop', 6, 0.7);
   }
   /** Closing time: everything that is on the way arrives. */
   close() {
     for (const id in this.belts) { for (const i of this.belts[id].items) { const s = this.f.shelves[i.type]; if (s) { if (s.space > 0) s.count++; else s.back++; } } this.belts[id].items = []; }
     const k = this.donkey, s = this.f.shelves[k.type]; if (s) { const n = Math.min(s.space, k.load); s.count += n; s.back += k.load - n; } Object.assign(k, { ...HOME, path: [], load: 0, rest: 2, run: false });
-    if (this.boat.state === 'out') for (let i = 0; i < this.boat.load; i++) { this.f.made('snapper'); this.f.stow('snapper', this.boat.x, this.boat.y); } Object.assign(this.boat, { ...SEA, state: 'home', rest: 5, load: 0 });
+    if (this.boat.state === 'out') for (let i = 0; i < this.boat.load; i++) { this.f.made('fish'); this.f.stow('fish', this.boat.x, this.boat.y); } Object.assign(this.boat, { ...SEA, state: 'home', rest: 5, load: 0 });
   }
   collect(add, ctx) {
     const f = this.f, t = f.world.calm ? 0.4 : f.time, { own } = this, at = (x, y, fn, o = 0) => add(y + o, () => { ctx.save(); ctx.translate(x, y); fn(); ctx.restore(); });
@@ -5327,7 +5317,7 @@ function helps(w, kind, id) {
     else if (id === 'tractor') out.push(`Plants at once: ${now?.plants || 1} → ${next.plants}`);
     else if (id === 'belt') out.push(`Kitchens with a belt: ${now?.kitchens || 0} → ${next.kitchens > 5 ? 'all' : next.kitchens}. One piece every ${next.every} seconds.`);
     else if (id === 'donkey') out.push(`The cart carries ${now?.load || 0} → ${next.load} at a time.`);
-    else if (id === 'nets') out.push(`Snapper on a short trip: ${Math.round(TRIPS.near.catch.snapper * (1 + (now?.fish || 0)))} → ${Math.round(TRIPS.near.catch.snapper * (1 + next.fish))}`);
+    else if (id === 'nets') out.push(`Fish on a short trip: ${Math.round(TRIPS.near.catch.fish * (1 + (now?.fish || 0)))} → ${Math.round(TRIPS.near.catch.fish * (1 + next.fish))}`);
     else if (id === 'skiff') out.push(`More fish on each trip: ${now?.fish || 0} → ${next.fish}`);
   }
   return out;
@@ -7307,7 +7297,7 @@ M.story = (() => {
 
 const { Moments } = M.moments;
 const { rand } = M.entities;
-const { CARS, CHALLENGES, CROWD, FAIR, GEAR, HOMES, PERSONAL, TOWN, TOYS } = M.rules;
+const { CARS, CHALLENGES, CROWD, FAIR, FRESH, GEAR, HOMES, PERSONAL, RETIRED, TOWN, TOYS } = M.rules;
 const { Ride } = M.vehicles;
 const { PEOPLE } = M.texts;
 
@@ -7376,7 +7366,7 @@ const STORY = {
       { id: 'ice', name: 'The ice house', at: [650, 930], was: 'Always the coldest room in the house. Nobody knows why.', miss: 'A couple from Alaska', brings: 'Everything from the sea stays fresh overnight', say: ['Without ice, my neighbors get everything at sunset. For half the price, the rascals.', 'Finally! Fish, shrimp and crabs can sleep here now.'], photo: 'The ice house' },
       { id: 'shack', name: 'The shrimp shack', main: true, at: [1300, 180], was: 'A band used to sleep here. The walls still hum a little.', miss: 'A band with three guitars', brings: 'Coconut shrimp', say: ['Shrimp in coconut. My own recipe, from a very long rainy day.', 'You made it better than I ever did. Do not tell anybody.'], photo: 'The shrimp shack' },
       { id: 'spice', name: 'The spice garden', at: [2250, 745], was: 'The pillow still smells of pepper.', miss: 'A lady who sneezes', brings: 'Spices', say: ['Red, yellow and green. I never learned which one is the hot one.', 'Achoo! Yes, that is the right place.'], photo: 'Three colors of spice' },
-      { id: 'dock', name: 'Rosa\'s boat', at: [350, 780], was: 'The captain\'s room. It is the only one with a round window.', miss: 'The captain\'s crew', brings: 'Red snapper from the open sea, and shrimp and crabs too', say: ['She has waited at the pier longer than I have.', 'There she goes! I have something in my eye. It must be salt.'], photo: 'The boat sails again' },
+      { id: 'dock', name: 'Rosa\'s boat', at: [350, 780], was: 'The captain\'s room. It is the only one with a round window.', miss: 'The captain\'s crew', brings: 'Fish, shrimp and crabs from the sea, trip after trip', say: ['She has waited at the pier longer than I have.', 'There she goes! I have something in my eye. It must be salt.'], photo: 'The boat sails again' },
       { id: 'crabhouse', name: 'The crab kitchen', main: true, at: [1760, 180], was: 'A famous singer stayed here once, and ate nothing but crab.', miss: 'A famous singer', brings: 'Spicy crab', say: ['Crab with fire. It made a mayor cry once.', 'Look at those flames! And look at that line!'], photo: 'Flames in the crab kitchen' },
       { id: 'terrace', name: 'Irrfan\'s', at: [2945, 560], was: 'The old restaurant below still has chairs on the tables.', miss: 'Everybody who eats standing up', brings: 'Your own restaurant, with two tables and a view', say: ['The best view in Florida, and nobody has sat there for years.', 'Look up, Irrfan. That is your name.'], photo: 'Opening night' },
       { id: 'table6', name: 'Six tables', at: [2855, 700], was: 'A long room, big enough for a whole birthday party.', miss: 'A birthday party for grandpa', brings: 'Room for more guests, and for a festival', say: ['Two tables are a start. Six tables are a restaurant.', 'Six! I had four in my best year. Do not tell anybody.'], photo: 'Six tables' },
@@ -7419,6 +7409,29 @@ function modernize(s) {
   s.farm.unlocked = [...have];
   s.money = (Number.isFinite(s.money) ? s.money : 0) + back;
   s.refund = back;
+  return s;
+}
+
+/** A farm that sold something the game no longer has: the goods and the improvements of its shelf are paid back in full. */
+function retire(s) {
+  if (!s?.farm || !Object.keys(RETIRED).some((t) => s.farm.shelves?.[t])) return s;
+  s = JSON.parse(JSON.stringify(s));
+  const f = s.farm, n = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
+  let back = 0;
+  for (const t in RETIRED) {
+    const key = `shelf:${t}`, cars = (Array.isArray(s.cars) ? s.cars : []).filter((c) => Array.isArray(c?.wants)), box = FRESH.length, [here, behind] = Array.isArray(f.shelves[t]) ? f.shelves[t] : [];
+    let k = n(here) + n(behind) + n(f.boat?.load?.[t]);
+    if (Array.isArray(f.ice)) k += n(f.ice.splice(box)[0]);
+    for (const c of cars) { for (const o of c.wants) if (o?.type === t) k += n(o.got); c.wants = c.wants.filter((o) => o?.type !== t); }
+    back += k * RETIRED[t] + n(f.spentOn?.[key]) + n(f.upPaid?.[key]);
+    for (const o of [f.shelves, f.boat?.load, f.level, f.miss, s.lv?.sold, s.ordered, ...['today', 'yesterday'].flatMap((d) => ['want', 'sold', 'missed', 'pricey', 'made'].map((x) => f[d]?.[x]))]) if (o) delete o[t];
+    for (const o of [f.ups, f.spentOn, f.upPaid, f.upPick]) if (o) delete o[key];
+    const more = s.report?.more;
+    if (more?.best?.type === t) more.best = null;
+    if (more?.slow?.icon === t) more.slow = null;
+  }
+  s.money = n(s.money) + Math.round(back);
+  s.paidBack = Math.round(back);
   return s;
 }
 
@@ -7572,7 +7585,7 @@ class Story extends Moments {
   updateStory(dt) { this.updateScene(dt); if (this.trading && !this.guided && (this.bookT -= dt) <= 0) { this.bookT = 0.5; this.watchBook(); } }
 }
 
-return { STORY, modernize, Story };
+return { STORY, modernize, retire, Story };
 })();
 
 /* guide.js */
@@ -7818,7 +7831,7 @@ const { Chest } = M.chest;
 const { Guide } = M.guide;
 const { GATE, LOTS } = M.cars;
 const { DECK, LAND, REST_DOOR, Restaurant, STEP, Station } = M.restaurant;
-const { modernize } = M.story;
+const { modernize, retire } = M.story;
 const { collectStory } = M.broken;
 const { Tractor } = M.gear;
 const { Opening } = M.opening;
@@ -7853,8 +7866,6 @@ const SLOTS = {
   BAR: { x: 2952, y: 320 }, FIRE: { x: 3173, y: 320 },              // on the terrace
 };
 const SHELF_X = [970, 1135, 1300, 1465, 1630, 1782, 1960, 2125, 2290], SHELF_Y = 420;
-/** Florida sells ten goods: its shelves stand closer in the garden, and the floor is wider there. */
-const SHELF_TEN = [...SHELF_X.slice(0, 6), 1927, 2072, 2217, 2362], WIDER = { floor: 70, way: 40 };
 const POND = { x: 300, y: 965, rx: 150, ry: 66 };
 const BARN = { x: 330, y: 250 };
 const PARKED = { x: 128, y: 1068 }, PARKED_BAY = { x: 505, y: 1070 };                    // Rose's truck
@@ -7999,9 +8010,8 @@ class Farm extends Builds {
   addPlot(type, s, instant, g = 0.75) {
     this.plots[type] = new CropPlot(type, s.x, s.y, s.w || 236, s.h || 176, this.def.crops[type].grow, g, 0, instant);
   }
-  get ten() { return this.def.order.length > 9; }
   addShelf(type, instant) {
-    const s = new Shelf(type, (this.ten ? SHELF_TEN : SHELF_X)[this.def.order.indexOf(type)], SHELF_Y, instant);
+    const s = new Shelf(type, SHELF_X[this.def.order.indexOf(type)], SHELF_Y, instant);
     this.shelves[type] = s;
     this.solids.push(s.solid);
   }
@@ -8354,7 +8364,7 @@ class Farm extends Builds {
     if (a + b === 1) return [N];
     if (a + b === 2) return [S];
     // Around the shelves on the shorter side.
-    if (this.fieldOpen && NORTH2.x * 2 - x0 - x1 < x0 + x1 - NORTH.x * 2) { const k = this.ten ? WIDER.way : 0, n = { x: NORTH2.x + k, y: NORTH2.y }, s2 = { x: SOUTH2.x + k, y: SOUTH2.y }; return a === 1 ? [n, s2] : [s2, n]; }
+    if (this.fieldOpen && NORTH2.x * 2 - x0 - x1 < x0 + x1 - NORTH.x * 2) { const n = { ...NORTH2 }, s2 = { ...SOUTH2 }; return a === 1 ? [n, s2] : [s2, n]; }
     return a === 1 ? [N, S] : [S, N];
   }
   /** Everything that takes a delivery, apart from shelves. */
@@ -8540,7 +8550,7 @@ class Farm extends Builds {
     if (this.bay) { this.paintBay(ctx); if (this.rest?.land && v.x + v.w > LAND.from - 40) this.rest.paint(ctx, this.right); } else this.paintPond(ctx);
 
     // Market floor, and its second part in the back field.
-    const m = MARKET, right = this.right, parts = this.fieldOpen ? [m, this.ten ? { ...BACK, w: BACK.w + WIDER.floor } : BACK] : [m], shape = (d, dy = 0, r = 18) => { ctx.beginPath(); for (const q of parts) ctx.roundRect(q.x - d, q.y - d + dy, q.w + d * 2, q.h + d * 2, r); };
+    const m = MARKET, right = this.right, parts = this.fieldOpen ? [m, BACK] : [m], shape = (d, dy = 0, r = 18) => { ctx.beginPath(); for (const q of parts) ctx.roundRect(q.x - d, q.y - d + dy, q.w + d * 2, q.h + d * 2, r); };
     ctx.fillStyle = 'rgba(70,60,20,.16)'; shape(10, 12, 28); ctx.fill();
     ctx.fillStyle = th.trim; shape(10, 0, 26); ctx.fill();
     ctx.save();
@@ -8662,7 +8672,7 @@ class World extends Guide {
       `save` is a level somebody left in the middle. */
   constructor(key, { from = null, gifts = [], workers = [], save = null, chest = null, post = null, expert = false } = {}) {
     super();
-    save = modernize(save); from = modernize(from);
+    save = retire(modernize(save)); from = retire(modernize(from));
     this.chest = chest || new Chest();
     this.post = post;           // asks the journey for postcards from the other farms
     this.show = null;           // the grand opening, while it runs
@@ -8695,6 +8705,7 @@ class World extends Guide {
     this.savedPhase = save && !['morning', 'evening'].includes(save.phase) ? 'day' : '';
     this.farm = new Farm(this, s?.farm);
     if (s?.refund) this.events.push({ type: 'toast', text: `Repairs are gone. You get $${s.refund.toLocaleString('en-US')} back` });
+    if (s?.paidBack) this.events.push({ type: 'toast', text: `The red snapper is gone. You get $${s.paidBack.toLocaleString('en-US')} back` });
     if (save) this.load(save);
     else {
       this.farm.today = newDay(); this.farm.yesterday = null; this.farm.miss = {};
@@ -9124,7 +9135,7 @@ const IOWA = [
 ];
 /** The first dish at the pier: scoop, sell, plant limes, light the grill, sell three. */
 const FLORIDA = [
-  { id: 'f-pick', stay: true, say: 'Walk into the pond. You scoop the fish out by yourself.', at: (w) => plot(w, 'fish'), done: (w) => w.player.stack.length > 4 || w.farm.shelves.fish.count > 2 || w.farm.stats.served > 0 },
+  { id: 'f-pick', stay: true, say: 'Walk along the pond. You scoop the fish out by yourself.', at: (w) => plot(w, 'fish'), done: (w) => w.player.stack.length > 4 || w.farm.shelves.fish.count > 2 || w.farm.stats.served > 0 },
   { id: 'f-shelf', stay: true, say: 'Now carry them to the fish shelf.', at: (w) => shelf(w, 'fish'), done: (w) => w.farm.shelves.fish.count > 3 || w.farm.queue.length > 0 || w.farm.stats.served > 0 },
   { id: 'f-sell', stay: true, say: 'People want to pay! Stand on SELL, then grab the money.', at: (w) => (w.farm.cash.value && !w.farm.queue.length ? { x: w.farm.cash.x, y: w.farm.cash.y, h: 60 } : w.farm.queue.length || !w.farm.stats.served ? { x: w.farm.register.x, y: w.farm.register.y - 60, h: 60 } : null), done: (w) => w.money > 5 || w.farm.unlocked.has('lime') },
   { id: 'f-lime', stay: true, say: 'My grill needs limes. Earn $20 and stand on the green square!', at: (w) => (w.money + 3 >= (w.farm.pads.find((p) => p.id === 'lime')?.remaining || 0) ? pad(w, 'lime') : null), done: (w) => w.farm.unlocked.has('lime') },

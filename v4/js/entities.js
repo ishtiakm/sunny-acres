@@ -403,8 +403,6 @@ export class Actor {
   }
 }
 
-/** How near a field the player must be to pick from it, where the state is `careful`. */
-const CLOSE = 14;
 export class Player extends Actor {
   constructor(x, y) {
     super(x, y);
@@ -423,19 +421,11 @@ export class Player extends Actor {
     // Outside the market nothing is picked up or put down by walking past.
     w.rest?.rest(this);
     if (!w.world.trading) { this.release(); this.maxT = 0; return; }
-    if (!this.riding) {
-      const at = w.def.careful ? this.field(w) : undefined;
-      if (at === null) this.release(); else this.harvest(w, dt, w.harvestRate, 98, at); // reaches a whole plot from its middle
-    }
+    if (!this.riding) this.harvest(w, dt, w.harvestRate, 98); // reaches a whole plot from its middle
     if (!w.rest?.player(this, dt) && !this.xfer) this.transfer(w);
     const full = this.stack.length >= this.cap;
     if (full && !this.maxT) w.sfx('full');
     this.maxT = full ? this.maxT + dt : 0;
-  }
-  /** The field the player has stepped up to, or null. The paths between the fields are too far away to pick anything. */
-  field(w) {
-    for (const k in w.plots) { const p = w.plots[k]; if (Math.abs(this.x - p.x) < p.w / 2 + CLOSE && Math.abs(this.y - p.y) < p.h / 2 + CLOSE) return k; }
-    return null;
   }
   /** At the ice house you put down what you bring. Come with free hands and stand still, and you take something out. */
   atIce(w) {
@@ -988,7 +978,7 @@ export class Pen extends Machine {
 
 export const SHELF_TINT = {
   wheat: '#e6b23c', tomato: '#e8604c', bread: '#cf8240', milk: '#5b9fdf', apple: '#d2405a', egg: '#d9a86c', pizza: '#d9713a', pie: '#c9803a', cake: '#ec7fa6', corn: '#eab92f', tortilla: '#d99a48',
-  cheese: '#f0b429', chili: '#d9382c', shrimp: '#f08a6e', coconut: '#9a6b45', spice: '#e0a02c', crab: '#d9482f', cshrimp: '#f2a04c', scrab: '#c93a24', orange: '#f59a35', juice: '#f0832a', fish: '#3f97b0', grill: '#c9702a', lime: '#7fc241', snapper: '#d8475a',
+  cheese: '#f0b429', chili: '#d9382c', shrimp: '#f08a6e', coconut: '#9a6b45', spice: '#e0a02c', crab: '#d9482f', cshrimp: '#f2a04c', scrab: '#c93a24', orange: '#f59a35', juice: '#f0832a', fish: '#3f97b0', grill: '#c9702a', lime: '#7fc241',
 };
 
 export class Shelf {

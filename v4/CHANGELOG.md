@@ -2,6 +2,14 @@
 
 Version 4 has its own saved games. Everybody starts from the beginning, and versions 1, 2 and 3 stay as they are.
 
+## 4.3.1
+
+After playing 4.3.
+
+- **Picking up works as in 4.2 again.** In Florida you pick from a pond or a field as soon as you are near it. The rule from 4.2.1, to step up close first, is gone.
+- **No more red snapper.** The boat brings fish again, and shrimp and crabs on longer trips. Nine goods are enough. A saved game gets its money back: $14 for every snapper, and all that its shelf upgrades had cost.
+- **Fixed:** in the shop the second boat was called "Big nets" once you owned it. The next step is now called "Second boat, big nets".
+
 ## 4.3
 
 The second part of Florida: a restaurant on the beach and a festival on the water. Iowa stays as it is, and saved games go on.

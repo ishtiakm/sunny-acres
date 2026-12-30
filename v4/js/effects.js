@@ -73,7 +73,7 @@ export function helps(w, kind, id) {
     else if (id === 'tractor') out.push(`Plants at once: ${now?.plants || 1} → ${next.plants}`);
     else if (id === 'belt') out.push(`Kitchens with a belt: ${now?.kitchens || 0} → ${next.kitchens > 5 ? 'all' : next.kitchens}. One piece every ${next.every} seconds.`);
     else if (id === 'donkey') out.push(`The cart carries ${now?.load || 0} → ${next.load} at a time.`);
-    else if (id === 'nets') out.push(`Snapper on a short trip: ${Math.round(TRIPS.near.catch.snapper * (1 + (now?.fish || 0)))} → ${Math.round(TRIPS.near.catch.snapper * (1 + next.fish))}`);
+    else if (id === 'nets') out.push(`Fish on a short trip: ${Math.round(TRIPS.near.catch.fish * (1 + (now?.fish || 0)))} → ${Math.round(TRIPS.near.catch.fish * (1 + next.fish))}`);
     else if (id === 'skiff') out.push(`More fish on each trip: ${now?.fish || 0} → ${next.fish}`);
   }
   return out;

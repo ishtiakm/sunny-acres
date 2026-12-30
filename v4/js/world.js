@@ -23,7 +23,7 @@ import { Chest } from './chest.js';
 import { Guide } from './guide.js';
 import { GATE, LOTS } from './cars.js';
 import { DECK, LAND, REST_DOOR, Restaurant, STEP, Station } from './restaurant.js';
-import { modernize } from './story.js';
+import { modernize, retire } from './story.js';
 import { collectStory } from './broken.js';
 import { Tractor } from './gear.js';
 import { Opening } from './opening.js';
@@ -58,8 +58,6 @@ const SLOTS = {
   BAR: { x: 2952, y: 320 }, FIRE: { x: 3173, y: 320 },              // on the terrace
 };
 const SHELF_X = [970, 1135, 1300, 1465, 1630, 1782, 1960, 2125, 2290], SHELF_Y = 420;
-/** Florida sells ten goods: its shelves stand closer in the garden, and the floor is wider there. */
-const SHELF_TEN = [...SHELF_X.slice(0, 6), 1927, 2072, 2217, 2362], WIDER = { floor: 70, way: 40 };
 const POND = { x: 300, y: 965, rx: 150, ry: 66 };
 const BARN = { x: 330, y: 250 };
 const PARKED = { x: 128, y: 1068 }, PARKED_BAY = { x: 505, y: 1070 };                    // Rose's truck
@@ -204,9 +202,8 @@ export class Farm extends Builds {
   addPlot(type, s, instant, g = 0.75) {
     this.plots[type] = new CropPlot(type, s.x, s.y, s.w || 236, s.h || 176, this.def.crops[type].grow, g, 0, instant);
   }
-  get ten() { return this.def.order.length > 9; }
   addShelf(type, instant) {
-    const s = new Shelf(type, (this.ten ? SHELF_TEN : SHELF_X)[this.def.order.indexOf(type)], SHELF_Y, instant);
+    const s = new Shelf(type, SHELF_X[this.def.order.indexOf(type)], SHELF_Y, instant);
     this.shelves[type] = s;
     this.solids.push(s.solid);
   }
@@ -559,7 +556,7 @@ export class Farm extends Builds {
     if (a + b === 1) return [N];
     if (a + b === 2) return [S];
     // Around the shelves on the shorter side.
-    if (this.fieldOpen && NORTH2.x * 2 - x0 - x1 < x0 + x1 - NORTH.x * 2) { const k = this.ten ? WIDER.way : 0, n = { x: NORTH2.x + k, y: NORTH2.y }, s2 = { x: SOUTH2.x + k, y: SOUTH2.y }; return a === 1 ? [n, s2] : [s2, n]; }
+    if (this.fieldOpen && NORTH2.x * 2 - x0 - x1 < x0 + x1 - NORTH.x * 2) { const n = { ...NORTH2 }, s2 = { ...SOUTH2 }; return a === 1 ? [n, s2] : [s2, n]; }
     return a === 1 ? [N, S] : [S, N];
   }
   /** Everything that takes a delivery, apart from shelves. */
@@ -745,7 +742,7 @@ export class Farm extends Builds {
     if (this.bay) { this.paintBay(ctx); if (this.rest?.land && v.x + v.w > LAND.from - 40) this.rest.paint(ctx, this.right); } else this.paintPond(ctx);
 
     // Market floor, and its second part in the back field.
-    const m = MARKET, right = this.right, parts = this.fieldOpen ? [m, this.ten ? { ...BACK, w: BACK.w + WIDER.floor } : BACK] : [m], shape = (d, dy = 0, r = 18) => { ctx.beginPath(); for (const q of parts) ctx.roundRect(q.x - d, q.y - d + dy, q.w + d * 2, q.h + d * 2, r); };
+    const m = MARKET, right = this.right, parts = this.fieldOpen ? [m, BACK] : [m], shape = (d, dy = 0, r = 18) => { ctx.beginPath(); for (const q of parts) ctx.roundRect(q.x - d, q.y - d + dy, q.w + d * 2, q.h + d * 2, r); };
     ctx.fillStyle = 'rgba(70,60,20,.16)'; shape(10, 12, 28); ctx.fill();
     ctx.fillStyle = th.trim; shape(10, 0, 26); ctx.fill();
     ctx.save();
@@ -867,7 +864,7 @@ export class World extends Guide {
       `save` is a level somebody left in the middle. */
   constructor(key, { from = null, gifts = [], workers = [], save = null, chest = null, post = null, expert = false } = {}) {
     super();
-    save = modernize(save); from = modernize(from);
+    save = retire(modernize(save)); from = retire(modernize(from));
     this.chest = chest || new Chest();
     this.post = post;           // asks the journey for postcards from the other farms
     this.show = null;           // the grand opening, while it runs
@@ -900,6 +897,7 @@ export class World extends Guide {
     this.savedPhase = save && !['morning', 'evening'].includes(save.phase) ? 'day' : '';
     this.farm = new Farm(this, s?.farm);
     if (s?.refund) this.events.push({ type: 'toast', text: `Repairs are gone. You get $${s.refund.toLocaleString('en-US')} back` });
+    if (s?.paidBack) this.events.push({ type: 'toast', text: `The red snapper is gone. You get $${s.paidBack.toLocaleString('en-US')} back` });
     if (save) this.load(save);
     else {
       this.farm.today = newDay(); this.farm.yesterday = null; this.farm.miss = {};

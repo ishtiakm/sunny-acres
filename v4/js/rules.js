@@ -1,6 +1,6 @@
 // Every number that shapes the game, apart from the levels (levels.js). Data only, no logic.
 
-export const VERSION = '4.3';
+export const VERSION = '4.3.1';
 
 /* ------------------------------------------------------------------- time */
 
@@ -173,8 +173,8 @@ export const GEAR = {
     { name: 'Big cart',    cost: 1700, load: 12, info: 'Carries 12 at a time instead of 6' },
   ] },
   skiff: { needs: 'boat', name: 'Second boat', icon: 'boat', levels: [
-    { name: 'Second boat', cost: 2200, fish: 4, info: 'Captain Pepe sails it alone and brings 4 red snapper each trip' },
-    { name: 'Big nets',    cost: 3000, fish: 7, info: 'Captain Pepe brings 7 snapper each trip instead of 4' },
+    { name: 'Second boat', cost: 2200, fish: 6, info: 'Captain Pepe sails it alone and brings 6 fish each trip' },
+    { name: 'Second boat, big nets', cost: 3000, fish: 10, info: 'Captain Pepe brings 10 fish each trip instead of 6' },
   ] },
 };
 
@@ -355,12 +355,14 @@ export const PERKS = {
 /** The boat sails again and again, so these are numbers for one trip: seconds, and what comes home with a captain of three stars.
     Every catch comes home. There are no storms. */
 export const TRIPS = {
-  near: { name: 'Near the shore', time: 14, catch: { snapper: 6 } },
-  reef: { name: 'The reef',       time: 21, catch: { snapper: 6, shrimp: 9 } },
-  deep: { name: 'Deep water',     time: 30, catch: { snapper: 11, crab: 14 } },
+  near: { name: 'Near the shore', time: 14, catch: { fish: 10 } },
+  reef: { name: 'The reef',       time: 21, catch: { fish: 9, shrimp: 9 } },
+  deep: { name: 'Deep water',     time: 30, catch: { fish: 16, crab: 14 } },
 };
 /** What spoils overnight. Without an ice house the neighbors buy it at sunset for this part of its price. */
-export const FRESH = ['fish', 'shrimp', 'crab', 'snapper'];
+export const FRESH = ['fish', 'shrimp', 'crab'];
+/** Goods that are no longer sold, and what each piece in an old save is paid back with. */
+export const RETIRED = { snapper: 14 };
 export const HALF = 0.5;
 /** The ice house: how many pieces it holds. */
 export const ICE = { small: 60, big: 120 };

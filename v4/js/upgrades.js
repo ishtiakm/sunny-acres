@@ -11,8 +11,8 @@ export class Builds extends Market {
   setupBuilds() { this.ups = {}; this.spentOn = {}; this.upPaid = {}; this.upPick = {}; }
 
   /** What makes `type`: a field or a machine. */
-  source(type) { return this.plots[type] || this.machines.find((m) => m.makes === type || m.brings === type); }
-  keyOf(type) { return this.plots[type] ? type : this.machines.find((m) => m.makes === type || m.brings === type)?.id; }
+  source(type) { return this.plots[type] || this.machines.find((m) => m.makes === type); }
+  keyOf(type) { return this.plots[type] ? type : this.machines.find((m) => m.makes === type)?.id; }
   kindOf(key) {
     if (key === 'till') return 'till';
     const r = this.rest?.building(key);
@@ -87,7 +87,6 @@ export class Builds extends Market {
   capacity(type, plus) {
     const s = this.source(type), key = this.keyOf(type);
     if (!s) return 0;
-    if (s.brings) return s.captain(this) ? s.runs(this, this.world.trip) * s.guess(this, this.world.trip)[type] : 0;
     if (s.crops) return Math.round((plus === 'more' ? [9, 12, 12][Math.min(2, this.count(key, 'more'))] : s.crops.length) * this.world.dayLen / (s.grow / this.growth(type, plus === 'fast' ? 1 : 0) + 1.6));
     const now = this.count(key, 'more'), k = this.hurry(s) * (plus === 'more' ? EFFECT.oven[Math.min(2, now + 1)] / EFFECT.oven[now] : 1);
     return Math.round(this.world.dayLen / s.rate * k);

@@ -79,20 +79,20 @@ export const STATES = [
     card: { title: 'Howdy from Texas', text: 'The whole rodeo ate at our stand.' },
   },
   {
-    id: 'florida', name: 'Florida', farm: 'Irrfan\'s pier', theme: 'beach', money: 0, tune: 2, fresh: true, careful: true,
+    id: 'florida', name: 'Florida', farm: 'Irrfan\'s pier', theme: 'beach', money: 0, tune: 2, fresh: true,
     // When Florida opens. For "after the county fair in Iowa" write: opens: (farms) => farms.iowa?.story?.fairs > 0,
     opens: () => true,
     crops: {
       fish: { slot: 'A', grow: 5, kind: 'pond', name: 'Fish pond' }, lime: { slot: 'B', grow: 6, name: 'Lime trees' }, shrimp: { slot: 'C', grow: 6.5, kind: 'shallow', name: 'Shrimp pond' },
       coconut: { slot: 'D', grow: 8, kind: 'grove', name: 'Coconut palms' }, spice: { slot: 'E', grow: 7, name: 'Spice garden' }, crab: { slot: 'TRAPS', grow: 8.5, kind: 'traps', name: 'Crab traps' },
     },
-    prices: { fish: 5, lime: 4, grill: 16, shrimp: 8, coconut: 7, cshrimp: 24, crab: 10, spice: 6, scrab: 28, snapper: 14 },
-    order: ['fish', 'lime', 'grill', 'shrimp', 'crab', 'snapper', 'coconut', 'cshrimp', 'spice', 'scrab'],
+    prices: { fish: 5, lime: 4, grill: 16, shrimp: 8, coconut: 7, cshrimp: 24, crab: 10, spice: 6, scrab: 28 },
+    order: ['fish', 'lime', 'grill', 'shrimp', 'crab', 'coconut', 'cshrimp', 'spice', 'scrab'],
     machines: {
       grill: { name: 'Rosa\'s old grill', kind: 'house', slot: 'M1', needs: ['fish', 'lime'], makes: 'grill', rate: 2.2, look: ['#fff1d8', '#7d4a2e', '#f08a3c'], hut: ['#7a4a34', '#a3694a', '#b9522f', '#e07a45'] },
       shack: { name: 'The shrimp shack', kind: 'house', slot: 'M2', needs: ['shrimp', 'coconut'], makes: 'cshrimp', rate: 2.6, look: ['#e6f6f4', '#2f7f96', '#ff8f73'], hut: ['#4f8f96', '#7fc2c6', '#d9694f', '#ff9a80'] },
       crabhouse: { name: 'The crab kitchen', kind: 'house', slot: 'M5', needs: ['crab', 'spice'], makes: 'scrab', rate: 2.8, look: ['#ffe9d2', '#a03c1c', '#e8503f'], hut: ['#8a3a2c', '#c25a40', '#3f3a44', '#5f5866'], flames: true },
-      dock: { name: 'Rosa\'s boat', kind: 'dock', slot: 'DOCK', needs: [], makes: 'snapper' },
+      dock: { name: 'Rosa\'s boat', kind: 'dock', slot: 'DOCK', needs: [], makes: 'boat' },
       ice: { name: 'Ice house', kind: 'ice', slot: 'ICE', needs: [], makes: 'ice' },
       drinks: { name: 'The drinks machine', kind: 'drinks', slot: 'BAR', needs: ['lime', 'coconut'], makes: 'cooler', rate: 3.4 },
       platter: { name: 'Irrfan\'s platter', kind: 'platter', slot: 'FIRE', needs: ['grill', 'shrimp', 'crab'], makes: 'platter', rate: 4.5 },
@@ -134,7 +134,7 @@ export const STATES = [
 /** Plain names for goods, used in sentences. */
 export const GOODS = {
   wheat: 'wheat', bread: 'bread', tomato: 'tomatoes', milk: 'milk', apple: 'apples', egg: 'eggs', pizza: 'pizza', pie: 'pies', cake: 'cakes', corn: 'corn', tortilla: 'tortillas', cheese: 'cheese', chili: 'chilies',
-  orange: 'oranges', juice: 'juice', fish: 'fish', grill: 'grilled fish', lime: 'limes', shrimp: 'shrimp', coconut: 'coconuts', spice: 'spices', crab: 'crabs', cshrimp: 'coconut shrimp', scrab: 'spicy crab', snapper: 'red snapper', cooler: 'lime coolers', platter: 'platters', boat: 'the boat', ice: 'ice',
+  orange: 'oranges', juice: 'juice', fish: 'fish', grill: 'grilled fish', lime: 'limes', shrimp: 'shrimp', coconut: 'coconuts', spice: 'spices', crab: 'crabs', cshrimp: 'coconut shrimp', scrab: 'spicy crab', cooler: 'lime coolers', platter: 'platters', boat: 'the boat', ice: 'ice',
 };
 /** 'Tomato' for 'tomatoes': used in names such as 'Tomato field'. */
 export const single = (t) => { const n = t === 'chili' ? 'chili' : GOODS[t]; return (n[0].toUpperCase() + n.slice(1)).replace(/oes$/, 'o').replace(/s$/, ''); };

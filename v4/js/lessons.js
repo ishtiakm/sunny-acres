@@ -19,7 +19,7 @@ const IOWA = [
 ];
 /** The first dish at the pier: scoop, sell, plant limes, light the grill, sell three. */
 const FLORIDA = [
-  { id: 'f-pick', stay: true, say: 'Walk into the pond. You scoop the fish out by yourself.', at: (w) => plot(w, 'fish'), done: (w) => w.player.stack.length > 4 || w.farm.shelves.fish.count > 2 || w.farm.stats.served > 0 },
+  { id: 'f-pick', stay: true, say: 'Walk along the pond. You scoop the fish out by yourself.', at: (w) => plot(w, 'fish'), done: (w) => w.player.stack.length > 4 || w.farm.shelves.fish.count > 2 || w.farm.stats.served > 0 },
   { id: 'f-shelf', stay: true, say: 'Now carry them to the fish shelf.', at: (w) => shelf(w, 'fish'), done: (w) => w.farm.shelves.fish.count > 3 || w.farm.queue.length > 0 || w.farm.stats.served > 0 },
   { id: 'f-sell', stay: true, say: 'People want to pay! Stand on SELL, then grab the money.', at: (w) => (w.farm.cash.value && !w.farm.queue.length ? { x: w.farm.cash.x, y: w.farm.cash.y, h: 60 } : w.farm.queue.length || !w.farm.stats.served ? { x: w.farm.register.x, y: w.farm.register.y - 60, h: 60 } : null), done: (w) => w.money > 5 || w.farm.unlocked.has('lime') },
   { id: 'f-lime', stay: true, say: 'My grill needs limes. Earn $20 and stand on the green square!', at: (w) => (w.money + 3 >= (w.farm.pads.find((p) => p.id === 'lime')?.remaining || 0) ? pad(w, 'lime') : null), done: (w) => w.farm.unlocked.has('lime') },
