@@ -11,39 +11,31 @@ const poly = (c, col, pts) => { c.fillStyle = col; c.beginPath(); pts.forEach(([
 /** One box in the ice house. Helpers bring what a full pond has too much of. */
 class Bin {
   constructor(m, needs, inX, inY) { Object.assign(this, { m, needs, inX, inY, count: 0, incoming: 0, bump: 0, ice: true }); }
-  /** One kind never takes more than half of the house. */
-  get space() { return Math.max(0, Math.min(this.m.room, this.m.cap / 2 - this.count - this.incoming)); }
+  /** One kind never takes more than a third of the house. */
+  get space() { return Math.max(0, Math.min(this.m.room, this.m.cap / 3 - this.count - this.incoming)); }
   accept(w, a, far) {
     const p = a.take(this.needs), n = a.streak++;
     if (!p) return;
     this.incoming++;
     w.send(this.needs, p.x, p.y, { x: this.inX, y: this.inY - 14 }, () => { this.incoming--; this.count++; this.bump = 1; w.sfx('pop', n, far ? 0.18 : 1); });
   }
+  give(w, a) { this.count--; this.bump = 1; a.receive(w, this.needs, this.inX, this.inY - 22, a !== w.player); }
 }
 export class IceHouse extends Machine {
   constructor(id, def, x, y, instant) {
     super({ id, kind: 'ice', name: def.name, x, y, makes: 'ice', rate: 1, outX: x, outY: y + 60, outCap: 0 }, instant);
     this.solid = { x: x - 84, y: y - 40, w: 168, h: 44 };
-    this.bins = FRESH.map((t, i) => new Bin(this, t, x - 62 + i * 62, y + 44));
-    this.t2 = 0;
+    this.bins = FRESH.map((t, i) => new Bin(this, t, x - 93 + i * 62, y + 44));
   }
   get cap() { return this.lv ? ICE.big : ICE.small; }
   get busy() { return false; }
   get stored() { return this.bins.reduce((a, b) => a + b.count + b.incoming, 0); }
   get room() { return Math.max(0, this.cap - this.stored); }
   bin(type) { return this.bins.find((b) => b.needs === type); }
-  /** In a rush the kitchens and the shelves take from here, one piece after the other. */
-  update(dt, w) {
+  /** Nothing leaves by itself: helpers fetch it when a kitchen or a shelf runs low, or the player does. */
+  update(dt) {
     this.age += dt;
     for (const b of this.bins) b.bump = Math.max(0, b.bump - dt * 5);
-    if ((this.t2 += dt) < ICE.every) return;
-    this.t2 = 0;
-    for (const b of this.bins) {
-      if (!b.count) continue;
-      const to = w.machines.flatMap((m) => m.ports).find((p) => p.needs === b.needs && p.count + p.incoming < ICE.low), s = w.shelves[b.needs];
-      if (to) { b.count--; to.incoming++; w.send(b.needs, b.inX, b.inY - 30, { x: to.inX, y: to.inY - 14 }, () => { to.incoming--; to.count++; to.bump = 1; }, { dur: 0.9, h: 150 }); return; }
-      if (s && s.count + s.incoming < ICE.low) { b.count--; s.incoming++; w.send(b.needs, b.inX, b.inY - 30, { x: s.x, y: s.y - 20 }, () => { s.incoming--; s.count++; s.bump = 1; }, { dur: 0.9, h: 150 }); return; }
-    }
   }
   pack() { return this.bins.map((b) => b.count + b.incoming); }
   unpack(list) { let left = this.cap; (Array.isArray(list) ? list : []).slice(0, this.bins.length).forEach((n, i) => { if (Number.isInteger(n) && n > 0) { this.bins[i].count = Math.min(n, left); left -= this.bins[i].count; } }); }
@@ -167,7 +159,7 @@ Object.assign(LOOKS, { palm, spices, wetTop: waterTop, wetSoil: (c, b) => soil[b
 /* ------------------------------------------------------------- Hotel Rosa */
 
 /** Which building lights which window: row and column, from the ground up. The last four wait for the restaurant. */
-export const WINDOWS = ['lime', 'grill', 'shrimp', 'field', 'coconut', 'crab', 'ice', 'shack', 'spice', 'dock', 'crabhouse', 'terrace', 'tables', 'platter', 'festival'];
+export const WINDOWS = ['lime', 'grill', 'shrimp', 'field', 'coconut', 'crab', 'ice', 'shack', 'spice', 'dock', 'crabhouse', 'terrace', 'table6', 'platter', 'festival'];
 export const HOTEL = { x: 330, y: 268, w: 400, h: 250 };
 /** Where a window is, measured from the middle of the ground floor. */
 export const windowAt = (i) => ({ x: (i % 5 - 2) * 70, y: -56 - Math.floor(i / 5) * 58 });

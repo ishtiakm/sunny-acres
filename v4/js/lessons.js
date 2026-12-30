@@ -19,14 +19,20 @@ const IOWA = [
 ];
 /** The first dish at the pier: scoop, sell, plant limes, light the grill, sell three. */
 const FLORIDA = [
-  { id: 'f-pick', stay: true, say: 'Walk along the pond. You scoop the fish out by yourself.', at: (w) => plot(w, 'fish'), done: (w) => w.player.stack.length > 4 || w.farm.shelves.fish.count > 2 || w.farm.stats.served > 0 },
+  { id: 'f-pick', stay: true, say: 'Walk into the pond. You scoop the fish out by yourself.', at: (w) => plot(w, 'fish'), done: (w) => w.player.stack.length > 4 || w.farm.shelves.fish.count > 2 || w.farm.stats.served > 0 },
   { id: 'f-shelf', stay: true, say: 'Now carry them to the fish shelf.', at: (w) => shelf(w, 'fish'), done: (w) => w.farm.shelves.fish.count > 3 || w.farm.queue.length > 0 || w.farm.stats.served > 0 },
   { id: 'f-sell', stay: true, say: 'People want to pay! Stand on SELL, then grab the money.', at: (w) => (w.farm.cash.value && !w.farm.queue.length ? { x: w.farm.cash.x, y: w.farm.cash.y, h: 60 } : w.farm.queue.length || !w.farm.stats.served ? { x: w.farm.register.x, y: w.farm.register.y - 60, h: 60 } : null), done: (w) => w.money > 5 || w.farm.unlocked.has('lime') },
   { id: 'f-lime', stay: true, say: 'My grill needs limes. Earn $20 and stand on the green square!', at: (w) => (w.money + 3 >= (w.farm.pads.find((p) => p.id === 'lime')?.remaining || 0) ? pad(w, 'lime') : null), done: (w) => w.farm.unlocked.has('lime') },
   { id: 'f-grill', stay: true, say: 'People buy limes, too. When you have $45, light the grill!', at: (w) => (w.money + 3 >= (w.farm.pads.find((p) => p.id === 'grill')?.remaining || 0) ? pad(w, 'grill') : null), done: (w) => w.farm.unlocked.has('grill') },
   { id: 'f-cook', stay: true, say: 'Bring fish and limes to the grill. Then carry the dishes to their shelf.', when: (w) => !w.talking, at: (w) => { const m = w.farm.machines[0]; return !m ? null : has(w, 'grill') ? shelf(w, 'grill') : m.output ? { x: m.outX, y: m.outY, h: 60 } : has(w, 'fish') && m.ports[0].space ? port(w, 'fish') : has(w, 'lime') && m.ports[1].space ? port(w, 'lime') : plot(w, m.ports[0].count > m.ports[1].count ? 'lime' : 'fish'); }, done: (w) => sold(w, 'grill') >= 1 || w.baked },
 ];
+/** The first table that waits for something. */
+const table = (w, s) => w.farm.rest?.tables.find((t) => t.visit?.s === s) || null;
+const spotOf = (t) => t && { x: t.x, y: t.y, h: 60 };
 const LATER = [
+  { id: 'r-hand', say: 'A hand goes up! Walk to the table, and you write down what they want.', when: (w) => table(w, 'hand'), at: (w) => spotOf(table(w, 'hand')), done: (w) => w.marks.has('tookOrder') },
+  { id: 'r-fetch', say: 'Their plates wait on the counter. Walk close, and you take what they ordered.', when: (w) => table(w, 'dishes') && !w.farm.rest.waiters.length, at: (w) => { const t = table(w, 'dishes'), r = w.farm.rest, o = t?.visit.order.find((x) => !x.here), b = o && (r.bin(o.type) || r.station(o.type)); return !o ? null : o.by || w.player.stack.includes(o.type) ? spotOf(t) : b ? { x: b.inX ?? b.outX, y: b.inY ?? b.outY, h: 60 } : null; }, done: (w) => w.farm.rest?.tables.some((t) => t.visit?.order.some((o) => o.here)) || w.marks.has('tablePaid') },
+  { id: 'r-coins', say: 'They have paid, with a tip! Stand at the table to pick up the coins.', when: (w) => table(w, 'coins') && !w.farm.rest.waiters.length, at: (w) => spotOf(table(w, 'coins')), done: (w) => w.marks.has('tablePaid') },
 /* After that, only what follows from something the player just got. */
   { id: 'open', calm: true, stay: true, say: 'Turn the sign when you are ready. The market opens!', when: (w) => w.baked && w.marks.has('openRose'), at: () => ui('#btnMarket'), done: (w) => w.has('market') },
   { id: 'job', say: 'Tap your helper and give them a job. They keep at it all day.', when: (w) => w.farm.workers.length > 0 && w.farm.workers[0].age > 3 && !w.farm.workers.some((x) => x.job), at: (w) => { const x = w.farm.workers[0]; return x && { x: x.x, y: x.y, h: 85 }; }, done: (w) => w.farm.workers.some((x) => x.job) },

@@ -1,7 +1,7 @@
 // What everything in the shop does, in real numbers. The numbers come from the farm itself: once as it is, and once
 // with the thing on it. So the card always says what the game does.
 
-import { GEAR, HOMES, LAST_CALL, PERSONAL, RUSH, TICKETS, TOWN, TOYS } from './rules.js';
+import { GEAR, HOMES, LAST_CALL, PERSONAL, RUSH, TICKETS, TOWN, TOYS, TRIPS } from './rules.js';
 import { isStyle, placesFor } from './toys.js';
 import { WET } from './entities.js';
 import { single } from './levels.js';
@@ -73,7 +73,7 @@ export function helps(w, kind, id) {
     else if (id === 'tractor') out.push(`Plants at once: ${now?.plants || 1} → ${next.plants}`);
     else if (id === 'belt') out.push(`Kitchens with a belt: ${now?.kitchens || 0} → ${next.kitchens > 5 ? 'all' : next.kitchens}. One piece every ${next.every} seconds.`);
     else if (id === 'donkey') out.push(`The cart carries ${now?.load || 0} → ${next.load} at a time.`);
-    else if (id === 'nets') out.push(`Fish on each trip: ${10 + (now?.fish || 0) * 10} → ${10 + next.fish * 10}`);
+    else if (id === 'nets') out.push(`Snapper on a short trip: ${Math.round(TRIPS.near.catch.snapper * (1 + (now?.fish || 0)))} → ${Math.round(TRIPS.near.catch.snapper * (1 + next.fish))}`);
     else if (id === 'skiff') out.push(`More fish on each trip: ${now?.fish || 0} → ${next.fish}`);
   }
   return out;

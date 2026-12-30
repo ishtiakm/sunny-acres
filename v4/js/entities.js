@@ -291,7 +291,7 @@ export class Actor {
   constructor(x, y) {
     Object.assign(this, { x, y, vx: 0, vy: 0, fx: 0, fy: 1, r: 15, walk: 0, moveAmt: 0, squash: 0, age: 0, phase: rand(0, 6), swx: 0, swv: 0, swy: 0, swvy: 0 });
     this.stack = [];
-    this.incoming = 0;
+    this.incoming = 0; this.air = [];      // on the way into the hands
     this.cap = 6;
     this.xfer = 0;
     this.streak = 0;
@@ -338,10 +338,10 @@ export class Actor {
   }
 
   receive(w, type, x, y, far) {
-    this.incoming++;
+    this.incoming++; this.air.push(type);
     const n = this.load;
     w.send(type, x, y, () => this.slot(this.stack.length), () => {
-      this.incoming--;
+      this.incoming--; this.air.splice(this.air.indexOf(type), 1);
       this.stack.push(type);
       this.squash = Math.min(1, this.squash + 0.45);
       w.sfx('pop', n - 1, far ? 0.18 : 1);
@@ -403,6 +403,8 @@ export class Actor {
   }
 }
 
+/** How near a field the player must be to pick from it, where the state is `careful`. */
+const CLOSE = 14;
 export class Player extends Actor {
   constructor(x, y) {
     super(x, y);
@@ -419,27 +421,50 @@ export class Player extends Actor {
     this.stillT = Math.hypot(this.vx, this.vy) > 14 || w.input.x || w.input.y || this.crop || this.xfer || w.world.trading && this.incoming ? 0 : this.stillT + dt;
     this.riding = w.tractor?.rider === this;
     // Outside the market nothing is picked up or put down by walking past.
+    w.rest?.rest(this);
     if (!w.world.trading) { this.release(); this.maxT = 0; return; }
-    if (!this.riding) this.harvest(w, dt, w.harvestRate, 98); // reaches a whole plot from its middle
-    if (!this.xfer) this.transfer(w);
+    if (!this.riding) {
+      const at = w.def.careful ? this.field(w) : undefined;
+      if (at === null) this.release(); else this.harvest(w, dt, w.harvestRate, 98, at); // reaches a whole plot from its middle
+    }
+    if (!w.rest?.player(this, dt) && !this.xfer) this.transfer(w);
     const full = this.stack.length >= this.cap;
     if (full && !this.maxT) w.sfx('full');
     this.maxT = full ? this.maxT + dt : 0;
   }
+  /** The field the player has stepped up to, or null. The paths between the fields are too far away to pick anything. */
+  field(w) {
+    for (const k in w.plots) { const p = w.plots[k]; if (Math.abs(this.x - p.x) < p.w / 2 + CLOSE && Math.abs(this.y - p.y) < p.h / 2 + CLOSE) return k; }
+    return null;
+  }
+  /** At the ice house you put down what you bring. Come with free hands and stand still, and you take something out. */
+  atIce(w) {
+    const bins = w.ice?.bins || [], b = bins.reduce((a, q) => (dist(this.x, this.y, q.inX, q.inY) < dist(this.x, this.y, a.inX, a.inY) ? q : a), bins[0]);
+    if (!b || dist(this.x, this.y, b.inX, b.inY) > 62) { this.iceTake = null; return null; }
+    this.iceTake ??= !this.stack.some((t) => w.ice.bin(t));
+    return b;
+  }
   transfer(w) {
-    const step = 0.085;
+    const step = 0.085, bin = this.atIce(w);
+    if (bin && this.iceTake) { if (this.stillT > 0.25 && bin.count && !this.full) { bin.give(w, this); this.xfer = 0.14; } return; }
     for (const k in w.shelves) {
       const s = w.shelves[k];
       if (s.space > 0 && s.near(this) && this.stack.includes(k)) { s.accept(w, this); this.xfer = step; return; }
     }
     for (const t of w.targets()) {
-      if (dist(this.x, this.y, t.inX, t.inY) < (t.reach || 52) && t.space > 0 && this.stack.includes(t.needs)) { t.accept(w, this); this.xfer = step; return; }
+      if (!t.plate && dist(this.x, this.y, t.inX, t.inY) < (t.reach || 52) && t.space > 0 && this.stack.includes(t.needs)) { t.accept(w, this); this.xfer = step; return; }
     }
     for (const m of w.machines) {
-      if (!this.full && m.output > 0 && dist(this.x, this.y, m.outX, m.outY) < 54) { m.give(w, this); this.xfer = step; return; }
+      if (m.kind !== 'drinks' && m.kind !== 'platter' && !this.full && m.output > 0 && dist(this.x, this.y, m.outX, m.outY) < 54) { m.give(w, this); this.xfer = step; return; }
     }
   }
-  draw(ctx, w) { if (this.riding) return; drawPerson(ctx, this, w?.teamLook ? w.teamLook(this.look) : this.look, this.stack.length > 0); this.drawStack(ctx); }
+  draw(ctx, w) {
+    if (this.riding) return;
+    const look = w?.teamLook ? w.teamLook(this.look) : this.look;
+    if (w?.rest?.drawRest(ctx, this, look)) return;
+    drawPerson(ctx, this, look, this.stack.length > 0);
+    if (!(this.x > 2560 && w?.rest?.open && w.rest.drawTray(ctx, this))) this.drawStack(ctx);
+  }
   drawOverlay(ctx) {
     this.drawRing(ctx);
     if (this.maxT) {
@@ -963,7 +988,7 @@ export class Pen extends Machine {
 
 export const SHELF_TINT = {
   wheat: '#e6b23c', tomato: '#e8604c', bread: '#cf8240', milk: '#5b9fdf', apple: '#d2405a', egg: '#d9a86c', pizza: '#d9713a', pie: '#c9803a', cake: '#ec7fa6', corn: '#eab92f', tortilla: '#d99a48',
-  cheese: '#f0b429', chili: '#d9382c', shrimp: '#f08a6e', coconut: '#9a6b45', spice: '#e0a02c', crab: '#d9482f', cshrimp: '#f2a04c', scrab: '#c93a24', orange: '#f59a35', juice: '#f0832a', fish: '#3f97b0', grill: '#c9702a', lime: '#7fc241',
+  cheese: '#f0b429', chili: '#d9382c', shrimp: '#f08a6e', coconut: '#9a6b45', spice: '#e0a02c', crab: '#d9482f', cshrimp: '#f2a04c', scrab: '#c93a24', orange: '#f59a35', juice: '#f0832a', fish: '#3f97b0', grill: '#c9702a', lime: '#7fc241', snapper: '#d8475a',
 };
 
 export class Shelf {

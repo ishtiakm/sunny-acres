@@ -5,7 +5,7 @@
 import { audio } from './audio.js';
 import { ICONS, LOOKS, clamp, drawPerson, setPixelScale } from './entities.js';
 import { GOODS, STATES, single } from './levels.js';
-import { COLLECTION, CRATES, CRAVE, FINDS, GEAR, HOMES, PERKS, PERSONAL, POSTERS, PRICES, RANKS, SKILLS, TEAM, TOWN, TOYS, TRAITS, TRIPS, VERSION } from './rules.js';
+import { COLLECTION, CRATES, CRAVE, FINDS, GEAR, HOMES, PERKS, PERSONAL, POSTERS, PRICES, RANKS, REST, SKILLS, TEAM, TOWN, TOYS, TRAITS, TRIPS, VERSION } from './rules.js';
 import { BOOK, EVENING, HELP, PEOPLE } from './texts.js';
 import { STORY } from './story.js';
 import { isOpen } from './journey.js';
@@ -104,9 +104,9 @@ export function createUI(app) {
   /* -------------------------------------------------------------- small parts */
 
   const cropName = (f, t) => f.def.crops[t]?.name || `${single(t)} field`;
-  const jobName = (f, j) => (!j ? 'Helps anywhere' : j.k === 'field' ? cropName(f, j.id) : j.k === 'machine' ? (j.id === 'dock' ? 'Boat captain' : f.machines.find((m) => m.id === j.id)?.name || 'Kitchen') : { stock: 'Shelves', till: 'Register', tractor: 'Tractor driver' }[j.k]);
+  const jobName = (f, j) => (!j ? 'Helps anywhere' : j.k === 'field' ? cropName(f, j.id) : j.k === 'machine' ? (j.id === 'dock' ? 'Boat captain' : f.machines.find((m) => m.id === j.id)?.name || 'Kitchen') : { stock: 'Shelves', till: 'Register', tractor: 'Tractor driver', waiter: 'Waiter' }[j.k]);
   const keyName = (f, key) => (key === 'till' ? 'Register' : key.startsWith('shelf:') ? `${single(key.slice(6))} shelf` : f.plots[key] ? cropName(f, key) : f.building(key)?.name || f.perks.find((p) => p.id === key)?.name);
-  const keyIcon = (f, key) => (key === 'till' ? 'cash' : f.typeOf(key) || f.perks.find((p) => p.id === key)?.icon);
+  const keyIcon = (f, key) => (key === 'till' ? 'cash' : key === 'pass' ? 'tray' : key.startsWith('table') ? 'table' : f.typeOf(key) || f.perks.find((p) => p.id === key)?.icon);
   const skillKeys = Object.keys(SKILLS);
   const skills = (w, bars) => (W() && !W().has('skills') ? '' : `<div class="skills">${skillKeys.map((k) => { const s = SKILLS[k], n = Math.floor(w.skill[k]); return `<div data-tip="${s.name}: ${s.info}">${ico(s.icon, 22)}<b>${s.name}</b>${starRow(n, `${s.name}: ${n} of 5 stars`)}${bars && n < 5 ? `<span class="grow" data-tip="Practice until the next star"><i style="width:${Math.round((w.skill[k] - n) * 100)}%"></i></span>` : ''}</div>`; }).join('')}</div>`);
   const bestSkill = (w) => skillKeys.reduce((a, b) => (w.skill[b] > w.skill[a] ? b : a));
@@ -117,7 +117,7 @@ export function createUI(app) {
   const moodText = (m) => (m > 66 ? 'Happy' : m > 33 ? 'Fine' : m > 20 ? 'Unhappy' : 'Very unhappy');
   const tabs = (list, on) => `<div class="tabs">${list.map(([id, name, act]) => `<button type="button" data-act="${act}" class="${id === on ? 'on' : ''}">${name}</button>`).join('')}</div>`;
   /** "Team 7 of 9. One more with every new product." */
-  const teamLine = () => { const w = W(), n = Object.keys(F().shelves).length, more = n < F().def.order.length && n < TEAM.goods + TEAM.most - TEAM.start; return `<p class="teamline">${ico('farmer', 26)}<span><b>Team ${F().workers.length} of ${w.maxStaff}.</b> ${more ? 'One more with every new product.' : w.chest.own.house < HOMES.length ? 'One more with every step of Rose\'s house.' : 'That is everybody!'}</span></p>`; };
+  const teamLine = () => { const w = W(), n = Object.keys(F().shelves).length, more = n < F().def.order.length && n < TEAM.goods + TEAM.most - TEAM.start; return `<p class="teamline">${ico('farmer', 26)}<span><b>Team ${F().workers.length} of ${w.maxStaff}.</b> ${more ? 'One more with every new product.' : F().def.terrace && (F().rest?.tables.length || 0) < 10 ? 'One more for every two tables.' : w.chest.own.house < HOMES.length ? 'One more with every step of Rose\'s house.' : 'That is everybody!'}</span></p>`; };
   const people = () => tabs([['team', `Team ${F().workers.length}/${W().maxStaff}`, 'staff'], ['hire', 'Hire', 'hire']], stack.at(-1).name === 'hire' ? 'hire' : 'team');
   /** Asks for a raise, or remembers what happened last time. */
   const payRow = (x) => {
@@ -147,7 +147,7 @@ export function createUI(app) {
   /** Every item is { kind, id, name, cost, info, own, done, wait, fund }. `fund`: the travel fund pays too. */
   function findItem(w, kind, id) {
     const f = w.farm, o = w.chest.own;
-    if (kind === 'toy') { const t = TOYS[id]; if (!t) return null; const own = w.owns(id); return { kind, id, name: t.name, cost: t.cost, info: `${t.info}.`, own, done: own, note: isStyle(id) ? 'Yours' : w.toys[id] ? 'On the farm' : 'Put away', fund: true, icon: 'heart', wait: own ? '' : t.rare ? 'Only Barnaby has it. He visits the market sometimes' : t.ticket && !w.whole('meadow') ? 'Needs the fair entrance' : '' }; }
+    if (kind === 'toy') { const t = TOYS[id]; if (!t) return null; const own = w.owns(id); return { kind, id, name: t.name, cost: t.cost, info: `${t.info}.`, own, done: own, note: isStyle(id) ? 'Yours' : w.toys[id] ? 'On the farm' : 'Put away', fund: true, icon: 'heart', wait: own ? '' : t.rare ? 'Only Barnaby has it. He visits the market sometimes' : t.ticket && !w.fairReady ? w.tale.site === 'square' ? 'Needs the festival square' : 'Needs the fair entrance' : '' }; }
     if (kind === 'gear') { const g = GEAR[id], lv = o[id], n = g.levels[lv], top = !n; return { kind, id, lv: top ? lv : lv + 1, name: (n || g.levels[lv - 1]).name, cost: n?.cost || 0, info: `${(n || g.levels[lv - 1]).info}.`, own: lv > 0, done: top, note: top ? 'The best' : '', fund: true, icon: g.icon, wait: top || w.gearHere.includes(id) ? '' : NEED[g.needs], step: lv && !top ? `You have: ${g.levels[lv - 1].name}` : '' }; }
     if (kind === 'house') { const n = HOMES[o.house], x = n || HOMES[o.house - 1]; return { kind, id: 'house', lv: n ? o.house + 1 : o.house, name: `Rose's ${x.name.toLowerCase()}`, cost: n?.cost || 0, info: `${x.info}.`, own: o.house > 0, done: !n, fund: true, icon: 'house' }; }
     if (kind === 'town') { const p = TOWN[w.state.id]?.[id]; return p && { kind, id, name: p.name, cost: p.cost, info: `${p.info}.`, own: !!w.chest.town[id], done: !!w.chest.town[id], fund: true, icon: 'heart', verb: 'Give' }; }
@@ -224,7 +224,7 @@ export function createUI(app) {
     },
     letGo({ id }) { const x = person(id), pay = W().wageOf(x); return { title: `Let ${esc(x.name)} go?`, pic: face(x), html: `<p>${esc(x.name)} ${pay ? `gets one last day of pay (${usd(pay)}) and ` : ''}leaves the farm.</p><div class="row">${btn('back', 'Keep')}${btn('letGoYes', 'Let go', { id }, 'danger')}</div>` }; },
     addWorker({ key }) {
-      const f = F(), j = f.findJob(/^(field|machine|till|stock|tractor):/.test(key) ? key : f.jobKey(f.jobFor(key))), k = f.jobKey(j), list = [...f.workers].sort((a, b) => b.fit(f, j) - a.fit(f, j));
+      const f = F(), j = f.findJob(/^(field|machine|till|stock|tractor|waiter):/.test(key) ? key : f.jobKey(f.jobFor(key))), k = f.jobKey(j), list = [...f.workers].sort((a, b) => b.fit(f, j) - a.fit(f, j));
       return {
         title: 'Who works here?', icon: j.icon, topic: 'jobs',
         html: `<p><b>${jobName(f, j)}.</b> The best fits come first.</p><div class="people">${list.map((x) => { const v = x.fit(f, j); return `<button type="button" class="person" data-act="pickWorker" data-id="${x.id}" data-key="${k}">${face(x)}<span class="who"><b>${esc(x.name)}</b><small>Now: ${esc(jobName(f, x.job))}</small></span><span class="jobchip">${ico(fitIcon(v), 26)}<span>${f.jobKey(x.job) === k ? 'Works here' : fitWord(v)}</span></span></button>`; }).join('')}</div>${list.length ? '' : '<p>Nobody works for you yet.</p>'}<div class="row">${btn('hire', 'Hire someone new')}</div>`,
@@ -235,18 +235,31 @@ export function createUI(app) {
 
     building({ key }) {
       const f = F(), w = W(), perk = f.perks.find((p) => p.id === key), b = f.building(key);
+      if (key === 'pass' && f.rest?.open) return VIEWS.restaurant();
       if (perk) return { title: perk.name, icon: perk.icon, html: `<p class="big">${PERKS[key]?.info || { ice: 'Fish keeps overnight here', sign: '15% more shoppers' }[key]}.</p>${sellRow(f, key)}` };
       if (key === 'tractor') return VIEWS.item({ kind: 'gear', id: 'tractor' });
       if (!b) return VIEWS.shop();
-      const type = f.typeOf(key), shelf = key.startsWith('shelf:'), make = !shelf && key !== 'till', dock = key === 'dock', cold = key === 'ice', day = f.today;
+      const type = f.typeOf(key), shelf = key.startsWith('shelf:'), make = !shelf && key !== 'till', dock = key === 'dock', cold = key === 'ice', table = key.startsWith('table'), day = f.today;
       const here = f.workers.filter((x) => f.jobKey(x.job) === f.jobKey(f.jobFor(key))), lv = f.upLevel(key), opts = f.offers(key).length ? f.offers(key) : null;
-      const stat = dock ? `The boat went out ${w.sailed === w.day ? w.trips : 0} times today and brought home <b>${day.landed || 0}</b> pieces.` : cold ? `Inside: ${b.bins.map((q) => `<b>${q.count}</b> ${GOODS[q.needs]}`).join(', ')}. Room for ${b.cap} in all.` : make ? `Makes up to <b>${f.capacity(type)}</b> per market. ${day.made[type] || 0} made today.` : shelf ? `<b>${day.sold[type] || 0}</b> sold today. Holds ${b.cap}.` : `<b>${day.served}</b> shoppers paid today.`;
+      const stat = table ? `Room for <b>${f.rest.seats(b)}</b> guests. A dish here costs ${Math.round((REST.table - 1) * 100)}% more than on the shelf, and a tip comes on top.` : f.def.menu?.[type] ? `Makes up to <b>${f.capacity(type)}</b> per market, for <b>${usd(f.def.menu[type])}</b> each. ${day.sold[type] || 0} went to the tables today.` : dock ? `The boat went out ${w.sailed === w.day ? w.trips : 0} times today and brought home <b>${day.landed || 0}</b> pieces.` : cold ? `Inside: ${b.bins.map((q) => `<b>${q.count}</b> ${GOODS[q.needs]}`).join(', ')}. Room for ${b.cap} in all.` : make ? `Makes up to <b>${f.capacity(type)}</b> per market. ${day.made[type] || 0} made today.` : shelf ? `<b>${day.sold[type] || 0}</b> sold today. Holds ${b.cap}.` : `<b>${day.served}</b> shoppers paid today.`;
       const box = (o) => { const cost = Math.max(1, f.upCost(key, o.id) - (f.upPaid[key] || 0)), poor = w.money < cost; return `<button type="button" class="opt" data-act="upgrade" data-key="${key}" data-id="${o.id}"${poor ? ' disabled' : ''}><span class="nowafter" aria-hidden="true"><i data-look="${key}"></i><em>→</em><i data-look="${key}" data-next="${o.id}"></i></span><b>${o.name}</b><small>${f.effect(key, o.id)}</small><span class="${poor ? '' : 'yes'}">${poor ? usd(cost) : `Build it ${usd(cost)}`}${poor ? `<em> ${usd(cost - w.money)} more to earn</em>` : ''}</span></button>`; };
       return {
-        title: keyName(f, key), icon: type || 'cash', topic: 'upgrades', cls: 'buildcard',
+        title: keyName(f, key), icon: keyIcon(f, key) || 'cash', topic: table ? 'rest' : 'upgrades', cls: 'buildcard',
         html: `<p>${stat}</p>${opts ? `<div class="${opts.length > 1 ? 'grid2' : 'one'}">${opts.map(box).join('')}</div>` : `<div class="line glad">${ico('trophy')}<p>This is as good as it gets!</p></div>`}
           ${lv ? `<p class="soft got">${f.ups[key].map((id, i) => `✓ ${f.options(key)[i].find((o) => o.id === id).name}`).join('  ')}</p>` : ''}
           ${w.has('staff') && !cold ? `<div class="line">${here.length ? here.map((x) => `<button type="button" class="mini" data-act="worker" data-id="${x.id}" aria-label="${esc(x.name)}">${face(x, 36)}</button>`).join('') + `<p>${here.map((x) => esc(x.name)).join(', ')}</p>` : `${ico('farmer')}<p>Nobody works here all the time.</p>`}${btn('addWorker', here.length ? 'Change' : 'Add worker', { key }, 'small')}</div>` : ''}${dock ? `<div class="line">${ico('bottle')}<p>Rare things from the sea: ${Object.keys(FINDS).filter((k) => w.chest.finds[k]).length} of ${Object.keys(FINDS).length}</p>${btn('finds', 'Look', {}, 'small')}</div>` : ''}${opts ? `<div class="row">${heart(w, { kind: 'up', id: key })}</div>` : ''}${sellRow(f, key)}`,
+      };
+    },
+    /** The counter of the restaurant: how the evening goes, who gets the food first, and the waiters. */
+    restaurant() {
+      const f = F(), w = W(), r = f.rest, d = f.today, here = r.waiters, n = Math.max(1, Math.ceil(r.tables.length / REST.each)), up = f.offers('pass')[0], cost = up ? Math.max(1, f.upCost('pass', up.id) - (f.upPaid.pass || 0)) : 0, poor = w.money < cost;
+      const side = (first, icon, name, text) => `<button type="button" class="opt pick ${r.first === first ? 'on' : ''}" data-act="foodFirst" data-v="${first ? 1 : ''}" aria-pressed="${r.first === first}">${ico(icon, 34)}<b>${name}</b><small>${text}</small></button>`;
+      return {
+        title: 'Irrfan\'s', icon: 'table', topic: 'rest', cls: 'buildcard restcard',
+        html: `<div class="figures"><span><b>${d.tables}</b><small>tables today</small></span><span><b>${usd(d.tablePay)}</b><small>earned</small></span><span><b>${usd(d.tips)}</b><small>of it tips</small></span></div>
+          <h3>Not enough food for everybody?</h3><div class="grid2">${side(true, 'table', 'Tables first', 'The counter fills up before the shelves.')}${side(false, 'basket', 'Shelves first', 'The counter gets what the shelves can spare.')}</div>
+          <div class="line">${here.length ? here.slice(0, 5).map((x) => `<button type="button" class="mini" data-act="worker" data-id="${x.id}" aria-label="${esc(x.name)}">${face(x, 36)}</button>`).join('') + `<p><b>${here.length} ${here.length === 1 ? 'waiter' : 'waiters'}.</b> ${here.length >= n ? 'Just right for' : `${n} would be good for`} ${r.tables.length} tables.</p>` : `${ico('tray')}<p><b>No waiter yet.</b> You can do it all alone, or choose somebody.</p>`}${w.has('staff') ? btn(f.workers.length ? 'addWorker' : 'hire', here.length ? 'One more' : 'Add waiter', { key: 'waiter:' }, 'small go') : ''}</div>
+          ${up ? `<button type="button" class="opt" data-act="upgrade" data-key="pass" data-id="${up.id}"${poor ? ' disabled' : ''}><span class="nowafter" aria-hidden="true"><i data-look="pass"></i><em>→</em><i data-look="pass" data-next="${up.id}"></i></span><b>${up.name}</b><small>${f.effect('pass', up.id)}</small><span class="${poor ? '' : 'yes'}">${poor ? `${usd(cost)}<em> ${usd(cost - w.money)} more to earn</em>` : `Build it ${usd(cost)}`}</span></button>` : `<p class="soft got">✓ A bigger counter: ${REST.hold[1]} plates of each kitchen, ${REST.tray[1]} on a tray</p>`}`,
       };
     },
     /** The rare things from the sea. */
@@ -386,30 +399,30 @@ export function createUI(app) {
     /** Hotel Rosa. Every building at the pier lights one window. */
     hotel({ first }) {
       const w = W(), f = F(), open = !w.guided, all = WINDOWS.filter((id) => w.lit(id) >= 1).length, next = w.nextThing;
-      const one = (id, i) => { const p = windowSpot(i), t = w.thing(id), ok = w.lit(id) >= 1; return `<button type="button" class="spotb pane ${ok ? 'ok' : ''}" data-act="${t ? 'thing' : 'later'}" data-id="${id}" style="left:${p.x}%;top:${p.y}%" aria-label="${esc(t ? t.name : 'A room for later')}${ok ? ', lit' : ', dark'}"></button>`; };
+      const one = (win, i) => { const id = win === 'festival' ? 'square' : win, p = windowSpot(i), t = w.thing(id), ok = w.lit(win) >= 1; return `<button type="button" class="spotb pane ${ok ? 'ok' : ''}" data-act="${t ? 'thing' : 'later'}" data-id="${id}" style="left:${p.x}%;top:${p.y}%" aria-label="${esc(t ? t.name : 'A room for later')}${ok ? ', lit' : ', dark'}"></button>`; };
       return { title: 'Hotel Rosa', icon: 'house', topic: 'hotel', wide: true, cls: 'rosecard hotelcard', html: `<div class="roseframe hotelframe"><i data-hotel="1"></i>${open ? WINDOWS.map(one).join('') : ''}</div>
-        <p class="big">${first ? 'It was full of guests, every summer. Bring back the light.' : all ? `${all} of ${WINDOWS.length} windows shine. Tap a dark one!` : 'All the windows are dark. Tap one!'}</p>
+        <p class="big">${first ? 'It was full of guests, every summer. Bring back the light.' : w.fairPlanned ? 'The festival begins with the next market!' : w.fairReady && !w.fairs ? 'One window is left. It waits for the festival.' : all === WINDOWS.length ? 'Every window shines. The festival can come back whenever you like.' : all ? `${all} of ${WINDOWS.length} windows shine. Tap a dark one!` : 'All the windows are dark. Tap one!'}</p>
         ${open && next ? `<div class="miss"><h3>Next</h3>${f.pads.filter((p) => w.thing(p.id)).sort((a, b) => a.remaining - b.remaining).slice(0, 3).map((p) => `<button type="button" class="missing" data-act="thing" data-id="${p.id}">${ico(p.def.icon, 28)}<b>${p.def.label}</b><span>${usd(p.remaining)}</span></button>`).join('')}</div>` : ''}
-        <div class="row">${btn('close', first ? 'Thank you, Rosa' : 'Close', {}, first ? 'go' : '')}</div>` };
+        <div class="row">${w.fairReady && !w.fairPlanned && w.phase !== 'day' ? btn('fair', w.fairs ? 'Hold the festival again' : 'Hold the festival', {}, 'go') : ''}${btn('close', first ? 'Thank you, Rosa' : 'Close', {}, first ? 'go' : '')}</div>` };
     },
-    /** A window for something that is not in the game yet. */
-    later() { return { title: 'A dark window', icon: 'house', html: '<p class="big">Irrfan looks at the old beach terrace every evening. This room waits for his restaurant.</p><p class="soft">It comes in the next part of the game.</p><div class="row">' + btn('back', 'Good') + '</div>' }; },
     /** Something in the photo or behind a window: what it was, who misses it, what it costs and what it brings. */
     thing({ id }) {
       const w = W();
       if (id === 'fair') return { title: 'The county fair', icon: 'flag', html: `<p class="big">It stood across the road every summer. Then it stopped coming.</p><ul class="facts2"><li>${ico('smile', 26)}<span><small>Who misses it</small><b>All of Iowa</b></span></li></ul><p>${w.fairs ? 'It is back! You can hold it again whenever you like.' : w.fairReady ? 'The entrance stands. You choose the day.' : w.mainDone >= 2 ? 'Now it only needs its old entrance, across the road.' : 'It wants to come home when two of Rose\'s three shops are open.'}</p><div class="row">${w.fairReady && !w.fairPlanned && w.phase !== 'day' ? btn('fair', 'Hold the fair', {}, 'go') : btn('back', 'Good')}</div>` };
       if (id === 'house') { const n = w.chest.own.house; return n && !HOMES[n] ? { title: 'Rose\'s farmhouse', icon: 'house', html: '<p class="big">The nicest house far and wide.</p>' } : VIEWS.item({ kind: 'house', id: 'house' }); }
       const f = F(), t = w.thing(id), d = f.def.pads.find((x) => x.id === id), p = f.pads.find((x) => x.id === id), done = w.whole(id), hotel = w.tale.picture === 'hotel', m = f.def.machines[id]?.needs.length ? f.def.machines[id] : null, sells = m ? m.makes : f.def.crops[id] ? id : null, cost = p ? p.remaining : d.cost, poor = w.money < cost;
-      const miss = d.needs.filter((x) => !f.unlocked.has(x)).map((x) => f.def.pads.find((q) => q.id === x)), need = done || p ? '' : d.shops && w.mainDone < d.shops ? 'First open two of Rose\'s three shops.' : miss.length ? `First: ${miss.map((q) => q.label.toLowerCase().replace('rose\'s ', '')).join(', ')}.` : 'It is next, as soon as one of the green squares is built.';
+      const miss = d.needs.filter((x) => !f.unlocked.has(x)).map((x) => f.def.pads.find((q) => q.id === x)), need = done || p ? '' : d.shops && w.mainDone < d.shops ? hotel ? d.shops > 2 ? 'First all three kitchens have to cook.' : 'First two of the three kitchens have to cook.' : 'First open two of Rose\'s three shops.' : miss.length ? `First: ${miss.map((q) => q.label.toLowerCase().replace('rose\'s ', '')).join(', ')}.` : 'It is next, as soon as one of the green squares is built.';
       return { title: t.name, icon: d.icon, cls: 'thing', topic: hotel ? 'hotel' : 'rose', html: `<div class="thingtop">${artOf({ kind: 'pad', id }, 150, 118)}<div>${m?.needs.length > 1 ? `<p class="recipe">${m.needs.map((q) => ico(q, 30)).join('<b>+</b>')}<b>=</b>${ico(m.makes, 34)}</p>` : ''}<p class="big">${sells ? `${m ? `Turns ${m.needs.map((q) => GOODS[q]).join(' and ')} into ${GOODS[sells]}.` : `Grows ${GOODS[sells]}.`} Each sells for <b>${usd(f.price(sells))}</b>.` : `${t.brings}.`}</p></div></div>
         <p class="rosesay"><i data-who="${w.tale.who}" data-sz="38"></i><span>"${done ? t.say[1] : t.say[0]}"</span></p>
         ${hotel ? `<ul class="facts2"><li>${ico('house', 26)}<span><small>${done ? 'The window shines for' : 'Behind the dark window'}</small><b>${done ? t.miss : t.was}</b></span></li></ul>` : ''}${done ? (hotel ? '' : '<p class="gain">It is back, and everybody loves it.</p>') : need ? `<p class="soft">${need}</p>` : poor ? `<div class="meter"><i style="width:${clamp((w.money + p.paid) / d.cost * 100, 2, 100)}%"></i></div><p class="soft">${usd(cost - w.money)} more to earn.${p.paid ? ` ${usd(p.paid)} is already in.` : ' You can pay a part of it now.'}</p>` : ''}
+        ${id === 'square' && done ? (w.fairPlanned ? '<p class="gain">The festival begins with the next market!</p>' : w.phase === 'day' ? '<p class="soft">Pick the day in the calm time after the market.</p>' : btn('fair', w.fairs ? 'Hold the festival again' : 'Hold the festival', {}, 'go wideb')) : ''}
         ${p ? btn('buyPad', poor && w.money > 0 ? `Put in ${usd(w.money)} now` : `Build it ${usd(cost)}`, { key: id, disabled: w.money < 1 || undefined }, 'go wideb') : done && f.building(id) ? btn('building', 'Make it bigger', { key: id }, 'go wideb') : ''}
         <div class="row">${id === w.tale.first && !hotel ? '' : btn('visit', 'Show me', { id }, 'small')}${p ? heart(w, { kind: 'pad', id }) : ''}${poor && p && w.has('loan') && w.loanOffer && w.money + w.loanOffer.get >= cost ? btn('bank', 'Ask Ms. Penny', {}, 'small') : ''}</div>` };
     },
     /** After the first fair: the ribbon, and the two photos side by side. */
     ribbon() {
       const p = app.photos.filter((x) => x.big).at(-1);
+      if (W().tale.site === 'square') return { title: 'Captain Irrfan', icon: 'trophy', wide: true, cls: 'ribbon', html: `<div class="twophotos">${p ? `<figure><img src="${p.img}" alt=""><figcaption>You and your team, tonight</figcaption></figure>` : ''}<figure><i data-hotel="1"></i><figcaption>Hotel Rosa, every light on</figcaption></figure></div><p class="big">Not long ago you scooped fish out of a pond. Now your name shines over the sea.</p><p>Everything goes on, and you can hold a new festival whenever you like. Sit down at the end of the pier for a while. Rosa keeps a place for you.</p><div class="row">${btn('close', 'One more evening', {}, 'go')}</div>` };
       return { title: 'The blue ribbon', icon: 'trophy', wide: true, cls: 'ribbon', html: `<div class="twophotos"><figure><i data-rose="1"></i><figcaption>Rose's photo</figcaption></figure>${p ? `<figure><img src="${p.img}" alt=""><figcaption>You, today</figcaption></figure>` : ''}<span class="rosette">${ico('ribbon', 84)}</span></div><p class="big">The fair is back in Iowa, and you brought it home.</p><p>Texas comes next, in the next part of the game. But look at the lights first. Stay as long as you want, and hold as many fairs as you like.</p><div class="row">${btn('close', 'One more evening', {}, 'go')}</div>` };
     },
 
@@ -427,14 +440,14 @@ export function createUI(app) {
       for (const n of r.notes) if (n.kind === 'star') rest.push(`${esc(n.name)} got better at ${SKILLS[n.skill].name.toLowerCase()}.`);
       for (const p of r.posts || []) rest.push(`A postcard from your farm in Iowa: ${usd(p.n)} for the travel fund.`);
       if (r.half) rest.push(`Rosa's neighbors bought ${r.half} ${r.half === 1 ? 'piece' : 'pieces'} from the sea for half the price: ${usd(r.halfPay || 0)}.`);
-      return { title: r.early ? 'Closed early' : `Market ${r.day}`, icon: 'receipt', cls: 'receipt', html: `<div class="paper">${line('Shoppers', r.served)}${line('Earned', usd(r.earned), 'plus')}${r.tickets ? line('of it tickets', usd(r.tickets), 'sub') : ''}${r.wages ? line('Wages', `-${usd(r.wages)}`) : ''}${r.spent ? line('Spent on the farm', `-${usd(r.spent)}`) : ''}${line('Money now', usd(w.money), 'total')}</div>
+      return { title: r.early ? 'Closed early' : `Market ${r.day}`, icon: 'receipt', cls: 'receipt', html: `<div class="paper">${line('Shoppers', r.served)}${line('Earned', usd(r.earned), 'plus')}${r.tablePay ? line(`of it from ${r.tables} ${r.tables === 1 ? 'table' : 'tables'}`, usd(r.tablePay), 'sub') : ''}${r.tips ? line('of it tips', usd(r.tips), 'sub') : ''}${r.tickets ? line('of it tickets', usd(r.tickets), 'sub') : ''}${r.wages ? line('Wages', `-${usd(r.wages)}`) : ''}${r.spent ? line('Spent on the farm', `-${usd(r.spent)}`) : ''}${line('Money now', usd(w.money), 'total')}</div>
         ${m.best ? `<div class="line">${ico(m.best.type, 30)}<p><b>Best seller:</b> ${m.best.n} ${GOODS[m.best.type]}</p></div>` : ''}<div class="line">${ico(!m.slow ? 'smile' : m.slow.kind === 'queue' ? 'clock' : m.slow.icon, 30)}<p><b>What was missing:</b> ${!m.slow ? EVENING.fine : m.slow.kind ? EVENING[m.slow.kind](m.slow.n) : `${EVENING.empty(GOODS[m.slow.icon], m.slow.n)} ${m.slow.why}`}</p></div>${m.star ? `<div class="line">${ico('star', 30)}<p>${esc(EVENING.star(m.star.name, Math.round(m.star.part * 100)))}</p></div>` : ''}${r.stars?.length ? `<button type="button" class="line starline" data-act="book">${ico('star', 30)}<p><b>${r.stars.length === 1 ? 'A star' : `${r.stars.length} stars`} for the book:</b> ${[...new Set(r.stars)].map((id) => bookName(w, id)).join(', ')}</p></button>` : ''}${rest.map((t) => `<p class="soft">${t}</p>`).join('')}` };
     },
     closeAsk() { return { title: 'Close the market now?', icon: 'moon', html: `<p class="big">You keep all your money and all your goods.</p><div class="row">${btn('close', 'Stay open')}${btn('closeEarly', 'Close', {}, 'go')}</div>` }; },
     /** The challenge book fills up by itself. The entry that just got a star comes first. */
     book({ id }) {
       const w = W(), list = w.bookNow.slice().sort((a, b) => (b.id === id) - (a.id === id)), more = w.book.length - list.length, all = Object.values(w.stars).reduce((a, n) => a + n, 0);
-      const one = (c) => { const n = w.stars[c.id] || 0, best = w.best[c.id], done = n >= 3, unit = { earn: usd, tickets: usd, fast: (v) => `${v} seconds` }[c.k] || String; return `<div class="entry ${c.id === id ? 'on' : ''}"><span class="threestars" aria-label="${n} of 3 stars">${[0, 1, 2].map((i) => ico(i < n ? 'star' : 'starOff', 21)).join('')}</span><span><b>${bookName(w, c.id)}</b><small>${done ? 'All three stars!' : BOOK[c.id][1](c.n[n])}</small>${best === undefined ? '' : `<small>My best: <b>${unit(best)}</b></small>`}</span><em>${done ? '' : usd(c.prize * (n + 1))}</em></div>`; };
+      const one = (c) => { const n = w.stars[c.id] || 0, best = w.best[c.id], done = n >= 3, unit = { earn: usd, tickets: usd, tips: usd, tablePay: usd, tableFast: (v) => `${v} seconds`, fast: (v) => `${v} seconds` }[c.k] || String; return `<div class="entry ${c.id === id ? 'on' : ''}"><span class="threestars" aria-label="${n} of 3 stars">${[0, 1, 2].map((i) => ico(i < n ? 'star' : 'starOff', 21)).join('')}</span><span><b>${bookName(w, c.id)}</b><small>${done ? 'All three stars!' : BOOK[c.id][1](c.n[n])}</small>${best === undefined ? '' : `<small>My best: <b>${unit(best)}</b></small>`}</span><em>${done ? '' : usd(c.prize * (n + 1))}</em></div>`; };
       return { title: `The challenge book: ${all} of ${w.book.length * 3}`, icon: 'book', topic: 'book', html: `<p>It fills up by itself. Prizes go into the travel fund.</p><div class="entries">${list.map(one).join('')}</div>${more ? `<p class="soft">${more} more wait for other goods.</p>` : ''}` };
     },
     /** Before the first farm: new here, or an old friend. */
@@ -505,7 +518,7 @@ export function createUI(app) {
     posters: () => { if (W().hangPosters()) { good(); render(); } },
     sign: (d) => { if (W().sign(+d.i)) { good(); close(true); } }, first: (d) => { W().contract.first = !!d.v; done(); }, packShelf: () => { W().packShelf(); good(); if (W().contract) render(); else close(true); },
     payNow: () => { if (W().payNow()) { good(); close(true); } },
-    finds: () => push('finds'),
+    finds: () => push('finds'), foodFirst: (d) => { F().rest.first = !!d.v; audio.pop(6); app.save(); render(); },
     tile: (d) => push('tile', { id: d.id }), helps: () => push('helps'), item: (d) => (d.kind === 'hire' ? push('hire') : d.kind === 'up' ? push('building', { key: d.id }) : d.kind === 'pad' ? push('pad', { key: d.id }) : push('item', { kind: d.kind, id: d.id })),
     heart: (d) => { W().setWish(d.kind, d.id); audio.pop(6); app.save(); render(); },
     buyItem: ({ kind, id }) => {
@@ -547,7 +560,7 @@ export function createUI(app) {
     const paint = {
       toy: (t) => paintToy(g, id, at, w, h, id === 'cat' ? 0 : t), gear: (t) => { g.translate(0, kindMoves(id) ? -bounce(t * 1.6) * 0.5 : 0); paintGear(g, id, +lv || 1, w, h); },
       town: (t) => paintProject(g, id, w, h, t), house: () => { const n = +lv || 1, s = Math.min(w / [170, 215, 260, 330][n - 1], h / [150, 180, 235, 290][n - 1]); g.translate(w / 2, h - 6); g.scale(s, s); paintHouse(g, n); },
-      up: () => (id === 'till' ? ic('cash', 60)(0) : LOOKS.preview(g, f.building(id), f.kindOf(id), f.ups[id] || [], w, h)), me: ic(PERSONAL[id]?.icon || 'boots', 74), hire: ic('farmer', 74), pad: () => { const m = model(id); if (m) LOOKS.preview(g, m, m.crops ? 'field' : m.animals ? m.kind : 'house', [], w, h); else ic({ windmill: 'mill' }[id] || f.def.pads?.find((p) => p.id === id)?.icon || 'plot', 74)(0); },
+      up: () => (id === 'till' ? ic('cash', 60)(0) : LOOKS.preview(g, f.building(id), f.kindOf(id), f.ups[id] || [], w, h)), me: ic(PERSONAL[id]?.icon || 'boots', 74), hire: ic('farmer', 74), pad: () => { const m = model(id); if (m) LOOKS.preview(g, m, m.crops ? 'field' : m.animals || m.kind === 'drinks' || m.kind === 'platter' ? m.kind : 'house', [], w, h); else if (/^table/.test(id)) LOOKS.preview(g, { id }, 'table', [], w, h); else ic({ windmill: 'mill' }[id] || f.def.pads?.find((p) => p.id === id)?.icon || 'plot', 74)(0); },
     }[kind];
     const draw = (t) => { g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); g.save(); paint(t); g.restore(); };
     draw(0.4);

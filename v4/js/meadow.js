@@ -9,6 +9,8 @@ export const MEADOW = { y: 1300, bottom: 1880 };
 export const HOUSE_AT = { x: 240, y: 1560 };
 /** Where the three gifts of a state stand, in the order of TOWN. */
 export const TOWN_AT = [{ x: 620, y: 1530 }, { x: 905, y: 1530 }, { x: 1365, y: 1530 }];
+/** Some states keep everything on this side of the road: see `beach` in levels.js. */
+const giftAt = (def, i) => (def.beach ? { x: def.beach.gifts[i][0], y: def.beach.gifts[i][1] } : TOWN_AT[i]);
 export const townOf = (state) => Object.keys(TOWN[state]);
 
 const win = (c, x, y, w = 22, h = 24) => { box(c, '#fff6e6', x - 3, y - 3, w + 6, h + 6, 4); box(c, '#9fd8ee', x, y, w, h, 3); box(c, 'rgba(255,255,255,.6)', x + 3, y + 3, 5, h - 6, 2); box(c, '#fff6e6', x + w / 2 - 1.5, y, 3, h, 0); };
@@ -34,6 +36,8 @@ export function paintHouse(c, lv) {
     picket(c, l - 28, mid - 34, 32); picket(c, mid + 34, (lv === 4 ? 128 : -l) + 24, 32);
   }
 }
+/** Rocks and white water around the foot of the lighthouse. */
+const foam = (c, t) => { const k = Math.sin(t * 1.4) * 3; disc(c, 'rgba(255,255,255,.75)', 0, -2, 76 + k, 24 + k * 0.4); disc(c, '#8eeadf', 0, -3, 71, 20); for (const [x, y, r] of [[-54, 2, 13], [-30, 9, 11], [44, 7, 14], [62, -2, 10]]) { disc(c, '#8f877c', x, y, r, r * 0.7); disc(c, '#b8b0a4', x - 2, y - 3, r * 0.7, r * 0.4); } };
 const PROJECT = {
   school(c) {
     shadow(c, 0, 2, 110, 14); wall(c, -100, -84, 200, 86, '#f7d9a8', '#dfb97c'); roof(c, -100, -80, 200, 44, '#2f8f6d', '#52b88f'); for (const x of [-84, -50, 28, 62]) win(c, x, -58); door(c, 0, 1);
@@ -85,12 +89,15 @@ export class Meadow {
   constructor(farm) { Object.assign(this, { f: farm, age: {} }); }
   get world() { return this.f.world; }
   get gifts() { return townOf(this.f.def.id).filter((id) => this.world.chest.town[id]); }
+  spot(id) { return id === 'house' ? HOUSE_AT : giftAt(this.f.def, townOf(this.f.def.id).indexOf(id)); }
   /** Where the gifts to the town stand. */
-  get gifted() { return townOf(this.f.def.id).map((id, i) => (this.world.chest.town[id] ? TOWN_AT[i] : null)).filter(Boolean); }
+  get gifted() { return townOf(this.f.def.id).map((id, i) => (this.world.chest.town[id] ? giftAt(this.f.def, i) : null)).filter(Boolean); }
   /** Rose's house stands in Iowa. What it gives to the workers counts everywhere. */
   get house() { return this.world.tale.picture === 'photo' ? this.world.chest.own.house || 0 : 0; }
   /** Whether anything stands across the road. */
-  get open() { return this.house > 0 || this.gifts.length > 0 || this.f.toys.across || (this.f.shops >= 2 && this.world.tale.picture === 'photo') || this.f.unlocked.has('meadow'); }
+  get open() { return !this.f.def.beach && (this.house > 0 || this.gifts.length > 0 || this.f.toys.across || (this.f.shops >= 2 && this.world.tale.picture === 'photo') || this.f.unlocked.has('meadow')); }
+  /** Whether the beach behind the garden is open: as soon as something stands there. */
+  get beach() { return !!this.f.def.beach && (this.f.unlocked?.has('square') || this.f.toys.beach || this.gifts.some((id) => this.spot(id).x > 1900)); }
   pop(id) { this.age[id] = 0; }
   update(dt) {
     for (const id in this.age) if ((this.age[id] += dt) > 1) delete this.age[id];
@@ -101,18 +108,18 @@ export class Meadow {
     if (this.open === this.was && this.sum === this.gifts.length * 9 + this.house) return this.list;
     this.was = this.open; this.sum = this.gifts.length * 9 + this.house; this.list = [];
     if (this.house) this.list.push({ x: HOUSE_AT.x - 100, y: HOUSE_AT.y - 70, w: 200, h: 72 });
-    townOf(this.f.def.id).forEach((id, i) => { if (this.world.chest.town[id]) this.list.push({ x: TOWN_AT[i].x - 90, y: TOWN_AT[i].y - 44, w: 180, h: 46 }); });
+    townOf(this.f.def.id).forEach((id, i) => { if (this.world.chest.town[id]) this.list.push({ x: giftAt(this.f.def, i).x - 90, y: giftAt(this.f.def, i).y - 44, w: 180, h: 46 }); });
     return this.list;
   }
   collect(add, ctx, vis) {
     const t = this.world.calm ? 0.4 : this.f.time, at = (p, id, fn) => { if (vis(p.x, p.y - 80, 260)) add(p.y, () => { const s = this.age[id] === undefined ? 1 : elastic(this.age[id]); ctx.save(); ctx.translate(p.x, p.y); ctx.scale(s, s); fn(); ctx.restore(); }); };
     if (this.house) at(HOUSE_AT, 'house', () => sprite(ctx, `rosehouse|${this.house}`, 0, 0, -170, -270, 340, 312, (c) => paintHouse(c, this.house)));
-    townOf(this.f.def.id).forEach((id, i) => { if (this.world.chest.town[id]) at(TOWN_AT[i], id, () => PROJECT[id](ctx, t)); });
+    townOf(this.f.def.id).forEach((id, i) => { if (this.world.chest.town[id]) at(giftAt(this.f.def, i), id, () => { if (id === 'lighthouse') foam(ctx, t); PROJECT[id](ctx, t); }); });
   }
   lamps() {
     const out = [], { x, y } = HOUSE_AT;
     if (this.house) out.push([x - 40, y - 40, 60], [x + 40, y - 40, 60]); if (this.house > 2) out.push([x - 20, y - 106, 84]);
-    townOf(this.f.def.id).forEach((id, i) => { if (this.world.chest.town[id]) out.push([TOWN_AT[i].x, TOWN_AT[i].y - 40, 90]); });
+    townOf(this.f.def.id).forEach((id, i) => { if (this.world.chest.town[id]) out.push([giftAt(this.f.def, i).x, giftAt(this.f.def, i).y - (id === 'lighthouse' ? 190 : 40), 90]); });
     return out;
   }
 }

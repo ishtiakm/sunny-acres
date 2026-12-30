@@ -28,9 +28,9 @@ const newLook = () => { const c = pick(SHIRTS); return { skin: pick(SKINS), hair
 export function candidate(world, level, want) {
   const skill = {}, best = want || pick(KINDS), used = new Set([...world.farm.workers, ...world.pool].map((w) => w.name));
   for (const k of KINDS) skill[k] = k === best ? clamp(Math.round(level + rand(-0.6, 1.1)), world.has('skills') ? 1 : 3, 5) : clamp(Math.round(rand(0.6, level * 0.75)), 1, 4);
-  const trait = pick(world.has('skills') ? Object.keys(TRAITS) : ['learner', 'steady', 'strong']), free = NAMES.filter((n) => !used.has(n) && n !== 'Rosa');
+  const trait = pick(world.has('skills') ? Object.keys(TRAITS) : ['learner', 'steady', 'strong']), free = NAMES.filter((n) => !used.has(n) && !['Rosa', 'Irrfan'].includes(n));
   const wage = Math.max(5, Math.round(fairWage(skill, trait) * rand(0.94, 1.06)));
-  return { id: world.nextId++, name: pick(free.length ? free : NAMES.filter((n) => n !== 'Rosa')), look: newLook(), skill, trait, wage, mood: 70, exp: 0 };
+  return { id: world.nextId++, name: pick(free.length ? free : NAMES.filter((n) => !['Rosa', 'Irrfan'].includes(n))), look: newLook(), skill, trait, wage, mood: 70, exp: 0 };
 }
 
 /* ----------------------------------------------------------------- worker */
@@ -84,10 +84,12 @@ export class Worker extends Actor {
     for (const m of w.machines) {
       if (!(all || (k === 'machine' && job.id === m.id))) continue;
       for (const p of m.ports) if (p.space > 2) add(p.needs, p, 'kitchen', missing(m, p) + 1.5 + (1 - Math.min(1, (m.output + p.count) / 8)) * 1.6 + (w.short(m.makes) ? 1.8 : 0), m);
+      for (const p of m.ports) this.fromIce(w, p.needs, 'kitchen', add, m);
       this.offer(w, m.makes, 'kitchen', add, m);
     }
+    if (k === 'waiter') { w.rest?.errands(this, add); return; }
     if (all || k === 'stock') { const c = w.world.cars.task(this, false); if (c) add(c.type, c.to, 'shop', 3.6, null); }
-    if (all || k === 'stock') for (const type in w.shelves) { this.toShelf(w, type, 'shop', add, null); this.toYard(w, type, 'shop', add, null); }
+    if (all || k === 'stock') for (const type in w.shelves) { this.fromIce(w, type, 'shop', add, null); this.toShelf(w, type, 'shop', add, null); this.toYard(w, type, 'shop', add, null); }
   }
   toShelf(w, type, kind, add, m) {
     const s = w.shelves[type];
@@ -106,10 +108,20 @@ export class Worker extends Actor {
   offer(w, type, kind, add, m) {
     this.toShelf(w, type, kind, add, m);
     this.toYard(w, type, kind, add, m);
+    w.rest?.offer(this, type, kind, add, m);
     for (const o of w.machines) for (const p of o.ports) if (p.needs === type && p.space > 2) add(type, p, kind, missing(o, p) + (o.ports.length > 1 ? 1.6 : 1.2) + (1 - Math.min(1, (o.output + p.count) / 8)) * 1.5 + (w.short(o.makes) ? 1.5 : 0), m);
+    this.fromIce(w, type, kind, add, m);
     // A pond that is nearly full: the rest goes into the ice house, but only when nobody needs it.
     const b = w.ice?.bin(type), p = w.plots[type];
     if (b && p && b.space > 2 && p.ripeCount >= p.crops.length * 0.6) add(type, b, kind, 0.25, m);
+  }
+
+  /** What waits in the ice house goes to a kitchen or a shelf that is running low. */
+  fromIce(w, type, kind, add, m) {
+    const b = w.ice?.bin(type), s = w.shelves[type], low = (q) => q.count + q.incoming < 4 && !w.workers.some((h) => h !== this && h.task?.to === q);
+    if (!b?.count) return;
+    if (s && low(s)) add(type, s, kind, 1.9 + (w.short(type) ? 1.7 : 0), m, b);
+    for (const o of w.machines) for (const p of o.ports) if (p.needs === type && low(p)) add(type, p, kind, 2.1 + (w.short(o.makes) ? 1.2 : 0), m, b);
   }
 
   choose(w, job) {
@@ -119,13 +131,13 @@ export class Worker extends Actor {
     if (this.cars) { const t = w.world.cars.task(this, true); if (t) return t; }
     let best = null, top = 0;
     const cap = this.capacity('field', w);
-    this.errands(w, job, (type, to, kind, score, m) => {
-      const n = to.car ? to.space : w.supply(type);
+    this.errands(w, job, (type, to, kind, score, m, ice) => {
+      const n = ice ? ice.count : to.car ? to.space : w.supply(type);
       if (!n) return;
       for (const h of w.workers) if (h !== this && h.task) { if (h.task.to === to) score -= 0.9; else if (h.task.type === type) score -= 0.45; }
       if (!job) score += (this.skill[kind] - 2.5) * 0.35;      // people drift to what they are good at
       score += Math.min(n, cap) * 0.09 - dist(this.x, this.y, to.x ?? to.inX, to.y ?? to.inY) * 0.0002;
-      if (score > top) { top = score; best = { type, to, kind, m, focused: !!job }; }
+      if (score > top) { top = score; best = { type, to, kind, m, ice, focused: !!job }; }
     });
     return best;
   }
@@ -143,7 +155,7 @@ export class Worker extends Actor {
 
   /** Outside the market everybody walks to their place and has a rest. */
   idle(dt, w) {
-    this.vx = this.vy = 0; this.away = false; this.atTill = false; this.five = null; this.task = null;
+    this.vx = this.vy = 0; this.away = false; this.atTill = false; this.five = null; this.task = null; this.serve = null;
     this.happyT = Math.max(0, this.happyT - dt); this.walkSpeed = 150;
     this.greet(w, dt);
     this.goto(w, dt, this.homeX(w), this.homeY(w));
@@ -165,12 +177,13 @@ export class Worker extends Actor {
     if (this.dayOff) this.goto(w, dt, this.homeX(w), this.homeY(w));
     else if (this.job?.k === 'angler' && w.pier) { this.task = null; w.pier.work(this, w, dt); }
     else if (!this.load && w.tractor.calls(w, this) && !this.carFirst(w)) { this.release(); this.task = null; if (this.goto(w, dt, w.tractor.x, w.tractor.y + 12)) w.tractor.start(w, this); }
+    else if (this.job?.k === 'waiter' && !this.task && !this.carFirst(w) && w.rest?.work(this, dt)) { /* at the tables, see restaurant.js */ }
     else if (!this.task && !this.load && this.wantsTill(w, wasTill)) this.runTill(w, dt);
     else if (!this.task && !this.load) {
       this.think -= dt;
       if (this.think <= 0) {
         // Whoever has nothing to do in their own job helps wherever they can.
-        this.task = this.choose(w, this.job) || (this.job && this.idleT > 0.6 ? this.choose(w, null) : null);
+        this.task = this.choose(w, this.job) || (this.job && this.job.k !== 'waiter' && this.idleT > 0.6 ? this.choose(w, null) : null);
         this.think = this.job ? 0.3 : 0.9;           // deciding for yourself takes a moment
         this.step = 'gather'; this.wait = 0;
       }
@@ -206,8 +219,8 @@ export class Worker extends Actor {
     if (!f.hit && this.goto(w, dt, f.x + f.side * 15, f.y)) { this.fx = -f.side * 0.8; this.fy = 0.2; f.there = true; if (f.with.five?.there && f.with.five.with === this) { f.hit = f.with.five.hit = true; f.t = f.with.five.t = 0.7; w.sfx('pop', 9); w.float('★', f.x, f.y - 74, '#f2a81d', 26); } }
     if (f.t <= 0) this.five = null;
   }
-  homeX(w) { return (w.bay ? 470 : 226) + (w.workers.indexOf(this) % 9) * 42; }
-  homeY(w) { return (w.bay ? 822 : 1058) + Math.floor(w.workers.indexOf(this) / 9) * 25; }
+  homeX(w) { if (this.job?.k === 'waiter' && w.rest?.open) return 2630 + (w.rest.waiters.indexOf(this) % 7) * 40; return (w.bay ? 470 : 226) + (w.workers.indexOf(this) % 9) * 42; }
+  homeY(w) { if (this.job?.k === 'waiter' && w.rest?.open) return 944; return (w.bay ? 822 : 1058) + Math.floor(w.workers.indexOf(this) / 9) * 25; }
 
   /** Somebody with the second job "order cars" sees a car they can bring something to. */
   carFirst(w) { return this.cars && !this.dayOff && !!w.world.cars.task(this, true); }
@@ -233,6 +246,12 @@ export class Worker extends Actor {
     const { type, to } = this.task, plot = w.plots[type];
     if (!w.exists(to)) { this.release(); this.task = null; return; }           // it was sold
     if (this.full || (this.load && this.load >= to.space)) { this.release(); if (!this.incoming) { this.step = 'deliver'; this.wait = 0; } return; }
+    const b = this.task.ice;
+    if (b) {
+      if (!b.count) { if (!this.incoming) { if (this.stack.length) { this.step = 'deliver'; this.wait = 0; } else this.task = null; } return; }
+      if (this.goto(w, dt, b.inX, b.inY + 14) && !this.xfer) { b.give(w, this); this.xfer = 0.2; }
+      return;
+    }
     // Goods for a car come from the crate, the shelf or the field.
     const from = to.car && !this.crop ? to.source(w, this.task.sent) : null;
     if (from === 's') {
@@ -338,7 +357,7 @@ export class Worker extends Actor {
     if (cheer) ctx.translate(0, -Math.abs(Math.sin(this.happyT * 9)) * 13);       // jumps for joy
     drawPerson(ctx, this, look, cheer || this.stack.length > 0);
     ctx.restore();
-    this.drawStack(ctx);
+    if (!(this.job?.k === 'waiter' && !this.task && w.rest?.drawTray(ctx, this))) this.drawStack(ctx);
   }
   drawOverlay(ctx, w) {
     if (this.away || this.driving) return;

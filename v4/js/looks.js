@@ -347,7 +347,7 @@ export function drawWorks(c, x, y, w, t) {
 LOOKS.preview = (c, b, kind, list, w, h) => {
   const o = { id: b.id, type: b.type, makes: b.makes, look: b.look, hut: b.hut, x: 0, y: 0, w: b.w, h: b.h };
   dress(o, list);
-  const [L, T, W, H] = { house: [-124, -190, 248, 204], field: [-b.w / 2 - 40, -b.h / 2 - 72, b.w + 80, b.h + 98], cow: [-134, -124, 268, 226], coop: [-134, -124, 268, 226], dock: [-86, -106, 176, 130], ice: [-130, -190, 260, 210], shelf: [-84, -128, 168, 172], till: [-98, -122, 196, 160] }[kind], s = Math.min(w / W, h / H);
+  const [L, T, W, H] = { house: [-124, -190, 248, 204], field: [-b.w / 2 - 40, -b.h / 2 - 72, b.w + 80, b.h + 98], cow: [-134, -124, 268, 226], coop: [-134, -124, 268, 226], dock: [-86, -106, 176, 130], ice: [-130, -190, 260, 210], shelf: [-84, -128, 168, 172], drinks: [-62, -104, 124, 116], platter: [-66, -122, 132, 134], pass: [-130, -114, 260, 130], table: [-86, b.opt?.shade || list.includes('shade') ? -148 : -92, 172, list.includes('shade') ? 168 : 112], till: [-98, -122, 196, 160] }[kind], s = Math.min(w / W, h / H);
   c.save(); c.translate(w / 2 - (L + W / 2) * s, h / 2 - (T + H / 2) * s); c.scale(s, s);
   if (kind === 'house') { shadow(c, 6, 1, 92, 15); LOOKS.house(c, o); for (const [x, q] of LOOKS.ovens(o)) { box(c, 'rgba(255,140,40,.9)', x - q * 0.3, -32, q * 0.6, 23, 8); box(c, 'rgba(255,222,110,.9)', x - q * 0.18, -23, q * 0.36, 13, 5); } }
   else if (kind === 'field') {
@@ -361,6 +361,7 @@ LOOKS.preview = (c, b, kind, list, w, h) => {
     LOOKS.penFront(c, o);
   } else if (kind === 'dock') { disc(c, '#6fcbe6', 0, 14, 84, 13); LOOKS.boat(c, o); }
   else if (kind === 'ice') LOOKS.ice(c, o);
+  else if (['drinks', 'platter', 'pass', 'table'].includes(kind)) LOOKS[kind](c, o);
   else if (kind === 'shelf') { LOOKS.shelf(c, o); for (let i = 0; i < 10 + opt(o, 'space') * 5; i++) { const z = Math.floor(i / 10), k = i % 10; drawIcon(c, b.type, -42 + (k % 5) * 21 + z * 3, -20 + Math.floor(k / 5) * 18 - z * 9, 0.92); } LOOKS.shelfFront(c, o); }
   else { LOOKS.counter(c, o); LOOKS.till(c, o); LOOKS.tillExtras(c, o); }
   c.restore();

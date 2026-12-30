@@ -6,6 +6,9 @@ import { HAIR, SHIRTS, SKINS, TAU, box, clamp, disc, drawPerson, pick, rand } fr
 
 /** Where it happens: the open floor in the middle of the market. */
 export const STAGE = { x: 1312, y: 640, w: 640, h: 430 };
+/** In Florida everybody stands under the sign with Irrfan's name. */
+const TERRACE = { x: 2945, y: 330, w: 640, h: 430 };
+export const stageOf = (world) => (world?.farm?.rest?.open ? TERRACE : STAGE);
 const CUT = 3.4, FLASH = 6.6, END = 8.8;
 const COLORS = ['#e8503f', '#ffc93d', '#4fa3e0', '#7ac46f', '#ff8fb5', '#9d7be0'];
 const body = (x, y, look, o = {}) => ({ x, y, vx: 0, vy: 0, fx: 0, fy: 0.5, walk: rand(0, 6), moveAmt: 0, squash: 0, age: 9, phase: rand(0, 6), look, ...o });
@@ -14,6 +17,7 @@ export class Opening {
   constructor(world, rose) {
     const f = world.farm, team = [world.player, ...f.workers];
     this.t = 0; this.cut = false; this.shot = false;
+    if (stageOf(world) === TERRACE) { this.onTerrace(world, rose, team); return; }
     this.rose = body(STAGE.x, 610, { ...rose }, { to: { x: STAGE.x, y: 676 } });
     // The team stands in front, the town behind it. Everybody walks to their place.
     const place = (i, n, y, gap) => ({ x: STAGE.x + (i - (n - 1) / 2) * gap, y });
@@ -21,6 +25,16 @@ export class Opening {
     team.forEach((p, i) => { const side = i % 2 ? 1 : -1, k = Math.floor(i / 2) + 1; this.people.push(body(p.x, p.y, p.look, { to: { x: STAGE.x + side * k * 52, y: 676 } })); });
     for (let r = 0; r < 2; r++) { const n = 8 - r; for (let i = 0; i < n; i++) { const c = pick(SHIRTS), at = place(i, n, 622 - r * 46, 62), left = i < n / 2; this.people.push(body(left ? 930 : 1720, 560 + rand(-40, 220), { skin: pick(SKINS), hair: pick(HAIR), shirt: c, band: c, shoes: '#4e3527', bun: Math.random() < 0.3, long: Math.random() < 0.4, hat: Math.random() < 0.3 ? 'cap' : '' }, { to: at })); } }
     this.balloons = Array.from({ length: world.calm ? 6 : 16 }, (_, i) => ({ x: STAGE.x + rand(-330, 330), y: 760 + rand(0, 120), v: rand(38, 70), wait: rand(0, 5), c: COLORS[i % 6], p: rand(0, 6) }));
+  }
+  /** The first time Rosa takes off her cap, and Irrfan puts it on. After that he already wears it. */
+  onTerrace(world, rosa, team) {
+    const S = TERRACE, first = world.fairs === 1, [me, ...rest] = team;
+    this.sea = true; this.gift = first;
+    this.rose = body(S.x + 150, 470, { ...rosa, hat: first ? 'cap' : '' }, { to: { x: S.x + 28, y: 440 } });
+    this.me = body(clamp(me.x, S.x - 300, S.x + 300), 470, { ...me.look, hat: first ? '' : 'cap', band: first ? me.look.shirt : '#ffffff' }, { to: { x: S.x - 28, y: 440 } });
+    this.people = [this.rose, this.me];
+    rest.forEach((p, i) => { const back = i >= 8, k = back ? i - 8 : i, side = k % 2 ? 1 : -1, n = Math.floor(k / 2); this.people.push(body(S.x + side * 330, 470, p.look, { to: { x: S.x + side * (back ? 27 + n * 54 : 82 + n * 54), y: back ? 398 : 440 } })); });
+    this.balloons = Array.from({ length: world.calm ? 6 : 14 }, (_, i) => ({ x: S.x + rand(-330, 330), y: 560 + rand(0, 120), v: rand(38, 70), wait: rand(0, 5), c: COLORS[i % 6], p: rand(0, 6) }));
   }
   /** Ends the show at once, for whoever taps. The photo is taken all the same. */
   skip() { if (this.t > 0.6) this.t = Math.max(this.t, this.shot ? END : FLASH); }
@@ -34,7 +48,9 @@ export class Opening {
       else p.fx *= 0.9;
     }
     for (const b of this.balloons) if (this.t > b.wait) b.y -= b.v * dt;
-    if (!this.cut && this.t >= CUT) { this.cut = true; audio.fanfare(); world.confetti(STAGE.x - 120, 640, 40); world.confetti(STAGE.x + 120, 640, 40); }
+    if (!this.cut && this.t >= CUT) { this.cut = true; audio.fanfare(); const S = stageOf(world), y = this.sea ? 300 : 640; world.confetti(S.x - 120, y, 40); world.confetti(S.x + 120, y, 40);
+      if (this.gift) { this.rose.look = { ...this.rose.look, hat: '' }; this.me.look = { ...this.me.look, hat: 'cap', band: '#ffffff' }; } }
+
     if (!this.shot && this.t >= FLASH) { this.shot = true; world.events.push({ type: 'flash' }); }
     return this.t < END;
   }
@@ -49,7 +65,9 @@ export class Opening {
         ctx.restore();
       });
     }
-    add(714, () => this.ribbon(ctx));
+    if (!this.sea) add(714, () => this.ribbon(ctx));
+    // Her cap on its way to him.
+    if (this.gift && this.t > CUT - 0.7 && this.t < CUT) { const k = (this.t - CUT + 0.7) / 0.7, x = this.rose.x + (this.me.x - this.rose.x) * k, y = this.rose.y - 78 - Math.sin(k * Math.PI) * 30; add(900, () => { box(ctx, '#ffffff', x - 11, y - 8, 22, 10, 5); box(ctx, '#24466e', x - 13, y, 26, 4, 2); }); }
   }
   ribbon(c) {
     const y = 700, a = STAGE.x - 236, b = STAGE.x + 236, k = clamp((this.t - CUT) * 1.6, 0, 1);

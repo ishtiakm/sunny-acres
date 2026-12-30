@@ -22,6 +22,7 @@ import { PEOPLE } from './texts.js';
 import { Chest } from './chest.js';
 import { Guide } from './guide.js';
 import { GATE, LOTS } from './cars.js';
+import { DECK, LAND, REST_DOOR, Restaurant, STEP, Station } from './restaurant.js';
 import { modernize } from './story.js';
 import { collectStory } from './broken.js';
 import { Tractor } from './gear.js';
@@ -43,7 +44,7 @@ const EDGE = 62, TOP = 92, BOTTOM = 1074;
 const MARKET = { x: 870, y: 300, w: 976, h: 730 }, BACK = { x: 1830, y: 300, w: 576, h: 300 };
 const DOOR_IN = 1580, DOOR_OUT = 1150, FENCE_Y = 1096, ROAD_Y = 1200;
 /** The front fence, piece by piece. */
-const front = (right) => { const [a, b] = GATE(LOTS[0]), [c, d] = GATE(LOTS[1]); return [[40, DOOR_OUT - 62], [DOOR_OUT + 62, DOOR_IN - 62], [DOOR_IN + 62, a], ...(right > FARM_W ? [[b, c], [d, right - 40]] : [[b, right - 40]])]; };
+const front = (right, two = right > FARM_W) => { const [a, b] = GATE(LOTS[0]), [c, d] = GATE(LOTS[1]); return [[40, DOOR_OUT - 62], [DOOR_OUT + 62, DOOR_IN - 62], [DOOR_IN + 62, a], ...(!two ? [[b, right - 40]] : right > LAND.from ? [[b, c], [d, REST_DOOR - 62], [REST_DOOR + 62, right - 40]] : [[b, c], [d, right - 40]])]; };
 const FRONT = (right) => front(right).map(([a, b]) => ({ x: a, y: FENCE_Y - 8, w: b - a, h: 10 }));
 /** Farmhands cross between the fields, the back of the shelves and the market floor here. */
 const NORTH = { x: 858, y: 352 }, SOUTH = { x: 858, y: 588 };
@@ -54,8 +55,11 @@ const SLOTS = {
   PEN: { x: 316, y: 690 }, COOP: { x: 316, y: 420 }, M1: { x: 840, y: 240 }, M2: { x: 1300, y: 240 }, M3: { x: 2310, y: 760 }, M4: { x: 700, y: 965 }, DOCK: { x: 455, y: 806 },
   // Florida: the spice garden, the crab traps in the bay, the ice house, and a third kitchen behind the shelves.
   E: { x: 2270, y: 745, w: 270, h: 176 }, TRAPS: { x: 285, y: 966, w: 236, h: 150 }, ICE: { x: 650, y: 965 }, M5: { x: 1760, y: 240 },
+  BAR: { x: 2952, y: 320 }, FIRE: { x: 3173, y: 320 },              // on the terrace
 };
 const SHELF_X = [970, 1135, 1300, 1465, 1630, 1782, 1960, 2125, 2290], SHELF_Y = 420;
+/** Florida sells ten goods: its shelves stand closer in the garden, and the floor is wider there. */
+const SHELF_TEN = [...SHELF_X.slice(0, 6), 1927, 2072, 2217, 2362], WIDER = { floor: 70, way: 40 };
 const POND = { x: 300, y: 965, rx: 150, ry: 66 };
 const BARN = { x: 330, y: 250 };
 const PARKED = { x: 128, y: 1068 }, PARKED_BAY = { x: 505, y: 1070 };                    // Rose's truck
@@ -99,6 +103,8 @@ const decor = (() => {
   // The same for the back field. It only shows when the fence is open.
   for (let i = 0; i < 90; i++) { const x = FARM_W + r() * (FIELD_W - FARM_W), y = r() * MEADOW.bottom; if ((y > BACK.y - 24 && y < BACK.y + BACK.h + 24 && x < BACK.x + BACK.w + 20) || (y > ROAD_Y - 90 && y < ROAD_Y + 70)) continue; tufts.push({ x, y, k: r() < 0.3 ? 1 : 0, c: ['#fff', '#ffe27a', '#ffb3c8'][(r() * 3) | 0] }); }
   for (let x = FARM_W + 20; x < FIELD_W; x += 88 + r() * 40) trees.push({ x, y: 48 + r() * 16, s: 0.85 + r() * 0.35, v: (r() * 3) | 0 }, { x: x + 40, y: 1308 + r() * 10, s: 0.8 + r() * 0.3, v: (r() * 3) | 0 });
+  for (let i = 0; i < 190; i++) { const x = FIELD_W + r() * 1790, y = r() * FARM_H; if (y > ROAD_Y - 90 && y < ROAD_Y + 70) continue; tufts.push({ x, y, k: r() < 0.3 ? 1 : 0, c: ['#fff', '#ffe27a', '#ffb3c8'][(r() * 3) | 0] }); }
+  for (let x = FIELD_W + 20; x < 4330; x += 88 + r() * 40) trees.push({ x, y: 48 + r() * 16, s: 0.85 + r() * 0.35, v: (r() * 3) | 0 }, { x: x + 40, y: 1308 + r() * 10, s: 0.8 + r() * 0.3, v: (r() * 3) | 0 });
   for (const [x, y] of [[890, 1012], [1080, 1050], [1222, 1050], [1508, 1050], [1652, 1050]]) bushes.push({ x, y });
   return { tufts, trees, bushes };
 })();
@@ -147,6 +153,7 @@ export class Farm extends Builds {
     this.meadow = new Meadow(this);
     this.helpers = new Helpers(this);
     this.spots = new Spots(this);
+    this.rest = this.def.terrace ? new Restaurant(this) : null;
 
     const first = this.def.order[0];
     this.addPlot(first, SLOTS[this.def.crops[first].slot], true, 1);
@@ -162,7 +169,9 @@ export class Farm extends Builds {
   get shops() { return (this.def.main || []).filter((id) => this.unlocked.has(id)).length; }
   /** Rose's back field, and how far the land goes. */
   get fieldOpen() { return this.unlocked.has('field') || (!!this.world.photoAll && !!this.world.things.length); }
-  get right() { return this.fieldOpen ? FIELD_W : FARM_W; }
+  get right() { return this.meadow?.beach ? this.def.beach.right : this.rest?.land ? LAND.right : this.fieldOpen ? FIELD_W : FARM_W; }
+  /** All the land there can be, for choosing a place. */
+  get whole() { const b = this.def.beach; return b ? { w: b.right, h: FARM_H } : { w: this.right, h: MEADOW.bottom }; }
 
   /* ------------------------------------------------------ shared with World */
 
@@ -195,8 +204,9 @@ export class Farm extends Builds {
   addPlot(type, s, instant, g = 0.75) {
     this.plots[type] = new CropPlot(type, s.x, s.y, s.w || 236, s.h || 176, this.def.crops[type].grow, g, 0, instant);
   }
+  get ten() { return this.def.order.length > 9; }
   addShelf(type, instant) {
-    const s = new Shelf(type, SHELF_X[this.def.order.indexOf(type)], SHELF_Y, instant);
+    const s = new Shelf(type, (this.ten ? SHELF_TEN : SHELF_X)[this.def.order.indexOf(type)], SHELF_Y, instant);
     this.shelves[type] = s;
     this.solids.push(s.solid);
   }
@@ -209,7 +219,7 @@ export class Farm extends Builds {
     if (lot) { this.placed[id] = lotId; this.lots = this.lots.filter((l) => l.id !== lotId); }
     if (m) {
       const s = lot ? { x: lot.at[0], y: lot.at[1] + (m.kind === 'house' ? 40 : 0) } : SLOTS[m.slot];
-      const made = new { house: House, cow: Pen, coop: Pen, dock: Dock, ice: IceHouse }[m.kind](id, m, s.x, s.y, instant);
+      const made = new { house: House, cow: Pen, coop: Pen, dock: Dock, ice: IceHouse, drinks: Station, platter: Station }[m.kind](id, m, s.x, s.y, instant);
       Object.assign(made, { name: m.name, kind: m.kind });
       this.machines.push(made);
       this.solids.push(made.solid);
@@ -219,7 +229,9 @@ export class Farm extends Builds {
       this.addPlot(id, lot ? { x: lot.at[0], y: lot.at[1] } : SLOTS[c.slot], instant); this.addShelf(id, instant);
       if (!instant) this.plots[id].crops.forEach((x, i) => { x.pop = -0.5 - i * 0.28; });
     }
-    else if (id === 'field' || id === 'meadow') repaint();
+    else if (id === 'terrace') { this.rest.openUp(instant); repaint(); }
+    else if (/^table\d/.test(id)) this.rest.addTable(+id.slice(5), instant);
+    else if (id === 'field' || id === 'meadow' || id === 'square') repaint();
     else {
       const [x, y] = lot ? [lot.at[0], lot.at[1] + (id === 'ponies' ? 10 : 45)] : PERK_AT[id], p = new Perk(id, PERKS[id] || NOTES[id], x, y, instant);
       this.perks.push(p);
@@ -229,14 +241,14 @@ export class Farm extends Builds {
   get ice() { return this.machines.find((m) => m.kind === 'ice') || null; }
   /** A catch comes ashore: first what the kitchens need, then the shelf and the ice house. What is left waits behind the shelf. */
   stow(type, x, y, delay = 0) {
-    const s = this.shelves[type], b = this.ice?.bin(type), full = (q) => q.count + q.incoming, port = this.machines.flatMap((m) => m.ports).filter((p) => p.needs === type && p.space > 0).sort((p, q) => full(p) - full(q))[0];
+    const s = this.shelves[type], b = this.ice?.bin(type), full = (q) => q.count + q.incoming, port = this.machines.filter((m) => m.kind !== 'platter' && m.kind !== 'drinks').flatMap((m) => m.ports).filter((p) => p.needs === type && p.space > 0).sort((p, q) => full(p) - full(q))[0];
     const to = port && full(port) < 6 ? port : s && full(s) < s.cap / 2 ? s : b && b.space > 0 ? b : s && s.space > 0 ? s : port;
     if (!to) { if (s) s.back++; return; }
     to.incoming++;
     this.send(type, x, y, to === s ? { x: s.x, y: s.y - 20 } : { x: to.inX, y: to.inY - 14 }, () => { to.incoming--; to.count++; to.bump = 1; }, { delay, dur: 0.8, h: 130 });
   }
   /** Where a building stands, for the camera and the celebration. */
-  spot(id) { const b = this.building(id) || this.perks.find((p) => p.id === id), t = b ? null : this.world.thing(id); if (t) return { x: t.at[0], y: t.at[1] }; return b ? { x: b.x, y: b.y } : null; }
+  spot(id) { const b = this.building(id) || this.perks.find((p) => p.id === id), t = b ? null : this.world.thing(id); if (t) return { x: t.at[0], y: t.at[1] }; const d = this.def.pads?.find((q) => q.id === id); return b ? { x: b.x, y: b.y } : d ? { x: d.at[0], y: d.at[1] } : null; }
   exists(to) { return to.car ? to.car.open : to instanceof Shelf ? this.shelves[to.type] === to : !to.m || this.machines.includes(to.m); }
 
   refreshPads(instant) {
@@ -310,7 +322,7 @@ export class Farm extends Builds {
   /** The old fence falls, and the land behind it wakes up. */
   openField() {
     const W = this.world;
-    for (let y = 130; y < 1080; y += 95) { W.dust(FARM_W - 40, y, 6); this.send('plank', FARM_W - 40, y, { x: FARM_W + rand(60, 300), y: y + rand(-40, 60) }, () => {}, { dur: rand(0.6, 1.1), h: rand(80, 170), delay: y / 1600 }); }
+    if (!this.meadow.beach) for (let y = 130; y < 1080; y += 95) { W.dust(FARM_W - 40, y, 6); this.send('plank', FARM_W - 40, y, { x: FARM_W + rand(60, 300), y: y + rand(-40, 60) }, () => {}, { dur: rand(0.6, 1.1), h: rand(80, 170), delay: y / 1600 }); }
     for (let i = 0; i < 5; i++) W.confetti(FARM_W + 90 + i * 110, 300 + (i % 2) * 260, 30);
   }
   /** A new building: noise, dust, confetti and cheering. */
@@ -381,12 +393,13 @@ export class Farm extends Builds {
     const out = [];
     for (const t in this.plots) out.push({ k: 'field', id: t, icon: t, x: this.plots[t].x, y: this.plots[t].y });
     for (const m of this.machines) if (m.kind !== 'ice') out.push({ k: 'machine', id: m.id, icon: m.makes, x: m.kind === 'dock' ? m.x - 90 : m.x, y: m.y - (m.kind === 'house' ? 50 : 0) });
+    if (this.rest?.open) out.push({ k: 'waiter', id: '', icon: 'tray', x: 2735, y: 460 });
     if (this.world.chest.own.tractor && Object.keys(this.plots).some((t) => !WET.has(t))) out.push({ k: 'tractor', id: '', icon: 'tractor', x: 505, y: 545 });
     out.push({ k: 'stock', id: '', icon: 'basket', x: 1300, y: 440 }, { k: 'till', id: '', icon: 'cash', x: 1010, y: 720 });
     return out;
   }
   jobKey(j) { return j ? `${j.k}:${j.id || ''}` : 'auto'; }
-  jobFor(key) { return key === 'till' ? { k: 'till', id: '' } : key === 'tractor' || key === 'angler' ? { k: key, id: '' } : key.startsWith('shelf:') ? { k: 'stock', id: '' } : this.plots[key] ? { k: 'field', id: key } : { k: 'machine', id: key }; }
+  jobFor(key) { return key === 'till' ? { k: 'till', id: '' } : key === 'tractor' || key === 'angler' || key === 'waiter' ? { k: key, id: '' } : key.startsWith('shelf:') ? { k: 'stock', id: '' } : key === 'pass' || /^table\d/.test(key) ? { k: 'waiter', id: '' } : this.plots[key] ? { k: 'field', id: key } : { k: 'machine', id: key }; }
   findJob(key) { return this.jobs().find((j) => this.jobKey(j) === key); }
   jobIcon(w) { return this.jobs().find((j) => this.jobKey(j) === this.jobKey(w.job))?.icon || 'auto'; }
   /** Gives a worker a job. An empty job means that they decide. */
@@ -404,7 +417,7 @@ export class Farm extends Builds {
   join(d) { const w = new Worker(d, 560 + this.workers.length * 40, 812); this.workers.push(w); return w; }
   remove(w) { w.drop(this); this.workers = this.workers.filter((x) => x !== w); }
   /** Goods somebody had to put down go back to their shelf when there is room. */
-  putBack(type) { const s = this.shelves[type]; if (s) { if (s.space > 0) s.count++; else s.back++; } }
+  putBack(type) { const s = this.shelves[type]; if (this.rest?.putBack(type)) return; if (s) { if (s.space > 0) s.count++; else s.back++; } }
 
   /* ----------------------------------------------------------------- update */
 
@@ -416,7 +429,7 @@ export class Farm extends Builds {
     for (const h of this.workers) h.idle(dt, this);
     for (const c of [...this.customers]) c.update(dt, this);
     this.customers = this.customers.filter((c) => !c.gone);
-    this.tractor.idle(dt, this);
+    this.tractor.idle(dt, this); this.rest?.idle(dt);
     this.register.bump = Math.max(0, this.register.bump - dt * 4); this.compost.bump = 0;
     for (const l of this.lots) l.age += dt;
   }
@@ -425,7 +438,10 @@ export class Farm extends Builds {
     this.toys.update(dt); this.meadow.update(dt);
     this.updateWorks(dt); this.spots.update(dt);
     for (const pad of [...this.pads]) pad.update(dt, this, pour, STILL);
-    if (this.meadow.open !== this.wide) { this.wide = this.meadow.open; repaint(); }
+    if (this.meadow.open !== this.wide || this.right !== this.long) {
+      this.wide = this.meadow.open; this.long = this.right; repaint();
+      if (this.rest) { this.solids = this.solids.filter((s) => s !== this.rest.water); if (this.rest.land) this.solids.push(this.rest.water); }
+    }
     if (this.world.trading) this.trade(dt); else this.idle(dt);
   }
   /** Everything that only runs while the market is open. */
@@ -442,7 +458,7 @@ export class Farm extends Builds {
     this.compost.update(dt, this);
     this.rod?.update(dt, this);
     this.tractor.update(dt, this);
-    this.helpers.update(dt);
+    this.helpers.update(dt); this.rest?.update(dt);
     for (const k in this.signs) this.signs[k].age += dt;
     this.afterRush(dt);
     for (const l of [...this.lots]) l.update(dt, this);
@@ -454,7 +470,7 @@ export class Farm extends Builds {
     if (!this.rush || this.queue.length > 1) return;
     this.rush = false;
     if (this.fiveT > 0) return;
-    const free = this.workers.filter((x) => !x.load && !x.atTill && !x.away && !x.driving && !x.dayOff && x.job?.k !== 'angler' && x.job?.k !== 'till');
+    const free = this.workers.filter((x) => !x.load && !x.atTill && !x.away && !x.driving && !x.dayOff && !['angler', 'till', 'waiter'].includes(x.job?.k));
     let best = null, near = 420;
     for (const a of free) for (const b of free) if (a !== b && dist(a.x, a.y, b.x, b.y) < near) { near = dist(a.x, a.y, b.x, b.y); best = [a, b]; }
     if (!best) return;
@@ -501,6 +517,7 @@ export class Farm extends Builds {
   }
   /** Closing time: everybody in line pays, the others put their things back, and all of them walk home. */
   close(quick) {
+    this.rest?.close(quick);
     for (const c of this.queue.splice(0)) this.checkout(c);
     for (const c of this.customers) if (c.state !== 'leave') { for (const t of c.stack.splice(0)) this.putBack(t); c.exit(this); }
     if (quick) this.customers = [];
@@ -529,17 +546,24 @@ export class Farm extends Builds {
     return list;
   }
   ways(x0, y0, x1, y1) {
+    // The terrace has one way in from the garden.
+    if (this.rest?.land) {
+      const a = x0 > LAND.from, b = x1 > LAND.from, G = STEP;
+      if (a && b) return this.rest.way(x0, y0, x1, y1);
+      if (a) return [...this.rest.way(x0, y0, DECK.x, G.y), G, ...this.ways(G.x, G.y, x1, y1)];
+      if (b) return [...this.ways(x0, y0, G.x, G.y), G, ...this.rest.way(DECK.x, G.y, x1, y1)];
+    }
     const zone = (x, y) => (x < NORTH.x ? 0 : y < 400 ? 1 : 2), a = zone(x0, y0), b = zone(x1, y1);
     if (a === b) return [];
     const N = { x: NORTH.x, y: NORTH.y }, S = { x: SOUTH.x, y: SOUTH.y };
     if (a + b === 1) return [N];
     if (a + b === 2) return [S];
     // Around the shelves on the shorter side.
-    if (this.fieldOpen && NORTH2.x * 2 - x0 - x1 < x0 + x1 - NORTH.x * 2) { const n = { ...NORTH2 }, s2 = { ...SOUTH2 }; return a === 1 ? [n, s2] : [s2, n]; }
+    if (this.fieldOpen && NORTH2.x * 2 - x0 - x1 < x0 + x1 - NORTH.x * 2) { const k = this.ten ? WIDER.way : 0, n = { x: NORTH2.x + k, y: NORTH2.y }, s2 = { x: SOUTH2.x + k, y: SOUTH2.y }; return a === 1 ? [n, s2] : [s2, n]; }
     return a === 1 ? [N, S] : [S, N];
   }
   /** Everything that takes a delivery, apart from shelves. */
-  targets() { const l = this.machines.flatMap((m) => m.ports); if (this.ice) l.push(...this.ice.bins); if (this.world.contract && this.world.yard) l.push(this.world.yard); l.push(...this.world.cars.wants); return l; }
+  targets() { const l = this.machines.flatMap((m) => m.ports); if (this.ice) l.push(...this.ice.bins); if (this.rest) l.push(...this.rest.bins); if (this.world.contract && this.world.yard) l.push(this.world.yard); l.push(...this.world.cars.wants); return l; }
   /** While somebody learns a kitchen with two ingredients: hands never fill with what has no place,
       and the compost leaves what is still needed. */
   get fussy() { return this.world.guided && this.machines.some((m) => m.ports.length > 1); }
@@ -560,13 +584,13 @@ export class Farm extends Builds {
     const paid = {}, shelves = {}, crops = {}, machines = {};
     for (const p of this.pads) if (p.paid) paid[p.id] = p.paid;
     // What somebody carries right now waits behind its shelf after a reload.
-    const held = {}; for (const p of [this.world.player, ...this.workers, ...this.customers]) if (p.state !== 'leave') for (const t of p.stack) held[t] = (held[t] || 0) + 1;
+    const held = {}; for (const p of [this.world.player, ...this.workers, ...this.customers]) if (p.state !== 'leave') for (const t of [...p.stack, ...p.air]) held[t] = (held[t] || 0) + 1;
     for (const k in this.shelves) shelves[k] = [this.shelves[k].count, this.shelves[k].back + this.shelves[k].incoming + (held[k] || 0) + (this.shelves[k].coming || 0) + (this.tractor.cargo[k] || 0) + this.helpers.cargo(k) + this.world.coming(k)];
     for (const k in this.plots) crops[k] = this.plots[k].crops.map((c) => Math.round(c.g * 100) / 100);
-    for (const m of this.machines) machines[m.id] = [m.output, ...m.ports.map((p) => p.count + p.incoming)];
+    for (const m of this.machines) machines[m.id] = [m.output + (this.rest?.station(m.makes) ? held[m.makes] || 0 : 0), ...m.ports.map((p) => p.count + p.incoming)];
     return {
       unlocked: [...this.unlocked], placed: { ...this.placed }, base: { ...this.base }, spentOn: { ...this.spentOn }, served: this.stats.served, paid, shelves, crops, machines,
-      boat: this.machines.find((m) => m.kind === 'dock')?.pack() || null, ice: this.ice?.pack() || null,
+      boat: this.machines.find((m) => m.kind === 'dock')?.pack() || null, ice: this.ice?.pack() || null, rest: this.rest?.pack() || undefined,
       floor: this.cash.value,            // cash on the floor or in the air is kept as well
       ups: JSON.parse(JSON.stringify(this.ups)), upPaid: { ...this.upPaid }, upPick: { ...this.upPick }, level: { ...this.level }, miss: { ...this.miss },
       workers: this.workers.map((w) => w.pack()), today: this.today, yesterday: this.yesterday,
@@ -590,12 +614,13 @@ export class Farm extends Builds {
     for (const key of this.keys()) { const n = num(s.upPaid?.[key], 5000); if (n && this.offers(key).length) this.upPaid[key] = n; if (this.offers(key).some((x) => x.id === s.upPick?.[key])) this.upPick[key] = s.upPick[key]; }
     this.savedPaid = {};
     for (const d of def.pads || []) this.savedPaid[d.id] = num(s.paid?.[d.id], d.cost - 1);
-    for (const k in this.shelves) { const [n, b] = arr(s.shelves?.[k]); this.shelves[k].count = num(n, this.shelves[k].cap); this.shelves[k].back = num(b, 60); if (s.level?.[k] !== undefined) this.level[k] = num(s.level[k], PRICES.length - 1); this.miss[k] = num(s.miss?.[k], 99); }
+    for (const k in this.shelves) { const [n, b] = arr(s.shelves?.[k]); this.shelves[k].count = num(n, this.shelves[k].cap); this.shelves[k].back = num(b, 600); if (s.level?.[k] !== undefined) this.level[k] = num(s.level[k], PRICES.length - 1); this.miss[k] = num(s.miss?.[k], 99); }
     for (const k in this.plots) this.plots[k].crops.forEach((c, i) => { const g = arr(s.crops?.[k])[i]; if (Number.isFinite(g)) c.g = clamp(g, 0, 1); });
     for (const m of this.machines) { const [o, ...p] = arr(s.machines?.[m.id]); m.output = num(o, m.outCap); m.ports.forEach((q, i) => { q.count = num(p[i], m.inCap); }); }
     for (const d of arr(s.workers).map(readWorker).filter(Boolean).slice(0, TEAM.ever)) { const w = this.join(d); if (w.job && !this.findJob(this.jobKey(w.job))) w.job = null; }
     this.machines.find((m) => m.kind === 'dock')?.unpack(s.boat, this);
     this.ice?.unpack(s.ice);
+    this.rest?.unpack(s.rest, this.world.savedPhase === 'day');
     this.today = readDay(s.today) || this.today;
     this.yesterday = readDay(s.yesterday);
     const floor = num(s.floor);
@@ -609,7 +634,7 @@ export class Farm extends Builds {
     fenceColors(FENCES[this.world.toys.fences]); this.tintRoofs();
     const vis = (x, y, m) => x > view.x - m && x < view.x + view.w + m && y > view.y - m && y < view.y + view.h + m;
 
-    if (this.bay) drawWater(ctx, this); else this.drawPond(ctx);
+    if (this.bay) { drawWater(ctx, this); if (this.rest?.land) this.rest.drawSea(ctx, time, view); } else this.drawPond(ctx);
     for (const k in this.plots) this.plots[k].drawSoil(ctx);
     for (const m of this.machines) m.drawFloor(ctx, this);
     this.register.drawFloor(ctx, this);
@@ -622,13 +647,13 @@ export class Farm extends Builds {
     // Painter's algorithm: anything standing up is sorted by the y of its feet.
     const list = [];
     const add = (y, fn) => list.push({ y, fn });
-    for (const t of decor.trees) if (t.x < this.right && vis(t.x, t.y, 120) && !(this.bay && (t.x < 60 && t.y > 280 && t.y < 1100 || t.x < 560 && t.y < 120))) add(t.y, () => drawTree(ctx, t.x, t.y, t.s, t.v + th.leaf, time));
+    for (const t of decor.trees) if (t.x < this.right && vis(t.x, t.y, 120) && !(this.bay && (t.x < 60 && t.y > 280 && t.y < 1100 || (t.x < 560 || t.x > LAND.from - 40 && this.rest?.land) && t.y < 120))) add(t.y, () => drawTree(ctx, t.x, t.y, t.s, t.v + th.leaf, time));
     for (const b of decor.bushes) if (vis(b.x, b.y, 60)) add(b.y, () => sprite(ctx, 'planter', b.x, b.y, -22, -52, 44, 62, (c) => drawPlanter(c, 0, 0)));
     for (const o of this.props) if (vis(o.x, o.y, 110)) add(o.y, () => sprite(ctx, `prop|${o.kind}|${o.fill}`, o.x, o.y, -56, -96, 116, 108, (c) => PROP_ART[o.kind](c, o.fill)));
     if (this.bay) add(HOTEL.y, () => { const W = this.world, eve = W.phase === 'evening' ? 1 : 0; drawHotel(ctx, HOTEL.x, HOTEL.y, (id) => W.lit(id), time, eve); });
     else add(BARN.y, () => sprite(ctx, `barn|${this.def.id}`, BARN.x, BARN.y, -112, -150, 234, 172, (c) => drawBarn(c, 0, 0, this.def.order[0], ...th.barn)));
     add(this.parked.y, () => drawTruck(ctx, this.parked.x, this.parked.y, 1, 0, 1, truckTint(this.world)));
-    this.toys.collect(add, ctx, vis); this.meadow.collect(add, ctx, vis); collectStory(add, ctx, this.world); this.helpers.collect(add, ctx);
+    this.toys.collect(add, ctx, vis); this.meadow.collect(add, ctx, vis); this.rest?.collect(add, ctx, vis); collectStory(add, ctx, this.world); this.helpers.collect(add, ctx);
     if (!this.world.photoAll) for (const pad of this.pads) add(pad.y - 41, () => pad.draw(ctx, this));
     add(FENCE_Y, () => this.drawFrontFence(ctx, th));
     if (party) add(SHOW.y, () => ATTRACTION[this.def.id](ctx, SHOW.x, SHOW.y, time));
@@ -656,6 +681,7 @@ export class Farm extends Builds {
 
   drawOver(ctx) {
     if (this.bay) drawAir(ctx, this);
+    this.rest?.drawOver(ctx);
     this.toys.drawOver(ctx);
     this.world.life?.drawOver(ctx);
     if (this.world.show) return;
@@ -677,7 +703,7 @@ export class Farm extends Builds {
 
   drawFrontFence(ctx, th) {
     const name = this.def.name.toUpperCase(), W = name.length * 15 + 46;
-    for (const [a, b] of front(this.right)) drawFenceH(ctx, a, b, FENCE_Y);
+    for (const [a, b] of front(this.right, this.fieldOpen)) drawFenceH(ctx, a, b, FENCE_Y);
     const x = (DOOR_IN + DOOR_OUT) / 2;
     const tint = SIGNS[this.world.toys.signs];
     sprite(ctx, `sign|${this.def.id}|${tint}`, x, FENCE_Y, -W / 2 - 4, -88, W + 8, 94, (c) => {
@@ -716,10 +742,10 @@ export class Farm extends Builds {
       ctx.fillStyle = '#f5a623'; ctx.beginPath(); ctx.arc(t.x, t.y, 2.2, 0, TAU); ctx.fill();
     }
 
-    if (this.bay) this.paintBay(ctx); else this.paintPond(ctx);
+    if (this.bay) { this.paintBay(ctx); if (this.rest?.land && v.x + v.w > LAND.from - 40) this.rest.paint(ctx, this.right); } else this.paintPond(ctx);
 
     // Market floor, and its second part in the back field.
-    const m = MARKET, right = this.right, parts = this.fieldOpen ? [m, BACK] : [m], shape = (d, dy = 0, r = 18) => { ctx.beginPath(); for (const q of parts) ctx.roundRect(q.x - d, q.y - d + dy, q.w + d * 2, q.h + d * 2, r); };
+    const m = MARKET, right = this.right, parts = this.fieldOpen ? [m, this.ten ? { ...BACK, w: BACK.w + WIDER.floor } : BACK] : [m], shape = (d, dy = 0, r = 18) => { ctx.beginPath(); for (const q of parts) ctx.roundRect(q.x - d, q.y - d + dy, q.w + d * 2, q.h + d * 2, r); };
     ctx.fillStyle = 'rgba(70,60,20,.16)'; shape(10, 12, 28); ctx.fill();
     ctx.fillStyle = th.trim; shape(10, 0, 26); ctx.fill();
     ctx.save();
@@ -731,7 +757,8 @@ export class Farm extends Builds {
     ctx.restore();
 
     // Paths to the road, the road, and a crossing at each door.
-    ctx.fillStyle = '#efdfb4';
+    ctx.fillStyle = '#efdfb4'; const doors = this.rest?.land ? [DOOR_IN, DOOR_OUT, REST_DOOR] : [DOOR_IN, DOOR_OUT];
+    if (this.rest?.land) ctx.fillRect(REST_DOOR - 56, DECK.y + DECK.h + 22, 112, 700);
     for (const x of [DOOR_IN, DOOR_OUT]) { const y = m.y + m.h + 8, h = MEADOW.bottom + 1400 - y; if (way && x + 56 > v.x && x - 56 < v.x + v.w) paintWay(ctx, x - 56, y, 112, h, way); else ctx.fillRect(x - 56, y, 112, h); }
     if (this.meadow.open) { if (way && v.y + v.h > WAY_Y - 30) paintWay(ctx, 40, WAY_Y - 26, right - 80, 52, way); else { rr(ctx, 40, WAY_Y - 24, right - 80, 48, 20); ctx.fill(); } }
     ctx.fillStyle = '#ddd2bb'; ctx.fillRect(v.x, ROAD_Y - 82, v.w, 40);
@@ -739,8 +766,8 @@ export class Farm extends Builds {
     ctx.fillStyle = '#7d8590'; ctx.fillRect(v.x, ROAD_Y - 39, v.w, 90);
     ctx.fillStyle = '#c8bca2'; ctx.fillRect(v.x, ROAD_Y + 50, v.w, 7);
     ctx.fillStyle = '#f3ecd6';
-    for (let x = 20; x < right; x += 76) if (Math.abs(x + 21 - DOOR_IN) > 90 && Math.abs(x + 21 - DOOR_OUT) > 90) { rr(ctx, x, ROAD_Y + 3, 42, 6, 3); ctx.fill(); }
-    for (const x of [DOOR_IN, DOOR_OUT]) for (let i = -2; i <= 2; i++) { rr(ctx, x + i * 23 - 7, ROAD_Y - 33, 14, 78, 3); ctx.fill(); }
+    for (let x = 20; x < right; x += 76) if (doors.every((d) => Math.abs(x + 21 - d) > 90)) { rr(ctx, x, ROAD_Y + 3, 42, 6, 3); ctx.fill(); }
+    for (const x of doors) for (let i = -2; i <= 2; i++) { rr(ctx, x + i * 23 - 7, ROAD_Y - 33, 14, 78, 3); ctx.fill(); }
 
     // The loading place, and the way to it from the road.
     if (this.world.things.length && !this.world.photoAll) for (const { x, y } of this.fieldOpen ? LOTS : LOTS.slice(0, 1)) {
@@ -755,9 +782,10 @@ export class Farm extends Builds {
       ctx.fillText(text, x, 1007);
     }
 
-    paintFenceH(ctx, this.bay ? 560 : 40, right - 40, 82);
+    const land = this.rest?.land;
+    paintFenceH(ctx, this.bay ? 560 : 40, land ? LAND.from - 20 : right - 40, 82);
     if (!this.bay) paintFenceV(ctx, 40, 82, FENCE_Y);
-    paintFenceV(ctx, right - 40, 82, FENCE_Y);
+    paintFenceV(ctx, right - 40, land ? LAND.sea + 28 : 82, FENCE_Y);
   }
   paintPond(ctx) {
     const blob = (c, x, y, a, b) => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, y, a, b, 0, 0, TAU); ctx.fill(); };
@@ -822,7 +850,7 @@ export function paintPhoto(ctx, world, v, w, h) {
   for (const q of world.particles) q.draw(ctx);
   world.farm.toys.drawOver(ctx); world.life?.drawOver(ctx); world.show?.drawOver(ctx);
   for (const c of world.life ? veil(world) : []) { ctx.fillStyle = c; ctx.fillRect(v.x, v.y, v.w, v.h); }
-  world.life?.shine(ctx);
+  world.life?.shine(ctx); if (world.farm.rest?.party) world.farm.toys.drawBursts(ctx);
   ctx.restore();
 }
 
@@ -855,6 +883,7 @@ export class World extends Guide {
     this.errand = null;         // where the farmer walks alone
     this.talking = false;       // somebody is telling a story
     this.player = new Player(800, 560);
+    this.wearCap();
     if (this.tale?.lead) this.player.look = { ...PEOPLE[this.tale.lead].look };       // who the player is in this state
     this.setupDays();
     this.setupPlans();
@@ -868,6 +897,7 @@ export class World extends Guide {
     for (const k in this.up) this.up[k] = num(s?.up?.[k], PERSONAL[k].cost.length);
     this.farm = null;
     this.nextId = 1 + Math.max(0, ...arr(s?.farm?.workers).map((w) => num(w?.id)), ...workers.map((w) => num(w.id)));
+    this.savedPhase = save && !['morning', 'evening'].includes(save.phase) ? 'day' : '';
     this.farm = new Farm(this, s?.farm);
     if (s?.refund) this.events.push({ type: 'toast', text: `Repairs are gone. You get $${s.refund.toLocaleString('en-US')} back` });
     if (save) this.load(save);
@@ -975,7 +1005,7 @@ export class World extends Guide {
     if (e.there) return;
     // Look for a way at the start, and again when something is in the way.
     e.stuck = Math.hypot(p.vx, p.vy) < 30 ? e.stuck + dt : 0;
-    if (!e.path || e.stuck > 0.6) { const wide = this.farm.meadow.open; e.stuck = 0; e.path = route(wide ? [...this.farm.solids, ...FRONT(this.width), ...this.farm.meadow.solids] : this.farm.solids, { l: EDGE, t: TOP, r: this.width - EDGE, b: wide ? MEADOW.bottom - 40 : BOTTOM }, p.x, p.y, at.x, at.y); }
+    if (!e.path || e.stuck > 0.6) { const wide = this.farm.meadow.open; e.stuck = 0; e.path = route(wide ? [...this.farm.solids, ...FRONT(this.width), ...this.farm.meadow.solids] : this.farm.meadow.beach ? [...this.farm.solids, ...this.farm.meadow.solids] : this.farm.solids, { l: EDGE, t: TOP, r: this.width - EDGE, b: wide ? MEADOW.bottom - 40 : BOTTOM }, p.x, p.y, at.x, at.y); }
     const q = e.path[0], d = Math.hypot(q.x - p.x, q.y - p.y);
     if (d < 16 && e.path.length > 1) { e.path.shift(); return; }
     const k = Math.min(1, d / 40); this.input.x = (q.x - p.x) / d * k; this.input.y = (q.y - p.y) / d * k;
@@ -1001,7 +1031,7 @@ export class World extends Guide {
       this.collide(this.player, dt);
       this.farm.update(dt);
       if (this.trading) this.updateMoments(dt); else this.idleMoments(dt);
-    }
+    } else if (this.show) this.farm.rest?.salute(dt);
     for (const list of [this.fly, this.floats, this.particles]) {
       let n = 0;
       // Compact in place. New entries may be appended while an item lands.
@@ -1017,7 +1047,7 @@ export class World extends Guide {
   /** Circle vs. rectangles, plus the outer edge. */
   collide(c, dt) {
     const wide = this.farm.meadow.open;
-    for (const s of wide ? [...this.farm.solids, ...FRONT(this.width), ...this.farm.meadow.solids] : this.farm.solids) {
+    for (const s of wide ? [...this.farm.solids, ...FRONT(this.width), ...this.farm.meadow.solids] : this.farm.meadow.beach ? [...this.farm.solids, ...this.farm.meadow.solids] : this.farm.solids) {
       const nx = clamp(c.x, s.x, s.x + s.w), ny = clamp(c.y, s.y, s.y + s.h);
       const dx = c.x - nx, dy = c.y - ny, d2 = dx * dx + dy * dy;
       if (d2 >= c.r * c.r) continue;
@@ -1105,7 +1135,7 @@ export class World extends Guide {
     this.newSky();
     this.loadMoments(s.fun);
     if (this.phase === 'day') this.cars.load(s.cars);
-    this.loadStory(s.story);
+    this.loadStory(s.story); this.wearCap();
     this.loadGuide(s.guide);
   }
 

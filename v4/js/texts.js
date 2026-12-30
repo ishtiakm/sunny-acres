@@ -1,7 +1,7 @@
 // People, lessons in words, help and short lines. Everything here is short on purpose.
 
 /** What Rose says when the group photo of the fair is taken. */
-export const OPENING = { iowa: ['Closer together, everybody. Just like in the old photo!', 'Now smile. Twenty years is long enough!'], texas: ['Hats off, chins up. Say cheese!'], florida: ['Everybody ready? Say fish!'] };
+export const OPENING = { iowa: ['Closer together, everybody. Just like in the old photo!', 'Now smile. Twenty years is long enough!'], texas: ['Hats off, chins up. Say cheese!'], florida: ['Come here, Irrfan. Right under your name. I have something for you.', 'Everybody ready? Say fish!'] };
 /** The very first minutes in each state. Each entry is a small talk: who says what. */
 export const FIRST = { iowa: {
   start: [['rose', 'You came! This was my very first stand. It has been quiet for a long time.'], ['rose', 'Old Walter still waits here every morning. Shall we pick him some wheat?']],
@@ -15,13 +15,22 @@ export const FIRST = { iowa: {
   evening: [['rosa', 'Your first market! Did you hear them? They asked for "Irrfan\'s fish". Walk around a little, the evening is all yours.']],
 } };
 /** Around the county fair. */
-export const FAIRTALK = {
+export const FAIRTALK = { iowa: {
   name: 'The county fair',
   meadow: [['rose', 'Two of my old places are alive again! The county says yes to the fair.'], ['rose', 'Only the meadow across the road is still a jungle. There is a sign at the gate.']],
   ready: [['rose', 'The entrance stands! Open the old photo and pick the fair, whenever you are ready.'], ['grubb', 'A fair? With homemade bread? MegaMart was not invited. I checked twice.']],
   won: [['grubb', 'I only came for the parking. And for four slices of bread.'], ['rose', 'A ribbon for you, and mine right next to it. I am so proud, dear.']],
   again: [['rose', 'Another fair, and I did not get sick on the wheel. Nearly.']],
-};
+  back: 'The fair is back in Iowa', plan: 'The fair opens with the next market!', sign: 'Open the fair', where: 'Tonight, on your own land',
+}, florida: {
+  name: 'The seafood festival',
+  second: [['rosa', 'Irrfan keeps looking at my old terrace. People eat his food standing up, he says. And the best view in Florida is right there.'], ['irrfan', 'But if I put up tables, will anybody come?']],
+  invite: [['rosa', 'Six tables and three kitchens! In my day that meant one thing: the seafood festival. We only need the old square back.']],
+  ready: [['rosa', 'The square stands! Tap the big window of the hotel and pick the day, whenever you are ready.'], ['grubb', 'A festival? With fresh fish? MegaMart has fish, too. It is in the freezer, since 2019.']],
+  won: [['rosa', 'Forty years I was the captain here. The cap is yours now, Irrfan. Wear it crooked, like me.'], ['irrfan', 'And tomorrow we open again. Table four wants the usual.']],
+  again: [['rosa', 'Another festival! I danced with the mayor. He still cannot dance.']],
+  back: 'The festival at Irrfan\'s', plan: 'The festival begins with the next market!', sign: 'Open the festival', where: 'Tonight, under the lanterns',
+} };
 export const PEOPLE = {
   // This is how Irrfan looks. Change it here, and he changes everywhere.
   irrfan: { name: 'Irrfan', look: { skin: '#ffdfc4', hair: '#15110f', shirt: '#2e9fd6', apron: '#fff3dc', shoes: '#4b5563', hat: '', band: '#2e9fd6' } },
@@ -75,8 +84,18 @@ export const BOOK = {
   crab: ['Mind your fingers', (n) => `Sell ${n} crabs in one market.`],
   scrab: ['Hot, hot, hot!', (n) => `Sell ${n} spicy crabs in one market.`],
   dishes: ['The cook of the coast', (n) => `Sell ${n} cooked dishes in one market.`],
-  landed: ['A full boat', (n) => `Bring home ${n} fish, shrimp and crabs by boat in one market.`],
+  landed: ['A full boat', (n) => `Bring home ${n} snapper, shrimp and crabs by boat in one market.`],
   trips: ['Out and back again', (n) => `Send Rosa\'s boat out ${n} times in one market.`],
+  tables: ['Please, have a seat', (n) => `Serve ${n} tables in one market.`],
+  tips: ['Keep the change', (n) => `Get $${n} in tips in one market.`],
+  tableFast: ['Quick feet', (n) => `Bring a table everything in under ${n} seconds.`],
+  guests: ['Friends of the house', (n) => `Serve ${n} guests at your tables in one market.`],
+  plates: ['Hot plates coming through', (n) => `Bring ${n} dishes and drinks to the tables in one market.`],
+  cooler: ['Ice cold', (n) => `Serve ${n} lime coolers in one market.`],
+  platter: ['The best dish of the house', (n) => `Serve ${n} of Irrfan's platters in one market.`],
+  tablesFull: ['Not one free chair', (n) => `Have guests at ${n} tables at the same time.`],
+  hungry: ['Everybody was happy', (n) => (n ? `Serve 8 tables, and at most ${n} leave because they waited too long.` : 'Serve 8 tables, and nobody waits too long.')],
+  evening: ['A good evening', (n) => `Earn $${n.toLocaleString('en-US')} at the tables in one market.`],
   tickets: ['Tickets, please!', (n) => `Sell tickets for $${n} in one market.`],
   earn: ['Rose\'s record', (n) => `Earn $${n.toLocaleString('en-US')} in one market.`],
 };
@@ -106,7 +125,7 @@ export const HELP = [
   { id: 'controls', icon: 'hand', name: 'Controls', text: 'Drag anywhere to walk, or use the arrow keys or WASD. Tap a building, a sign or a worker to open its card. Space pauses the market.' },
   { id: 'day', icon: 'sun', name: 'The three parts of a day', text: 'In the morning and in the evening nothing runs away: walk, build, decorate, shop. The market opens when you turn the big sign, and it lasts longer when your farm is bigger. "Close" ends it early. You keep everything.' },
   { id: 'hotel', icon: 'house', name: 'Hotel Rosa', feature: 'photo', state: 'florida', text: 'Every window belongs to a place at your pier. Tap a dark one to see what is missing, what it costs and where it stands. When you build it, the light goes on, somebody moves in, and more guests come down to the market.' },
-  { id: 'ice', icon: 'ice', name: 'Fresh from the sea', state: 'florida', text: 'Fish, shrimp and crabs do not keep. What is left at sunset goes to Rosa\'s neighbors for half the price. With the ice house everything stays fresh. Helpers fill it when a pond is full, and the kitchens take from it when they run out.' },
+  { id: 'ice', icon: 'ice', name: 'Fresh from the sea', state: 'florida', text: 'Fish, snapper, shrimp and crabs do not keep. What is left at sunset goes to Rosa\'s neighbors for half the price. With the ice house everything stays fresh. Helpers fill it when a pond is full, and fetch from it when a kitchen or a shelf runs low. You can do both, too: come with full hands to put things in, or with free hands and stand still to take some out.' },
   { id: 'rose', icon: 'camera', name: 'Rose\'s old photo', feature: 'photo', state: 'iowa', text: 'It shows your farm as it once was. Tap something brown to see what it was and what it costs. When you build it, its colors come back. Two of Rose\'s three shops bring the fair home.' },
   { id: 'fair', icon: 'flag', name: 'The fair', feature: 'fair', state: 'iowa', text: 'When the old entrance stands again, you pick the day of the fair in the photo. It is one long market on your own land. It cannot go wrong.' },
   { id: 'shop', icon: 'truck', name: 'The shop', feature: 'shop', text: 'Eight pictures, and behind each one everything of its kind. The heart on a card makes it your next wish, and a small bar shows how close you are. You pay one price: the travel fund goes first, the farm pays the rest.' },
@@ -123,7 +142,11 @@ export const HELP = [
   { id: 'powers', icon: 'star', name: 'Special powers', feature: 'express', text: 'The round buttons fill up while you sell. Big Harvest picks a whole field. Express Checkout lets everybody in line pay at once, and a long line tips more.' },
   { id: 'pay', icon: 'coin', name: 'Skills and pay', feature: 'wages', text: 'Stars show what people are good at, and they grow with practice. Wages are paid every evening. You can raise the pay on every worker card.' },
   { id: 'lots', icon: 'plot', name: 'Empty plots', feature: 'lots', text: 'There are more buildings than plots, so choose what fits your ranch. You can sell a building and get half the money back.' },
-  { id: 'boat', icon: 'boat', name: 'Rosa\'s boat', state: 'florida', text: 'Give somebody the job of captain. The boat sails again and again until sunset, all by itself. One tap on the boat button chooses the next trip: near the shore, the reef or deep water. The crew brings the catch to the kitchens, the shelves and the ice house. Nothing gets lost.' },
+  { id: 'boat', icon: 'boat', name: 'Rosa\'s boat', state: 'florida', text: 'Give somebody the job of captain. The boat sails again and again until sunset, all by itself. One tap on the boat button chooses the next trip: near the shore, the reef or deep water. It always brings red snapper, which lives only out at sea. The crew brings the catch to the kitchens, the shelves and the ice house. Nothing gets lost.' },
+  { id: 'rest', icon: 'table', name: 'Irrfan\'s, the restaurant', state: 'florida', text: 'A hand goes up: walk to the table. Get the plates from the counter, bring them, and pick up the coins at the end. A dish costs 50% more than on the shelf, and quick service brings a tip. If it takes far too long, the guests leave, but you pay nothing. The round button takes you to the restaurant and back.' },
+  { id: 'waiter', icon: 'tray', name: 'Waiters and the counter', state: 'florida', text: 'Tap the counter and choose who works there. One waiter looks after about three tables. Helpers bring finished dishes to the counter by themselves. The switch says who gets them first when there is not enough: the tables or the shelves.' },
+  { id: 'festival', icon: 'flag', name: 'The seafood festival', state: 'florida', text: 'It needs six tables, three kitchens and the festival square. Then you pick the day behind the last window of the hotel. It is one long market with many more guests. It cannot go wrong.' },
+  { id: 'calm', icon: 'moon', name: 'A calm evening', state: 'florida', text: 'When the market is closed, stand still on a white ring. Sit with Rosa at the end of the pier, feed the gulls, lie under the umbrella or watch the dolphins. There is nothing to win, it is only nice.' },
   { id: 'finds', icon: 'bottle', name: 'Fishing by hand', state: 'florida', text: 'Stand at the end of the pier and tap when the float dips. It is just for fun, but there are six rare things in the sea. Find them all for a prize.' },
   { id: 'prices', icon: 'tag', name: 'Prices and news', feature: 'prices', text: 'High prices scare some people away. When the news says that something is wanted, people pay more for it.' },
   { id: 'contracts', icon: 'deed', name: 'Orders', feature: 'contracts', text: 'Hotels pay well for a big order, but you pay a fine if you are late. Watch the pile grow in the loading bay. When it is full, the customer comes and picks it up.' },

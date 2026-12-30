@@ -1,6 +1,6 @@
 // Every number that shapes the game, apart from the levels (levels.js). Data only, no logic.
 
-export const VERSION = '4.2';
+export const VERSION = '4.3';
 
 /* ------------------------------------------------------------------- time */
 
@@ -31,10 +31,10 @@ export const TEAM = { start: 6, goods: 2, most: 13, ever: 19 };
 export const SKILLS = {
   field:   { name: 'Field',   info: 'Picking and fishing', good: 'Good at picking', icon: 'farmer' },
   kitchen: { name: 'Kitchen', info: 'Kitchens and animals', good: 'Good in the kitchen', icon: 'pan' },
-  shop:    { name: 'Shop',    info: 'Shelves and register', good: 'Good with shoppers', icon: 'basket' },
+  shop:    { name: 'Shop',    info: 'Shelves, register and tables', good: 'Good with shoppers', icon: 'basket' },
 };
 /** Which skill each kind of job uses. */
-export const JOB_SKILL = { field: 'field', machine: 'kitchen', stock: 'shop', till: 'shop', boat: 'field', tractor: 'field', angler: 'field' };
+export const JOB_SKILL = { field: 'field', machine: 'kitchen', stock: 'shop', till: 'shop', boat: 'field', tractor: 'field', angler: 'field', waiter: 'shop' };
 
 /** Every trait has a good side and a price. */
 export const TRAITS = {
@@ -97,6 +97,11 @@ export const UPGRADES = {
   grove: { cost: 80, levels: [[o('more', 'More palms', 1)], [o('fast', 'Sea grass in the sand', 1.1), o('quality', 'Sweeter coconuts', 1.1)], [o('more', 'More palms', 1), o('quality', 'Sweeter coconuts', 1.1)]] },
   dock: { cost: 260, levels: [[o('engine', 'Faster engine', 1)], [o('engine', 'Faster engine', 1), o('bait', 'Better bait', 1)], [o('engine', 'Faster engine', 1), o('bait', 'Better bait', 1)]] },
   ice: { cost: 260, levels: [[o('room', 'Bigger ice house', 1)]] },
+  // The restaurant.
+  table: { cost: 240, levels: [[o('seats', 'Four seats', 1)], [o('shade', 'A sunshade', 1), o('candles', 'Candles', 1.1)]] },
+  pass: { cost: 1500, levels: [[o('pass', 'A bigger counter', 1)]] },
+  drinks: { cost: 420, levels: [[o('more', 'Faster machine', 1)], [o('more', 'A second tap', 1)]] },
+  platter: { cost: 0, levels: [] },
   shelf: { cost: 40, levels: [
     [o('space', 'Bigger shelf', 0.9), was(o('display', 'Pretty display', 1.1))],
     [o('space', 'Bigger shelf', 0.9), o('sign', 'Big sign', 1)],
@@ -109,6 +114,15 @@ export const UPGRADES = {
 /** What the options do, in numbers. */
 export const EFFECT = { quality: 0.15, recipe: 0.05, display: 0.06, sign: 0.4, thrift: 0.35, shelf: 10, space: 8, oven: [1, 2, 2.8], grow: 1.35, engine: 0.82, bait: 0.2, scan: 0.7, tips: 0.05 };
 export const LEVEL_COST = [1, 1.8, 3];
+
+/** The restaurant. `table`: a dish costs this much more than on the shelf. `tip`: the most for quick service, all of it up to `quick`
+    seconds and nothing after `slow`. `candles` come on top. `hand` and `dishes`: seconds that guests wait, `shade` makes it longer.
+    `eat` is dinner, `coins` how long money lies on a table, `swap` when a waiter offers something else, `drinks` how many tables want one.
+    `hold`: plates of each kitchen on the counter, `tray`: plates that a waiter carries, each before and after the bigger counter.
+    `cycle`: seconds a visit takes, so that the tables are well filled; `day` says how busy it is over a market, most of all at sunset.
+    No new guests come in the `last` seconds, up to `line` groups wait `queue` seconds. One waiter looks after `each` tables. */
+export const REST = { table: 1.5, tip: 0.3, quick: 20, slow: 75, candles: 0.1, hand: 45, dishes: 80, shade: 1.4, eat: 12, coins: 40, swap: 20, drinks: 0.85,
+  hold: [6, 14], tray: [2, 4], cycle: 42, day: [[0, 0.6], [0.3, 0.7], [0.55, 0.8], [0.78, 1.5], [1, 1.5]], last: 24, line: 3, queue: 50, each: 3 };
 
 /** The player's own upgrades: cheap and small. */
 export const PERSONAL = {
@@ -159,8 +173,8 @@ export const GEAR = {
     { name: 'Big cart',    cost: 1700, load: 12, info: 'Carries 12 at a time instead of 6' },
   ] },
   skiff: { needs: 'boat', name: 'Second boat', icon: 'boat', levels: [
-    { name: 'Second boat', cost: 2200, fish: 6, info: 'Captain Pepe sails it alone and brings 6 fish each trip' },
-    { name: 'Big nets',    cost: 3000, fish: 10, info: 'Captain Pepe brings 10 fish each trip instead of 6' },
+    { name: 'Second boat', cost: 2200, fish: 4, info: 'Captain Pepe sails it alone and brings 4 red snapper each trip' },
+    { name: 'Big nets',    cost: 3000, fish: 7, info: 'Captain Pepe brings 7 snapper each trip instead of 4' },
   ] },
 };
 
@@ -238,6 +252,17 @@ export const CHALLENGES = [
   { id: 'dishes', k: 'dishes', state: 'florida', n: [25, 70, 130], prize: 40 },
   { id: 'landed', k: 'landed', state: 'florida', needs: 'boat', n: [40, 100, 180], prize: 30 },
   { id: 'trips', k: 'trips', state: 'florida', needs: 'boat', n: [4, 7, 10], prize: 30 },
+  // The restaurant.
+  { id: 'tables', k: 'tables', state: 'florida', needs: 'terrace', n: [6, 20, 40], prize: 30 },
+  { id: 'tips', k: 'tips', state: 'florida', needs: 'terrace', n: [40, 200, 500], prize: 30 },
+  { id: 'tableFast', k: 'tableFast', state: 'florida', needs: 'terrace', n: [40, 30, 20], low: true, prize: 30 },
+  { id: 'guests', k: 'guests', state: 'florida', needs: 'terrace', n: [15, 50, 110], prize: 30 },
+  { id: 'plates', k: 'plates', state: 'florida', needs: 'terrace', n: [15, 60, 140], prize: 40 },
+  { id: 'cooler', k: 'sell', type: 'cooler', needs: 'drinks', n: [8, 25, 50], prize: 30 },
+  { id: 'platter', k: 'sell', type: 'platter', needs: 'platter', n: [3, 12, 30], prize: 50 },
+  { id: 'tablesFull', k: 'tablesFull', state: 'florida', needs: 'terrace', n: [2, 6, 10], prize: 40 },
+  { id: 'hungry', k: 'hungry', state: 'florida', needs: 'terrace', n: [3, 1, 0], low: true, night: true, tables: 8, prize: 40 },
+  { id: 'evening', k: 'tablePay', state: 'florida', needs: 'terrace', n: [300, 1200, 3000], prize: 40 },
   { id: 'tickets', k: 'tickets', n: [50, 200, 400], needs: 'rides', prize: 40 },
   { id: 'earn', k: 'earn', n: [500, 1500, 4000], prize: 40 },
 ];
@@ -330,15 +355,15 @@ export const PERKS = {
 /** The boat sails again and again, so these are numbers for one trip: seconds, and what comes home with a captain of three stars.
     Every catch comes home. There are no storms. */
 export const TRIPS = {
-  near: { name: 'Near the shore', time: 14, catch: { fish: 10 } },
-  reef: { name: 'The reef',       time: 21, catch: { fish: 9, shrimp: 9 } },
-  deep: { name: 'Deep water',     time: 30, catch: { fish: 16, crab: 14 } },
+  near: { name: 'Near the shore', time: 14, catch: { snapper: 6 } },
+  reef: { name: 'The reef',       time: 21, catch: { snapper: 6, shrimp: 9 } },
+  deep: { name: 'Deep water',     time: 30, catch: { snapper: 11, crab: 14 } },
 };
 /** What spoils overnight. Without an ice house the neighbors buy it at sunset for this part of its price. */
-export const FRESH = ['fish', 'shrimp', 'crab'];
+export const FRESH = ['fish', 'shrimp', 'crab', 'snapper'];
 export const HALF = 0.5;
-/** The ice house: how many pieces it holds, and when it helps out: below `low` pieces, one piece `every` so many seconds. */
-export const ICE = { small: 60, big: 120, low: 3, every: 0.7 };
+/** The ice house: how many pieces it holds. */
+export const ICE = { small: 60, big: 120 };
 export const BOAT_REST = 3;        // seconds at the pier between two trips
 export const CATCH_SKILL = [0.7, 0.11];     // share of the catch at no stars, and what each star adds
 /** `chance` is the chance of a storm at sea. */

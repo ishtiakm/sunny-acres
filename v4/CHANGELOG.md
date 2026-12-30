@@ -2,6 +2,35 @@
 
 Version 4 has its own saved games. Everybody starts from the beginning, and versions 1, 2 and 3 stay as they are.
 
+## 4.3
+
+The second part of Florida: a restaurant on the beach and a festival on the water. Iowa stays as it is, and saved games go on.
+
+- **"Irrfan's", the restaurant.** When two kitchens cook, the old beach terrace can be yours ($2,400), to the right of the garden. Guests sit down and raise a hand. You write down what they want, bring the plates from the counter and pick up the coins. A dish costs 50% more than on the shelf, and quick service brings a tip. If it takes far too long they leave, and you pay nothing.
+- **A new job: waiter.** They share the tables, carry two plates at a time (four with the bigger counter) and offer something else when a dish runs out. The team grows by one for every two tables, up to 19 helpers.
+- **Tables first or shelves first?** A switch on the counter says who gets the food when there is not enough.
+- **Ten tables, one at a time.** Each one can get four seats, then a sunshade or candles. A drinks machine mixes limes and coconuts into a cold lime cooler. The counter can hold more plates.
+- **Irrfan's platter.** Grilled fish, shrimp and crab, for $60, only at a table.
+- **The day has a shape.** The shelves are busiest at noon. Towards sunset the terrace fills up, the lanterns go on and the music gets soft. At closing time everybody still gets a plate, pays once and waves.
+- **The seafood festival.** The festival square opens with six tables and three kitchens. You pick the day. Boats with lights, long tables, fireworks over the sea, a photo of the whole team, and something from Rosa. It cannot fail, and you can hold it again.
+- **Calm evenings.** Sit with Rosa at the end of the pier, feed the gulls, lie under an umbrella or watch the dolphins.
+- **A round button** takes you to the restaurant and back (key J). A red dot shows that somebody is waiting there.
+- **Ten new entries** in the challenge book, and new help pages.
+- The new beach for rides moved to the right of the restaurant. What stands there moves along.
+- **Fixed:** goods that were in the air when the page was closed are no longer lost.
+- **Fixed:** more than 60 snappers behind the shelf stay yours after loading.
+
+## 4.2.1
+
+After playing Florida for the first time.
+
+- **The ice house carries nothing by itself.** What lay inside used to fly to the shelves and kitchens, also right after you had put it there. Now helpers fetch it when something runs low, or you do: come with free hands and stand still.
+- **No more picking up in passing.** In Florida you scoop only when you step up to a pond or a field. On the paths between them your hands stay free.
+- In Florida nothing stands across the road any more. The lighthouse stands in the sea, and the rides, the gifts to the town and the small things stand behind the garden shelves and on a new beach to the right. What you already own moves there by itself.
+- **Red snapper.** The boat no longer brings the same fish as the pond. Its snapper sells for $14 on a shelf of its own.
+- **Bigger prices.** New places in Florida cost more, from the shrimp pond ($110) to the crab kitchen ($2,400). What you already built stays yours.
+- **Fits on a laptop.** A pinch on the trackpad no longer zooms the page out of shape, and a low window shows more of the farm.
+
 ## 4.2
 
 Florida opens. Iowa stays as it is, and saved games go on: Florida is one more farm in the same save.

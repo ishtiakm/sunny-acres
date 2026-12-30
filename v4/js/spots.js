@@ -32,6 +32,9 @@ export class Spots {
     // The orchard lies right at the front fence, so its sign stands beside it.
     if (k === 'field' && b.y + b.h / 2 > 1040) return [b.x + b.w / 2 + 34, b.y + b.h / 2 - 74];
     if (k === 'field') return [b.x + b.w / 2 - 24, b.y + b.h / 2 + 22];
+    if (k === 'table') return [b.x + 66, b.y + 40];
+    if (k === 'pass') return [b.x - 150, b.y + 26];
+    if (k === 'drinks' || k === 'platter') return [b.x + 4, b.y + 100];
     return k === 'house' ? [b.x + 4, b.y + 52] : [b.x - 60, b.y + 112];
   }
   update(dt) {
