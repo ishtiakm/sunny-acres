@@ -23,10 +23,9 @@ export const INTROS = [
   { id: 'bus', when: 'market', gives: ['bus'], late: 7, need: (w) => w.whole(w.tale.bus) && w.t > 25, say: 'Children on the way! Fill the shelves, they are quick and hungry.' },
   { id: 'loan', when: 'calm', late: 99, need: (w) => w.day >= 3 && !!w.loanOffer && w.money < w.perMarket * 0.35, found: (w) => w.loans > 0, say: 'Ms. Penny from the bank says hello. If you ever want a small loan, ask her. You do not have to.' },
   { id: 'car', when: 'market', need: (w) => !!w.cars.waiting, found: (w) => w.marks.has('carDone'), say: 'A car! Bring it the goods in its bubble. Or tap it to send a helper.' },
-  { id: 'waiter', when: 'market', late: 99, need: (w) => !!w.farm.rest?.open && w.farm.today.tables + w.farm.today.tablesLost > 1 && w.farm.rest.calls, rush: true, found: (w) => !!w.farm.rest?.waiters.length, say: 'So many plates! Somebody could help you carry them.' },
 ];
 /** What a player who knows the game gets at once. */
-const EXPERT = INTROS.filter((i) => !['fair', 'harvest', 'board', 'bus', 'waiter'].includes(i.id)).flatMap((i) => i.gives || [i.id]);
+const EXPERT = INTROS.filter((i) => !['fair', 'harvest', 'board', 'bus'].includes(i.id)).flatMap((i) => i.gives || [i.id]);
 
 export class Guide extends Story {
   setupGuide() { this.expert = false; this.emptyT = 0; this.slowT = 0; this.taught = { market: 0, calm: 0 }; this.guideT = 0; this.baked = false; }

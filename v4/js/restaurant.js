@@ -1,9 +1,10 @@
-// "Irrfan's": the terrace over the sand, its tables, its guests, its waiters and the counter where finished plates wait.
+// "Irrfan's": the terrace over the sand, its tables, its guests, its own team, the food cart and the counter where finished plates wait.
 // A visit is one small thing after the other: come, hand, dishes, eating, coins. Every step can be done by the player or by
 // a waiter, and nobody takes a job that somebody else is on. Money is booked once, when the coins are picked up or at sunset.
 
 import { Actor, FONT, HAIR, House, LOOKS, SHIRTS, SKINS, TAU, box, clamp, disc, dist, drawIcon, drawPerson, elastic, label, pick, rand, rr, shadow } from './entities.js';
 import { LIGHT, REST } from './rules.js';
+import { GOODS } from './levels.js';
 import { PEOPLE } from './texts.js';
 
 const line = (c, col, w, pts) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); };
@@ -13,7 +14,15 @@ const poly = (c, col, pts) => { c.fillStyle = col; c.beginPath(); pts.forEach(([
 
 /** The land of the terrace: from here to here, and how far the sea comes down behind it. */
 export const LAND = { from: 2560, right: 3340, sea: 232 };
-export const DECK = { x: 2598, y: 258, w: 694, h: 646 };
+export const DECK = { x: 2598, y: 258, w: 694 };
+/** The terrace grows with its tables: how far down the boards go for up to 4, 8 and 10 tables. */
+const BOTTOM = [640, 800, 904];
+/** Where the food cart waits, and its way behind the shelves to the kitchens. */
+/** From here up the player stands at the counter. */
+const AT_COUNTER = 462;
+/** Marks an order that the player brings. */
+const ME = 'me';
+const DOCK = { x: 2538, y: 424 }, ROAD = 338, TURN = 2440;
 /** The way from the garden onto the terrace, and the gate in the front fence where the guests come in. */
 export const STEP = { x: 2520, y: 470 };
 export const REST_DOOR = 2942;
@@ -98,7 +107,8 @@ export class Station extends House {
 const PACK = ['come', 'hand', 'dishes', 'eating', 'coins'];
 export class Restaurant {
   constructor(farm) {
-    Object.assign(this, { f: farm, tables: [], guests: [], line: [], plates: {}, first: true, nextT: 4, pass: { id: 'pass', kind: 'pass', name: 'The counter', ...COUNTER, age: 0, work: 0 }, calm: null, boomT: 1 });
+    Object.assign(this, { f: farm, tables: [], guests: [], line: [], plates: {}, first: true, nextT: 4, pass: { id: 'pass', kind: 'pass', name: 'The counter', ...COUNTER, age: 0, work: 0 }, calm: null, boomT: 1,
+      set: {}, turn: {}, buzz: 1, sign: null, signT: 0, cart: { ...DOCK, dir: -1, load: [], path: [], rest: 1 } });
     const { from, sea } = LAND;
     this.water = { x: from, y: 0, w: 2000, h: sea + 14 };
   }
@@ -110,6 +120,28 @@ export class Restaurant {
   get party() { const w = this.f.world; return w.eventOn || !!w.show || (w.fairs > 0 && w.fairDay === w.day); }
 
   way(...a) { return way(...a); }
+  /** How far down the boards go. */
+  get bottom() { const n = this.tables.length; return BOTTOM[n > 8 ? 2 : n > 4 ? 1 : 0]; }
+
+  /* ------------------------------------------------------------ its own team */
+
+  /** The people of the restaurant. They never work in the market and never count there. */
+  get crew() { return this.f.workers.filter((h) => h.crew); }
+  get crewSize() { return this.open ? Math.min(REST.crew.length, 2 + Math.floor((this.tables.length - 2) / 2)) : 0; }
+  /** Whoever is still missing comes in through the gate. Waiters of an older save simply join the restaurant. */
+  gather() {
+    const f = this.f, w = f.world, have = this.crew.length;
+    for (const h of this.crew) if (h.job?.k !== 'waiter' && h.job?.k !== 'cook') { h.job = { k: 'waiter', id: '' }; h.task = null; }
+    if (have >= this.crewSize) return;
+    const old = have ? [] : f.workers.filter((h) => h.job?.k === 'waiter'), come = [];
+    for (const role of REST.crew.slice(have, this.crewSize)) {
+      const known = role === 'waiter' && old.shift();
+      if (known) { known.crew = true; known.cars = false; continue; }
+      const h = f.join({ ...w.newFace(role === 'cook' ? 'kitchen' : 'shop'), crew: true, job: { k: role, id: '' } });
+      Object.assign(h, { x: REST_DOOR + rand(-30, 30), y: 1050 }); h.happyT = 2; come.push([h.name, role]);
+    }
+    if (come.length) f.events.push({ type: 'toast', text: `${come.map(([n, r]) => `${n} the ${r}`).join(' and ')} ${come.length > 1 ? 'work' : 'works'} for the restaurant now!` });
+  }
 
   /* ------------------------------------------------------------- building */
 
@@ -118,7 +150,7 @@ export class Restaurant {
     this.f.solids.push(this.pass.solid = { x: COUNTER.x - 116, y: COUNTER.y - 34, w: 232, h: 40 });
     this.addTable(1, instant); this.addTable(2, instant);
     // Rosa has cooked for the opening: the first guests do not have to wait.
-    if (!instant) for (const b of this.bins) b.count = 4;
+    if (!instant) { for (const b of this.bins) b.count = 4; this.buzz = 1; } else this.buzz = this.tables.length;
   }
   addTable(n, instant) { if (this.tables.some((t) => t.n === n)) return; const t = new Table(n, instant); this.tables.push(t); this.tables.sort((a, b) => a.n - b.n); this.f.solids.push(t.solid); }
   building(key) { return !this.open ? null : key === 'pass' ? this.pass : this.tables.find((t) => t.id === key) || null; }
@@ -150,10 +182,23 @@ export class Restaurant {
     const f = this.f, out = [];
     for (const m of f.machines) {
       if (m.kind !== 'house' && m.kind !== 'platter') continue;
-      const own = m.kind === 'platter', n = m.output + (own ? 0 : this.stock(m.makes) + (this.first ? Math.floor((f.shelves[m.makes]?.count || 0) / 2) : 0)) + Math.min(...m.ports.map((p) => p.count)) - this.ordered(m.makes);
+      const own = m.kind === 'platter', n = m.output + (own ? 0 : this.stock(m.makes) + this.coming(m.makes) + (this.first ? Math.floor((f.shelves[m.makes]?.count || 0) / 2) : 0)) + Math.min(...m.ports.map((p) => p.count)) - this.ordered(m.makes);
       out.push([m.makes, Math.max(0, n)]);
     }
     return out;
+  }
+  /** Plates that were set aside in the kitchens or ride on the cart. */
+  coming(type) { return (this.set[type] || 0) + this.cart.load.filter((k) => k === type).length + (this.plates[type]?.incoming || 0); }
+  /** A dish is finished: the restaurant or the shelf? At first every second one, and more when a table waits for it. */
+  claim(type) {
+    const b = this.bin(type);
+    if (!b) return false;
+    const there = b.count + this.coming(type), miss = this.wanted(type) > there;
+    if (there >= this.hold && !miss) return false;
+    const every = this.first ? (miss ? 1 : 2) : miss ? 2 : 3, n = this.turn[type] = (this.turn[type] || 0) + 1;
+    if (n < every) return false;
+    this.turn[type] = 0; this.set[type] = (this.set[type] || 0) + 1;
+    return true;
   }
   /** Whether at least `n` plates are cooked, or can be cooked from what lies in the kitchens. */
   ready(n) { return this.menu().reduce((a, [, k]) => a + k, 0) >= n; }
@@ -165,12 +210,28 @@ export class Restaurant {
     const f = this.f, w = f.world, left = w.dayLen - w.t;
     if (w.guided || left < REST.last || (this.nextT -= dt) > 0) return;
     const p = w.t / w.dayLen, [a, b] = [[...REST.day].reverse().find((q) => q[0] <= p), REST.day.find((q) => q[0] > p) || REST.day.at(-1)], k = a[1] + (b[1] - a[1]) * (b[0] > a[0] ? (p - a[0]) / (b[0] - a[0]) : 0);
+    // People see from the beach whether there is something to eat and somebody to serve it. The better the service, the more come.
+    if (this.line.length >= REST.line || this.lack() || this.groups >= Math.floor(this.buzz) || this.waiting >= REST.busy * this.hands) { this.nextT = 2; return; }
     this.nextT = REST.cycle / (this.tables.length * (this.festival ? 1.5 : k)) * rand(0.75, 1.25);
-    // People see from the beach whether there is something to eat. Nobody sits down in front of empty kitchens.
-    if (this.line.length >= REST.line || !this.ready(3)) return;
     const n = 2 + (Math.random() < 0.45) + (Math.random() < 0.25);
     this.line.push(this.group(n, Math.random() < 0.3));
   }
+  /** How many can serve: the waiters, and the player while they are here. */
+  get hands() { return this.waiters.filter((h) => !h.dayOff).length + (this.f.player.x > LAND.from ? 1 : 0); }
+  get groups() { return this.line.length + this.tables.filter((t) => t.visit && t.visit.s !== 'coins').length; }
+  /** Tables that need somebody. */
+  get waiting() { return this.tables.filter((t) => ['come', 'hand', 'dishes'].includes(t.visit?.s)).length; }
+  /** What keeps new guests away: { icon, text }, or null when all is well. One thing at a time, the most important first. */
+  lack() {
+    if (!this.hands) return { icon: 'tray', text: 'Needs a waiter' };
+    if (this.ready(3)) return null;
+    const list = this.f.machines.filter((m) => m.kind === 'house').flatMap((m) => m.ports.filter((p) => !p.count && !p.incoming).map((p) => [m, p.needs]));
+    if (!list.length) return { icon: 'clock', text: 'The food is on its way' };
+    const [m, needs] = list[0];
+    return { icon: needs, text: `${m.name} needs ${GOODS[needs]}` };
+  }
+  /** Word gets around: a well served table brings one more group sooner, a lost one fewer. */
+  praise(n) { this.buzz = clamp(this.buzz + n, 1, this.tables.length + 1); }
   /** Two to four people who came together. */
   group(n, beach) {
     const boat = this.festival && this.f.unlocked.has('square') && Math.random() < 0.6;
@@ -180,7 +241,7 @@ export class Restaurant {
     if (boat) g.guests.forEach((p, i) => p.path.unshift({ x: SQUARE.x + i * 14, y: 330 }, { x: 3400 + i * 16, y: 560 }, { x: 3390 + i * 16, y: 985 }));
     return g;
   }
-  lineUp(g, i) { const x = REST_DOOR + [0, -150, 150][i]; g.at = i; g.guests.forEach((p, k) => { const to = { x: x + (k - (g.guests.length - 1) / 2) * 30, y: 984 + (k % 2) * 16 }; p.go(p.y > 1000 && p.x < LAND.right ? [{ x: REST_DOOR + (k - 1) * 18, y: 1060 }, to] : [to]); }); }
+  lineUp(g, i) { const x = REST_DOOR + [0, -150, 150][i]; g.at = i; g.guests.forEach((p, k) => { const to = { x: x + (k - (g.guests.length - 1) / 2) * 30, y: this.bottom + 80 + (k % 2) * 16 }; p.go(p.y > 1000 && p.x < LAND.right ? [{ x: REST_DOOR + (k - 1) * 18, y: 1060 }, to] : [to]); }); }
   /** A free table: the first group in line sits down, at a table that is big enough if there is one. */
   seat() {
     const g = this.line[0], free = this.tables.filter((t) => !t.visit && t.age > 0.8);
@@ -196,7 +257,7 @@ export class Restaurant {
   leave(p, wave) {
     p.seat = null; p.out = true; if (wave) p.waveT = 2.2;
     const x = REST_DOOR + rand(-26, 26);
-    p.go([...(p.y < 900 ? way(p.x, p.y, x, 900) : []), { x, y: 950 }, { x, y: 1372 }]);
+    p.go([...(p.y < this.bottom ? way(p.x, p.y, x, this.bottom - 4) : []), { x, y: this.bottom + 46 }, { x, y: 1372 }]);
   }
   /** Everybody gets up and the table is free. */
   clear(t, wave) { for (const p of t.visit?.guests || []) this.leave(p, wave); t.visit = null; t.touch = 0; }
@@ -227,7 +288,7 @@ export class Restaurant {
     f.send(o.type, p.x, p.y, { x: px, y: py }, () => { o.fly = false; f.sfx('pop', i + 3, far ? 0.25 : 1); });
     a.xfer = 0.16;
   }
-  plateAt(t, i) { const n = t.visit?.order.length || 1, row = n > 3 ? 3 : n; return [t.x + ((i % 3) - (Math.min(row, 3) - 1) / 2) * 20, t.y - 34 + Math.floor(i / 3) * 11]; }
+  plateAt(t, i) { const n = t.visit?.order.length || 1, row = n > 3 ? 3 : n; return [t.x + ((i % 3) - (Math.min(row, 3) - 1) / 2) * 25, t.y - 35 + Math.floor(i / 3) * 12]; }
   /** What they pay: the plates that came, and a tip for quick service. */
   bill(t) {
     const v = t.visit, f = this.f, sum = v.order.reduce((a, o) => a + (o.here ? o.pay : 0), 0);
@@ -242,6 +303,7 @@ export class Restaurant {
     f.money += all; d.earned += all; w.lv.earned += all;
     d.tables++; d.guests += v.guests.length || v.n || 0; d.tips += v.tip; d.tablePay += all;
     for (const o of v.order) if (o.here) { d.plates++; d.sold[o.type] = (d.sold[o.type] || 0) + 1; w.lv.sold[o.type] = (w.lv.sold[o.type] || 0) + 1; }
+    if (!v.late) this.praise(v.wait < REST.slow ? REST.praise : 0);
     if (!v.late && (!d.tableFast || v.wait < d.tableFast)) d.tableFast = Math.max(1, v.wait);
     if (to) { for (let i = 0; i < Math.min(9, 3 + all / 25); i++) f.send('coin', t.x + rand(-20, 20), t.y - 30, () => ({ x: to.x, y: to.y - 34 }), () => f.sfx('pop', i, 0.4), { dur: 0.4, h: 50, s: 0.8, delay: i * 0.04 }); }
     f.float(`+$${all}`, t.x, t.y - 70, '#2f9e55', 24); if (v.tip) f.float(`Tip $${v.tip}`, t.x, t.y - 98, '#e08a1e', 19);
@@ -276,7 +338,7 @@ export class Restaurant {
     this.f.puff(t.x, t.y - 90, 6, '#fff');
   }
   /** It took far too long. No fine and no angry scene: they wave and try another day. */
-  giveUp(t) { this.f.today.tablesLost++; this.clear(t, true); }
+  giveUp(t) { this.praise(-1); this.f.today.tablesLost++; this.clear(t, true); }
 
   /* ------------------------------------------------------------ by hand */
 
@@ -291,21 +353,85 @@ export class Restaurant {
       if (v.s === 'coins') { if ((t.touch += dt) > 0.7) { this.book(t, p); this.clear(t); f.puff(t.x, t.y - 26, 6, '#dff6ff'); } return true; }
       if (v.s === 'dishes' && !p.xfer) { const o = v.order.find((x) => !x.here && p.stack.includes(x.type)); if (o) { this.serve(t, o, p); return true; } }
     }
-    if (p.xfer) return p.y < 460;
-    // At the counter you get what was ordered, and put down what is too much.
-    for (const b of this.bins) {
-      if (dist(p.x, p.y, b.inX, b.inY + 14) > 50) continue;
-      const have = p.stack.filter((k) => k === b.needs).length + (p.wait === b.needs ? p.incoming : 0), need = this.wanted(b.needs);
-      if (have > need && b.space > 0) { b.accept(f, p); p.xfer = 0.085; return true; }
-      if (have < need && this.spare(b.needs) > 0 && !p.full) { p.wait = b.needs; b.give(f, p); p.xfer = 0.16; return true; }
-    }
-    for (const m of f.machines) {
-      if ((m.kind !== 'drinks' && m.kind !== 'platter') || dist(p.x, p.y, m.outX, m.outY + 10) > 46) continue;
-      const have = p.stack.filter((k) => k === m.makes).length + (p.wait === m.makes ? p.incoming : 0), need = this.wanted(m.makes);
-      if (have > need && p.stack.includes(m.makes)) { p.take(m.makes); m.output++; p.xfer = 0.12; return true; }
-      if (have < need && this.spare(m.makes) > 0 && !p.full) { p.wait = m.makes; m.give(f, p); p.xfer = 0.16; return true; }
+    if (p.xfer) return p.y < AT_COUNTER;
+    if (p.y > AT_COUNTER || !f.world.trading) return false;
+    return this.gift(p) || this.putDown(p) || this.late(p, dt);
+  }
+  /** Plates in the player's hands or on the way there. */
+  held(p, type) { return [...p.stack, ...p.air].filter((k) => k === type).length; }
+  /** Anywhere along the counter the ordered dishes come to the player by themselves, exactly as many as the tables still
+      wait for. The player goes before the waiters. Market goods in the hands never stop the plates. */
+  gift(p) {
+    const f = this.f, all = [...this.bins.map((b) => b.needs), ...f.machines.filter((m) => m.kind === 'drinks' || m.kind === 'platter').map((m) => m.makes)];
+    if (all.reduce((n, k) => n + this.held(p, k), 0) >= Math.max(p.cap, REST.tray[1])) return false;
+    for (const t of this.tables.filter((q) => q.visit?.s === 'dishes').sort((q, r) => r.visit.wait - q.visit.wait)) for (const o of t.visit.order) {
+      if (o.here || o.by === ME || !this.stock(o.type)) continue;
+      if (this.f.workers.some((h) => h.serve?.items?.some((q) => q.it === o && q.got))) continue;     // a waiter brings it already
+      o.by = ME; (this.station(o.type) || this.bin(o.type)).give(f, p); p.xfer = 0.14; return true;
     }
     return false;
+  }
+  /** What no table waits for goes back onto the counter. */
+  putDown(p) {
+    const f = this.f, more = (k) => this.held(p, k) > this.wanted(k) + this.mine(k);
+    for (const b of this.bins) if (p.stack.includes(b.needs) && more(b.needs) && b.space > 0) { b.accept(f, p); p.xfer = 0.085; return true; }
+    for (const m of f.machines) if ((m.kind === 'drinks' || m.kind === 'platter') && p.stack.includes(m.makes) && more(m.makes)) { p.take(m.makes); m.output++; p.xfer = 0.12; return true; }
+    return false;
+  }
+  /** How many orders of one kind the player has taken on. */
+  mine(type) { let n = 0; for (const t of this.tables) for (const o of t.visit?.order || []) if (o.type === type && !o.here && o.by === ME) n++; return n; }
+  /** An ordered dish is not there yet: a word says so, instead of nothing happening. */
+  late(p, dt) {
+    this.lateT = (this.lateT || 0) - dt;
+    if (this.lateT > 0) return false;
+    const o = this.tables.flatMap((t) => (t.visit?.s === 'dishes' ? t.visit.order : [])).find((q) => !q.here && !q.by && !this.stock(q.type));
+    if (o) { this.lateT = 5; this.f.world.float(`${GOODS[o.type][0].toUpperCase()}${GOODS[o.type].slice(1)}: not ready yet`, p.x, p.y - 92, '#b0503a', 17); }
+    return false;
+  }
+
+  /* -------------------------------------------------------------- food cart */
+
+  /** Where plates wait for the cart: { x, type, n, take }. The kitchens first, and a full shelf when a table waits for its dish. */
+  stops() {
+    const f = this.f, out = [];
+    for (const b of this.bins) {
+      const type = b.needs, m = f.machines.find((x) => x.makes === type), s = f.shelves[type], n = this.set[type] || 0;
+      if (n) out.push({ type, n, x: m.outX + 54, y: m.outY - 20, take: () => (this.set[type] > 0 ? (this.set[type]--, true) : false) });
+      const short = this.wanted(type) - b.count - this.coming(type), fill = Math.max(short, this.first && b.count + this.coming(type) < 2 ? 2 : 0);
+      if (fill > 0 && s?.count > 3) out.push({ type, n: Math.min(fill, s.count - 3), x: s.x, y: s.y - 20, take: () => (s.count > 0 ? (s.count--, true) : false) });
+    }
+    return out.sort((a, b) => b.x - a.x);
+  }
+  drive(dt) {
+    const c = this.cart, f = this.f, room = REST.cart[f.count('pass', 'pass')];
+    c.run = false;
+    if (!this.open || (c.rest -= dt) > 0) return;
+    const to = c.path[0];
+    if (!to) {
+      // At home: everything goes onto the counter, and grilled fish also to the big pan.
+      if (c.load.length) {
+        c.rest = 0.12;
+        const pan = f.machines.find((m) => m.kind === 'platter')?.ports.find((p) => p.count + p.incoming < 4 && c.load.includes(p.needs) && this.wanted(p.needs) <= this.stock(p.needs));
+        const i = pan ? c.load.indexOf(pan.needs) : c.load.findIndex((k) => this.bin(k)?.space > 0);
+        if (i >= 0) { const type = c.load.splice(i, 1)[0], b = pan || this.bin(type); b.incoming++; f.send(type, c.x + 30, c.y - 40, { x: b.inX, y: b.inY - 34 }, () => { b.incoming--; b.count++; b.bump = 1; f.sfx('pop', 3, 0.3); }); return; }
+      }
+      const list = this.stops(), n = list.reduce((a, s) => a + s.n, 0), hurry = this.bins.some((b) => this.wanted(b.needs) > b.count + b.incoming);
+      c.idle = (c.idle || 0) + dt;
+      if (c.load.length >= room || !n || (n < 3 && !hurry && c.idle < 6)) { c.rest = 0.3; c.idle += 0.3; return; }
+      c.idle = 0;
+      c.path = [{ x: TURN, y: ROAD }, ...list.map((s) => ({ x: s.x, y: ROAD, s })), { x: TURN, y: ROAD }, { ...DOCK }];
+      return;
+    }
+    const d = dist(c.x, c.y, to.x, to.y), v = Math.min(d, REST.drive * dt);
+    if (d > 0.5) { c.run = true; if (Math.abs(to.x - c.x) > 2) c.dir = to.x > c.x ? 1 : -1; c.x += (to.x - c.x) / d * v; c.y += (to.y - c.y) / d * v; return; }
+    if (to.s && c.load.length < room && (to.got = (to.got || 0) + 1) <= to.s.n + 4 && to.s.take()) { c.load.push(to.s.type); f.sfx('pop', c.load.length, 0.25); c.rest = 0.07; return; }
+    c.path.shift();
+  }
+  /** Sunset, or somebody cleans up: the cart is home, and what it carried lies on the counter or behind the shelf. */
+  parkCart() {
+    const c = this.cart, f = this.f;
+    for (const type of c.load.splice(0)) { const b = this.bin(type); if (b?.space > 0) b.count++; else f.putBack(type); }
+    Object.assign(c, { ...DOCK, path: [], rest: 1, dir: -1, run: false });
   }
 
   /* --------------------------------------------------------------- waiters */
@@ -371,30 +497,26 @@ export class Restaurant {
     if (o.it.here || o.t.visit?.s !== 'dishes' || !o.t.visit.order.includes(o.it) || !h.stack.includes(o.it.type)) { if (o.it.by === h.id) o.it.by = 0; j.items.shift(); return; }
     if (h.goto(f, dt, o.t.x + 4, o.t.y + 50) && !h.xfer) { h.fy = -0.4; this.serve(o.t, o.it, h, true); j.items.shift(); }
   }
+  /** What a cook does: fetch what the kitchens miss, first of all for the dishes that guests want. */
+  cook(h, add) {
+    for (const m of this.f.machines) {
+      if (!['house', 'drinks', 'platter'].includes(m.kind)) continue;
+      const hot = this.wanted(m.makes) > 0 ? 1.4 : 0;
+      for (const p of m.ports) {
+        if (p.space <= 2) continue;
+        const other = m.ports.length > 1 ? Math.min(...m.ports.filter((q) => q !== p).map((q) => q.count)) : p.count, score = 1.6 + hot + clamp((other - p.count) * 0.3, -1.6, 1.2) + (1 - Math.min(1, p.count / 8)) * 1.6;
+        add(p.needs, p, 'kitchen', score, m);
+        const b = this.f.ice?.bin(p.needs);
+        if (b?.count && p.count + p.incoming < 4) add(p.needs, p, 'kitchen', score + 0.4, m, b);
+      }
+    }
+  }
   /** Who is on a job is checked all the time, so nothing stays reserved for somebody who went home. */
   check() {
     const mine = new Set(), on = new Map();
     for (const h of this.f.workers) { if (h.serve && (h.job?.k !== 'waiter' || h.dayOff)) h.serve = null; if (h.serve) { on.set(h.id, h.serve.t); for (const q of h.serve.items || []) mine.add(q.it); } }
-    for (const t of this.tables) { const v = t.visit; if (!v) continue; if (v.by && on.get(v.by) !== t) v.by = 0; for (const o of v.order) if (o.by && !mine.has(o)) o.by = 0; }
-  }
-  /** Plates for the counter. The switch says who gets the food when there is not enough. */
-  offer(h, type, kind, add, m, from) {
-    const b = this.bin(type);
-    if (!b) return;
-    const heading = this.f.workers.reduce((a, x) => a + (x !== h && x.task?.to === b ? Math.max(x.load, 3) : 0), 0), space = b.space - heading, s = this.f.shelves[type], empty = 1 - (b.count + b.incoming) / this.hold, miss = this.wanted(type) > b.count;
-    if (space < 2 && !(miss && space > 0)) return;
-    if (!this.first && s && s.count < 3 && !miss) return;
-    add(type, b, kind, this.first ? 2.3 + empty * 1.6 + (miss ? 1.8 : 0) : 0.6 + empty * 0.7 + (miss ? 0.6 : 0), m, from);
-  }
-  /** What waiters do when nobody needs them at the tables: they fetch plates, but never all of them at once. */
-  errands(h, add) {
-    const w = this.waiters, away = w.filter((x) => x !== h && x.task).length, sit = this.tables.some((t) => t.visit && ['come', 'hand', 'dishes'].includes(t.visit.s));
-    if (away >= Math.max(1, Math.floor(w.length / 2)) || (w.length < 2 && sit && !this.bins.some((b) => this.wanted(b.needs) > b.count))) return;
-    for (const b of this.bins) {
-      this.offer(h, b.needs, 'shop', add, null);
-      const s = this.f.shelves[b.needs];
-      if (this.first && s?.count > 2) this.offer(h, b.needs, 'shop', add, null, { get count() { return s.count; }, inX: s.x, inY: s.y - 62, give(f, a) { s.count--; a.receive(f, s.type, s.x, s.y - 20, true); } });
-    }
+    const has = {};
+    for (const t of this.tables) { const v = t.visit; if (!v) continue; if (v.by && on.get(v.by) !== t) v.by = 0; for (const o of v.order) { if (o.by === ME && !o.here && (has[o.type] ??= this.held(this.f.player, o.type)) > 0) { has[o.type]--; continue; } if (o.by && !mine.has(o)) o.by = 0; } }
   }
 
   /* ------------------------------------------------------------------ time */
@@ -402,7 +524,12 @@ export class Restaurant {
   update(dt) {
     for (const b of this.bins) b.bump = Math.max(0, b.bump - dt * 5);
     this.pass.age += dt;
-    if (this.open) { this.check(); this.arrive(dt); this.seat(); }
+    if (this.open) {
+      this.gather(); this.check(); this.arrive(dt); this.seat(); this.drive(dt);
+      // The sign appears only when something is missing for a moment.
+      const no = this.f.world.guided ? null : this.lack();
+      this.signT = no ? this.signT + dt : 0; this.sign = this.signT > 2 ? no : null;
+    }
     for (const g of [...this.line]) if ((g.t += dt) > REST.queue) { this.line.splice(this.line.indexOf(g), 1); g.guests.forEach((p) => this.leave(p, true)); this.line.forEach((q, i) => this.lineUp(q, i)); }
     this.move(dt);
     this.fire(dt);
@@ -426,7 +553,7 @@ export class Restaurant {
   /** During the photo everybody stands still, only the rockets fly. */
   salute(dt) { const b = this.f.toys.bursts; this.boomT = Math.min(this.boomT, 0.5); this.fire(dt); let n = 0; for (const q of b) if ((q.t += dt) < 1.9) b[n++] = q; b.length = n; }
   /** Outside the market: whoever still sits there finishes, waves and walks home. */
-  idle(dt) { this.pass.age += dt; this.move(dt); this.fire(dt); }
+  idle(dt) { this.pass.age += dt; this.sign = null; if (this.open) this.gather(); this.move(dt); this.fire(dt); }
   /** Closing time. Nobody is sent away: what was ordered is served from what there is, and everybody pays now, once. */
   close(quick) {
     const f = this.f, hands = [f.player, ...f.workers];
@@ -434,6 +561,9 @@ export class Restaurant {
       for (const a of hands) if (a.stack.includes(type)) { a.take(type); return true; }
       const m = f.machines.find((x) => x.makes === type), b = this.plates[type], s = f.shelves[type];
       if (b?.count > 0) { b.count--; return true; }
+      const c = this.cart.load, i = c.indexOf(type);
+      if (i >= 0) { c.splice(i, 1); return true; }
+      if (this.set[type] > 0) { this.set[type]--; return true; }
       if (m?.output > 0) { m.output--; return true; }
       if (s?.count > 0) { s.count--; return true; }
       return false;
@@ -458,6 +588,7 @@ export class Restaurant {
       this.book(t, null);
       if (v.s === 'coins') this.clear(t);
     }
+    this.parkCart();
     for (const g of this.line.splice(0)) g.guests.forEach((p) => this.leave(p, true));
     if (quick) { for (const t of this.tables) t.visit = null; this.guests = []; }
   }
@@ -467,7 +598,9 @@ export class Restaurant {
   pack() {
     if (!this.open) return null;
     const plates = {}; for (const k in this.plates) plates[k] = this.plates[k].count + this.plates[k].incoming;
-    return { first: this.first, plates, next: Math.round(this.nextT), line: this.line.map((g) => g.guests.length),
+    // What the cart carries waits in its kitchen after a reload.
+    const set = {}; for (const k in this.plates) { const n = (this.set[k] || 0) + this.cart.load.filter((q) => q === k).length; if (n) set[k] = n; }
+    return { first: this.first, plates, set, buzz: Math.round(this.buzz * 100) / 100, next: Math.round(this.nextT), line: this.line.map((g) => g.guests.length),
       tables: this.tables.map((t) => { const v = t.visit; return !v || v.paid ? 0 : { s: v.s, t: Math.round(v.t * 10) / 10, wait: Math.round(v.wait * 10) / 10, n: v.guests.length || v.n || 0, pay: v.pay, tip: v.tip, order: v.order.map((o) => [o.type, o.here ? 1 : 0, Math.round(o.t)]) }; }) };
   }
   unpack(s, day) {
@@ -475,6 +608,8 @@ export class Restaurant {
     const list = (v) => (Array.isArray(v) ? v : []), types = new Set([...this.menu().map(([k]) => k), 'cooler']);
     this.first = s.first !== false; this.nextT = num(s.next, 90);
     for (const b of this.bins) b.count = Math.floor(num(s.plates?.[b.needs], this.hold));
+    for (const b of this.bins) { const n = Math.floor(num(s.set?.[b.needs], 99)); if (n) this.set[b.needs] = n; }
+    this.buzz = Number.isFinite(s.buzz) ? clamp(s.buzz, 1, 11) : this.tables.length;
     if (!day) return;
     this.tables.forEach((t, i) => {
       const d = list(s.tables)[i];
@@ -489,7 +624,7 @@ export class Restaurant {
   /** A drink or a platter that somebody had to put down. */
   putBack(type) { const m = this.station(type); if (m) m.output++; return !!m; }
   /** Whether somebody waits: for the dot on the phone button. */
-  get calls() { return this.tables.some((t) => ['hand', 'coins'].includes(t.visit?.s) || (t.visit?.s === 'dishes' && t.visit.t > 25)); }
+  get calls() { return !!this.sign || this.tables.some((t) => ['hand', 'coins'].includes(t.visit?.s) || (t.visit?.s === 'dishes' && t.visit.t > 25)); }
 
   /* --------------------------------------------------------------- drawing */
 
@@ -497,7 +632,7 @@ export class Restaurant {
   paint(ctx, right) {
     const { from, sea } = LAND, shore = (d) => { ctx.beginPath(); ctx.moveTo(from + 40 - d * 1.4, -300); ctx.lineTo(from + 40 - d * 1.4, 0); ctx.quadraticCurveTo(from + 34 - d, sea - 60 + d, from + 130, sea - 14 + d); for (let x = from + 130; x <= right + 200; x += 60) ctx.lineTo(x, sea - 12 + d + Math.sin(x * 0.013) * 7); ctx.lineTo(right + 200, -300); ctx.closePath(); ctx.fill(); };
     for (const [c, d] of [['#ecd596', 26], ['#dcc284', 10], ['#fff', 3], ['#8eeadf', -5], ['#5fdcd6', -22], ['#3cc6cd', -58], ['#28a9bd', -108]]) { ctx.fillStyle = c; shore(d); }
-    const { x, y, w, h } = DECK, old = !this.open;
+    const { x, y, w } = DECK, h = this.bottom - y, old = !this.open;
     ctx.fillStyle = 'rgba(70,50,20,.22)'; rr(ctx, x - 4, y + 12, w + 14, h + 10, 14); ctx.fill();
     ctx.save(); rr(ctx, x, y, w, h, 12); ctx.clip();
     if (old) { ctx.fillStyle = '#e4cd95'; ctx.fillRect(x, y, w, h); }
@@ -533,19 +668,22 @@ export class Restaurant {
     // In the evening Rosa sits at the end of her pier, and there is room next to her.
     if (W.calmTime && W.phase === 'evening' && !W.show && f.unlocked.has('grill') && vis(CALM.pier.x, CALM.pier.y, 120)) add(CALM.pier.y - 1, () => sitting(ctx, CALM.pier.x - 38, CALM.pier.y - 1, ROSA, { ...PEOPLE.rosa.look, ...(this.calm === 'pier' ? { wave: Math.sin(t * 2) * 0.3 } : {}) }, t));
     if (!this.land || !vis(2945, 600, 760)) return;
-    if (!this.open) { for (const [i, [x, y]] of [[2700, 420], [3160, 470], [2790, 800], [3210, 760]].entries()) add(y, () => brokenChair(ctx, x, y, i)); add(300, () => LOOKS.irrfansSign(ctx, 2945, 296, 0, t, true)); return; }
+    if (!this.open) { for (const [i, [x, y]] of [[2700, 420], [3160, 470], [2790, 600], [3210, 590]].entries()) add(y, () => brokenChair(ctx, x, y, i)); add(300, () => LOOKS.irrfansSign(ctx, 2945, 296, 0, t, true)); return; }
     const lit = this.lit;
     add(262, () => LOOKS.irrfansSign(ctx, 2945, 262, lit, t));
     add(COUNTER.y + 2, () => { const s = elastic(this.pass.age / 0.8); ctx.save(); ctx.translate(COUNTER.x, COUNTER.y); ctx.scale(s, s); LOOKS.pass(ctx, this.pass); ctx.restore(); });
     for (const b of this.bins) add(b.inY - 20, () => this.drawPlates(ctx, b));
     add(COUNTER.y + 4, () => { const x = COUNTER.x + 134, y = COUNTER.y + 8; box(ctx, '#7a5230', x - 3, y - 50, 6, 52, 2); box(ctx, '#7a5230', x - 25, y - 78, 50, 34, 6); box(ctx, this.first ? '#2f8f9c' : '#e0903a', x - 22, y - 75, 44, 28, 5); drawIcon(ctx, this.first ? 'table' : 'basket', x, y - 61, 0.9); });
-    for (const x of [2612, 3278]) for (const y of [300, 520, 720, 896]) add(y, () => lamp(ctx, x, y, lit));
+    for (const [x, y] of this.posts) add(y, () => lamp(ctx, x, y, lit));
+    for (const b of this.bins) if (this.set[b.needs]) { const m = f.machines.find((q) => q.makes === b.needs); add(m.outY + 2, () => aside(ctx, m.outX + 54, m.outY, b.needs, this.set[b.needs])); }
+    add(this.cart.y, () => foodCart(ctx, this.cart, t));
     for (const q of this.tables) this.collectTable(add, ctx, q, t);
     for (const p of this.guests) if (!p.sit) add(p.y, () => p.draw(ctx));
     // Beside the terrace, for the calm evening.
     add(CALM.umbrella.y - 26, () => parasol(ctx, CALM.umbrella.x + 40, CALM.umbrella.y - 26)); add(CALM.umbrella.y - 6, () => towel(ctx, CALM.umbrella.x, CALM.umbrella.y));
     if (f.unlocked.has('square')) this.collectSquare(add, ctx, t);
   }
+  get posts() { const b = this.bottom - 8; return [2612, 3278].flatMap((x) => [300, 520, 720, b].filter((y) => y <= b && (y === b || b - y > 60)).map((y) => [x, y])); }
   /** How bright the lanterns are, from 0 to 1. */
   get lit() { const w = this.f.world; return clamp(((w.life?.hour ?? (w.phase === 'evening' ? 1 : 0)) - LIGHT.sunset) / 0.12, 0, 1); }
   drawPlates(ctx, b) { const s = 1 + b.bump * 0.1; for (let i = 0; i < Math.min(b.count, 10); i++) { const x = b.inX - 22 + (i % 3) * 22, y = b.inY - 58 - Math.floor(i / 3) * 9; disc(ctx, '#fff', x, y + 5, 11 * s, 4.5); drawIcon(ctx, b.needs, x, y - 1, 0.72); } label(ctx, String(b.count), b.inX, b.inY - 8, 15, '#fff', '#2f7f96', 4); }
@@ -555,7 +693,7 @@ export class Restaurant {
     if (q.opt?.shade && !this.f.world.show) add(y - 40, grow(() => parasol(ctx, x, y - 34, q.n)));
     add(y + 6, grow(() => {
       LOOKS.tableTop(ctx, x, y, q);
-      if (v) v.order.forEach((o, i) => { if (!o.here || o.fly || v.s === 'coins') return; const [px, py] = this.plateAt(q, i), left = v.s === 'eating' ? 1 - v.t / REST.eat : 1; disc(ctx, '#fff', px, py + 5, 10, 4.2); if (left > 0.08) drawIcon(ctx, o.type, px, py - 1, 0.42 + 0.3 * left); });
+      if (v) v.order.forEach((o, i) => { if (!o.here || o.fly || v.s === 'coins') return; const [px, py] = this.plateAt(q, i), left = v.s === 'eating' ? 1 - v.t / REST.eat : 1; disc(ctx, '#fff', px, py + 6, 12.5, 5.2); if (left > 0.08) drawIcon(ctx, o.type, px, py - 1, 0.5 + 0.42 * left); });
       if (v?.s === 'coins') for (let i = 0; i < 5; i++) drawIcon(ctx, 'coin', x - 16 + i * 8, y - 33 + (i % 2) * 5, 0.62);
       if (this.f.world.phase === 'evening' || this.lit > 0.2 || q.opt?.candles) flame(ctx, x, y - 38, t + q.n, q.opt?.candles);
     }));
@@ -569,20 +707,20 @@ export class Restaurant {
       if (!v || v.s === 'come' || v.paid && v.s !== 'eating') continue;
       const x = q.x, y = q.y - (q.opt?.shade ? 152 : this.seats(q) > 2 ? 122 : 100), left = v.s === 'hand' ? 1 - v.t / (REST.hand * this.waits(q)) : v.s === 'dishes' ? 1 - v.t / (REST.dishes * this.waits(q)) : 0, col = left > 0.5 ? '#3fb565' : left > 0.25 ? '#e0a63a' : '#e8503f';
       if (v.s === 'dishes') {
-        const list = v.order, w = list.length * 23 + 36;
-        box(ctx, 'rgba(58,48,16,.2)', x - w / 2, y - 14, w, 33, 16); box(ctx, '#fff', x - w / 2, y - 17, w, 33, 16); poly(ctx, '#fff', [[x - 6, y + 15], [x + 6, y + 15], [x, y + 23]]);
-        list.forEach((o, i) => { const px = x - w / 2 + 18 + i * 23; ctx.globalAlpha = o.here ? 0.35 : 1; drawIcon(ctx, o.type, px, y, 0.78); ctx.globalAlpha = 1; if (o.here) line(ctx, '#3fb565', 3.4, [[px - 5, y + 1], [px - 1, y + 6], [px + 7, y - 5]]); });
-        ring(ctx, x + w / 2 - 15, y, 8, left, col);
+        const list = v.order, w = list.length * 29 + 38;
+        box(ctx, 'rgba(58,48,16,.2)', x - w / 2, y - 17, w, 39, 19); box(ctx, '#fff', x - w / 2, y - 21, w, 39, 19); poly(ctx, '#fff', [[x - 6, y + 15], [x + 6, y + 15], [x, y + 23]]);
+        list.forEach((o, i) => { const px = x - w / 2 + 21 + i * 29; ctx.globalAlpha = o.here ? 0.35 : 1; drawIcon(ctx, o.type, px, y - 1, 1); ctx.globalAlpha = 1; if (o.here) line(ctx, '#3fb565', 3.4, [[px - 5, y + 1], [px - 1, y + 6], [px + 7, y - 5]]); });
+        ring(ctx, x + w / 2 - 16, y - 1, 9, left, col);
         continue;
       }
-      const bob = Math.sin(t * 4 + q.n) * (v.s === 'eating' ? 1 : 3), r = v.s === 'eating' ? 13 : 19;
+      const bob = Math.sin(t * 4 + q.n) * (v.s === 'eating' ? 1 : 3), r = v.s === 'eating' ? 14 : 24;
       disc(ctx, 'rgba(58,48,16,.2)', x, y + 3 + bob, r); disc(ctx, '#fff', x, y + bob, r);
       if (v.s === 'hand') ring(ctx, x, y + bob, r, left, col);
-      drawIcon(ctx, v.s === 'hand' ? 'hand' : v.s === 'eating' ? 'smile' : 'coin', x, y + bob, v.s === 'eating' ? 0.7 : 1);
+      drawIcon(ctx, v.s === 'hand' ? 'hand' : v.s === 'eating' ? 'smile' : 'coin', x, y + bob, v.s === 'eating' ? 0.75 : 1.28);
       if (q.touch > 0 && v.s !== 'eating') ring(ctx, x, y + bob, r + 6, q.touch / (v.s === 'hand' ? 0.4 : 0.7), '#4fa3e0');
     }
-    if (this.f.world.trading && !this.ready(1) && !this.tables.some((t) => t.visit)) { const text = 'Waits for dishes from the kitchens'; ctx.font = `700 15px ${FONT}`; const w = ctx.measureText(text).width + 26; box(ctx, '#fff', COUNTER.x - w / 2, 296, w, 30, 15); label(ctx, text, COUNTER.x, 311, 15, '#b0503a', '#fff', 0); }
-    for (const g of this.line) { const p = g.guests[0]; if (p && !p.path.length) { const x = REST_DOOR + [0, -150, 150][g.at], y = 904; disc(ctx, '#fff', x, y, 13); drawIcon(ctx, 'clock', x, y, 0.75); ring(ctx, x, y, 13, 1 - g.t / REST.queue, '#8fb9c9'); } }
+    if (this.sign && this.f.world.trading) { const { icon, text } = this.sign; ctx.font = `700 17px ${FONT}`; const w = ctx.measureText(text).width + 58, x = COUNTER.x + 40; box(ctx, 'rgba(58,48,16,.2)', x - w / 2, 199, w, 38, 19); box(ctx, '#fff', x - w / 2, 195, w, 38, 19); drawIcon(ctx, icon, x - w / 2 + 22, 214, 0.95); label(ctx, text, x + 15, 215, 17, '#b0503a', '#fff', 0); }
+    for (const g of this.line) { const p = g.guests[0]; if (p && !p.path.length) { const x = REST_DOOR + [0, -150, 150][g.at], y = this.bottom; disc(ctx, '#fff', x, y, 13); drawIcon(ctx, 'clock', x, y, 0.75); ring(ctx, x, y, 13, 1 - g.t / REST.queue, '#8fb9c9'); } }
     const c = this.f.world.calmTime && !this.calm && CALM; if (c) for (const k in c) { if (k === 'pier' || !this.open) continue; const { x, y } = c[k]; ctx.globalAlpha = 0.55 + Math.sin(t * 2 + x) * 0.2; ctx.setLineDash([7, 7]); ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.ellipse(x, y, 26, 13, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
     if (this.calm === 'gulls') for (let i = 0; i < 6; i++) { const a = t * 1.1 + i * 1.05, gx = CALM.gulls.x + Math.cos(a) * (70 + i * 7), gy = CALM.gulls.y - 78 + Math.sin(a * 1.4) * 34; bird(ctx, gx, gy, t * 9 + i, Math.cos(a + 1.57) < 0 ? -1 : 1); }
     if (this.calm === 'gulls') for (let i = 0; i < 3; i++) { const k = (t * 0.7 + i / 3) % 1; drawIcon(ctx, 'bread', CALM.gulls.x + (i - 1) * 60 * k, CALM.gulls.y - 50 - Math.sin(k * Math.PI) * 70, 0.4); }
@@ -606,7 +744,7 @@ export class Restaurant {
     add(y - 78, () => { for (const s of [-1, 1]) box(ctx, '#7a5230', x + s * 214 - 4, y - 196, 8, 120, 3); garland(ctx, x - 214, y - 190, x + 214, y - 190, 40, t, full ? 1 : this.lit); });
   }
   /** Lamps for the evening light: [x, y, radius]. */
-  get lamps() { const out = []; if (!this.open) return out; for (const x of [2612, 3278]) for (const y of [300, 520, 720, 896]) out.push([x, y - 66, 74]); out.push([2945, 165, 190]); for (const q of this.tables) out.push([q.x, q.y - 40, q.opt?.candles ? 58 : 36]); if (this.f.unlocked.has('square')) for (const s of [-1, 0, 1]) out.push([SQUARE.x + s * 150, SQUARE.y - 150, 120]); return out; }
+  get lamps() { const out = []; if (!this.open) return out; for (const [x, y] of this.posts) out.push([x, y - 66, 74]); out.push([2945, 165, 190]); for (const q of this.tables) out.push([q.x, q.y - 40, q.opt?.candles ? 58 : 36]); if (this.f.unlocked.has('square')) for (const s of [-1, 0, 1]) out.push([SQUARE.x + s * 150, SQUARE.y - 150, 120]); return out; }
 
   /* --------------------------------------------------------- the calm evening */
 
@@ -635,6 +773,22 @@ export const CALM = { pier: { x: 222, y: 802 }, gulls: { x: 2850, y: 1040 }, umb
 const ROSA = { phase: 1, squash: 0, age: 9 };
 /** Somebody on a low box, looking at the water. */
 function sitting(c, x, y, p, look, t) { shadow(c, x, y + 2, 17, 5); box(c, '#a5753f', x - 14, y - 11, 28, 12, 3); c.save(); c.beginPath(); c.rect(x - 40, y - 110, 80, 101); c.clip(); c.translate(0, -5); drawPerson(c, { ...p, x, y, vx: 0, vy: 0, walk: 0, moveAmt: 0, fx: -0.6, fy: 0.3, age: 9 + t }, look, false); c.restore(); }
+
+/** Plates that a kitchen has set aside for the restaurant, on a little stand of their own. */
+function aside(c, x, y, type, n) { shadow(c, x, y + 1, 20, 5); box(c, '#7a5230', x - 14, y - 20, 4, 21, 1); box(c, '#7a5230', x + 10, y - 20, 4, 21, 1); box(c, '#2f8f9c', x - 19, y - 25, 38, 8, 3); disc(c, '#fff', x, y - 27, 14, 5); drawIcon(c, type, x, y - 33, 0.8); label(c, String(n), x, y - 9, 14, '#fff', '#2f7f96', 4); }
+/** The food cart: two wheels, a striped roof and a bell. It finds its way alone. */
+function foodCart(c, o, t) {
+  const hop = o.run ? Math.abs(Math.sin(t * 13)) * 1.6 : 0;
+  c.save(); c.translate(o.x, o.y); c.scale(o.dir, 1); shadow(c, 0, 2, 46, 8);
+  for (const x of [-25, 25]) { disc(c, '#5b3a2a', x, -9, 11); disc(c, '#e0ab6d', x, -9, 7.5); const a = o.x / 11; line(c, '#5b3a2a', 2, [[x - Math.cos(a) * 7, -9 - Math.sin(a) * 7], [x + Math.cos(a) * 7, -9 + Math.sin(a) * 7]]); }
+  c.translate(0, -hop); box(c, '#1f6f7c', -42, -36, 84, 24, 6); box(c, '#2f8f9c', -42, -38, 84, 20, 6); box(c, '#fff3dc', -46, -42, 92, 7, 3);
+  for (const x of [-38, 35]) box(c, '#7a5230', x, -86, 4, 46, 1);
+  c.scale(o.dir, 1);
+  for (let i = 0; i < Math.min(o.load.length, 10); i++) { const x = -26 + (i % 5) * 13, y = -46 - Math.floor(i / 5) * 11; disc(c, '#fff', x, y + 3, 7.5, 3); drawIcon(c, o.load[i], x, y - 2, 0.62); }
+  for (let i = 0; i < 6; i++) box(c, i % 2 ? '#fff' : '#e8503f', -48 + i * 16, -98, 16, 15, 3);
+  if (o.run) { c.fillStyle = '#ffc93d'; c.beginPath(); c.arc(0, -102, 6, Math.PI, TAU); c.fill(); }
+  c.restore();
+}
 
 function ring(c, x, y, r, k, col) { c.lineCap = 'round'; c.lineWidth = 4; c.strokeStyle = 'rgba(90,80,60,.18)'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke(); if (k <= 0) return; c.strokeStyle = col; c.beginPath(); c.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(k, 0.02, 1)); c.stroke(); }
 function chairBack(c, { x, y }, i) { if (i < 2) { const s = i ? 1 : -1; box(c, '#2f8f9c', x + s * 15 - 3, y - 42, 6, 44, 3); box(c, '#5fb8c2', x + s * 15 - 3, y - 42, 6, 18, 3); } else { box(c, '#2f8f9c', x - 14, y - 40, 28, 26, 5); box(c, '#5fb8c2', x - 11, y - 37, 22, 9, 3); } }

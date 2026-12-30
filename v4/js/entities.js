@@ -32,8 +32,15 @@ export function rr(ctx, x, y, w, h, r) {
 /* Rasterising hundreds of small paths per frame is slow, so artwork that does not change is
    drawn once per device-pixel scale and then blitted 1:1. It stays exactly as sharp. */
 let pixelScale = 2;
-const sprites = new Map();
-export function setPixelScale(px) { if (px !== pixelScale) { pixelScale = px; sprites.clear(); } }
+/** Painted pictures for the two sizes used last: the camera goes in and out at the restaurant all the time. */
+const shelfOf = new Map();
+let sprites = new Map();
+export function setPixelScale(px) {
+  if (px === pixelScale) return;
+  shelfOf.set(pixelScale, sprites); pixelScale = px;
+  sprites = shelfOf.get(px) || new Map(); shelfOf.delete(px);
+  while (shelfOf.size > 1) shelfOf.delete(shelfOf.keys().next().value);
+}
 
 /** Draws `fn` (which paints around 0,0) at (x, y). Bounds are l/t/w/h relative to the origin. */
 const lk = (b) => LOOKS.key(b);
@@ -403,8 +410,6 @@ export class Actor {
   }
 }
 
-/** How near a field the player must be to pick from it, where the state is `careful`. */
-const CLOSE = 14;
 export class Player extends Actor {
   constructor(x, y) {
     super(x, y);
@@ -423,19 +428,11 @@ export class Player extends Actor {
     // Outside the market nothing is picked up or put down by walking past.
     w.rest?.rest(this);
     if (!w.world.trading) { this.release(); this.maxT = 0; return; }
-    if (!this.riding) {
-      const at = w.def.careful ? this.field(w) : undefined;
-      if (at === null) this.release(); else this.harvest(w, dt, w.harvestRate, 98, at); // reaches a whole plot from its middle
-    }
+    if (!this.riding) this.harvest(w, dt, w.harvestRate, 98); // reaches a whole plot from its middle
     if (!w.rest?.player(this, dt) && !this.xfer) this.transfer(w);
     const full = this.stack.length >= this.cap;
     if (full && !this.maxT) w.sfx('full');
     this.maxT = full ? this.maxT + dt : 0;
-  }
-  /** The field the player has stepped up to, or null. The paths between the fields are too far away to pick anything. */
-  field(w) {
-    for (const k in w.plots) { const p = w.plots[k]; if (Math.abs(this.x - p.x) < p.w / 2 + CLOSE && Math.abs(this.y - p.y) < p.h / 2 + CLOSE) return k; }
-    return null;
   }
   /** At the ice house you put down what you bring. Come with free hands and stand still, and you take something out. */
   atIce(w) {
@@ -806,7 +803,7 @@ export class Machine {
   get busy() { return this.output < this.outCap && this.ports.every((p) => p.count > 0); }
   give(w, a) { this.output--; a.receive(w, this.makes, this.outX, this.outY - 22, a !== w.player); }
   finish(w) {
-    this.output++;
+    if (!w.rest?.claim(this.makes)) this.output++;
     this.hop = 1;
     w.sfx('ding');
     w.puff(this.outX, this.outY - 18, 4, '#fff3d0');
@@ -988,7 +985,7 @@ export class Pen extends Machine {
 
 export const SHELF_TINT = {
   wheat: '#e6b23c', tomato: '#e8604c', bread: '#cf8240', milk: '#5b9fdf', apple: '#d2405a', egg: '#d9a86c', pizza: '#d9713a', pie: '#c9803a', cake: '#ec7fa6', corn: '#eab92f', tortilla: '#d99a48',
-  cheese: '#f0b429', chili: '#d9382c', shrimp: '#f08a6e', coconut: '#9a6b45', spice: '#e0a02c', crab: '#d9482f', cshrimp: '#f2a04c', scrab: '#c93a24', orange: '#f59a35', juice: '#f0832a', fish: '#3f97b0', grill: '#c9702a', lime: '#7fc241', snapper: '#d8475a',
+  cheese: '#f0b429', chili: '#d9382c', shrimp: '#f08a6e', coconut: '#9a6b45', spice: '#e0a02c', crab: '#d9482f', cshrimp: '#f2a04c', scrab: '#c93a24', orange: '#f59a35', juice: '#f0832a', fish: '#3f97b0', grill: '#c9702a', lime: '#7fc241',
 };
 
 export class Shelf {

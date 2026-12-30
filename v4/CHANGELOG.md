@@ -2,6 +2,25 @@
 
 Version 4 has its own saved games. Everybody starts from the beginning, and versions 1, 2 and 3 stay as they are.
 
+## 4.4
+
+After playing 4.3: the restaurant can now run beside a busy market. Saved games go on.
+
+- **The restaurant has its own team.** A waiter and a cook come with the terrace, and more come with more tables, up to four waiters and two cooks. They cost nothing, never leave for the market and do not count in your market team. If you already had waiters, they join the restaurant.
+- **A food cart.** Every second dish of a kitchen is set aside, more when a table waits for it. The cart brings the plates to the counter by itself, and the cook fills the kitchens from the fields.
+- **Guests come only when you can serve them.** The terrace starts with one group at a time and gets busier with every table you serve well. If something is missing, one sign over the counter says what, such as "The crab kitchen needs spices".
+- **The ordered dishes come to you.** Anywhere along the counter, exactly the plates that your tables still wait for fly into your hands. You go before the waiters, and market goods in your hands are no longer in the way.
+- **A closer view.** The camera moves in when you step onto the terrace. Plates, hands and orders are bigger. The terrace starts small and grows with your tables.
+- **The camera stays with you.** It no longer turns to the sea when Rosa's boat leaves or comes home, and nothing else pulls it away from the restaurant.
+
+## 4.3.1
+
+After playing 4.3.
+
+- **Picking up works as in 4.2 again.** In Florida you pick from a pond or a field as soon as you are near it. The rule from 4.2.1, to step up close first, is gone.
+- **No more red snapper.** The boat brings fish again, and shrimp and crabs on longer trips. Nine goods are enough. A saved game gets its money back: $14 for every snapper, and all that its shelf upgrades had cost.
+- **Fixed:** in the shop the second boat was called "Big nets" once you owned it. The next step is now called "Second boat, big nets".
+
 ## 4.3
 
 The second part of Florida: a restaurant on the beach and a festival on the water. Iowa stays as it is, and saved games go on.

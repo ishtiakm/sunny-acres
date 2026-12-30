@@ -26,9 +26,9 @@ export function reason(f, type) {
 export function answers(f, type) {
   const w = f.world, out = [];
   const crew = (key, text) => {
-    const free = f.workers.filter((x) => f.jobKey(x.job) !== f.jobKey(f.jobFor(key)));
+    const free = f.team.filter((x) => f.jobKey(x.job) !== f.jobKey(f.jobFor(key)));
     if (free.length) out.push({ act: 'addWorker', key, label: text, info: 'The work gets done all day', cost: 0, down: 'They leave their old job' });
-    if (f.workers.length < w.maxStaff) out.push({ act: 'hire', label: 'Hire someone', info: 'One more pair of hands', cost: w.hireFee, down: w.has('wages') ? 'Costs a wage every day' : '' });
+    if (f.team.length < w.maxStaff) out.push({ act: 'hire', label: 'Hire someone', info: 'One more pair of hands', cost: w.hireFee, down: w.has('wages') ? 'Costs a wage every day' : '' });
   };
   if (type === 'till') {
     crew('till', 'Someone at the register');

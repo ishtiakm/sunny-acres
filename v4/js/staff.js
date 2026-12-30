@@ -33,16 +33,19 @@ export function candidate(world, level, want) {
   return { id: world.nextId++, name: pick(free.length ? free : NAMES.filter((n) => !['Rosa', 'Irrfan'].includes(n))), look: newLook(), skill, trait, wage, mood: 70, exp: 0 };
 }
 
+/** Cooks wear a tall white hat, waiters a white apron, so everybody sees who belongs to the restaurant. */
+export const dressed = (x, look) => (x.job?.k === 'cook' ? { ...look, hat: 'chef', apron: '#fff' } : x.job?.k === 'waiter' ? { ...look, apron: '#fff' } : look);
+
 /* ----------------------------------------------------------------- worker */
 
-const SAVED = ['id', 'name', 'look', 'skill', 'trait', 'wage', 'mood', 'job', 'asks', 'denied', 'warned', 'dayOff', 'days', 'exp', 'cars'];
+const SAVED = ['id', 'name', 'look', 'skill', 'trait', 'wage', 'mood', 'job', 'asks', 'denied', 'warned', 'dayOff', 'days', 'exp', 'cars', 'crew'];
 
 /** A kitchen with two crates: what is missing most comes first, and a full crate waits for the other one. */
 const missing = (m, p) => (m.ports.length < 2 ? 0 : clamp((Math.min(...m.ports.filter((q) => q !== p).map((q) => q.count)) - p.count) * 0.3, -1.6, 1.2));
 export class Worker extends Actor {
   constructor(d, x, y) {
     super(x, y);
-    Object.assign(this, { job: null, asks: 0, denied: 0, warned: false, dayOff: false, days: 0, mood: 70, exp: 0, cars: false }, d);
+    Object.assign(this, { job: null, asks: 0, denied: 0, warned: false, dayOff: false, days: 0, mood: 70, exp: 0, cars: false, crew: false }, d);
     Object.assign(this, { task: null, wait: 0, think: rand(0, 0.4), route: null, idleT: 0, busyT: 0, workT: 0, xp: { field: 0, kitchen: 0, shop: 0 }, picked: 0, atTill: false, happyT: 0, away: false, waveT: 0, waved: 0, five: null });
     this.rank = rankOf(this);
   }
@@ -77,6 +80,8 @@ export class Worker extends Actor {
   /** All errands that belong to a job; `null` means anything useful. */
   errands(w, job, add) {
     const all = !job, k = job?.k;
+    if (k === 'waiter') return;                               // always at the tables, see restaurant.js
+    if (k === 'cook') { w.rest?.cook(this, add); return; }
     for (const type in w.plots) {
       if (!(all || (k === 'field' && job.id === type))) continue;
       this.offer(w, type, 'field', add, null);
@@ -87,7 +92,6 @@ export class Worker extends Actor {
       for (const p of m.ports) this.fromIce(w, p.needs, 'kitchen', add, m);
       this.offer(w, m.makes, 'kitchen', add, m);
     }
-    if (k === 'waiter') { w.rest?.errands(this, add); return; }
     if (all || k === 'stock') { const c = w.world.cars.task(this, false); if (c) add(c.type, c.to, 'shop', 3.6, null); }
     if (all || k === 'stock') for (const type in w.shelves) { this.fromIce(w, type, 'shop', add, null); this.toShelf(w, type, 'shop', add, null); this.toYard(w, type, 'shop', add, null); }
   }
@@ -108,7 +112,6 @@ export class Worker extends Actor {
   offer(w, type, kind, add, m) {
     this.toShelf(w, type, kind, add, m);
     this.toYard(w, type, kind, add, m);
-    w.rest?.offer(this, type, kind, add, m);
     for (const o of w.machines) for (const p of o.ports) if (p.needs === type && p.space > 2) add(type, p, kind, missing(o, p) + (o.ports.length > 1 ? 1.6 : 1.2) + (1 - Math.min(1, (o.output + p.count) / 8)) * 1.5 + (w.short(o.makes) ? 1.5 : 0), m);
     this.fromIce(w, type, kind, add, m);
     // A pond that is nearly full: the rest goes into the ice house, but only when nobody needs it.
@@ -183,7 +186,7 @@ export class Worker extends Actor {
       this.think -= dt;
       if (this.think <= 0) {
         // Whoever has nothing to do in their own job helps wherever they can.
-        this.task = this.choose(w, this.job) || (this.job && this.job.k !== 'waiter' && this.idleT > 0.6 ? this.choose(w, null) : null);
+        this.task = this.choose(w, this.job) || (this.job && !this.crew && this.job.k !== 'waiter' && this.idleT > 0.6 ? this.choose(w, null) : null);
         this.think = this.job ? 0.3 : 0.9;           // deciding for yourself takes a moment
         this.step = 'gather'; this.wait = 0;
       }
@@ -219,13 +222,13 @@ export class Worker extends Actor {
     if (!f.hit && this.goto(w, dt, f.x + f.side * 15, f.y)) { this.fx = -f.side * 0.8; this.fy = 0.2; f.there = true; if (f.with.five?.there && f.with.five.with === this) { f.hit = f.with.five.hit = true; f.t = f.with.five.t = 0.7; w.sfx('pop', 9); w.float('★', f.x, f.y - 74, '#f2a81d', 26); } }
     if (f.t <= 0) this.five = null;
   }
-  homeX(w) { if (this.job?.k === 'waiter' && w.rest?.open) return 2630 + (w.rest.waiters.indexOf(this) % 7) * 40; return (w.bay ? 470 : 226) + (w.workers.indexOf(this) % 9) * 42; }
-  homeY(w) { if (this.job?.k === 'waiter' && w.rest?.open) return 944; return (w.bay ? 822 : 1058) + Math.floor(w.workers.indexOf(this) / 9) * 25; }
+  homeX(w) { if (this.job?.k === 'cook' && w.rest?.open) return 1480 + (w.workers.filter((h) => h.job?.k === 'cook').indexOf(this) % 4) * 46; if (this.job?.k === 'waiter' && w.rest?.open) return 2630 + (w.rest.waiters.indexOf(this) % 7) * 40; return (w.bay ? 470 : 226) + (w.workers.indexOf(this) % 9) * 42; }
+  homeY(w) { if (this.job?.k === 'cook' && w.rest?.open) return 330; if (this.job?.k === 'waiter' && w.rest?.open) return w.rest.bottom + 40; return (w.bay ? 822 : 1058) + Math.floor(w.workers.indexOf(this) / 9) * 25; }
 
   /** Somebody with the second job "order cars" sees a car they can bring something to. */
   carFirst(w) { return this.cars && !this.dayOff && !!w.world.cars.task(this, true); }
   /** Out on the water all day, there is no time for cars. */
-  get canLoad() { return this.job?.k !== 'angler'; }
+  get canLoad() { return !this.crew && this.job?.k !== 'angler'; }
   /** The register is a place to stand, not an errand. */
   wantsTill(w, was) {
     if (this.sentTo?.open || this.carFirst(w)) return false;
@@ -352,7 +355,7 @@ export class Worker extends Actor {
 
   draw(ctx, w) {
     if (this.away || this.driving) return;
-    const cheer = this.happyT > 0 && !this.stack.length, mine = w.teamLook(rankLook(this)), pose = this.five?.hit ? { five: -this.five.side } : this.waveT > 0 && !this.stack.length ? { wave: Math.sin(this.waveT * 18) } : null, own = pose ? { ...mine, ...pose } : mine, look = this.mood < 25 ? { ...own, sad: true } : own;
+    const cheer = this.happyT > 0 && !this.stack.length, mine = dressed(this, w.teamLook(rankLook(this))), pose = this.five?.hit ? { five: -this.five.side } : this.waveT > 0 && !this.stack.length ? { wave: Math.sin(this.waveT * 18) } : null, own = pose ? { ...mine, ...pose } : mine, look = this.mood < 25 ? { ...own, sad: true } : own;
     ctx.save();
     if (cheer) ctx.translate(0, -Math.abs(Math.sin(this.happyT * 9)) * 13);       // jumps for joy
     drawPerson(ctx, this, look, cheer || this.stack.length > 0);

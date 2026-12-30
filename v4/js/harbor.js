@@ -25,7 +25,7 @@ export class IceHouse extends Machine {
   constructor(id, def, x, y, instant) {
     super({ id, kind: 'ice', name: def.name, x, y, makes: 'ice', rate: 1, outX: x, outY: y + 60, outCap: 0 }, instant);
     this.solid = { x: x - 84, y: y - 40, w: 168, h: 44 };
-    this.bins = FRESH.map((t, i) => new Bin(this, t, x - 93 + i * 62, y + 44));
+    this.bins = FRESH.map((t, i) => new Bin(this, t, x - 62 + i * 62, y + 44));
   }
   get cap() { return this.lv ? ICE.big : ICE.small; }
   get busy() { return false; }

@@ -4,7 +4,7 @@
 
 import { Moments } from './moments.js';
 import { rand } from './entities.js';
-import { CARS, CHALLENGES, CROWD, FAIR, GEAR, HOMES, PERSONAL, TOWN, TOYS } from './rules.js';
+import { CARS, CHALLENGES, CROWD, FAIR, FRESH, GEAR, HOMES, PERSONAL, RETIRED, TOWN, TOYS } from './rules.js';
 import { Ride } from './vehicles.js';
 import { PEOPLE } from './texts.js';
 
@@ -60,7 +60,6 @@ export const STORY = {
       board: 'Four kinds of goods! This board shows what sells and what is missing.',
       crop: 'Did you see that? Now and then one of them turns to gold. Tap it quickly!',
       merchant: 'That is Barnaby. He buys what you have too much of. He even bought my old anchor.',
-      waiter: (w) => `Irrfan, slow down! Good people like ${w.pool[0]?.name || 'Cleo'} can carry plates, too. Tap the counter.`,
       bus: 'The beach camp is coming! Fill the shelves, children swim until they are starving.',
     },
     things: [
@@ -73,7 +72,7 @@ export const STORY = {
       { id: 'ice', name: 'The ice house', at: [650, 930], was: 'Always the coldest room in the house. Nobody knows why.', miss: 'A couple from Alaska', brings: 'Everything from the sea stays fresh overnight', say: ['Without ice, my neighbors get everything at sunset. For half the price, the rascals.', 'Finally! Fish, shrimp and crabs can sleep here now.'], photo: 'The ice house' },
       { id: 'shack', name: 'The shrimp shack', main: true, at: [1300, 180], was: 'A band used to sleep here. The walls still hum a little.', miss: 'A band with three guitars', brings: 'Coconut shrimp', say: ['Shrimp in coconut. My own recipe, from a very long rainy day.', 'You made it better than I ever did. Do not tell anybody.'], photo: 'The shrimp shack' },
       { id: 'spice', name: 'The spice garden', at: [2250, 745], was: 'The pillow still smells of pepper.', miss: 'A lady who sneezes', brings: 'Spices', say: ['Red, yellow and green. I never learned which one is the hot one.', 'Achoo! Yes, that is the right place.'], photo: 'Three colors of spice' },
-      { id: 'dock', name: 'Rosa\'s boat', at: [350, 780], was: 'The captain\'s room. It is the only one with a round window.', miss: 'The captain\'s crew', brings: 'Red snapper from the open sea, and shrimp and crabs too', say: ['She has waited at the pier longer than I have.', 'There she goes! I have something in my eye. It must be salt.'], photo: 'The boat sails again' },
+      { id: 'dock', name: 'Rosa\'s boat', at: [350, 780], was: 'The captain\'s room. It is the only one with a round window.', miss: 'The captain\'s crew', brings: 'Fish, shrimp and crabs from the sea, trip after trip', say: ['She has waited at the pier longer than I have.', 'There she goes! I have something in my eye. It must be salt.'], photo: 'The boat sails again' },
       { id: 'crabhouse', name: 'The crab kitchen', main: true, at: [1760, 180], was: 'A famous singer stayed here once, and ate nothing but crab.', miss: 'A famous singer', brings: 'Spicy crab', say: ['Crab with fire. It made a mayor cry once.', 'Look at those flames! And look at that line!'], photo: 'Flames in the crab kitchen' },
       { id: 'terrace', name: 'Irrfan\'s', at: [2945, 560], was: 'The old restaurant below still has chairs on the tables.', miss: 'Everybody who eats standing up', brings: 'Your own restaurant, with two tables and a view', say: ['The best view in Florida, and nobody has sat there for years.', 'Look up, Irrfan. That is your name.'], photo: 'Opening night' },
       { id: 'table6', name: 'Six tables', at: [2855, 700], was: 'A long room, big enough for a whole birthday party.', miss: 'A birthday party for grandpa', brings: 'Room for more guests, and for a festival', say: ['Two tables are a start. Six tables are a restaurant.', 'Six! I had four in my best year. Do not tell anybody.'], photo: 'Six tables' },
@@ -116,6 +115,29 @@ export function modernize(s) {
   s.farm.unlocked = [...have];
   s.money = (Number.isFinite(s.money) ? s.money : 0) + back;
   s.refund = back;
+  return s;
+}
+
+/** A farm that sold something the game no longer has: the goods and the improvements of its shelf are paid back in full. */
+export function retire(s) {
+  if (!s?.farm || !Object.keys(RETIRED).some((t) => s.farm.shelves?.[t])) return s;
+  s = JSON.parse(JSON.stringify(s));
+  const f = s.farm, n = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
+  let back = 0;
+  for (const t in RETIRED) {
+    const key = `shelf:${t}`, cars = (Array.isArray(s.cars) ? s.cars : []).filter((c) => Array.isArray(c?.wants)), box = FRESH.length, [here, behind] = Array.isArray(f.shelves[t]) ? f.shelves[t] : [];
+    let k = n(here) + n(behind) + n(f.boat?.load?.[t]);
+    if (Array.isArray(f.ice)) k += n(f.ice.splice(box)[0]);
+    for (const c of cars) { for (const o of c.wants) if (o?.type === t) k += n(o.got); c.wants = c.wants.filter((o) => o?.type !== t); }
+    back += k * RETIRED[t] + n(f.spentOn?.[key]) + n(f.upPaid?.[key]);
+    for (const o of [f.shelves, f.boat?.load, f.level, f.miss, s.lv?.sold, s.ordered, ...['today', 'yesterday'].flatMap((d) => ['want', 'sold', 'missed', 'pricey', 'made'].map((x) => f[d]?.[x]))]) if (o) delete o[t];
+    for (const o of [f.ups, f.spentOn, f.upPaid, f.upPick]) if (o) delete o[key];
+    const more = s.report?.more;
+    if (more?.best?.type === t) more.best = null;
+    if (more?.slow?.icon === t) more.slow = null;
+  }
+  s.money = n(s.money) + Math.round(back);
+  s.paidBack = Math.round(back);
   return s;
 }
 

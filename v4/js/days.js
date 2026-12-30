@@ -58,13 +58,13 @@ export class Days extends Bank {
   get dailyProfit() { const h = this.history.slice(-2); return h.length ? h.reduce((a, d) => a + d.earned - d.wages, 0) / h.length : 0; }
   /** What the next whole market will bring if sales go on like this, also when the last ones were short. */
   get perMarket() { const h = this.history.slice(-3), s = h.reduce((a, d) => a + (d.open || GROWING.market[0]), 0); return s > 20 ? h.reduce((a, d) => a + d.earned, 0) / s * this.dayLen : 0; }
-  wageOf(w) { return this.has('wages') ? Math.round(w.wage * (this.farm.perk('bunkhouse') ? PERKS.bunkhouse.wages : 1)) : 0; }
+  wageOf(w) { return this.has('wages') && !w.crew ? Math.round(w.wage * (this.farm.perk('bunkhouse') ? PERKS.bunkhouse.wages : 1)) : 0; }
   /** Wages are for the minutes that the market was really open. */
   wageBill(open = this.t) { return Math.round(this.farm.workers.reduce((a, w) => a + this.wageOf(w), 0) * open / UNIT); }
   fair(w) { return fairWage(w.skill, w.trait); }
   /** More goods need more hands, and every step of Rose's house has one more bed. */
-  get maxStaff() { return Math.min(TEAM.ever, Math.floor((this.farm.rest?.tables.length || 0) / 2) + Math.min(TEAM.most, TEAM.start + Math.max(0, Object.keys(this.farm.shelves).length - TEAM.goods)) + (this.chest?.own.house || 0) + (this.farm.perk('bunkhouse') ? PERKS.bunkhouse.staff : 0)); }
-  get hireFee() { return this.has('wages') ? 40 : 40 + 25 * this.farm.workers.length; }
+  get maxStaff() { return Math.min(TEAM.ever, Math.min(TEAM.most, TEAM.start + Math.max(0, Object.keys(this.farm.shelves).length - TEAM.goods)) + (this.chest?.own.house || 0) + (this.farm.perk('bunkhouse') ? PERKS.bunkhouse.staff : 0)); }
+  get hireFee() { return this.has('wages') ? 40 : 40 + 25 * this.farm.team.length; }
   /** Three new faces. Nobody shares a first name with anyone else around. */
   refreshPool() {
     this.pool = [];
@@ -75,7 +75,7 @@ export class Days extends Bank {
   get fame() { return Math.min(5, 2 + this.day / 5); }
   hire(id) {
     const c = this.pool.find((x) => x.id === id);
-    if (!c || this.farm.workers.length >= this.maxStaff || this.money < this.hireFee) return null;
+    if (!c || this.farm.team.length >= this.maxStaff || this.money < this.hireFee) return null;
     this.spend(this.hireFee);
     const at = this.pool.indexOf(c), best = Object.keys(c.skill).sort((a, b) => c.skill[b] - c.skill[a])[0], x = this.farm.join(c);
     this.mark('hired');
@@ -141,12 +141,12 @@ export class Days extends Bank {
       const fair = this.fair(w);
       if (!this.has('mood')) { w.wage = w.wage || fair; w.dayOff = false; w.busyT = w.workT = 0; w.days++; continue; }
       w.sleep(f, fair, cheer);
-      if (w.warned && w.mood < MOOD.leaves) { notes.push({ kind: 'quit', name: w.name }); f.remove(w); continue; }
-      w.warned = w.mood < 24;
+      if (!w.crew && w.warned && w.mood < MOOD.leaves) { notes.push({ kind: 'quit', name: w.name }); f.remove(w); continue; }
+      if (w.crew) w.mood = Math.max(50, w.mood); w.warned = w.mood < 24;
     }
     // At most one person asks for a raise at a time.
     if (this.has('mood') && !f.workers.some((w) => w.asks)) {
-      const w = f.workers.find((x) => !x.denied && x.days > 1 && this.fair(x) > x.wage * STAFF.raiseAt);
+      const w = f.workers.find((x) => !x.crew && !x.denied && x.days > 1 && this.fair(x) > x.wage * STAFF.raiseAt);
       if (w) { w.asks = this.fair(w); w.days = 0; }
     }
   }

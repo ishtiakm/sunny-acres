@@ -139,7 +139,7 @@ export class Cars {
   }
   /** What a car asks for: only what is there already, or what the farm can really make in that time. */
   wish() {
-    const f = this.w.farm, types = Object.keys(f.shelves), most = clamp(CARS.base + types.length * CARS.goods + f.workers.length * CARS.hands, 4, CARS.most);
+    const f = this.w.farm, types = Object.keys(f.shelves), most = clamp(CARS.base + types.length * CARS.goods + f.team.length * CARS.hands, 4, CARS.most);
     const can = (t) => { const m = f.machines.find((k) => k.makes === t); return f.shelves[t].count * 0.5 + (m ? m.output : f.plots[t]?.ripeCount || 0) + f.capacity(t) / this.w.dayLen * CARS.time * (m && m.lacks ? 0.05 : CARS.share); };
     const list = types.map((t) => ({ t, can: Math.floor(can(t)) })).filter((o) => o.can >= 2).map((o) => ({ ...o, by: o.can * rand(0.3, 1) })).sort((a, b) => b.by - a.by).slice(0, types.length < 3 ? 1 : types.length < 6 ? 2 : pick([2, 3, 3]));
     if (!list.length) return null;
@@ -169,7 +169,7 @@ export class Cars {
   }
   /** Sends the nearest free helper to this car. Returns the helper, or null. */
   call(c) {
-    const f = this.w.farm, free = f.workers.filter((x) => !x.dayOff && !x.away && !x.driving && x.job?.k !== 'till' && x.job?.k !== 'angler' && x.sentTo !== c);
+    const f = this.w.farm, free = f.team.filter((x) => !x.dayOff && !x.away && !x.driving && x.job?.k !== 'till' && x.job?.k !== 'angler' && x.sentTo !== c);
     const far = (x) => dist(x.x, x.y, c.x, c.y) + (x.load ? 700 : 0) + (x.atTill ? 1500 : 0) + (x.job?.k === 'stock' ? -300 : 0), h = free.sort((a, b) => far(a) - far(b))[0];
     if (!h || !c.open) return null;
     h.sentTo = c; h.happyT = Math.max(h.happyT, 0.8);
