@@ -72,6 +72,8 @@ export class Spots {
   draw(ctx) {
     const f = this.f, t = f.time;
     for (const s of this.list) {
+      // Signs that cannot be paid for yet show up only near the player, so the market stays easy to read.
+      if (!s.on && !s.here && f.def.terrace && Math.hypot(f.player.x - s.x, f.player.y - s.y) > 130) continue;
       const lit = s.on || s.here, k = elastic(s.age / 0.7) * (s.here ? 1.35 : s.on ? 1 + Math.sin(t * 4 + s.x) * 0.04 : 0.72);
       if (k <= 0) continue;
       ctx.globalAlpha = lit ? 1 : 0.5;

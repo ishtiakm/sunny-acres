@@ -127,21 +127,24 @@ export class Restaurant {
 
   /** The people of the restaurant. They never work in the market and never count there. */
   get crew() { return this.f.workers.filter((h) => h.crew); }
-  get crewSize() { return this.open ? Math.min(REST.crew.length, 2 + Math.floor((this.tables.length - 2) / 2)) : 0; }
-  /** Whoever is still missing comes in through the gate. Waiters of an older save simply join the restaurant. */
-  gather() {
-    const f = this.f, w = f.world, have = this.crew.length;
-    for (const h of this.crew) if (h.job?.k !== 'waiter' && h.job?.k !== 'cook') { h.job = { k: 'waiter', id: '' }; h.task = null; }
-    if (have >= this.crewSize) return;
-    const old = have ? [] : f.workers.filter((h) => h.job?.k === 'waiter'), come = [];
-    for (const role of REST.crew.slice(have, this.crewSize)) {
-      const known = role === 'waiter' && old.shift();
-      if (known) { known.crew = true; known.cars = false; continue; }
-      const h = f.join({ ...w.newFace(role === 'cook' ? 'kitchen' : 'shop'), crew: true, job: { k: role, id: '' } });
-      Object.assign(h, { x: REST_DOOR + rand(-30, 30), y: 1050 }); h.happyT = 2; come.push([h.name, role]);
-    }
-    if (come.length) f.events.push({ type: 'toast', text: `${come.map(([n, r]) => `${n} the ${r}`).join(' and ')} ${come.length > 1 ? 'work' : 'works'} for the restaurant now!` });
+  get cooks() { return this.f.workers.filter((h) => h.job?.k === 'cook'); }
+  /** How many can work here: one for every table and one for every machine. */
+  get places() { return this.open ? Math.min(REST.most, this.tables.length + this.f.machines.filter((m) => m.kind === 'drinks' || m.kind === 'platter').length) : 0; }
+  get free() { return Math.max(0, this.places - this.crew.length); }
+  get fee() { return REST.fee[0] + REST.fee[1] * this.crew.length; }
+  /** Who is missing most: first a waiter, then a cook, and one more cook for every two waiters. */
+  get next() { return this.waiters.length > this.cooks.length * 2 ? 'cook' : 'waiter'; }
+  welcome(h) {
+    h.job = { k: this.next, id: '' }; h.crew = true; h.cars = false;
+    Object.assign(h, { x: REST_DOOR + rand(-30, 30), y: 1050 }); h.happyT = 2;
   }
+  /** Waiters of an older save join the restaurant as long as it has places. */
+  gather() {
+    for (const h of this.crew) if (h.job?.k !== 'waiter' && h.job?.k !== 'cook') { h.job = { k: 'waiter', id: '' }; h.task = null; }
+    for (const h of this.f.workers) if (!h.crew && h.job?.k === 'waiter' && this.free) { h.crew = true; h.cars = false; }
+  }
+  /** Somebody pushes the food cart as long as a cook is there. */
+  get stocked() { return this.cooks.some((h) => !h.dayOff); }
 
   /* ------------------------------------------------------------- building */
 
@@ -182,6 +185,8 @@ export class Restaurant {
     const f = this.f, out = [];
     for (const m of f.machines) {
       if (m.kind !== 'house' && m.kind !== 'platter') continue;
+      // Without a cook nobody brings plates over, so only what lies on the counter can be ordered.
+      if (!this.stocked && m.kind === 'house') { out.push([m.makes, Math.max(0, this.stock(m.makes) + this.coming(m.makes) - this.ordered(m.makes))]); continue; }
       const own = m.kind === 'platter', n = m.output + (own ? 0 : this.stock(m.makes) + this.coming(m.makes) + (this.first ? Math.floor((f.shelves[m.makes]?.count || 0) / 2) : 0)) + Math.min(...m.ports.map((p) => p.count)) - this.ordered(m.makes);
       out.push([m.makes, Math.max(0, n)]);
     }
@@ -192,7 +197,7 @@ export class Restaurant {
   /** A dish is finished: the restaurant or the shelf? At first every second one, and more when a table waits for it. */
   claim(type) {
     const b = this.bin(type);
-    if (!b) return false;
+    if (!b || !this.stocked) return false;
     const there = b.count + this.coming(type), miss = this.wanted(type) > there;
     if (there >= this.hold && !miss) return false;
     const every = this.first ? (miss ? 1 : 2) : miss ? 2 : 3, n = this.turn[type] = (this.turn[type] || 0) + 1;
@@ -225,6 +230,7 @@ export class Restaurant {
   lack() {
     if (!this.hands) return { icon: 'tray', text: 'Needs a waiter' };
     if (this.ready(3)) return null;
+    if (!this.stocked) return { icon: 'pan', text: this.waiters.length ? 'Needs a cook' : 'Needs plates' };
     const list = this.f.machines.filter((m) => m.kind === 'house').flatMap((m) => m.ports.filter((p) => !p.count && !p.incoming).map((p) => [m, p.needs]));
     if (!list.length) return { icon: 'clock', text: 'The food is on its way' };
     const [m, needs] = list[0];
@@ -398,7 +404,7 @@ export class Restaurant {
       const type = b.needs, m = f.machines.find((x) => x.makes === type), s = f.shelves[type], n = this.set[type] || 0;
       if (n) out.push({ type, n, x: m.outX + 54, y: m.outY - 20, take: () => (this.set[type] > 0 ? (this.set[type]--, true) : false) });
       const short = this.wanted(type) - b.count - this.coming(type), fill = Math.max(short, this.first && b.count + this.coming(type) < 2 ? 2 : 0);
-      if (fill > 0 && s?.count > 3) out.push({ type, n: Math.min(fill, s.count - 3), x: s.x, y: s.y - 20, take: () => (s.count > 0 ? (s.count--, true) : false) });
+      if (fill > 0 && s?.count > 3 && this.stocked) out.push({ type, n: Math.min(fill, s.count - 3), x: s.x, y: s.y - 20, take: () => (s.count > 0 ? (s.count--, true) : false) });
     }
     return out.sort((a, b) => b.x - a.x);
   }

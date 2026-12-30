@@ -60,6 +60,7 @@ export const STORY = {
       board: 'Four kinds of goods! This board shows what sells and what is missing.',
       crop: 'Did you see that? Now and then one of them turns to gold. Tap it quickly!',
       merchant: 'That is Barnaby. He buys what you have too much of. He even bought my old anchor.',
+      waiter: (w) => `Irrfan, slow down! Good people like ${w.pool[0]?.name || 'Cleo'} can carry plates, too. Tap the counter.`,
       bus: 'The beach camp is coming! Fill the shelves, children swim until they are starving.',
     },
     things: [

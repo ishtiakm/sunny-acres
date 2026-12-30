@@ -118,7 +118,7 @@ export function createUI(app) {
   const tabs = (list, on) => `<div class="tabs">${list.map(([id, name, act]) => `<button type="button" data-act="${act}" class="${id === on ? 'on' : ''}">${name}</button>`).join('')}</div>`;
   /** "Team 7 of 9. One more with every new product." */
   const teamLine = () => { const w = W(), n = Object.keys(F().shelves).length, more = n < F().def.order.length && n < TEAM.goods + TEAM.most - TEAM.start; return `<p class="teamline">${ico('farmer', 26)}<span><b>Team ${F().team.length} of ${Math.max(F().team.length, w.maxStaff)}.</b> ${more ? 'One more with every new product.' : w.chest.own.house < HOMES.length ? 'One more with every step of Rose\'s house.' : 'That is everybody!'}</span></p>`; };
-  const people = () => tabs([['team', `Team ${F().team.length}/${Math.max(F().team.length, W().maxStaff)}`, 'staff'], ['hire', 'Hire', 'hire']], stack.at(-1).name === 'hire' ? 'hire' : 'team');
+  const people = () => tabs([['team', `Team ${F().team.length}/${Math.max(F().team.length, W().maxStaff)}`, 'staff'], ['hire', 'Hire', 'hire'], ...(F().rest?.open ? [['rest', `Restaurant ${F().rest.crew.length}/${F().rest.places}`, 'hireRest']] : [])], stack.at(-1).name === 'hire' ? (stack.at(-1).args?.rest ? 'rest' : 'hire') : 'team');
   /** Asks for a raise, or remembers what happened last time. */
   const payRow = (x) => {
     const w = W(), fair = w.fair(x), bit = Math.max(x.wage + 1, Math.round(x.wage * 1.08)), target = x.asks || x.denied, mid = target > x.wage + 1 ? Math.round((x.wage + target) / 2) : 0;
@@ -196,16 +196,16 @@ export function createUI(app) {
       return {
         title: 'Your team', icon: 'farmer', topic: 'jobs',
         html: `${people()}${team.length ? teamLine() : '<p>Nobody works here yet.</p>'}
-          <div class="people">${team.map(row).join('')}</div>${crew.length ? `<h3>At the restaurant</h3><p class="soft">They only work there and cost nothing. More come with more tables.</p><div class="people">${crew.map(row).join('')}</div>` : ''}
+          <div class="people">${team.map(row).join('')}</div>${f.rest?.open ? `<h3>At the restaurant: ${crew.length} of ${f.rest.places}</h3><p class="soft">One place for every table and every machine.</p><div class="people">${crew.map(row).join('')}</div><div class="row">${btn('hireRest', 'Hire for the restaurant', { disabled: !f.rest.free || undefined }, 'go small')}</div>` : ''}
           ${team.length && open.length ? `<h3>Jobs without a worker</h3><div class="chips">${open.map((j) => `<button type="button" class="chip" data-act="addWorker" data-key="${f.jobKey(j)}">${ico(j.icon, 22)}<span>${jobName(f, j)}</span><b>+</b></button>`).join('')}</div>` : ''}`,
       };
     },
-    hire() {
-      const f = F(), w = W(), full = f.team.length >= w.maxStaff, fee = w.hireFee;
-      const one = (c) => { const b = bestSkill(c); return `<div class="cand"><div class="candtop">${face(c, 58)}<span><b>${esc(c.name)}</b>${w.has('skills') ? `<small><em>${TRAITS[c.trait].name}.</em> ${TRAITS[c.trait].info}</small>` : `<small>${ico(SKILLS[b].icon, 20)} ${SKILLS[b].good}</small>`}</span></div>${skills(c)}<div class="candend"><span>${w.has('wages') ? `<b>${usd(w.wageOf(c))}</b> a day` : ''}</span>${btn('hireOne', `Hire ${usd(fee)}`, { id: c.id, disabled: full || w.money < fee || undefined }, 'go')}</div></div>`; };
+    hire({ rest } = {}) {
+      const f = F(), w = W(), r = rest && f.rest?.open ? f.rest : null, full = r ? r.free < 1 : f.team.length >= w.maxStaff, fee = r ? r.fee : w.hireFee;
+      const one = (c) => { const b = bestSkill(c); return `<div class="cand"><div class="candtop">${face(c, 58)}<span><b>${esc(c.name)}</b>${w.has('skills') ? `<small><em>${TRAITS[c.trait].name}.</em> ${TRAITS[c.trait].info}</small>` : `<small>${ico(SKILLS[b].icon, 20)} ${SKILLS[b].good}</small>`}</span></div>${skills(c)}<div class="candend"><span>${w.has('wages') ? `<b>${usd(w.wageOf(c))}</b> a day` : ''}</span>${btn('hireOne', `Hire ${usd(fee)}`, { id: c.id, rest: r ? 1 : undefined, disabled: full || w.money < fee || undefined }, 'go')}</div></div>`; };
       return {
-        title: 'Hire someone', icon: 'farmer', topic: w.has('skills') ? 'pay' : 'jobs', wide: true,
-        html: `${people()}${teamLine()}${w.pool.length ? `<div class="cands">${w.pool.map(one).join('')}</div>` : '<p>Nobody else today.</p>'}<p class="soft">New people come every morning, and right after you hire someone.</p>`,
+        title: r ? 'Hire' : 'Hire someone', icon: r ? 'table' : 'farmer', topic: r ? 'waiter' : w.has('skills') ? 'pay' : 'jobs', wide: true,
+        html: `${people()}${r ? `<p class="teamline">${ico('tray', 26)}<span><b>Restaurant ${r.crew.length} of ${r.places}.</b> ${r.free ? `The next one will be a ${r.next}. You can change that.` : r.places < REST.most ? 'One more with every table and every machine.' : 'That is everybody!'}</span></p>` : teamLine()}${w.pool.length ? `<div class="cands">${w.pool.map(one).join('')}</div>` : '<p>Nobody else today.</p>'}<p class="soft">New people come every morning, and right after you hire someone.</p>`,
       };
     },
     worker({ id }) {
@@ -215,12 +215,12 @@ export function createUI(app) {
       return {
         title: esc(x.name), pic: face(x, 52), topic: w.has('wages') ? 'pay' : 'jobs',
         html: `${w.has('skills') ? `<p class="trait"><b>${TRAITS[x.trait].name}.</b> ${TRAITS[x.trait].info}.</p>` : `<p class="trait">${SKILLS[bestSkill(x)].good}.</p>`}
-          ${x.crew ? `<p class="soft">Works for the restaurant only, and costs you nothing.</p>` : w.has('wages') ? payRow(x) : ''}${skills(x, true)}
+          ${x.crew ? `<p class="soft">${x.job?.k === 'cook' ? 'Fills the kitchens and sends the food cart to the counter.' : 'Takes orders, brings plates and picks up the coins.'}</p>` : ''}${w.has('wages') ? payRow(x) : ''}${skills(x, true)}
           <div class="rankline">${rankTag(x)}<span class="grow"><i style="width:${Math.round(rankPart(x) * 100)}%"></i></span><small>${rankOf(x) < 3 ? `Next: <b>${RANKS[rankOf(x) + 1].name}</b>. ${RANKS[rankOf(x) + 1].info}` : 'The best there is!'}</small></div>
           <div class="facts">${w.has('mood') ? `<div>${ico(x.moodIcon, 28)}<span><b>${moodText(x.mood)}</b><small>${x.warned ? 'Thinks about leaving!' : why}</small></span>${btn('dayOff', x.dayOff ? 'Work today' : 'Day off', { id }, 'small')}</div>` : ''}
-            <div>${ico(f.jobIcon(x), 28)}<span><b>${esc(jobName(f, x.job))}</b><small>${x.job ? fitWord(fit) : 'A fixed job is faster'}</small></span>${x.crew ? btn('crewJob', x.job?.k === 'cook' ? 'Be a waiter' : 'Be a cook', { id }, 'small') : btn('assign', 'Give a job', { id }, 'go small')}</div>
+            <div>${ico(f.jobIcon(x), 28)}<span><b>${esc(jobName(f, x.job))}</b><small>${x.job ? fitWord(fit) : 'A fixed job is faster'}</small></span>${x.crew ? btn('crewJob', x.job?.k === 'cook' ? 'Be a waiter' : 'Be a cook', { id }, 'small') : ''}${!x.crew || f.fits(x, 'auto') ? btn('assign', x.crew ? 'Move' : 'Give a job', { id }, x.crew ? 'small' : 'go small') : ''}</div>
             ${x.canLoad && !w.guided ? `<div>${ico('truck', 28)}<span><b>Also loads order cars</b><small>${x.cars ? x.job?.k === 'till' ? 'The register has to wait meanwhile' : 'A waiting car comes first, then the usual job' : 'A second job, only when a car waits'}</small></span>${btn('carJob', x.cars ? 'On' : 'Off', { id }, `small${x.cars ? ' go' : ''}`)}</div>` : ''}</div>
-          ${x.crew ? '' : `<div class="row wrap quiet">${btn('letGo', 'Let go', { id }, 'small')}</div>`}`,
+          <div class="row wrap quiet">${btn('letGo', 'Let go', { id }, 'small')}</div>`,
       };
     },
     letGo({ id }) { const x = person(id), pay = W().wageOf(x); return { title: `Let ${esc(x.name)} go?`, pic: face(x), html: `<p>${esc(x.name)} ${pay ? `gets one last day of pay (${usd(pay)}) and ` : ''}leaves the farm.</p><div class="row">${btn('back', 'Keep')}${btn('letGoYes', 'Let go', { id }, 'danger')}</div>` }; },
@@ -259,7 +259,7 @@ export function createUI(app) {
         title: 'Irrfan\'s', icon: 'table', topic: 'rest', cls: 'buildcard restcard',
         html: `<div class="figures"><span><b>${d.tables}</b><small>tables today</small></span><span><b>${usd(d.tablePay)}</b><small>earned</small></span><span><b>${usd(d.tips)}</b><small>of it tips</small></span></div>
           <h3>Not enough food for everybody?</h3><div class="grid2">${side(true, 'table', 'Tables first', 'The counter fills up before the shelves.')}${side(false, 'basket', 'Shelves first', 'The counter gets what the shelves can spare.')}</div>
-          <div class="line crewline">${all.map((x) => `<button type="button" class="mini" data-act="worker" data-id="${x.id}" aria-label="${esc(x.name)}">${face(x, 36)}</button>`).join('')}<p><b>${here.length} ${here.length === 1 ? 'waiter' : 'waiters'}, ${all.length - here.length} ${all.length - here.length === 1 ? 'cook' : 'cooks'}.</b> ${r.tables.length < 10 ? 'More come with more tables.' : 'That is everybody!'}</p></div>
+          <div class="line crewline">${all.map((x) => `<button type="button" class="mini" data-act="worker" data-id="${x.id}" aria-label="${esc(x.name)}">${face(x, 36)}</button>`).join('')}<p><b>${here.length} ${here.length === 1 ? 'waiter' : 'waiters'}, ${all.length - here.length} ${all.length - here.length === 1 ? 'cook' : 'cooks'}.</b> ${r.crew.length} of ${r.places} places. One for every table and machine.</p>${w.has('staff') && r.free ? btn('hireRest', `Hire ${usd(r.fee)}`, {}, 'small go') : ''}</div>
           <p class="soft">${r.sign ? `<b>${esc(r.sign.text)}.</b> New guests wait for that.` : 'Guests come when there is food and somebody to serve it. Good service brings more of them.'}</p>
           ${up ? `<button type="button" class="opt" data-act="upgrade" data-key="pass" data-id="${up.id}"${poor ? ' disabled' : ''}><span class="nowafter" aria-hidden="true"><i data-look="pass"></i><em>→</em><i data-look="pass" data-next="${up.id}"></i></span><b>${up.name}</b><small>${f.effect('pass', up.id)}</small><span class="${poor ? '' : 'yes'}">${poor ? `${usd(cost)}<em> ${usd(cost - w.money)} more to earn</em>` : `Build it ${usd(cost)}`}</span></button>` : `<p class="soft got">✓ A bigger counter: ${REST.hold[1]} plates of each kitchen, ${REST.tray[1]} on a tray</p>`}`,
       };
@@ -469,7 +469,7 @@ export function createUI(app) {
     },
     menu() {
       const w = W();
-      return { title: 'Menu', icon: 'deed', badge: `Version ${VERSION}`, html: `<div class="menu">${w && w.has('loan') ? btn('bank', w.bill ? `Ms. Penny: ${usd(w.bill.amount)} to pay back` : 'Ms. Penny from the bank') : ''}${w && !w.guided ? btn('book', 'The challenge book') : ''}${w ? btn('toMap', 'To the map') : ''}${btn('mute', audio.muted ? 'Turn sound and music on' : 'Turn sound and music off')}${btn('album', 'Photos and postcards')}${btn('help', 'How to play')}${btn('feedback', 'Send feedback')}${btn('resetAsk', 'Erase the whole journey', {}, 'danger')}</div><p class="soft">Your game saves itself.</p>` };
+      return { title: 'Menu', icon: 'deed', badge: `Version ${VERSION}`, html: `<div class="menu">${w && w.has('loan') ? btn('bank', w.bill ? `Ms. Penny: ${usd(w.bill.amount)} to pay back` : 'Ms. Penny from the bank') : ''}${w && !w.guided ? btn('book', 'The challenge book') : ''}${w ? btn('toMap', 'To the map') : ''}${btn('mute', audio.muted ? 'Turn sound and music on' : 'Turn sound and music off')}${w?.farm.def.terrace ? btn('closer', app.wide() ? 'Closer view in the market' : 'Wider view in the market') : ''}${btn('album', 'Photos and postcards')}${btn('help', 'How to play')}${btn('feedback', 'Send feedback')}${btn('resetAsk', 'Erase the whole journey', {}, 'danger')}</div><p class="soft">Your game saves itself.</p>` };
     },
     resetAsk() { return { title: 'Erase everything?', icon: 'sad', html: `<p>This erases your farm and your photos in version 4. It cannot be undone. Versions 1, 2 and 3 are not touched.</p><div class="row">${btn('back', 'Keep playing')}${btn('reset', 'Erase', {}, 'danger')}</div>` }; },
     feedback() {
@@ -491,7 +491,8 @@ export function createUI(app) {
     close: () => close(), back: () => back(),
     staff: () => swap('staff'), hire: () => (stack.at(-1).name === 'staff' || stack.at(-1).name === 'hire' ? swap('hire') : push('hire')),
     worker: (d) => push('worker', { id: d.id }),
-    hireOne: (d) => { const x = W().hire(+d.id); if (x) { audio.fanfare(); app.save(); app.assign(x); } },
+    hireOne: (d) => { const x = W().hire(+d.id, d.rest); if (!x) return; audio.fanfare(); app.save(); if (d.rest) render(); else app.assign(x); },
+    hireRest: () => (['staff', 'hire'].includes(stack.at(-1).name) ? swap('hire', { rest: 1 }) : push('hire', { rest: 1 })),
     assign: (d) => app.assign(person(d.id)),
     pay: (d) => { W().setPay(person(d.id), +d.n); good(); render(); }, payNo: (d) => { W().refuse(person(d.id)); done(); },
     crewJob: (d) => { const x = person(d.id); F().assign(x, x.job?.k === 'cook' ? 'waiter:' : 'cook:'); x.happyT = 1.6; done(); },
@@ -543,7 +544,7 @@ export function createUI(app) {
     deco: () => { close(true); app.place(null); },
     photo: (d) => push('photo', { id: d.id }), photoGone: (d) => { app.dropPhoto(d.id); back(); }, photoSave: (d) => app.savePhoto(d.id),
     help: (d) => push('help', { id: d.id }), helpAll: () => swap('help', {}), album: () => push('album'),
-    mute: () => { app.toggleMute(); render(); }, feedback: () => push('feedback'),
+    mute: () => { app.toggleMute(); render(); }, closer: () => { app.toggleWide(); close(); }, feedback: () => push('feedback'),
     toMap: () => { close(true); app.toMap(); }, resetAsk: () => push('resetAsk'), reset: () => { close(true); app.reset(); },
     fbCopy: () => app.copyFeedback(), fbShare: () => app.shareFeedback(),
   };

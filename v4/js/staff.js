@@ -366,6 +366,8 @@ export class Worker extends Actor {
     if (this.away || this.driving) return;
     this.drawRing(ctx);
     const n = this.stack.length, y = (n ? this.slot(n).y : this.y - 74) - 16, idle = this.idleT > 6 && !this.dayOff;
+    // In Florida the goods in somebody's hands say enough.
+    if (n && w.def.terrace && this.happyT <= 0) return;
     const icon = this.dayOff ? 'heart' : idle ? 'zzz' : w.jobIcon(this);
     disc(ctx, 'rgba(58,48,16,.2)', this.x, y + 2, 13); disc(ctx, idle ? '#dfe9ff' : '#fff', this.x, y, 13);
     drawIcon(ctx, icon, this.x, y, 0.72);

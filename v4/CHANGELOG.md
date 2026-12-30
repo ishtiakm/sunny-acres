@@ -2,6 +2,17 @@
 
 Version 4 has its own saved games. Everybody starts from the beginning, and versions 1, 2 and 3 stay as they are.
 
+## 4.5
+
+After playing 4.4. Saved games go on, and people who already work at the restaurant stay.
+
+- **You hire the restaurant team yourself.** Nobody comes for free any more. The restaurant has one place for every table and one for every machine (the drinks machine and the platter), up to 12. The first person costs $250 to hire, each further one $200 more, and everybody gets a wage like the market team.
+- **A waiter serves, a cook stocks.** The cook fills the kitchens and sends the food cart to the counter. Without a cook the cart stands still, and you carry the dishes over yourself. One tap turns a waiter into a cook or back.
+- **Market and restaurant can swap people,** as long as the other side has a free place.
+- **A closer view in Florida's market.** While the market is open, the camera is as close as at the restaurant. The menu, or the Z key, brings the wide view back.
+- **Less clutter in Florida.** Plus signs that you cannot pay for yet show up only near you, and helpers with goods in their hands have no bubble over their heads.
+- With the close view the camera never glides away by itself.
+
 ## 4.4
 
 After playing 4.3: the restaurant can now run beside a busy market. Saved games go on.

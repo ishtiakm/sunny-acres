@@ -58,7 +58,7 @@ export class Days extends Bank {
   get dailyProfit() { const h = this.history.slice(-2); return h.length ? h.reduce((a, d) => a + d.earned - d.wages, 0) / h.length : 0; }
   /** What the next whole market will bring if sales go on like this, also when the last ones were short. */
   get perMarket() { const h = this.history.slice(-3), s = h.reduce((a, d) => a + (d.open || GROWING.market[0]), 0); return s > 20 ? h.reduce((a, d) => a + d.earned, 0) / s * this.dayLen : 0; }
-  wageOf(w) { return this.has('wages') && !w.crew ? Math.round(w.wage * (this.farm.perk('bunkhouse') ? PERKS.bunkhouse.wages : 1)) : 0; }
+  wageOf(w) { return this.has('wages') ? Math.round(w.wage * (this.farm.perk('bunkhouse') ? PERKS.bunkhouse.wages : 1)) : 0; }
   /** Wages are for the minutes that the market was really open. */
   wageBill(open = this.t) { return Math.round(this.farm.workers.reduce((a, w) => a + this.wageOf(w), 0) * open / UNIT); }
   fair(w) { return fairWage(w.skill, w.trait); }
@@ -73,11 +73,14 @@ export class Days extends Bank {
   newFace(kind) { return candidate(this, STAFF.talent[0] + STAFF.talent[1] * this.fame, kind); }
   /** Better people hear about a farm that has been open for a while. */
   get fame() { return Math.min(5, 2 + this.day / 5); }
-  hire(id) {
+  /** Hires somebody for the market, or with `rest` for the restaurant. */
+  hire(id, rest) {
     const c = this.pool.find((x) => x.id === id);
-    if (!c || this.farm.team.length >= this.maxStaff || this.money < this.hireFee) return null;
-    this.spend(this.hireFee);
+    const r = rest && this.farm.rest, fee = r ? r.fee : this.hireFee;
+    if (!c || (r ? r.free < 1 : this.farm.team.length >= this.maxStaff) || this.money < fee) return null;
+    this.spend(fee);
     const at = this.pool.indexOf(c), best = Object.keys(c.skill).sort((a, b) => c.skill[b] - c.skill[a])[0], x = this.farm.join(c);
+    if (r) r.welcome(x);
     this.mark('hired');
     // The next applicant is already waiting at the gate.
     this.pool.splice(at, 1); this.pool.splice(at, 0, this.newFace(best));
@@ -141,12 +144,12 @@ export class Days extends Bank {
       const fair = this.fair(w);
       if (!this.has('mood')) { w.wage = w.wage || fair; w.dayOff = false; w.busyT = w.workT = 0; w.days++; continue; }
       w.sleep(f, fair, cheer);
-      if (!w.crew && w.warned && w.mood < MOOD.leaves) { notes.push({ kind: 'quit', name: w.name }); f.remove(w); continue; }
-      if (w.crew) w.mood = Math.max(50, w.mood); w.warned = w.mood < 24;
+      if (w.warned && w.mood < MOOD.leaves) { notes.push({ kind: 'quit', name: w.name }); f.remove(w); continue; }
+      w.warned = w.mood < 24;
     }
     // At most one person asks for a raise at a time.
     if (this.has('mood') && !f.workers.some((w) => w.asks)) {
-      const w = f.workers.find((x) => !x.crew && !x.denied && x.days > 1 && this.fair(x) > x.wage * STAFF.raiseAt);
+      const w = f.workers.find((x) => !x.denied && x.days > 1 && this.fair(x) > x.wage * STAFF.raiseAt);
       if (w) { w.asks = this.fair(w); w.days = 0; }
     }
   }

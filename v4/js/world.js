@@ -401,17 +401,19 @@ export class Farm extends Builds {
   jobIcon(w) { return this.jobs().find((j) => this.jobKey(j) === this.jobKey(w.job))?.icon || 'auto'; }
   /** Gives a worker a job. An empty job means that they decide. */
   assign(w, key) {
-    if (w.crew && !/^(waiter|cook):/.test(key)) return false;       // the restaurant keeps its people
+    if (!this.fits(w, key)) return false;
     const j = key === 'auto' ? null : this.findJob(key), job = j && { k: j.k, id: j.id };
     if (!j && key !== 'auto') return false;
     // There is room for one person at the register, one on the tractor, one angler, and for one captain.
     if (job?.k === 'till' || job?.k === 'tractor' || job?.k === 'angler' || job?.id === 'dock') for (const x of this.workers) if (x !== w && this.jobKey(x.job) === key) x.job = null;
-    w.job = job;
+    w.job = job; w.crew = /^(waiter|cook)$/.test(job?.k); if (w.crew) w.cars = false;
     if (!w.load) w.task = null;
     w.release(); w.idleT = 0; w.think = 0;
     this.world.mark('assigned');
     return true;
   }
+  /** Whoever changes between market and restaurant needs a free place on the other side. */
+  fits(w, key) { const to = /^(waiter|cook):/.test(key); return to === !!w.crew || (to ? this.rest?.free > 0 : this.team.length < this.world.maxStaff); }
   /** Everybody who works for the market, without the people of the restaurant. */
   get team() { return this.workers.filter((h) => !h.crew); }
   join(d) { const w = new Worker(d, 560 + this.workers.length * 40, 812); this.workers.push(w); return w; }
@@ -617,7 +619,7 @@ export class Farm extends Builds {
     for (const k in this.shelves) { const [n, b] = arr(s.shelves?.[k]); this.shelves[k].count = num(n, this.shelves[k].cap); this.shelves[k].back = num(b, 600); if (s.level?.[k] !== undefined) this.level[k] = num(s.level[k], PRICES.length - 1); this.miss[k] = num(s.miss?.[k], 99); }
     for (const k in this.plots) this.plots[k].crops.forEach((c, i) => { const g = arr(s.crops?.[k])[i]; if (Number.isFinite(g)) c.g = clamp(g, 0, 1); });
     for (const m of this.machines) { const [o, ...p] = arr(s.machines?.[m.id]); m.output = num(o, m.outCap && m.outCap + 12); m.ports.forEach((q, i) => { q.count = num(p[i], m.inCap); }); }
-    for (const d of arr(s.workers).map(readWorker).filter(Boolean).slice(0, TEAM.ever + REST.crew.length)) { const w = this.join(d); if (w.job && !this.findJob(this.jobKey(w.job))) w.job = null; }
+    for (const d of arr(s.workers).map(readWorker).filter(Boolean).slice(0, TEAM.ever + REST.most)) { const w = this.join(d); if (w.job && !this.findJob(this.jobKey(w.job))) w.job = null; }
     this.machines.find((m) => m.kind === 'dock')?.unpack(s.boat, this);
     this.ice?.unpack(s.ice);
     this.rest?.unpack(s.rest, this.world.savedPhase === 'day');

@@ -83,12 +83,16 @@ function inView(at, m = 20) {
   return x > m && x < vw - m && y > r.t + m * 0.5 && y < vh - r.b - m * 0.5;
 }
 
-/** The camera moves in on the terrace: `zoom` is how far it is, between 1 and `closeUp()`. */
+/** The player can choose the old wide view for the market, in the menu or with Z. The restaurant is always close. */
+const WIDE_KEY = 'sunny-acres-4-wide';
+let wide = store.get(WIDE_KEY) === '1';
+function toggleWide() { wide = !wide; store.set(WIDE_KEY, wide ? '1' : ''); toast(wide ? 'The market: wide view' : 'The market: close view'); }
+/** The camera moves in on the terrace and, in Florida, while the market is open: `zoom` is how far it is, between 1 and `closeUp()`. */
 let base = 1, zoom = 1;
-const closeUp = () => Math.max(1, Math.min(phone ? 1.5 : 1.45, Math.max(vw / 760, phone ? 0.8 : 1) / base));
+const closeUp = () => Math.max(1, Math.min(phone ? 1.5 : 1.28, Math.max(vw / 760, phone ? 0.8 : 1) / base));
 function glideZoom(dt) {
   if (assigning || shoot) return;
-  const r = world.farm.rest, x = world.player.x, close = r?.open && !world.show && (zoom > 1.001 ? x > LAND.from - 60 : x > LAND.from + 30), to = close ? closeUp() : 1;
+  const r = world.farm.rest, x = world.player.x, terrace = r?.open && (zoom > 1.001 ? x > LAND.from - 60 : x > LAND.from + 30), market = world.farm.def.terrace && !wide && !world.guided && world.phase === 'day', close = !world.show && (terrace || market), to = close ? closeUp() : 1;
   if (zoom === to) return;
   zoom = calmer.matches || Math.abs(to - zoom) < 0.006 ? to : lerp(zoom, to, 1 - Math.exp(-5 * dt));
   cam.scale = base * zoom; headroom = bars().t / cam.scale; footroom = bars().b / cam.scale;
@@ -146,6 +150,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Space') { e.preventDefault(); if (world.farm.rod?.pull(world.farm)) return; if (world.phase === 'day') togglePause(); return; }
   if (e.code === 'KeyP') { startShot(); return; }
   if (e.code === 'KeyJ') { jump(); return; }
+  if (e.code === 'KeyZ' && world?.farm.def.terrace && !e.metaKey && !e.ctrlKey) { toggleWide(); return; }
   if (DIRS[e.code]) { keys.add(e.code); e.preventDefault(); }
 });
 addEventListener('keyup', (e) => {
@@ -255,9 +260,9 @@ function startAssign(worker) {
   dropInput();
   $('assignWho').replaceChildren(faceCanvas(worker.look, 38));
   $('assignText').textContent = `Where should ${worker.name} work?`;
-  $('assignBar').hidden = false;
+  $('assignBar').hidden = false; $('assignAuto').hidden = !farm.fits(worker, 'auto');
   document.body.classList.add('assigning');
-  $('spots').replaceChildren(...farm.jobs().map((j) => {
+  $('spots').replaceChildren(...farm.jobs().filter((j) => farm.fits(worker, farm.jobKey(j))).map((j) => {
     const b = document.createElement('button'), fit = worker.fit(farm, j), key = farm.jobKey(j), row = document.createElement('span');
     const now = farm.jobKey(worker.job) === key, others = farm.workers.filter((w) => w !== worker && farm.jobKey(w.job) === key).length;
     Object.assign(b, { type: 'button', className: `spot ${fit >= 3 ? 'great' : ''} ${now ? 'now' : ''}` });
@@ -350,6 +355,7 @@ const app = {
   get world() { return world; },
   get journey() { return journey; },
   save, toggleMute, feedbackInfo, copyFeedback, shareFeedback, toast,
+  toggleWide, wide: () => wide,
   assign: startAssign, place: startPlace, repaint: () => setPixelScale(cam.scale * dpr),
   /** Shows the house, or a gift to the town that was just built. */
   look: (id) => { const p = world.farm.meadow.spot(id); world.confetti(p.x, p.y - 90, 50); lookAt({ x: p.x, y: p.y - 70 }, 3.2, true); },
@@ -521,10 +527,10 @@ function updateScene() {
 }
 const dockOf = () => world?.farm.machines.find((m) => m.kind === 'dock');
 const still = () => Math.hypot(world.input.x, world.input.y) < 0.1 && Math.hypot(world.player.vx, world.player.vy) < 25;
-/** Glides to a place for a moment and comes back. Without `asked` it is polite: never away from the restaurant, once per `key`,
+/** Glides to a place for a moment and comes back. Without `asked` it is polite: never while the view is close, once per `key`,
     never while the player moves or a card is open, and never for people who want less motion. */
 function lookAt(at, seconds = 2, asked = false, key = '') {
-  if (!asked && ((world.farm.rest?.open && world.player.x > LAND.from) || glided === key || !still() || ui.isOpen || assigning || focus || speech || world.calm || world.paused || inView(at, at.road ? 90 : 40))) return false;
+  if (!asked && (zoom > 1 || glided === key || !still() || ui.isOpen || assigning || focus || speech || world.calm || world.paused || inView(at, at.road ? 90 : 40))) return false;
   if (!asked) glided = key;
   focus = { ...at, glide: true, look: true, until: performance.now() + seconds * 1000 };
   return true;
@@ -623,10 +629,11 @@ const POINT = {
   staff: () => ({ ui: ['#btnStaff'] }), express: () => ({ ui: ['#power-express'] }), harvest: () => ({ ui: ['#power-harvest'] }), shop: () => ({ ui: ['#btnShop'] }), camera: () => ({ ui: ['#btnCam'] }), board: () => ({ ui: ['#btnBoard'] }), fair: () => ({ ui: ['#btnPhoto'] }),
   upgrade: (w) => { const b = w.farm.building(w.slowKey || w.tale.first); return b && { x: b.x, y: b.y, h: b.kind === 'house' ? 150 : 85 }; },
   repairs: (w) => { const p = w.nextThing; return p && { x: p.x, y: p.y, h: 70 }; },
+  waiter: () => ({ x: 2735, y: 330, h: 60 }),
   car: (w) => { const c = w.cars.waiting; return c && { x: c.x, y: c.y, h: 150 }; },
   crop: (w) => w.surprise?.c && { x: w.surprise.c.x, y: w.surprise.c.y, h: 90 },
 };
-const DONE = { car: (w) => w.marks.has('carDone') || !w.cars.waiting, staff: (w) => w.farm.workers.length > 0, express: (w) => w.marks.has('express'), harvest: (w) => w.marks.has('harvest'), shop: (w) => w.marks.has('openShop'), board: (w) => w.marks.has('openBoard'), upgrade: (w) => w.marks.has('upgraded'), crop: (w) => w.surprise?.k !== 'crop', camera: () => !!shoot, repairs: (w) => w.marks.has('openThing') };
+const DONE = { waiter: (w) => !!w.farm.rest?.crew.length, car: (w) => w.marks.has('carDone') || !w.cars.waiting, staff: (w) => w.farm.workers.length > 0, express: (w) => w.marks.has('express'), harvest: (w) => w.marks.has('harvest'), shop: (w) => w.marks.has('openShop'), board: (w) => w.marks.has('openBoard'), upgrade: (w) => w.marks.has('upgraded'), crop: (w) => w.surprise?.k !== 'crop', camera: () => !!shoot, repairs: (w) => w.marks.has('openThing') };
 function introduce(e) {
   const market = world.phase === 'day', show = () => { hint = { id: `new-${e.id}`, hint: true, say: e.say, at: POINT[e.id], done: DONE[e.id], t: market ? 12 : 16 }; };
   audio.pop(7); save();

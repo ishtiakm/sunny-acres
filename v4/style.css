@@ -395,3 +395,4 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 #trips small { white-space: nowrap; }
 @media (max-width: 620px) { .places { gap: 8px; } .place { padding: 5px 5px 10px; font-size: 15px; border-width: 2px; } .place span { font-size: 13px; } #trips small { white-space: normal; } }
 @media (max-height: 500px) and (min-width: 621px) { .hotelframe { width: 58vh; } .place .postcard { width: auto; height: 38vh; margin: 0 auto; } }
+.crewline { flex-wrap: wrap; } .crewline p { flex: 1 1 200px; }
