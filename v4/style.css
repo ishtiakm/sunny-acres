@@ -142,7 +142,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .line { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; padding: 9px 12px; border-radius: 16px; background: #f8edd5; }
 .line p { flex: 1; min-width: 0; margin: 0; line-height: 1.35; }
  .line.glad { background: #def4e0; } .line.bad { background: #ffe1d6; } .line.news { background: #e2f1fa; }
-.mini { padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.mini { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
 
 .sums { display: flex; gap: 8px; margin-bottom: 11px; } .sums div { flex: 1; padding: 10px 8px; border-radius: 16px; background: #f8edd5; text-align: center; } .sums small { display: block; } .sums b { font-size: 21px; font-variant-numeric: tabular-nums; } .sums .total { background: #ffe9ae; }
 

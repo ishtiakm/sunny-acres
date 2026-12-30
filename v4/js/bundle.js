@@ -234,7 +234,7 @@ return { audio };
 M.rules = (() => {
 // Every number that shapes the game, apart from the levels (levels.js). Data only, no logic.
 
-const VERSION = '4.3.1';
+const VERSION = '4.4';
 
 /* ------------------------------------------------------------------- time */
 
@@ -268,7 +268,7 @@ const SKILLS = {
   shop:    { name: 'Shop',    info: 'Shelves, register and tables', good: 'Good with shoppers', icon: 'basket' },
 };
 /** Which skill each kind of job uses. */
-const JOB_SKILL = { field: 'field', machine: 'kitchen', stock: 'shop', till: 'shop', boat: 'field', tractor: 'field', angler: 'field', waiter: 'shop' };
+const JOB_SKILL = { field: 'field', machine: 'kitchen', stock: 'shop', till: 'shop', boat: 'field', tractor: 'field', angler: 'field', waiter: 'shop', cook: 'kitchen' };
 
 /** Every trait has a good side and a price. */
 const TRAITS = {
@@ -354,9 +354,14 @@ const LEVEL_COST = [1, 1.8, 3];
     `eat` is dinner, `coins` how long money lies on a table, `swap` when a waiter offers something else, `drinks` how many tables want one.
     `hold`: plates of each kitchen on the counter, `tray`: plates that a waiter carries, each before and after the bigger counter.
     `cycle`: seconds a visit takes, so that the tables are well filled; `day` says how busy it is over a market, most of all at sunset.
-    No new guests come in the `last` seconds, up to `line` groups wait `queue` seconds. One waiter looks after `each` tables. */
+    No new guests come in the `last` seconds, up to `line` groups wait `queue` seconds.
+    `crew`: who comes with the terrace (the first two) and then with every second table. They belong to the restaurant only.
+    `cart`: plates that the food cart carries, before and after the bigger counter, and `drive` how fast it goes.
+    `busy`: guests keep away while one pair of hands has this many tables waiting; `praise`: how much a well served table adds
+    to the number of groups that come at the same time. */
 const REST = { table: 1.5, tip: 0.3, quick: 20, slow: 75, candles: 0.1, hand: 45, dishes: 80, shade: 1.4, eat: 12, coins: 40, swap: 20, drinks: 0.85,
-  hold: [6, 14], tray: [2, 4], cycle: 42, day: [[0, 0.6], [0.3, 0.7], [0.55, 0.8], [0.78, 1.5], [1, 1.5]], last: 24, line: 3, queue: 50, each: 3 };
+  hold: [6, 14], tray: [2, 4], cycle: 42, day: [[0, 0.6], [0.3, 0.7], [0.55, 0.8], [0.78, 1.5], [1, 1.5]], last: 24, line: 3, queue: 50,
+  crew: ['waiter', 'cook', 'waiter', 'waiter', 'cook', 'waiter'], cart: [8, 14], drive: 310, busy: 3, praise: 0.5 };
 
 /** The player's own upgrades: cheap and small. */
 const PERSONAL = {
@@ -923,8 +928,8 @@ const HELP = [
   { id: 'pay', icon: 'coin', name: 'Skills and pay', feature: 'wages', text: 'Stars show what people are good at, and they grow with practice. Wages are paid every evening. You can raise the pay on every worker card.' },
   { id: 'lots', icon: 'plot', name: 'Empty plots', feature: 'lots', text: 'There are more buildings than plots, so choose what fits your ranch. You can sell a building and get half the money back.' },
   { id: 'boat', icon: 'boat', name: 'Rosa\'s boat', state: 'florida', text: 'Give somebody the job of captain. The boat sails again and again until sunset, all by itself. One tap on the boat button chooses the next trip: near the shore, the reef or deep water. The crew brings the catch to the kitchens, the shelves and the ice house. Nothing gets lost.' },
-  { id: 'rest', icon: 'table', name: 'Irrfan\'s, the restaurant', state: 'florida', text: 'A hand goes up: walk to the table. Get the plates from the counter, bring them, and pick up the coins at the end. A dish costs 50% more than on the shelf, and quick service brings a tip. If it takes far too long, the guests leave, but you pay nothing. The round button takes you to the restaurant and back.' },
-  { id: 'waiter', icon: 'tray', name: 'Waiters and the counter', state: 'florida', text: 'Tap the counter and choose who works there. One waiter looks after about three tables. Helpers bring finished dishes to the counter by themselves. The switch says who gets them first when there is not enough: the tables or the shelves.' },
+  { id: 'rest', icon: 'table', name: 'Irrfan\'s, the restaurant', state: 'florida', text: 'A hand goes up: walk to the table. Then walk to the counter, and the ordered dishes come into your hands by themselves, exactly as many as you need. Bring them, and pick up the coins at the end. A dish costs 50% more than on the shelf, and quick service brings a tip. The round button takes you to the restaurant and back.' },
+  { id: 'waiter', icon: 'tray', name: 'The restaurant team', state: 'florida', text: 'A waiter and a cook come with the terrace, and more come with more tables. They cost nothing, work only here and do not count in your market team. The cook fills the kitchens, and the food cart brings the plates to the counter. Guests come when there is food and somebody to serve it. If something is missing, a sign over the counter says what. The switch says who gets the food first: the tables or the shelves.' },
   { id: 'festival', icon: 'flag', name: 'The seafood festival', state: 'florida', text: 'It needs six tables, three kitchens and the festival square. Then you pick the day behind the last window of the hotel. It is one long market with many more guests. It cannot go wrong.' },
   { id: 'calm', icon: 'moon', name: 'A calm evening', state: 'florida', text: 'When the market is closed, stand still on a white ring. Sit with Rosa at the end of the pier, feed the gulls, lie under the umbrella or watch the dolphins. There is nothing to win, it is only nice.' },
   { id: 'finds', icon: 'bottle', name: 'Fishing by hand', state: 'florida', text: 'Stand at the end of the pier and tap when the float dips. It is just for fun, but there are six rare things in the sea. Find them all for a prize.' },
@@ -971,8 +976,15 @@ function rr(ctx, x, y, w, h, r) {
 /* Rasterising hundreds of small paths per frame is slow, so artwork that does not change is
    drawn once per device-pixel scale and then blitted 1:1. It stays exactly as sharp. */
 let pixelScale = 2;
-const sprites = new Map();
-function setPixelScale(px) { if (px !== pixelScale) { pixelScale = px; sprites.clear(); } }
+/** Painted pictures for the two sizes used last: the camera goes in and out at the restaurant all the time. */
+const shelfOf = new Map();
+let sprites = new Map();
+function setPixelScale(px) {
+  if (px === pixelScale) return;
+  shelfOf.set(pixelScale, sprites); pixelScale = px;
+  sprites = shelfOf.get(px) || new Map(); shelfOf.delete(px);
+  while (shelfOf.size > 1) shelfOf.delete(shelfOf.keys().next().value);
+}
 
 /** Draws `fn` (which paints around 0,0) at (x, y). Bounds are l/t/w/h relative to the origin. */
 const lk = (b) => LOOKS.key(b);
@@ -1735,7 +1747,7 @@ class Machine {
   get busy() { return this.output < this.outCap && this.ports.every((p) => p.count > 0); }
   give(w, a) { this.output--; a.receive(w, this.makes, this.outX, this.outY - 22, a !== w.player); }
   finish(w) {
-    this.output++;
+    if (!w.rest?.claim(this.makes)) this.output++;
     this.hop = 1;
     w.sfx('ding');
     w.puff(this.outX, this.outY - 18, 4, '#fff3d0');
@@ -2880,16 +2892,19 @@ function candidate(world, level, want) {
   return { id: world.nextId++, name: pick(free.length ? free : NAMES.filter((n) => !['Rosa', 'Irrfan'].includes(n))), look: newLook(), skill, trait, wage, mood: 70, exp: 0 };
 }
 
+/** Cooks wear a tall white hat, waiters a white apron, so everybody sees who belongs to the restaurant. */
+const dressed = (x, look) => (x.job?.k === 'cook' ? { ...look, hat: 'chef', apron: '#fff' } : x.job?.k === 'waiter' ? { ...look, apron: '#fff' } : look);
+
 /* ----------------------------------------------------------------- worker */
 
-const SAVED = ['id', 'name', 'look', 'skill', 'trait', 'wage', 'mood', 'job', 'asks', 'denied', 'warned', 'dayOff', 'days', 'exp', 'cars'];
+const SAVED = ['id', 'name', 'look', 'skill', 'trait', 'wage', 'mood', 'job', 'asks', 'denied', 'warned', 'dayOff', 'days', 'exp', 'cars', 'crew'];
 
 /** A kitchen with two crates: what is missing most comes first, and a full crate waits for the other one. */
 const missing = (m, p) => (m.ports.length < 2 ? 0 : clamp((Math.min(...m.ports.filter((q) => q !== p).map((q) => q.count)) - p.count) * 0.3, -1.6, 1.2));
 class Worker extends Actor {
   constructor(d, x, y) {
     super(x, y);
-    Object.assign(this, { job: null, asks: 0, denied: 0, warned: false, dayOff: false, days: 0, mood: 70, exp: 0, cars: false }, d);
+    Object.assign(this, { job: null, asks: 0, denied: 0, warned: false, dayOff: false, days: 0, mood: 70, exp: 0, cars: false, crew: false }, d);
     Object.assign(this, { task: null, wait: 0, think: rand(0, 0.4), route: null, idleT: 0, busyT: 0, workT: 0, xp: { field: 0, kitchen: 0, shop: 0 }, picked: 0, atTill: false, happyT: 0, away: false, waveT: 0, waved: 0, five: null });
     this.rank = rankOf(this);
   }
@@ -2924,6 +2939,8 @@ class Worker extends Actor {
   /** All errands that belong to a job; `null` means anything useful. */
   errands(w, job, add) {
     const all = !job, k = job?.k;
+    if (k === 'waiter') return;                               // always at the tables, see restaurant.js
+    if (k === 'cook') { w.rest?.cook(this, add); return; }
     for (const type in w.plots) {
       if (!(all || (k === 'field' && job.id === type))) continue;
       this.offer(w, type, 'field', add, null);
@@ -2934,7 +2951,6 @@ class Worker extends Actor {
       for (const p of m.ports) this.fromIce(w, p.needs, 'kitchen', add, m);
       this.offer(w, m.makes, 'kitchen', add, m);
     }
-    if (k === 'waiter') { w.rest?.errands(this, add); return; }
     if (all || k === 'stock') { const c = w.world.cars.task(this, false); if (c) add(c.type, c.to, 'shop', 3.6, null); }
     if (all || k === 'stock') for (const type in w.shelves) { this.fromIce(w, type, 'shop', add, null); this.toShelf(w, type, 'shop', add, null); this.toYard(w, type, 'shop', add, null); }
   }
@@ -2955,7 +2971,6 @@ class Worker extends Actor {
   offer(w, type, kind, add, m) {
     this.toShelf(w, type, kind, add, m);
     this.toYard(w, type, kind, add, m);
-    w.rest?.offer(this, type, kind, add, m);
     for (const o of w.machines) for (const p of o.ports) if (p.needs === type && p.space > 2) add(type, p, kind, missing(o, p) + (o.ports.length > 1 ? 1.6 : 1.2) + (1 - Math.min(1, (o.output + p.count) / 8)) * 1.5 + (w.short(o.makes) ? 1.5 : 0), m);
     this.fromIce(w, type, kind, add, m);
     // A pond that is nearly full: the rest goes into the ice house, but only when nobody needs it.
@@ -3030,7 +3045,7 @@ class Worker extends Actor {
       this.think -= dt;
       if (this.think <= 0) {
         // Whoever has nothing to do in their own job helps wherever they can.
-        this.task = this.choose(w, this.job) || (this.job && this.job.k !== 'waiter' && this.idleT > 0.6 ? this.choose(w, null) : null);
+        this.task = this.choose(w, this.job) || (this.job && !this.crew && this.job.k !== 'waiter' && this.idleT > 0.6 ? this.choose(w, null) : null);
         this.think = this.job ? 0.3 : 0.9;           // deciding for yourself takes a moment
         this.step = 'gather'; this.wait = 0;
       }
@@ -3066,13 +3081,13 @@ class Worker extends Actor {
     if (!f.hit && this.goto(w, dt, f.x + f.side * 15, f.y)) { this.fx = -f.side * 0.8; this.fy = 0.2; f.there = true; if (f.with.five?.there && f.with.five.with === this) { f.hit = f.with.five.hit = true; f.t = f.with.five.t = 0.7; w.sfx('pop', 9); w.float('★', f.x, f.y - 74, '#f2a81d', 26); } }
     if (f.t <= 0) this.five = null;
   }
-  homeX(w) { if (this.job?.k === 'waiter' && w.rest?.open) return 2630 + (w.rest.waiters.indexOf(this) % 7) * 40; return (w.bay ? 470 : 226) + (w.workers.indexOf(this) % 9) * 42; }
-  homeY(w) { if (this.job?.k === 'waiter' && w.rest?.open) return 944; return (w.bay ? 822 : 1058) + Math.floor(w.workers.indexOf(this) / 9) * 25; }
+  homeX(w) { if (this.job?.k === 'cook' && w.rest?.open) return 1480 + (w.workers.filter((h) => h.job?.k === 'cook').indexOf(this) % 4) * 46; if (this.job?.k === 'waiter' && w.rest?.open) return 2630 + (w.rest.waiters.indexOf(this) % 7) * 40; return (w.bay ? 470 : 226) + (w.workers.indexOf(this) % 9) * 42; }
+  homeY(w) { if (this.job?.k === 'cook' && w.rest?.open) return 330; if (this.job?.k === 'waiter' && w.rest?.open) return w.rest.bottom + 40; return (w.bay ? 822 : 1058) + Math.floor(w.workers.indexOf(this) / 9) * 25; }
 
   /** Somebody with the second job "order cars" sees a car they can bring something to. */
   carFirst(w) { return this.cars && !this.dayOff && !!w.world.cars.task(this, true); }
   /** Out on the water all day, there is no time for cars. */
-  get canLoad() { return this.job?.k !== 'angler'; }
+  get canLoad() { return !this.crew && this.job?.k !== 'angler'; }
   /** The register is a place to stand, not an errand. */
   wantsTill(w, was) {
     if (this.sentTo?.open || this.carFirst(w)) return false;
@@ -3199,7 +3214,7 @@ class Worker extends Actor {
 
   draw(ctx, w) {
     if (this.away || this.driving) return;
-    const cheer = this.happyT > 0 && !this.stack.length, mine = w.teamLook(rankLook(this)), pose = this.five?.hit ? { five: -this.five.side } : this.waveT > 0 && !this.stack.length ? { wave: Math.sin(this.waveT * 18) } : null, own = pose ? { ...mine, ...pose } : mine, look = this.mood < 25 ? { ...own, sad: true } : own;
+    const cheer = this.happyT > 0 && !this.stack.length, mine = dressed(this, w.teamLook(rankLook(this))), pose = this.five?.hit ? { five: -this.five.side } : this.waveT > 0 && !this.stack.length ? { wave: Math.sin(this.waveT * 18) } : null, own = pose ? { ...mine, ...pose } : mine, look = this.mood < 25 ? { ...own, sad: true } : own;
     ctx.save();
     if (cheer) ctx.translate(0, -Math.abs(Math.sin(this.happyT * 9)) * 13);       // jumps for joy
     drawPerson(ctx, this, look, cheer || this.stack.length > 0);
@@ -3217,7 +3232,7 @@ class Worker extends Actor {
   }
 }
 
-return { sameJob, rankOf, rankPart, rankLook, fairWage, candidate, Worker };
+return { sameJob, rankOf, rankPart, rankLook, fairWage, candidate, dressed, Worker };
 })();
 
 /* upgrades.js */
@@ -3600,13 +3615,13 @@ class Days extends Bank {
   get dailyProfit() { const h = this.history.slice(-2); return h.length ? h.reduce((a, d) => a + d.earned - d.wages, 0) / h.length : 0; }
   /** What the next whole market will bring if sales go on like this, also when the last ones were short. */
   get perMarket() { const h = this.history.slice(-3), s = h.reduce((a, d) => a + (d.open || GROWING.market[0]), 0); return s > 20 ? h.reduce((a, d) => a + d.earned, 0) / s * this.dayLen : 0; }
-  wageOf(w) { return this.has('wages') ? Math.round(w.wage * (this.farm.perk('bunkhouse') ? PERKS.bunkhouse.wages : 1)) : 0; }
+  wageOf(w) { return this.has('wages') && !w.crew ? Math.round(w.wage * (this.farm.perk('bunkhouse') ? PERKS.bunkhouse.wages : 1)) : 0; }
   /** Wages are for the minutes that the market was really open. */
   wageBill(open = this.t) { return Math.round(this.farm.workers.reduce((a, w) => a + this.wageOf(w), 0) * open / UNIT); }
   fair(w) { return fairWage(w.skill, w.trait); }
   /** More goods need more hands, and every step of Rose's house has one more bed. */
-  get maxStaff() { return Math.min(TEAM.ever, Math.floor((this.farm.rest?.tables.length || 0) / 2) + Math.min(TEAM.most, TEAM.start + Math.max(0, Object.keys(this.farm.shelves).length - TEAM.goods)) + (this.chest?.own.house || 0) + (this.farm.perk('bunkhouse') ? PERKS.bunkhouse.staff : 0)); }
-  get hireFee() { return this.has('wages') ? 40 : 40 + 25 * this.farm.workers.length; }
+  get maxStaff() { return Math.min(TEAM.ever, Math.min(TEAM.most, TEAM.start + Math.max(0, Object.keys(this.farm.shelves).length - TEAM.goods)) + (this.chest?.own.house || 0) + (this.farm.perk('bunkhouse') ? PERKS.bunkhouse.staff : 0)); }
+  get hireFee() { return this.has('wages') ? 40 : 40 + 25 * this.farm.team.length; }
   /** Three new faces. Nobody shares a first name with anyone else around. */
   refreshPool() {
     this.pool = [];
@@ -3617,7 +3632,7 @@ class Days extends Bank {
   get fame() { return Math.min(5, 2 + this.day / 5); }
   hire(id) {
     const c = this.pool.find((x) => x.id === id);
-    if (!c || this.farm.workers.length >= this.maxStaff || this.money < this.hireFee) return null;
+    if (!c || this.farm.team.length >= this.maxStaff || this.money < this.hireFee) return null;
     this.spend(this.hireFee);
     const at = this.pool.indexOf(c), best = Object.keys(c.skill).sort((a, b) => c.skill[b] - c.skill[a])[0], x = this.farm.join(c);
     this.mark('hired');
@@ -3683,12 +3698,12 @@ class Days extends Bank {
       const fair = this.fair(w);
       if (!this.has('mood')) { w.wage = w.wage || fair; w.dayOff = false; w.busyT = w.workT = 0; w.days++; continue; }
       w.sleep(f, fair, cheer);
-      if (w.warned && w.mood < MOOD.leaves) { notes.push({ kind: 'quit', name: w.name }); f.remove(w); continue; }
-      w.warned = w.mood < 24;
+      if (!w.crew && w.warned && w.mood < MOOD.leaves) { notes.push({ kind: 'quit', name: w.name }); f.remove(w); continue; }
+      if (w.crew) w.mood = Math.max(50, w.mood); w.warned = w.mood < 24;
     }
     // At most one person asks for a raise at a time.
     if (this.has('mood') && !f.workers.some((w) => w.asks)) {
-      const w = f.workers.find((x) => !x.denied && x.days > 1 && this.fair(x) > x.wage * STAFF.raiseAt);
+      const w = f.workers.find((x) => !x.crew && !x.denied && x.days > 1 && this.fair(x) > x.wage * STAFF.raiseAt);
       if (w) { w.asks = this.fair(w); w.days = 0; }
     }
   }
@@ -5216,9 +5231,9 @@ function reason(f, type) {
 function answers(f, type) {
   const w = f.world, out = [];
   const crew = (key, text) => {
-    const free = f.workers.filter((x) => f.jobKey(x.job) !== f.jobKey(f.jobFor(key)));
+    const free = f.team.filter((x) => f.jobKey(x.job) !== f.jobKey(f.jobFor(key)));
     if (free.length) out.push({ act: 'addWorker', key, label: text, info: 'The work gets done all day', cost: 0, down: 'They leave their old job' });
-    if (f.workers.length < w.maxStaff) out.push({ act: 'hire', label: 'Hire someone', info: 'One more pair of hands', cost: w.hireFee, down: w.has('wages') ? 'Costs a wage every day' : '' });
+    if (f.team.length < w.maxStaff) out.push({ act: 'hire', label: 'Hire someone', info: 'One more pair of hands', cost: w.hireFee, down: w.has('wages') ? 'Costs a wage every day' : '' });
   };
   if (type === 'till') {
     crew('till', 'Someone at the register');
@@ -5837,7 +5852,7 @@ class Cars {
   }
   /** What a car asks for: only what is there already, or what the farm can really make in that time. */
   wish() {
-    const f = this.w.farm, types = Object.keys(f.shelves), most = clamp(CARS.base + types.length * CARS.goods + f.workers.length * CARS.hands, 4, CARS.most);
+    const f = this.w.farm, types = Object.keys(f.shelves), most = clamp(CARS.base + types.length * CARS.goods + f.team.length * CARS.hands, 4, CARS.most);
     const can = (t) => { const m = f.machines.find((k) => k.makes === t); return f.shelves[t].count * 0.5 + (m ? m.output : f.plots[t]?.ripeCount || 0) + f.capacity(t) / this.w.dayLen * CARS.time * (m && m.lacks ? 0.05 : CARS.share); };
     const list = types.map((t) => ({ t, can: Math.floor(can(t)) })).filter((o) => o.can >= 2).map((o) => ({ ...o, by: o.can * rand(0.3, 1) })).sort((a, b) => b.by - a.by).slice(0, types.length < 3 ? 1 : types.length < 6 ? 2 : pick([2, 3, 3]));
     if (!list.length) return null;
@@ -5867,7 +5882,7 @@ class Cars {
   }
   /** Sends the nearest free helper to this car. Returns the helper, or null. */
   call(c) {
-    const f = this.w.farm, free = f.workers.filter((x) => !x.dayOff && !x.away && !x.driving && x.job?.k !== 'till' && x.job?.k !== 'angler' && x.sentTo !== c);
+    const f = this.w.farm, free = f.team.filter((x) => !x.dayOff && !x.away && !x.driving && x.job?.k !== 'till' && x.job?.k !== 'angler' && x.sentTo !== c);
     const far = (x) => dist(x.x, x.y, c.x, c.y) + (x.load ? 700 : 0) + (x.atTill ? 1500 : 0) + (x.job?.k === 'stock' ? -300 : 0), h = free.sort((a, b) => far(a) - far(b))[0];
     if (!h || !c.open) return null;
     h.sentTo = c; h.happyT = Math.max(h.happyT, 0.8);
@@ -5893,12 +5908,13 @@ return { LOTS, GATE, Cars };
 
 /* restaurant.js */
 M.restaurant = (() => {
-// "Irrfan's": the terrace over the sand, its tables, its guests, its waiters and the counter where finished plates wait.
+// "Irrfan's": the terrace over the sand, its tables, its guests, its own team, the food cart and the counter where finished plates wait.
 // A visit is one small thing after the other: come, hand, dishes, eating, coins. Every step can be done by the player or by
 // a waiter, and nobody takes a job that somebody else is on. Money is booked once, when the coins are picked up or at sunset.
 
 const { Actor, FONT, HAIR, House, LOOKS, SHIRTS, SKINS, TAU, box, clamp, disc, dist, drawIcon, drawPerson, elastic, label, pick, rand, rr, shadow } = M.entities;
 const { LIGHT, REST } = M.rules;
+const { GOODS } = M.levels;
 const { PEOPLE } = M.texts;
 
 const line = (c, col, w, pts) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); };
@@ -5908,7 +5924,15 @@ const poly = (c, col, pts) => { c.fillStyle = col; c.beginPath(); pts.forEach(([
 
 /** The land of the terrace: from here to here, and how far the sea comes down behind it. */
 const LAND = { from: 2560, right: 3340, sea: 232 };
-const DECK = { x: 2598, y: 258, w: 694, h: 646 };
+const DECK = { x: 2598, y: 258, w: 694 };
+/** The terrace grows with its tables: how far down the boards go for up to 4, 8 and 10 tables. */
+const BOTTOM = [640, 800, 904];
+/** Where the food cart waits, and its way behind the shelves to the kitchens. */
+/** From here up the player stands at the counter. */
+const AT_COUNTER = 462;
+/** Marks an order that the player brings. */
+const ME = 'me';
+const DOCK = { x: 2538, y: 424 }, ROAD = 338, TURN = 2440;
 /** The way from the garden onto the terrace, and the gate in the front fence where the guests come in. */
 const STEP = { x: 2520, y: 470 };
 const REST_DOOR = 2942;
@@ -5993,7 +6017,8 @@ class Station extends House {
 const PACK = ['come', 'hand', 'dishes', 'eating', 'coins'];
 class Restaurant {
   constructor(farm) {
-    Object.assign(this, { f: farm, tables: [], guests: [], line: [], plates: {}, first: true, nextT: 4, pass: { id: 'pass', kind: 'pass', name: 'The counter', ...COUNTER, age: 0, work: 0 }, calm: null, boomT: 1 });
+    Object.assign(this, { f: farm, tables: [], guests: [], line: [], plates: {}, first: true, nextT: 4, pass: { id: 'pass', kind: 'pass', name: 'The counter', ...COUNTER, age: 0, work: 0 }, calm: null, boomT: 1,
+      set: {}, turn: {}, buzz: 1, sign: null, signT: 0, cart: { ...DOCK, dir: -1, load: [], path: [], rest: 1 } });
     const { from, sea } = LAND;
     this.water = { x: from, y: 0, w: 2000, h: sea + 14 };
   }
@@ -6005,6 +6030,28 @@ class Restaurant {
   get party() { const w = this.f.world; return w.eventOn || !!w.show || (w.fairs > 0 && w.fairDay === w.day); }
 
   way(...a) { return way(...a); }
+  /** How far down the boards go. */
+  get bottom() { const n = this.tables.length; return BOTTOM[n > 8 ? 2 : n > 4 ? 1 : 0]; }
+
+  /* ------------------------------------------------------------ its own team */
+
+  /** The people of the restaurant. They never work in the market and never count there. */
+  get crew() { return this.f.workers.filter((h) => h.crew); }
+  get crewSize() { return this.open ? Math.min(REST.crew.length, 2 + Math.floor((this.tables.length - 2) / 2)) : 0; }
+  /** Whoever is still missing comes in through the gate. Waiters of an older save simply join the restaurant. */
+  gather() {
+    const f = this.f, w = f.world, have = this.crew.length;
+    for (const h of this.crew) if (h.job?.k !== 'waiter' && h.job?.k !== 'cook') { h.job = { k: 'waiter', id: '' }; h.task = null; }
+    if (have >= this.crewSize) return;
+    const old = have ? [] : f.workers.filter((h) => h.job?.k === 'waiter'), come = [];
+    for (const role of REST.crew.slice(have, this.crewSize)) {
+      const known = role === 'waiter' && old.shift();
+      if (known) { known.crew = true; known.cars = false; continue; }
+      const h = f.join({ ...w.newFace(role === 'cook' ? 'kitchen' : 'shop'), crew: true, job: { k: role, id: '' } });
+      Object.assign(h, { x: REST_DOOR + rand(-30, 30), y: 1050 }); h.happyT = 2; come.push([h.name, role]);
+    }
+    if (come.length) f.events.push({ type: 'toast', text: `${come.map(([n, r]) => `${n} the ${r}`).join(' and ')} ${come.length > 1 ? 'work' : 'works'} for the restaurant now!` });
+  }
 
   /* ------------------------------------------------------------- building */
 
@@ -6013,7 +6060,7 @@ class Restaurant {
     this.f.solids.push(this.pass.solid = { x: COUNTER.x - 116, y: COUNTER.y - 34, w: 232, h: 40 });
     this.addTable(1, instant); this.addTable(2, instant);
     // Rosa has cooked for the opening: the first guests do not have to wait.
-    if (!instant) for (const b of this.bins) b.count = 4;
+    if (!instant) { for (const b of this.bins) b.count = 4; this.buzz = 1; } else this.buzz = this.tables.length;
   }
   addTable(n, instant) { if (this.tables.some((t) => t.n === n)) return; const t = new Table(n, instant); this.tables.push(t); this.tables.sort((a, b) => a.n - b.n); this.f.solids.push(t.solid); }
   building(key) { return !this.open ? null : key === 'pass' ? this.pass : this.tables.find((t) => t.id === key) || null; }
@@ -6045,10 +6092,23 @@ class Restaurant {
     const f = this.f, out = [];
     for (const m of f.machines) {
       if (m.kind !== 'house' && m.kind !== 'platter') continue;
-      const own = m.kind === 'platter', n = m.output + (own ? 0 : this.stock(m.makes) + (this.first ? Math.floor((f.shelves[m.makes]?.count || 0) / 2) : 0)) + Math.min(...m.ports.map((p) => p.count)) - this.ordered(m.makes);
+      const own = m.kind === 'platter', n = m.output + (own ? 0 : this.stock(m.makes) + this.coming(m.makes) + (this.first ? Math.floor((f.shelves[m.makes]?.count || 0) / 2) : 0)) + Math.min(...m.ports.map((p) => p.count)) - this.ordered(m.makes);
       out.push([m.makes, Math.max(0, n)]);
     }
     return out;
+  }
+  /** Plates that were set aside in the kitchens or ride on the cart. */
+  coming(type) { return (this.set[type] || 0) + this.cart.load.filter((k) => k === type).length + (this.plates[type]?.incoming || 0); }
+  /** A dish is finished: the restaurant or the shelf? At first every second one, and more when a table waits for it. */
+  claim(type) {
+    const b = this.bin(type);
+    if (!b) return false;
+    const there = b.count + this.coming(type), miss = this.wanted(type) > there;
+    if (there >= this.hold && !miss) return false;
+    const every = this.first ? (miss ? 1 : 2) : miss ? 2 : 3, n = this.turn[type] = (this.turn[type] || 0) + 1;
+    if (n < every) return false;
+    this.turn[type] = 0; this.set[type] = (this.set[type] || 0) + 1;
+    return true;
   }
   /** Whether at least `n` plates are cooked, or can be cooked from what lies in the kitchens. */
   ready(n) { return this.menu().reduce((a, [, k]) => a + k, 0) >= n; }
@@ -6060,12 +6120,28 @@ class Restaurant {
     const f = this.f, w = f.world, left = w.dayLen - w.t;
     if (w.guided || left < REST.last || (this.nextT -= dt) > 0) return;
     const p = w.t / w.dayLen, [a, b] = [[...REST.day].reverse().find((q) => q[0] <= p), REST.day.find((q) => q[0] > p) || REST.day.at(-1)], k = a[1] + (b[1] - a[1]) * (b[0] > a[0] ? (p - a[0]) / (b[0] - a[0]) : 0);
+    // People see from the beach whether there is something to eat and somebody to serve it. The better the service, the more come.
+    if (this.line.length >= REST.line || this.lack() || this.groups >= Math.floor(this.buzz) || this.waiting >= REST.busy * this.hands) { this.nextT = 2; return; }
     this.nextT = REST.cycle / (this.tables.length * (this.festival ? 1.5 : k)) * rand(0.75, 1.25);
-    // People see from the beach whether there is something to eat. Nobody sits down in front of empty kitchens.
-    if (this.line.length >= REST.line || !this.ready(3)) return;
     const n = 2 + (Math.random() < 0.45) + (Math.random() < 0.25);
     this.line.push(this.group(n, Math.random() < 0.3));
   }
+  /** How many can serve: the waiters, and the player while they are here. */
+  get hands() { return this.waiters.filter((h) => !h.dayOff).length + (this.f.player.x > LAND.from ? 1 : 0); }
+  get groups() { return this.line.length + this.tables.filter((t) => t.visit && t.visit.s !== 'coins').length; }
+  /** Tables that need somebody. */
+  get waiting() { return this.tables.filter((t) => ['come', 'hand', 'dishes'].includes(t.visit?.s)).length; }
+  /** What keeps new guests away: { icon, text }, or null when all is well. One thing at a time, the most important first. */
+  lack() {
+    if (!this.hands) return { icon: 'tray', text: 'Needs a waiter' };
+    if (this.ready(3)) return null;
+    const list = this.f.machines.filter((m) => m.kind === 'house').flatMap((m) => m.ports.filter((p) => !p.count && !p.incoming).map((p) => [m, p.needs]));
+    if (!list.length) return { icon: 'clock', text: 'The food is on its way' };
+    const [m, needs] = list[0];
+    return { icon: needs, text: `${m.name} needs ${GOODS[needs]}` };
+  }
+  /** Word gets around: a well served table brings one more group sooner, a lost one fewer. */
+  praise(n) { this.buzz = clamp(this.buzz + n, 1, this.tables.length + 1); }
   /** Two to four people who came together. */
   group(n, beach) {
     const boat = this.festival && this.f.unlocked.has('square') && Math.random() < 0.6;
@@ -6075,7 +6151,7 @@ class Restaurant {
     if (boat) g.guests.forEach((p, i) => p.path.unshift({ x: SQUARE.x + i * 14, y: 330 }, { x: 3400 + i * 16, y: 560 }, { x: 3390 + i * 16, y: 985 }));
     return g;
   }
-  lineUp(g, i) { const x = REST_DOOR + [0, -150, 150][i]; g.at = i; g.guests.forEach((p, k) => { const to = { x: x + (k - (g.guests.length - 1) / 2) * 30, y: 984 + (k % 2) * 16 }; p.go(p.y > 1000 && p.x < LAND.right ? [{ x: REST_DOOR + (k - 1) * 18, y: 1060 }, to] : [to]); }); }
+  lineUp(g, i) { const x = REST_DOOR + [0, -150, 150][i]; g.at = i; g.guests.forEach((p, k) => { const to = { x: x + (k - (g.guests.length - 1) / 2) * 30, y: this.bottom + 80 + (k % 2) * 16 }; p.go(p.y > 1000 && p.x < LAND.right ? [{ x: REST_DOOR + (k - 1) * 18, y: 1060 }, to] : [to]); }); }
   /** A free table: the first group in line sits down, at a table that is big enough if there is one. */
   seat() {
     const g = this.line[0], free = this.tables.filter((t) => !t.visit && t.age > 0.8);
@@ -6091,7 +6167,7 @@ class Restaurant {
   leave(p, wave) {
     p.seat = null; p.out = true; if (wave) p.waveT = 2.2;
     const x = REST_DOOR + rand(-26, 26);
-    p.go([...(p.y < 900 ? way(p.x, p.y, x, 900) : []), { x, y: 950 }, { x, y: 1372 }]);
+    p.go([...(p.y < this.bottom ? way(p.x, p.y, x, this.bottom - 4) : []), { x, y: this.bottom + 46 }, { x, y: 1372 }]);
   }
   /** Everybody gets up and the table is free. */
   clear(t, wave) { for (const p of t.visit?.guests || []) this.leave(p, wave); t.visit = null; t.touch = 0; }
@@ -6122,7 +6198,7 @@ class Restaurant {
     f.send(o.type, p.x, p.y, { x: px, y: py }, () => { o.fly = false; f.sfx('pop', i + 3, far ? 0.25 : 1); });
     a.xfer = 0.16;
   }
-  plateAt(t, i) { const n = t.visit?.order.length || 1, row = n > 3 ? 3 : n; return [t.x + ((i % 3) - (Math.min(row, 3) - 1) / 2) * 20, t.y - 34 + Math.floor(i / 3) * 11]; }
+  plateAt(t, i) { const n = t.visit?.order.length || 1, row = n > 3 ? 3 : n; return [t.x + ((i % 3) - (Math.min(row, 3) - 1) / 2) * 25, t.y - 35 + Math.floor(i / 3) * 12]; }
   /** What they pay: the plates that came, and a tip for quick service. */
   bill(t) {
     const v = t.visit, f = this.f, sum = v.order.reduce((a, o) => a + (o.here ? o.pay : 0), 0);
@@ -6137,6 +6213,7 @@ class Restaurant {
     f.money += all; d.earned += all; w.lv.earned += all;
     d.tables++; d.guests += v.guests.length || v.n || 0; d.tips += v.tip; d.tablePay += all;
     for (const o of v.order) if (o.here) { d.plates++; d.sold[o.type] = (d.sold[o.type] || 0) + 1; w.lv.sold[o.type] = (w.lv.sold[o.type] || 0) + 1; }
+    if (!v.late) this.praise(v.wait < REST.slow ? REST.praise : 0);
     if (!v.late && (!d.tableFast || v.wait < d.tableFast)) d.tableFast = Math.max(1, v.wait);
     if (to) { for (let i = 0; i < Math.min(9, 3 + all / 25); i++) f.send('coin', t.x + rand(-20, 20), t.y - 30, () => ({ x: to.x, y: to.y - 34 }), () => f.sfx('pop', i, 0.4), { dur: 0.4, h: 50, s: 0.8, delay: i * 0.04 }); }
     f.float(`+$${all}`, t.x, t.y - 70, '#2f9e55', 24); if (v.tip) f.float(`Tip $${v.tip}`, t.x, t.y - 98, '#e08a1e', 19);
@@ -6171,7 +6248,7 @@ class Restaurant {
     this.f.puff(t.x, t.y - 90, 6, '#fff');
   }
   /** It took far too long. No fine and no angry scene: they wave and try another day. */
-  giveUp(t) { this.f.today.tablesLost++; this.clear(t, true); }
+  giveUp(t) { this.praise(-1); this.f.today.tablesLost++; this.clear(t, true); }
 
   /* ------------------------------------------------------------ by hand */
 
@@ -6186,21 +6263,85 @@ class Restaurant {
       if (v.s === 'coins') { if ((t.touch += dt) > 0.7) { this.book(t, p); this.clear(t); f.puff(t.x, t.y - 26, 6, '#dff6ff'); } return true; }
       if (v.s === 'dishes' && !p.xfer) { const o = v.order.find((x) => !x.here && p.stack.includes(x.type)); if (o) { this.serve(t, o, p); return true; } }
     }
-    if (p.xfer) return p.y < 460;
-    // At the counter you get what was ordered, and put down what is too much.
-    for (const b of this.bins) {
-      if (dist(p.x, p.y, b.inX, b.inY + 14) > 50) continue;
-      const have = p.stack.filter((k) => k === b.needs).length + (p.wait === b.needs ? p.incoming : 0), need = this.wanted(b.needs);
-      if (have > need && b.space > 0) { b.accept(f, p); p.xfer = 0.085; return true; }
-      if (have < need && this.spare(b.needs) > 0 && !p.full) { p.wait = b.needs; b.give(f, p); p.xfer = 0.16; return true; }
-    }
-    for (const m of f.machines) {
-      if ((m.kind !== 'drinks' && m.kind !== 'platter') || dist(p.x, p.y, m.outX, m.outY + 10) > 46) continue;
-      const have = p.stack.filter((k) => k === m.makes).length + (p.wait === m.makes ? p.incoming : 0), need = this.wanted(m.makes);
-      if (have > need && p.stack.includes(m.makes)) { p.take(m.makes); m.output++; p.xfer = 0.12; return true; }
-      if (have < need && this.spare(m.makes) > 0 && !p.full) { p.wait = m.makes; m.give(f, p); p.xfer = 0.16; return true; }
+    if (p.xfer) return p.y < AT_COUNTER;
+    if (p.y > AT_COUNTER || !f.world.trading) return false;
+    return this.gift(p) || this.putDown(p) || this.late(p, dt);
+  }
+  /** Plates in the player's hands or on the way there. */
+  held(p, type) { return [...p.stack, ...p.air].filter((k) => k === type).length; }
+  /** Anywhere along the counter the ordered dishes come to the player by themselves, exactly as many as the tables still
+      wait for. The player goes before the waiters. Market goods in the hands never stop the plates. */
+  gift(p) {
+    const f = this.f, all = [...this.bins.map((b) => b.needs), ...f.machines.filter((m) => m.kind === 'drinks' || m.kind === 'platter').map((m) => m.makes)];
+    if (all.reduce((n, k) => n + this.held(p, k), 0) >= Math.max(p.cap, REST.tray[1])) return false;
+    for (const t of this.tables.filter((q) => q.visit?.s === 'dishes').sort((q, r) => r.visit.wait - q.visit.wait)) for (const o of t.visit.order) {
+      if (o.here || o.by === ME || !this.stock(o.type)) continue;
+      if (this.f.workers.some((h) => h.serve?.items?.some((q) => q.it === o && q.got))) continue;     // a waiter brings it already
+      o.by = ME; (this.station(o.type) || this.bin(o.type)).give(f, p); p.xfer = 0.14; return true;
     }
     return false;
+  }
+  /** What no table waits for goes back onto the counter. */
+  putDown(p) {
+    const f = this.f, more = (k) => this.held(p, k) > this.wanted(k) + this.mine(k);
+    for (const b of this.bins) if (p.stack.includes(b.needs) && more(b.needs) && b.space > 0) { b.accept(f, p); p.xfer = 0.085; return true; }
+    for (const m of f.machines) if ((m.kind === 'drinks' || m.kind === 'platter') && p.stack.includes(m.makes) && more(m.makes)) { p.take(m.makes); m.output++; p.xfer = 0.12; return true; }
+    return false;
+  }
+  /** How many orders of one kind the player has taken on. */
+  mine(type) { let n = 0; for (const t of this.tables) for (const o of t.visit?.order || []) if (o.type === type && !o.here && o.by === ME) n++; return n; }
+  /** An ordered dish is not there yet: a word says so, instead of nothing happening. */
+  late(p, dt) {
+    this.lateT = (this.lateT || 0) - dt;
+    if (this.lateT > 0) return false;
+    const o = this.tables.flatMap((t) => (t.visit?.s === 'dishes' ? t.visit.order : [])).find((q) => !q.here && !q.by && !this.stock(q.type));
+    if (o) { this.lateT = 5; this.f.world.float(`${GOODS[o.type][0].toUpperCase()}${GOODS[o.type].slice(1)}: not ready yet`, p.x, p.y - 92, '#b0503a', 17); }
+    return false;
+  }
+
+  /* -------------------------------------------------------------- food cart */
+
+  /** Where plates wait for the cart: { x, type, n, take }. The kitchens first, and a full shelf when a table waits for its dish. */
+  stops() {
+    const f = this.f, out = [];
+    for (const b of this.bins) {
+      const type = b.needs, m = f.machines.find((x) => x.makes === type), s = f.shelves[type], n = this.set[type] || 0;
+      if (n) out.push({ type, n, x: m.outX + 54, y: m.outY - 20, take: () => (this.set[type] > 0 ? (this.set[type]--, true) : false) });
+      const short = this.wanted(type) - b.count - this.coming(type), fill = Math.max(short, this.first && b.count + this.coming(type) < 2 ? 2 : 0);
+      if (fill > 0 && s?.count > 3) out.push({ type, n: Math.min(fill, s.count - 3), x: s.x, y: s.y - 20, take: () => (s.count > 0 ? (s.count--, true) : false) });
+    }
+    return out.sort((a, b) => b.x - a.x);
+  }
+  drive(dt) {
+    const c = this.cart, f = this.f, room = REST.cart[f.count('pass', 'pass')];
+    c.run = false;
+    if (!this.open || (c.rest -= dt) > 0) return;
+    const to = c.path[0];
+    if (!to) {
+      // At home: everything goes onto the counter, and grilled fish also to the big pan.
+      if (c.load.length) {
+        c.rest = 0.12;
+        const pan = f.machines.find((m) => m.kind === 'platter')?.ports.find((p) => p.count + p.incoming < 4 && c.load.includes(p.needs) && this.wanted(p.needs) <= this.stock(p.needs));
+        const i = pan ? c.load.indexOf(pan.needs) : c.load.findIndex((k) => this.bin(k)?.space > 0);
+        if (i >= 0) { const type = c.load.splice(i, 1)[0], b = pan || this.bin(type); b.incoming++; f.send(type, c.x + 30, c.y - 40, { x: b.inX, y: b.inY - 34 }, () => { b.incoming--; b.count++; b.bump = 1; f.sfx('pop', 3, 0.3); }); return; }
+      }
+      const list = this.stops(), n = list.reduce((a, s) => a + s.n, 0), hurry = this.bins.some((b) => this.wanted(b.needs) > b.count + b.incoming);
+      c.idle = (c.idle || 0) + dt;
+      if (c.load.length >= room || !n || (n < 3 && !hurry && c.idle < 6)) { c.rest = 0.3; c.idle += 0.3; return; }
+      c.idle = 0;
+      c.path = [{ x: TURN, y: ROAD }, ...list.map((s) => ({ x: s.x, y: ROAD, s })), { x: TURN, y: ROAD }, { ...DOCK }];
+      return;
+    }
+    const d = dist(c.x, c.y, to.x, to.y), v = Math.min(d, REST.drive * dt);
+    if (d > 0.5) { c.run = true; if (Math.abs(to.x - c.x) > 2) c.dir = to.x > c.x ? 1 : -1; c.x += (to.x - c.x) / d * v; c.y += (to.y - c.y) / d * v; return; }
+    if (to.s && c.load.length < room && (to.got = (to.got || 0) + 1) <= to.s.n + 4 && to.s.take()) { c.load.push(to.s.type); f.sfx('pop', c.load.length, 0.25); c.rest = 0.07; return; }
+    c.path.shift();
+  }
+  /** Sunset, or somebody cleans up: the cart is home, and what it carried lies on the counter or behind the shelf. */
+  parkCart() {
+    const c = this.cart, f = this.f;
+    for (const type of c.load.splice(0)) { const b = this.bin(type); if (b?.space > 0) b.count++; else f.putBack(type); }
+    Object.assign(c, { ...DOCK, path: [], rest: 1, dir: -1, run: false });
   }
 
   /* --------------------------------------------------------------- waiters */
@@ -6266,30 +6407,26 @@ class Restaurant {
     if (o.it.here || o.t.visit?.s !== 'dishes' || !o.t.visit.order.includes(o.it) || !h.stack.includes(o.it.type)) { if (o.it.by === h.id) o.it.by = 0; j.items.shift(); return; }
     if (h.goto(f, dt, o.t.x + 4, o.t.y + 50) && !h.xfer) { h.fy = -0.4; this.serve(o.t, o.it, h, true); j.items.shift(); }
   }
+  /** What a cook does: fetch what the kitchens miss, first of all for the dishes that guests want. */
+  cook(h, add) {
+    for (const m of this.f.machines) {
+      if (!['house', 'drinks', 'platter'].includes(m.kind)) continue;
+      const hot = this.wanted(m.makes) > 0 ? 1.4 : 0;
+      for (const p of m.ports) {
+        if (p.space <= 2) continue;
+        const other = m.ports.length > 1 ? Math.min(...m.ports.filter((q) => q !== p).map((q) => q.count)) : p.count, score = 1.6 + hot + clamp((other - p.count) * 0.3, -1.6, 1.2) + (1 - Math.min(1, p.count / 8)) * 1.6;
+        add(p.needs, p, 'kitchen', score, m);
+        const b = this.f.ice?.bin(p.needs);
+        if (b?.count && p.count + p.incoming < 4) add(p.needs, p, 'kitchen', score + 0.4, m, b);
+      }
+    }
+  }
   /** Who is on a job is checked all the time, so nothing stays reserved for somebody who went home. */
   check() {
     const mine = new Set(), on = new Map();
     for (const h of this.f.workers) { if (h.serve && (h.job?.k !== 'waiter' || h.dayOff)) h.serve = null; if (h.serve) { on.set(h.id, h.serve.t); for (const q of h.serve.items || []) mine.add(q.it); } }
-    for (const t of this.tables) { const v = t.visit; if (!v) continue; if (v.by && on.get(v.by) !== t) v.by = 0; for (const o of v.order) if (o.by && !mine.has(o)) o.by = 0; }
-  }
-  /** Plates for the counter. The switch says who gets the food when there is not enough. */
-  offer(h, type, kind, add, m, from) {
-    const b = this.bin(type);
-    if (!b) return;
-    const heading = this.f.workers.reduce((a, x) => a + (x !== h && x.task?.to === b ? Math.max(x.load, 3) : 0), 0), space = b.space - heading, s = this.f.shelves[type], empty = 1 - (b.count + b.incoming) / this.hold, miss = this.wanted(type) > b.count;
-    if (space < 2 && !(miss && space > 0)) return;
-    if (!this.first && s && s.count < 3 && !miss) return;
-    add(type, b, kind, this.first ? 2.3 + empty * 1.6 + (miss ? 1.8 : 0) : 0.6 + empty * 0.7 + (miss ? 0.6 : 0), m, from);
-  }
-  /** What waiters do when nobody needs them at the tables: they fetch plates, but never all of them at once. */
-  errands(h, add) {
-    const w = this.waiters, away = w.filter((x) => x !== h && x.task).length, sit = this.tables.some((t) => t.visit && ['come', 'hand', 'dishes'].includes(t.visit.s));
-    if (away >= Math.max(1, Math.floor(w.length / 2)) || (w.length < 2 && sit && !this.bins.some((b) => this.wanted(b.needs) > b.count))) return;
-    for (const b of this.bins) {
-      this.offer(h, b.needs, 'shop', add, null);
-      const s = this.f.shelves[b.needs];
-      if (this.first && s?.count > 2) this.offer(h, b.needs, 'shop', add, null, { get count() { return s.count; }, inX: s.x, inY: s.y - 62, give(f, a) { s.count--; a.receive(f, s.type, s.x, s.y - 20, true); } });
-    }
+    const has = {};
+    for (const t of this.tables) { const v = t.visit; if (!v) continue; if (v.by && on.get(v.by) !== t) v.by = 0; for (const o of v.order) { if (o.by === ME && !o.here && (has[o.type] ??= this.held(this.f.player, o.type)) > 0) { has[o.type]--; continue; } if (o.by && !mine.has(o)) o.by = 0; } }
   }
 
   /* ------------------------------------------------------------------ time */
@@ -6297,7 +6434,12 @@ class Restaurant {
   update(dt) {
     for (const b of this.bins) b.bump = Math.max(0, b.bump - dt * 5);
     this.pass.age += dt;
-    if (this.open) { this.check(); this.arrive(dt); this.seat(); }
+    if (this.open) {
+      this.gather(); this.check(); this.arrive(dt); this.seat(); this.drive(dt);
+      // The sign appears only when something is missing for a moment.
+      const no = this.f.world.guided ? null : this.lack();
+      this.signT = no ? this.signT + dt : 0; this.sign = this.signT > 2 ? no : null;
+    }
     for (const g of [...this.line]) if ((g.t += dt) > REST.queue) { this.line.splice(this.line.indexOf(g), 1); g.guests.forEach((p) => this.leave(p, true)); this.line.forEach((q, i) => this.lineUp(q, i)); }
     this.move(dt);
     this.fire(dt);
@@ -6321,7 +6463,7 @@ class Restaurant {
   /** During the photo everybody stands still, only the rockets fly. */
   salute(dt) { const b = this.f.toys.bursts; this.boomT = Math.min(this.boomT, 0.5); this.fire(dt); let n = 0; for (const q of b) if ((q.t += dt) < 1.9) b[n++] = q; b.length = n; }
   /** Outside the market: whoever still sits there finishes, waves and walks home. */
-  idle(dt) { this.pass.age += dt; this.move(dt); this.fire(dt); }
+  idle(dt) { this.pass.age += dt; this.sign = null; if (this.open) this.gather(); this.move(dt); this.fire(dt); }
   /** Closing time. Nobody is sent away: what was ordered is served from what there is, and everybody pays now, once. */
   close(quick) {
     const f = this.f, hands = [f.player, ...f.workers];
@@ -6329,6 +6471,9 @@ class Restaurant {
       for (const a of hands) if (a.stack.includes(type)) { a.take(type); return true; }
       const m = f.machines.find((x) => x.makes === type), b = this.plates[type], s = f.shelves[type];
       if (b?.count > 0) { b.count--; return true; }
+      const c = this.cart.load, i = c.indexOf(type);
+      if (i >= 0) { c.splice(i, 1); return true; }
+      if (this.set[type] > 0) { this.set[type]--; return true; }
       if (m?.output > 0) { m.output--; return true; }
       if (s?.count > 0) { s.count--; return true; }
       return false;
@@ -6353,6 +6498,7 @@ class Restaurant {
       this.book(t, null);
       if (v.s === 'coins') this.clear(t);
     }
+    this.parkCart();
     for (const g of this.line.splice(0)) g.guests.forEach((p) => this.leave(p, true));
     if (quick) { for (const t of this.tables) t.visit = null; this.guests = []; }
   }
@@ -6362,7 +6508,9 @@ class Restaurant {
   pack() {
     if (!this.open) return null;
     const plates = {}; for (const k in this.plates) plates[k] = this.plates[k].count + this.plates[k].incoming;
-    return { first: this.first, plates, next: Math.round(this.nextT), line: this.line.map((g) => g.guests.length),
+    // What the cart carries waits in its kitchen after a reload.
+    const set = {}; for (const k in this.plates) { const n = (this.set[k] || 0) + this.cart.load.filter((q) => q === k).length; if (n) set[k] = n; }
+    return { first: this.first, plates, set, buzz: Math.round(this.buzz * 100) / 100, next: Math.round(this.nextT), line: this.line.map((g) => g.guests.length),
       tables: this.tables.map((t) => { const v = t.visit; return !v || v.paid ? 0 : { s: v.s, t: Math.round(v.t * 10) / 10, wait: Math.round(v.wait * 10) / 10, n: v.guests.length || v.n || 0, pay: v.pay, tip: v.tip, order: v.order.map((o) => [o.type, o.here ? 1 : 0, Math.round(o.t)]) }; }) };
   }
   unpack(s, day) {
@@ -6370,6 +6518,8 @@ class Restaurant {
     const list = (v) => (Array.isArray(v) ? v : []), types = new Set([...this.menu().map(([k]) => k), 'cooler']);
     this.first = s.first !== false; this.nextT = num(s.next, 90);
     for (const b of this.bins) b.count = Math.floor(num(s.plates?.[b.needs], this.hold));
+    for (const b of this.bins) { const n = Math.floor(num(s.set?.[b.needs], 99)); if (n) this.set[b.needs] = n; }
+    this.buzz = Number.isFinite(s.buzz) ? clamp(s.buzz, 1, 11) : this.tables.length;
     if (!day) return;
     this.tables.forEach((t, i) => {
       const d = list(s.tables)[i];
@@ -6384,7 +6534,7 @@ class Restaurant {
   /** A drink or a platter that somebody had to put down. */
   putBack(type) { const m = this.station(type); if (m) m.output++; return !!m; }
   /** Whether somebody waits: for the dot on the phone button. */
-  get calls() { return this.tables.some((t) => ['hand', 'coins'].includes(t.visit?.s) || (t.visit?.s === 'dishes' && t.visit.t > 25)); }
+  get calls() { return !!this.sign || this.tables.some((t) => ['hand', 'coins'].includes(t.visit?.s) || (t.visit?.s === 'dishes' && t.visit.t > 25)); }
 
   /* --------------------------------------------------------------- drawing */
 
@@ -6392,7 +6542,7 @@ class Restaurant {
   paint(ctx, right) {
     const { from, sea } = LAND, shore = (d) => { ctx.beginPath(); ctx.moveTo(from + 40 - d * 1.4, -300); ctx.lineTo(from + 40 - d * 1.4, 0); ctx.quadraticCurveTo(from + 34 - d, sea - 60 + d, from + 130, sea - 14 + d); for (let x = from + 130; x <= right + 200; x += 60) ctx.lineTo(x, sea - 12 + d + Math.sin(x * 0.013) * 7); ctx.lineTo(right + 200, -300); ctx.closePath(); ctx.fill(); };
     for (const [c, d] of [['#ecd596', 26], ['#dcc284', 10], ['#fff', 3], ['#8eeadf', -5], ['#5fdcd6', -22], ['#3cc6cd', -58], ['#28a9bd', -108]]) { ctx.fillStyle = c; shore(d); }
-    const { x, y, w, h } = DECK, old = !this.open;
+    const { x, y, w } = DECK, h = this.bottom - y, old = !this.open;
     ctx.fillStyle = 'rgba(70,50,20,.22)'; rr(ctx, x - 4, y + 12, w + 14, h + 10, 14); ctx.fill();
     ctx.save(); rr(ctx, x, y, w, h, 12); ctx.clip();
     if (old) { ctx.fillStyle = '#e4cd95'; ctx.fillRect(x, y, w, h); }
@@ -6428,19 +6578,22 @@ class Restaurant {
     // In the evening Rosa sits at the end of her pier, and there is room next to her.
     if (W.calmTime && W.phase === 'evening' && !W.show && f.unlocked.has('grill') && vis(CALM.pier.x, CALM.pier.y, 120)) add(CALM.pier.y - 1, () => sitting(ctx, CALM.pier.x - 38, CALM.pier.y - 1, ROSA, { ...PEOPLE.rosa.look, ...(this.calm === 'pier' ? { wave: Math.sin(t * 2) * 0.3 } : {}) }, t));
     if (!this.land || !vis(2945, 600, 760)) return;
-    if (!this.open) { for (const [i, [x, y]] of [[2700, 420], [3160, 470], [2790, 800], [3210, 760]].entries()) add(y, () => brokenChair(ctx, x, y, i)); add(300, () => LOOKS.irrfansSign(ctx, 2945, 296, 0, t, true)); return; }
+    if (!this.open) { for (const [i, [x, y]] of [[2700, 420], [3160, 470], [2790, 600], [3210, 590]].entries()) add(y, () => brokenChair(ctx, x, y, i)); add(300, () => LOOKS.irrfansSign(ctx, 2945, 296, 0, t, true)); return; }
     const lit = this.lit;
     add(262, () => LOOKS.irrfansSign(ctx, 2945, 262, lit, t));
     add(COUNTER.y + 2, () => { const s = elastic(this.pass.age / 0.8); ctx.save(); ctx.translate(COUNTER.x, COUNTER.y); ctx.scale(s, s); LOOKS.pass(ctx, this.pass); ctx.restore(); });
     for (const b of this.bins) add(b.inY - 20, () => this.drawPlates(ctx, b));
     add(COUNTER.y + 4, () => { const x = COUNTER.x + 134, y = COUNTER.y + 8; box(ctx, '#7a5230', x - 3, y - 50, 6, 52, 2); box(ctx, '#7a5230', x - 25, y - 78, 50, 34, 6); box(ctx, this.first ? '#2f8f9c' : '#e0903a', x - 22, y - 75, 44, 28, 5); drawIcon(ctx, this.first ? 'table' : 'basket', x, y - 61, 0.9); });
-    for (const x of [2612, 3278]) for (const y of [300, 520, 720, 896]) add(y, () => lamp(ctx, x, y, lit));
+    for (const [x, y] of this.posts) add(y, () => lamp(ctx, x, y, lit));
+    for (const b of this.bins) if (this.set[b.needs]) { const m = f.machines.find((q) => q.makes === b.needs); add(m.outY + 2, () => aside(ctx, m.outX + 54, m.outY, b.needs, this.set[b.needs])); }
+    add(this.cart.y, () => foodCart(ctx, this.cart, t));
     for (const q of this.tables) this.collectTable(add, ctx, q, t);
     for (const p of this.guests) if (!p.sit) add(p.y, () => p.draw(ctx));
     // Beside the terrace, for the calm evening.
     add(CALM.umbrella.y - 26, () => parasol(ctx, CALM.umbrella.x + 40, CALM.umbrella.y - 26)); add(CALM.umbrella.y - 6, () => towel(ctx, CALM.umbrella.x, CALM.umbrella.y));
     if (f.unlocked.has('square')) this.collectSquare(add, ctx, t);
   }
+  get posts() { const b = this.bottom - 8; return [2612, 3278].flatMap((x) => [300, 520, 720, b].filter((y) => y <= b && (y === b || b - y > 60)).map((y) => [x, y])); }
   /** How bright the lanterns are, from 0 to 1. */
   get lit() { const w = this.f.world; return clamp(((w.life?.hour ?? (w.phase === 'evening' ? 1 : 0)) - LIGHT.sunset) / 0.12, 0, 1); }
   drawPlates(ctx, b) { const s = 1 + b.bump * 0.1; for (let i = 0; i < Math.min(b.count, 10); i++) { const x = b.inX - 22 + (i % 3) * 22, y = b.inY - 58 - Math.floor(i / 3) * 9; disc(ctx, '#fff', x, y + 5, 11 * s, 4.5); drawIcon(ctx, b.needs, x, y - 1, 0.72); } label(ctx, String(b.count), b.inX, b.inY - 8, 15, '#fff', '#2f7f96', 4); }
@@ -6450,7 +6603,7 @@ class Restaurant {
     if (q.opt?.shade && !this.f.world.show) add(y - 40, grow(() => parasol(ctx, x, y - 34, q.n)));
     add(y + 6, grow(() => {
       LOOKS.tableTop(ctx, x, y, q);
-      if (v) v.order.forEach((o, i) => { if (!o.here || o.fly || v.s === 'coins') return; const [px, py] = this.plateAt(q, i), left = v.s === 'eating' ? 1 - v.t / REST.eat : 1; disc(ctx, '#fff', px, py + 5, 10, 4.2); if (left > 0.08) drawIcon(ctx, o.type, px, py - 1, 0.42 + 0.3 * left); });
+      if (v) v.order.forEach((o, i) => { if (!o.here || o.fly || v.s === 'coins') return; const [px, py] = this.plateAt(q, i), left = v.s === 'eating' ? 1 - v.t / REST.eat : 1; disc(ctx, '#fff', px, py + 6, 12.5, 5.2); if (left > 0.08) drawIcon(ctx, o.type, px, py - 1, 0.5 + 0.42 * left); });
       if (v?.s === 'coins') for (let i = 0; i < 5; i++) drawIcon(ctx, 'coin', x - 16 + i * 8, y - 33 + (i % 2) * 5, 0.62);
       if (this.f.world.phase === 'evening' || this.lit > 0.2 || q.opt?.candles) flame(ctx, x, y - 38, t + q.n, q.opt?.candles);
     }));
@@ -6464,20 +6617,20 @@ class Restaurant {
       if (!v || v.s === 'come' || v.paid && v.s !== 'eating') continue;
       const x = q.x, y = q.y - (q.opt?.shade ? 152 : this.seats(q) > 2 ? 122 : 100), left = v.s === 'hand' ? 1 - v.t / (REST.hand * this.waits(q)) : v.s === 'dishes' ? 1 - v.t / (REST.dishes * this.waits(q)) : 0, col = left > 0.5 ? '#3fb565' : left > 0.25 ? '#e0a63a' : '#e8503f';
       if (v.s === 'dishes') {
-        const list = v.order, w = list.length * 23 + 36;
-        box(ctx, 'rgba(58,48,16,.2)', x - w / 2, y - 14, w, 33, 16); box(ctx, '#fff', x - w / 2, y - 17, w, 33, 16); poly(ctx, '#fff', [[x - 6, y + 15], [x + 6, y + 15], [x, y + 23]]);
-        list.forEach((o, i) => { const px = x - w / 2 + 18 + i * 23; ctx.globalAlpha = o.here ? 0.35 : 1; drawIcon(ctx, o.type, px, y, 0.78); ctx.globalAlpha = 1; if (o.here) line(ctx, '#3fb565', 3.4, [[px - 5, y + 1], [px - 1, y + 6], [px + 7, y - 5]]); });
-        ring(ctx, x + w / 2 - 15, y, 8, left, col);
+        const list = v.order, w = list.length * 29 + 38;
+        box(ctx, 'rgba(58,48,16,.2)', x - w / 2, y - 17, w, 39, 19); box(ctx, '#fff', x - w / 2, y - 21, w, 39, 19); poly(ctx, '#fff', [[x - 6, y + 15], [x + 6, y + 15], [x, y + 23]]);
+        list.forEach((o, i) => { const px = x - w / 2 + 21 + i * 29; ctx.globalAlpha = o.here ? 0.35 : 1; drawIcon(ctx, o.type, px, y - 1, 1); ctx.globalAlpha = 1; if (o.here) line(ctx, '#3fb565', 3.4, [[px - 5, y + 1], [px - 1, y + 6], [px + 7, y - 5]]); });
+        ring(ctx, x + w / 2 - 16, y - 1, 9, left, col);
         continue;
       }
-      const bob = Math.sin(t * 4 + q.n) * (v.s === 'eating' ? 1 : 3), r = v.s === 'eating' ? 13 : 19;
+      const bob = Math.sin(t * 4 + q.n) * (v.s === 'eating' ? 1 : 3), r = v.s === 'eating' ? 14 : 24;
       disc(ctx, 'rgba(58,48,16,.2)', x, y + 3 + bob, r); disc(ctx, '#fff', x, y + bob, r);
       if (v.s === 'hand') ring(ctx, x, y + bob, r, left, col);
-      drawIcon(ctx, v.s === 'hand' ? 'hand' : v.s === 'eating' ? 'smile' : 'coin', x, y + bob, v.s === 'eating' ? 0.7 : 1);
+      drawIcon(ctx, v.s === 'hand' ? 'hand' : v.s === 'eating' ? 'smile' : 'coin', x, y + bob, v.s === 'eating' ? 0.75 : 1.28);
       if (q.touch > 0 && v.s !== 'eating') ring(ctx, x, y + bob, r + 6, q.touch / (v.s === 'hand' ? 0.4 : 0.7), '#4fa3e0');
     }
-    if (this.f.world.trading && !this.ready(1) && !this.tables.some((t) => t.visit)) { const text = 'Waits for dishes from the kitchens'; ctx.font = `700 15px ${FONT}`; const w = ctx.measureText(text).width + 26; box(ctx, '#fff', COUNTER.x - w / 2, 296, w, 30, 15); label(ctx, text, COUNTER.x, 311, 15, '#b0503a', '#fff', 0); }
-    for (const g of this.line) { const p = g.guests[0]; if (p && !p.path.length) { const x = REST_DOOR + [0, -150, 150][g.at], y = 904; disc(ctx, '#fff', x, y, 13); drawIcon(ctx, 'clock', x, y, 0.75); ring(ctx, x, y, 13, 1 - g.t / REST.queue, '#8fb9c9'); } }
+    if (this.sign && this.f.world.trading) { const { icon, text } = this.sign; ctx.font = `700 17px ${FONT}`; const w = ctx.measureText(text).width + 58, x = COUNTER.x + 40; box(ctx, 'rgba(58,48,16,.2)', x - w / 2, 199, w, 38, 19); box(ctx, '#fff', x - w / 2, 195, w, 38, 19); drawIcon(ctx, icon, x - w / 2 + 22, 214, 0.95); label(ctx, text, x + 15, 215, 17, '#b0503a', '#fff', 0); }
+    for (const g of this.line) { const p = g.guests[0]; if (p && !p.path.length) { const x = REST_DOOR + [0, -150, 150][g.at], y = this.bottom; disc(ctx, '#fff', x, y, 13); drawIcon(ctx, 'clock', x, y, 0.75); ring(ctx, x, y, 13, 1 - g.t / REST.queue, '#8fb9c9'); } }
     const c = this.f.world.calmTime && !this.calm && CALM; if (c) for (const k in c) { if (k === 'pier' || !this.open) continue; const { x, y } = c[k]; ctx.globalAlpha = 0.55 + Math.sin(t * 2 + x) * 0.2; ctx.setLineDash([7, 7]); ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.ellipse(x, y, 26, 13, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
     if (this.calm === 'gulls') for (let i = 0; i < 6; i++) { const a = t * 1.1 + i * 1.05, gx = CALM.gulls.x + Math.cos(a) * (70 + i * 7), gy = CALM.gulls.y - 78 + Math.sin(a * 1.4) * 34; bird(ctx, gx, gy, t * 9 + i, Math.cos(a + 1.57) < 0 ? -1 : 1); }
     if (this.calm === 'gulls') for (let i = 0; i < 3; i++) { const k = (t * 0.7 + i / 3) % 1; drawIcon(ctx, 'bread', CALM.gulls.x + (i - 1) * 60 * k, CALM.gulls.y - 50 - Math.sin(k * Math.PI) * 70, 0.4); }
@@ -6501,7 +6654,7 @@ class Restaurant {
     add(y - 78, () => { for (const s of [-1, 1]) box(ctx, '#7a5230', x + s * 214 - 4, y - 196, 8, 120, 3); garland(ctx, x - 214, y - 190, x + 214, y - 190, 40, t, full ? 1 : this.lit); });
   }
   /** Lamps for the evening light: [x, y, radius]. */
-  get lamps() { const out = []; if (!this.open) return out; for (const x of [2612, 3278]) for (const y of [300, 520, 720, 896]) out.push([x, y - 66, 74]); out.push([2945, 165, 190]); for (const q of this.tables) out.push([q.x, q.y - 40, q.opt?.candles ? 58 : 36]); if (this.f.unlocked.has('square')) for (const s of [-1, 0, 1]) out.push([SQUARE.x + s * 150, SQUARE.y - 150, 120]); return out; }
+  get lamps() { const out = []; if (!this.open) return out; for (const [x, y] of this.posts) out.push([x, y - 66, 74]); out.push([2945, 165, 190]); for (const q of this.tables) out.push([q.x, q.y - 40, q.opt?.candles ? 58 : 36]); if (this.f.unlocked.has('square')) for (const s of [-1, 0, 1]) out.push([SQUARE.x + s * 150, SQUARE.y - 150, 120]); return out; }
 
   /* --------------------------------------------------------- the calm evening */
 
@@ -6530,6 +6683,22 @@ const CALM = { pier: { x: 222, y: 802 }, gulls: { x: 2850, y: 1040 }, umbrella: 
 const ROSA = { phase: 1, squash: 0, age: 9 };
 /** Somebody on a low box, looking at the water. */
 function sitting(c, x, y, p, look, t) { shadow(c, x, y + 2, 17, 5); box(c, '#a5753f', x - 14, y - 11, 28, 12, 3); c.save(); c.beginPath(); c.rect(x - 40, y - 110, 80, 101); c.clip(); c.translate(0, -5); drawPerson(c, { ...p, x, y, vx: 0, vy: 0, walk: 0, moveAmt: 0, fx: -0.6, fy: 0.3, age: 9 + t }, look, false); c.restore(); }
+
+/** Plates that a kitchen has set aside for the restaurant, on a little stand of their own. */
+function aside(c, x, y, type, n) { shadow(c, x, y + 1, 20, 5); box(c, '#7a5230', x - 14, y - 20, 4, 21, 1); box(c, '#7a5230', x + 10, y - 20, 4, 21, 1); box(c, '#2f8f9c', x - 19, y - 25, 38, 8, 3); disc(c, '#fff', x, y - 27, 14, 5); drawIcon(c, type, x, y - 33, 0.8); label(c, String(n), x, y - 9, 14, '#fff', '#2f7f96', 4); }
+/** The food cart: two wheels, a striped roof and a bell. It finds its way alone. */
+function foodCart(c, o, t) {
+  const hop = o.run ? Math.abs(Math.sin(t * 13)) * 1.6 : 0;
+  c.save(); c.translate(o.x, o.y); c.scale(o.dir, 1); shadow(c, 0, 2, 46, 8);
+  for (const x of [-25, 25]) { disc(c, '#5b3a2a', x, -9, 11); disc(c, '#e0ab6d', x, -9, 7.5); const a = o.x / 11; line(c, '#5b3a2a', 2, [[x - Math.cos(a) * 7, -9 - Math.sin(a) * 7], [x + Math.cos(a) * 7, -9 + Math.sin(a) * 7]]); }
+  c.translate(0, -hop); box(c, '#1f6f7c', -42, -36, 84, 24, 6); box(c, '#2f8f9c', -42, -38, 84, 20, 6); box(c, '#fff3dc', -46, -42, 92, 7, 3);
+  for (const x of [-38, 35]) box(c, '#7a5230', x, -86, 4, 46, 1);
+  c.scale(o.dir, 1);
+  for (let i = 0; i < Math.min(o.load.length, 10); i++) { const x = -26 + (i % 5) * 13, y = -46 - Math.floor(i / 5) * 11; disc(c, '#fff', x, y + 3, 7.5, 3); drawIcon(c, o.load[i], x, y - 2, 0.62); }
+  for (let i = 0; i < 6; i++) box(c, i % 2 ? '#fff' : '#e8503f', -48 + i * 16, -98, 16, 15, 3);
+  if (o.run) { c.fillStyle = '#ffc93d'; c.beginPath(); c.arc(0, -102, 6, Math.PI, TAU); c.fill(); }
+  c.restore();
+}
 
 function ring(c, x, y, r, k, col) { c.lineCap = 'round'; c.lineWidth = 4; c.strokeStyle = 'rgba(90,80,60,.18)'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke(); if (k <= 0) return; c.strokeStyle = col; c.beginPath(); c.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(k, 0.02, 1)); c.stroke(); }
 function chairBack(c, { x, y }, i) { if (i < 2) { const s = i ? 1 : -1; box(c, '#2f8f9c', x + s * 15 - 3, y - 42, 6, 44, 3); box(c, '#5fb8c2', x + s * 15 - 3, y - 42, 6, 18, 3); } else { box(c, '#2f8f9c', x - 14, y - 40, 28, 26, 5); box(c, '#5fb8c2', x - 11, y - 37, 22, 9, 3); } }
@@ -7081,7 +7250,7 @@ const body = (x, y, look, o = {}) => ({ x, y, vx: 0, vy: 0, fx: 0, fy: 0.5, walk
 
 class Opening {
   constructor(world, rose) {
-    const f = world.farm, team = [world.player, ...f.workers];
+    const f = world.farm, team = [world.player, ...f.workers.slice(0, 19)];
     this.t = 0; this.cut = false; this.shot = false;
     if (stageOf(world) === TERRACE) { this.onTerrace(world, rose, team); return; }
     this.rose = body(STAGE.x, 610, { ...rose }, { to: { x: STAGE.x, y: 676 } });
@@ -7353,7 +7522,6 @@ const STORY = {
       board: 'Four kinds of goods! This board shows what sells and what is missing.',
       crop: 'Did you see that? Now and then one of them turns to gold. Tap it quickly!',
       merchant: 'That is Barnaby. He buys what you have too much of. He even bought my old anchor.',
-      waiter: (w) => `Irrfan, slow down! Good people like ${w.pool[0]?.name || 'Cleo'} can carry plates, too. Tap the counter.`,
       bus: 'The beach camp is coming! Fill the shelves, children swim until they are starving.',
     },
     things: [
@@ -7615,10 +7783,9 @@ const INTROS = [
   { id: 'bus', when: 'market', gives: ['bus'], late: 7, need: (w) => w.whole(w.tale.bus) && w.t > 25, say: 'Children on the way! Fill the shelves, they are quick and hungry.' },
   { id: 'loan', when: 'calm', late: 99, need: (w) => w.day >= 3 && !!w.loanOffer && w.money < w.perMarket * 0.35, found: (w) => w.loans > 0, say: 'Ms. Penny from the bank says hello. If you ever want a small loan, ask her. You do not have to.' },
   { id: 'car', when: 'market', need: (w) => !!w.cars.waiting, found: (w) => w.marks.has('carDone'), say: 'A car! Bring it the goods in its bubble. Or tap it to send a helper.' },
-  { id: 'waiter', when: 'market', late: 99, need: (w) => !!w.farm.rest?.open && w.farm.today.tables + w.farm.today.tablesLost > 1 && w.farm.rest.calls, rush: true, found: (w) => !!w.farm.rest?.waiters.length, say: 'So many plates! Somebody could help you carry them.' },
 ];
 /** What a player who knows the game gets at once. */
-const EXPERT = INTROS.filter((i) => !['fair', 'harvest', 'board', 'bus', 'waiter'].includes(i.id)).flatMap((i) => i.gives || [i.id]);
+const EXPERT = INTROS.filter((i) => !['fair', 'harvest', 'board', 'bus'].includes(i.id)).flatMap((i) => i.gives || [i.id]);
 
 class Guide extends Story {
   setupGuide() { this.expert = false; this.emptyT = 0; this.slowT = 0; this.taught = { market: 0, calm: 0 }; this.guideT = 0; this.baked = false; }
@@ -7817,7 +7984,7 @@ const {
 
 const { GROWN, drawWorks, dress } = M.looks;
 const { GOODS, STATES } = M.levels;
-const { UNIT, GEAR, GIFTS, HOMES, LAST_CALL, FAIR_TIME, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TEAM, TOWN, TOYS, TRAITS, TRIPS } = M.rules;
+const { UNIT, GEAR, GIFTS, HOMES, LAST_CALL, FAIR_TIME, PERKS, PERSONAL, PRICES, REST, SELL_BACK, SKILLS, TEAM, TOWN, TOYS, TRAITS, TRIPS } = M.rules;
 const { newDay } = M.market;
 const { Worker } = M.staff;
 const { Builds } = M.upgrades;
@@ -7914,9 +8081,9 @@ const decor = (() => {
   for (const [x, y] of [[890, 1012], [1080, 1050], [1222, 1050], [1508, 1050], [1652, 1050]]) bushes.push({ x, y });
   return { tufts, trees, bushes };
 })();
-const ground = { px: 0, tiles: new Map() };
+const ground = { px: 0, tiles: new Map(), other: { px: 0, tiles: new Map() } };
 /** The ground is painted again, because something flat has changed. */
-function repaint() { ground.tiles.clear(); }
+function repaint() { ground.tiles.clear(); ground.other.tiles.clear(); }
 const isPen = (b) => b.kind === 'cow' || b.kind === 'coop';
 /* -------------------------------------------------------------------- farm */
 
@@ -8035,7 +8202,7 @@ class Farm extends Builds {
       if (!instant) this.plots[id].crops.forEach((x, i) => { x.pop = -0.5 - i * 0.28; });
     }
     else if (id === 'terrace') { this.rest.openUp(instant); repaint(); }
-    else if (/^table\d/.test(id)) this.rest.addTable(+id.slice(5), instant);
+    else if (/^table\d/.test(id)) { this.rest.addTable(+id.slice(5), instant); repaint(); }
     else if (id === 'field' || id === 'meadow' || id === 'square') repaint();
     else {
       const [x, y] = lot ? [lot.at[0], lot.at[1] + (id === 'ponies' ? 10 : 45)] : PERK_AT[id], p = new Perk(id, PERKS[id] || NOTES[id], x, y, instant);
@@ -8178,7 +8345,7 @@ class Farm extends Builds {
     this.grown = GROWN.filter((x) => n >= x).length;
     this.greens = LOOKS.greens(this.grown);
     if (this.grown === was) return;
-    ground.tiles.clear();
+    repaint();
     if (!quiet && this.grown > was) { this.events.push({ type: 'grown', n: this.grown }); for (const g of this.greens) this.puff(g.x, g.y - 20, 6, '#fff3b0'); }
   }
   /** Pays for a site in one go. The game itself lets the farmer walk there instead. */
@@ -8198,17 +8365,18 @@ class Farm extends Builds {
     const out = [];
     for (const t in this.plots) out.push({ k: 'field', id: t, icon: t, x: this.plots[t].x, y: this.plots[t].y });
     for (const m of this.machines) if (m.kind !== 'ice') out.push({ k: 'machine', id: m.id, icon: m.makes, x: m.kind === 'dock' ? m.x - 90 : m.x, y: m.y - (m.kind === 'house' ? 50 : 0) });
-    if (this.rest?.open) out.push({ k: 'waiter', id: '', icon: 'tray', x: 2735, y: 460 });
+    if (this.rest?.open) out.push({ k: 'waiter', id: '', icon: 'tray', x: 2735, y: 460 }, { k: 'cook', id: '', icon: 'pan', x: 2960, y: 460 });
     if (this.world.chest.own.tractor && Object.keys(this.plots).some((t) => !WET.has(t))) out.push({ k: 'tractor', id: '', icon: 'tractor', x: 505, y: 545 });
     out.push({ k: 'stock', id: '', icon: 'basket', x: 1300, y: 440 }, { k: 'till', id: '', icon: 'cash', x: 1010, y: 720 });
     return out;
   }
   jobKey(j) { return j ? `${j.k}:${j.id || ''}` : 'auto'; }
-  jobFor(key) { return key === 'till' ? { k: 'till', id: '' } : key === 'tractor' || key === 'angler' || key === 'waiter' ? { k: key, id: '' } : key.startsWith('shelf:') ? { k: 'stock', id: '' } : key === 'pass' || /^table\d/.test(key) ? { k: 'waiter', id: '' } : this.plots[key] ? { k: 'field', id: key } : { k: 'machine', id: key }; }
+  jobFor(key) { return key === 'till' ? { k: 'till', id: '' } : key === 'tractor' || key === 'angler' || key === 'waiter' || key === 'cook' ? { k: key, id: '' } : key.startsWith('shelf:') ? { k: 'stock', id: '' } : key === 'pass' || /^table\d/.test(key) ? { k: 'waiter', id: '' } : this.plots[key] ? { k: 'field', id: key } : { k: 'machine', id: key }; }
   findJob(key) { return this.jobs().find((j) => this.jobKey(j) === key); }
   jobIcon(w) { return this.jobs().find((j) => this.jobKey(j) === this.jobKey(w.job))?.icon || 'auto'; }
   /** Gives a worker a job. An empty job means that they decide. */
   assign(w, key) {
+    if (w.crew && !/^(waiter|cook):/.test(key)) return false;       // the restaurant keeps its people
     const j = key === 'auto' ? null : this.findJob(key), job = j && { k: j.k, id: j.id };
     if (!j && key !== 'auto') return false;
     // There is room for one person at the register, one on the tractor, one angler, and for one captain.
@@ -8219,6 +8387,8 @@ class Farm extends Builds {
     this.world.mark('assigned');
     return true;
   }
+  /** Everybody who works for the market, without the people of the restaurant. */
+  get team() { return this.workers.filter((h) => !h.crew); }
   join(d) { const w = new Worker(d, 560 + this.workers.length * 40, 812); this.workers.push(w); return w; }
   remove(w) { w.drop(this); this.workers = this.workers.filter((x) => x !== w); }
   /** Goods somebody had to put down go back to their shelf when there is room. */
@@ -8275,7 +8445,7 @@ class Farm extends Builds {
     if (!this.rush || this.queue.length > 1) return;
     this.rush = false;
     if (this.fiveT > 0) return;
-    const free = this.workers.filter((x) => !x.load && !x.atTill && !x.away && !x.driving && !x.dayOff && !['angler', 'till', 'waiter'].includes(x.job?.k));
+    const free = this.workers.filter((x) => !x.load && !x.atTill && !x.away && !x.driving && !x.dayOff && !x.crew && !['angler', 'till', 'waiter'].includes(x.job?.k));
     let best = null, near = 420;
     for (const a of free) for (const b of free) if (a !== b && dist(a.x, a.y, b.x, b.y) < near) { near = dist(a.x, a.y, b.x, b.y); best = [a, b]; }
     if (!best) return;
@@ -8421,8 +8591,8 @@ class Farm extends Builds {
     for (const d of def.pads || []) this.savedPaid[d.id] = num(s.paid?.[d.id], d.cost - 1);
     for (const k in this.shelves) { const [n, b] = arr(s.shelves?.[k]); this.shelves[k].count = num(n, this.shelves[k].cap); this.shelves[k].back = num(b, 600); if (s.level?.[k] !== undefined) this.level[k] = num(s.level[k], PRICES.length - 1); this.miss[k] = num(s.miss?.[k], 99); }
     for (const k in this.plots) this.plots[k].crops.forEach((c, i) => { const g = arr(s.crops?.[k])[i]; if (Number.isFinite(g)) c.g = clamp(g, 0, 1); });
-    for (const m of this.machines) { const [o, ...p] = arr(s.machines?.[m.id]); m.output = num(o, m.outCap); m.ports.forEach((q, i) => { q.count = num(p[i], m.inCap); }); }
-    for (const d of arr(s.workers).map(readWorker).filter(Boolean).slice(0, TEAM.ever)) { const w = this.join(d); if (w.job && !this.findJob(this.jobKey(w.job))) w.job = null; }
+    for (const m of this.machines) { const [o, ...p] = arr(s.machines?.[m.id]); m.output = num(o, m.outCap && m.outCap + 12); m.ports.forEach((q, i) => { q.count = num(p[i], m.inCap); }); }
+    for (const d of arr(s.workers).map(readWorker).filter(Boolean).slice(0, TEAM.ever + REST.crew.length)) { const w = this.join(d); if (w.job && !this.findJob(this.jobKey(w.job))) w.job = null; }
     this.machines.find((m) => m.kind === 'dock')?.unpack(s.boat, this);
     this.ice?.unpack(s.ice);
     this.rest?.unpack(s.rest, this.world.savedPhase === 'day');
@@ -8563,7 +8733,7 @@ class Farm extends Builds {
 
     // Paths to the road, the road, and a crossing at each door.
     ctx.fillStyle = '#efdfb4'; const doors = this.rest?.land ? [DOOR_IN, DOOR_OUT, REST_DOOR] : [DOOR_IN, DOOR_OUT];
-    if (this.rest?.land) ctx.fillRect(REST_DOOR - 56, DECK.y + DECK.h + 22, 112, 700);
+    if (this.rest?.land) ctx.fillRect(REST_DOOR - 56, this.rest.bottom + 22, 112, 1604 - this.rest.bottom);
     for (const x of [DOOR_IN, DOOR_OUT]) { const y = m.y + m.h + 8, h = MEADOW.bottom + 1400 - y; if (way && x + 56 > v.x && x - 56 < v.x + v.w) paintWay(ctx, x - 56, y, 112, h, way); else ctx.fillRect(x - 56, y, 112, h); }
     if (this.meadow.open) { if (way && v.y + v.h > WAY_Y - 30) paintWay(ctx, 40, WAY_Y - 26, right - 80, 52, way); else { rr(ctx, 40, WAY_Y - 24, right - 80, 48, 20); ctx.fill(); } }
     ctx.fillStyle = '#ddd2bb'; ctx.fillRect(v.x, ROAD_Y - 82, v.w, 40);
@@ -8621,7 +8791,7 @@ function readWorker(d) {
   return {
     id: num(d.id), name: d.name.slice(0, 14).replace(/[^\p{L} .'-]/gu, ''), skill, trait: d.trait, wage: Math.max(1, num(d.wage, 5000)), mood: Number.isFinite(d.mood) ? clamp(d.mood, 0, 100) : 60,
     look: { skin: color(l.skin, '#f3c398'), hair: color(l.hair, '#6b4226'), shirt: color(l.shirt, '#5aa7e8'), band: color(l.band, '#5aa7e8'), apron: color(l.apron, '#7a5638'), shoes: '#4e3527', bun: !!l.bun, long: !!l.long, hat: l.hat === 'straw' ? 'straw' : '' },
-    job: j && typeof j.k === 'string' ? { k: j.k, id: typeof j.id === 'string' ? j.id : '' } : null, asks: num(d.asks, 5000), denied: num(d.denied, 5000), warned: !!d.warned, dayOff: !!d.dayOff, days: num(d.days), cars: !!d.cars,
+    job: j && typeof j.k === 'string' ? { k: j.k, id: typeof j.id === 'string' ? j.id : '' } : null, asks: num(d.asks, 5000), denied: num(d.denied, 5000), warned: !!d.warned, dayOff: !!d.dayOff, days: num(d.days), cars: !!d.cars, crew: !!d.crew,
     // Saves from before 3.2 know no ranks: whoever is good at something has worked for a while.
     exp: Number.isFinite(d.exp) ? clamp(d.exp, 0, 1e5) : Math.max(0, Math.max(...Object.values(skill)) - 3) * 2.6 * UNIT,
   };
@@ -8715,7 +8885,7 @@ class World extends Guide {
       this.newSky();
       this.newOffers();
     }
-    ground.tiles.clear();
+    repaint();
   }
 
   get width() { return this.farm?.right || FARM_W; }
@@ -8960,7 +9130,8 @@ class World extends Guide {
 
   /** Blits the ground from cached tiles, painting any that are missing. */
   drawGround(ctx, v) {
-    if (ground.px !== v.px) { ground.px = v.px; ground.tiles.clear(); }
+    // Tiles for the wide and for the close view are both kept.
+    if (ground.px !== v.px) { const { px, tiles, other } = ground; ground.other = { px, tiles }; ground.px = v.px; ground.tiles = other.px === v.px ? other.tiles : new Map(); }
     const size = 768 / v.px;       // each tile is 768 device pixels square
     const i0 = Math.floor(v.x / size), i1 = Math.floor((v.x + v.w) / size), j0 = Math.floor(v.y / size), j1 = Math.floor((v.y + v.h) / size);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
@@ -8973,7 +9144,7 @@ class World extends Guide {
         this.farm.paintGround(g, { x, y, w: size, h: size });
       } else ground.tiles.delete(key);
       ground.tiles.set(key, c);    // most recently used goes last
-      ctx.drawImage(c, i * size, j * size, size, size);
+      ctx.drawImage(c, i * size, j * size, size + (v.glide ? 1 : 0), size + (v.glide ? 1 : 0));
     }
     const keep = (i1 - i0 + 2) * (j1 - j0 + 2) + 6;
     for (const k of ground.tiles.keys()) { if (ground.tiles.size <= keep) break; ground.tiles.delete(k); }
@@ -9117,6 +9288,7 @@ M.lessons = (() => {
 // Short lessons. Each new part of the game is explained once, when it first appears.
 // `say` is one bubble, `at` is what the arrow points at, `done` ends it early. No lesson needs a tap.
 
+const { LAND } = M.restaurant;
 const plot = (w, t) => { const p = w.farm.plots[t]; return p && { x: p.x, y: p.y, h: 85 }; };
 const shelf = (w, t) => { const s = w.farm.shelves[t]; return s && { x: s.x, y: s.y, h: 95 }; };
 const pad = (w, id) => { const p = w.farm.pads.find((x) => x.id === id); return p && { x: p.x, y: p.y, h: 70 }; };
@@ -9146,9 +9318,9 @@ const FLORIDA = [
 const table = (w, s) => w.farm.rest?.tables.find((t) => t.visit?.s === s) || null;
 const spotOf = (t) => t && { x: t.x, y: t.y, h: 60 };
 const LATER = [
-  { id: 'r-hand', say: 'A hand goes up! Walk to the table, and you write down what they want.', when: (w) => table(w, 'hand'), at: (w) => spotOf(table(w, 'hand')), done: (w) => w.marks.has('tookOrder') },
-  { id: 'r-fetch', say: 'Their plates wait on the counter. Walk close, and you take what they ordered.', when: (w) => table(w, 'dishes') && !w.farm.rest.waiters.length, at: (w) => { const t = table(w, 'dishes'), r = w.farm.rest, o = t?.visit.order.find((x) => !x.here), b = o && (r.bin(o.type) || r.station(o.type)); return !o ? null : o.by || w.player.stack.includes(o.type) ? spotOf(t) : b ? { x: b.inX ?? b.outX, y: b.inY ?? b.outY, h: 60 } : null; }, done: (w) => w.farm.rest?.tables.some((t) => t.visit?.order.some((o) => o.here)) || w.marks.has('tablePaid') },
-  { id: 'r-coins', say: 'They have paid, with a tip! Stand at the table to pick up the coins.', when: (w) => table(w, 'coins') && !w.farm.rest.waiters.length, at: (w) => spotOf(table(w, 'coins')), done: (w) => w.marks.has('tablePaid') },
+  { id: 'r-hand', say: 'A hand goes up! Walk to the table, and you write down what they want.', when: (w) => table(w, 'hand') && w.player.x > LAND.from, at: (w) => spotOf(table(w, 'hand')), done: (w) => w.marks.has('tookOrder') },
+  { id: 'r-fetch', say: 'Walk to the counter. What your guests ordered comes into your hands by itself.', when: (w) => table(w, 'dishes') && w.player.x > LAND.from, at: (w) => { const t = table(w, 'dishes'), r = w.farm.rest, o = t?.visit.order.find((x) => !x.here), b = o && (r.bin(o.type) || r.station(o.type)); return !o ? null : o.by || w.player.stack.includes(o.type) ? spotOf(t) : b ? { x: b.inX ?? b.outX, y: b.inY ?? b.outY, h: 60 } : null; }, done: (w) => w.farm.rest?.tables.some((t) => t.visit?.order.some((o) => o.here)) || w.marks.has('tablePaid') },
+  { id: 'r-coins', say: 'They have paid, with a tip! Stand at the table to pick up the coins.', when: (w) => table(w, 'coins') && w.player.x > LAND.from, at: (w) => spotOf(table(w, 'coins')), done: (w) => w.marks.has('tablePaid') },
 /* After that, only what follows from something the player just got. */
   { id: 'open', calm: true, stay: true, say: 'Turn the sign when you are ready. The market opens!', when: (w) => w.baked && w.marks.has('openRose'), at: () => ui('#btnMarket'), done: (w) => w.has('market') },
   { id: 'job', say: 'Tap your helper and give them a job. They keep at it all day.', when: (w) => w.farm.workers.length > 0 && w.farm.workers[0].age > 3 && !w.farm.workers.some((x) => x.job), at: (w) => { const x = w.farm.workers[0]; return x && { x: x.x, y: x.y, h: 85 }; }, done: (w) => w.farm.workers.some((x) => x.job) },
@@ -9468,7 +9640,7 @@ function createUI(app) {
   /* -------------------------------------------------------------- small parts */
 
   const cropName = (f, t) => f.def.crops[t]?.name || `${single(t)} field`;
-  const jobName = (f, j) => (!j ? 'Helps anywhere' : j.k === 'field' ? cropName(f, j.id) : j.k === 'machine' ? (j.id === 'dock' ? 'Boat captain' : f.machines.find((m) => m.id === j.id)?.name || 'Kitchen') : { stock: 'Shelves', till: 'Register', tractor: 'Tractor driver', waiter: 'Waiter' }[j.k]);
+  const jobName = (f, j) => (!j ? 'Helps anywhere' : j.k === 'field' ? cropName(f, j.id) : j.k === 'machine' ? (j.id === 'dock' ? 'Boat captain' : f.machines.find((m) => m.id === j.id)?.name || 'Kitchen') : { stock: 'Shelves', till: 'Register', tractor: 'Tractor driver', waiter: 'Waiter', cook: 'Cook' }[j.k]);
   const keyName = (f, key) => (key === 'till' ? 'Register' : key.startsWith('shelf:') ? `${single(key.slice(6))} shelf` : f.plots[key] ? cropName(f, key) : f.building(key)?.name || f.perks.find((p) => p.id === key)?.name);
   const keyIcon = (f, key) => (key === 'till' ? 'cash' : key === 'pass' ? 'tray' : key.startsWith('table') ? 'table' : f.typeOf(key) || f.perks.find((p) => p.id === key)?.icon);
   const skillKeys = Object.keys(SKILLS);
@@ -9481,8 +9653,8 @@ function createUI(app) {
   const moodText = (m) => (m > 66 ? 'Happy' : m > 33 ? 'Fine' : m > 20 ? 'Unhappy' : 'Very unhappy');
   const tabs = (list, on) => `<div class="tabs">${list.map(([id, name, act]) => `<button type="button" data-act="${act}" class="${id === on ? 'on' : ''}">${name}</button>`).join('')}</div>`;
   /** "Team 7 of 9. One more with every new product." */
-  const teamLine = () => { const w = W(), n = Object.keys(F().shelves).length, more = n < F().def.order.length && n < TEAM.goods + TEAM.most - TEAM.start; return `<p class="teamline">${ico('farmer', 26)}<span><b>Team ${F().workers.length} of ${w.maxStaff}.</b> ${more ? 'One more with every new product.' : F().def.terrace && (F().rest?.tables.length || 0) < 10 ? 'One more for every two tables.' : w.chest.own.house < HOMES.length ? 'One more with every step of Rose\'s house.' : 'That is everybody!'}</span></p>`; };
-  const people = () => tabs([['team', `Team ${F().workers.length}/${W().maxStaff}`, 'staff'], ['hire', 'Hire', 'hire']], stack.at(-1).name === 'hire' ? 'hire' : 'team');
+  const teamLine = () => { const w = W(), n = Object.keys(F().shelves).length, more = n < F().def.order.length && n < TEAM.goods + TEAM.most - TEAM.start; return `<p class="teamline">${ico('farmer', 26)}<span><b>Team ${F().team.length} of ${Math.max(F().team.length, w.maxStaff)}.</b> ${more ? 'One more with every new product.' : w.chest.own.house < HOMES.length ? 'One more with every step of Rose\'s house.' : 'That is everybody!'}</span></p>`; };
+  const people = () => tabs([['team', `Team ${F().team.length}/${Math.max(F().team.length, W().maxStaff)}`, 'staff'], ['hire', 'Hire', 'hire']], stack.at(-1).name === 'hire' ? 'hire' : 'team');
   /** Asks for a raise, or remembers what happened last time. */
   const payRow = (x) => {
     const w = W(), fair = w.fair(x), bit = Math.max(x.wage + 1, Math.round(x.wage * 1.08)), target = x.asks || x.denied, mid = target > x.wage + 1 ? Math.round((x.wage + target) / 2) : 0;
@@ -9533,14 +9705,14 @@ function createUI(app) {
   /** At most three things that can be paid for. What solves today's problem comes first. */
   function niceNow(w) {
     const f = w.farm, bad = trouble(w), out = [], can = (x) => x && !x.wait && !x.done && x.cost > 0 && x.cost <= (x.fund ? w.wallet : w.money), add = (x, why) => { if (can(x) && out.length < 3 && !out.some((y) => y.kind === x.kind && y.id === x.id)) out.push({ ...x, why }); };
-    const hire = (why) => { if (f.workers.length < w.maxStaff) add({ kind: 'hire', id: 'hire', name: 'One more helper', cost: w.hireFee, icon: 'farmer' }, why); };
+    const hire = (why) => { if (f.team.length < w.maxStaff) add({ kind: 'hire', id: 'hire', name: 'One more helper', cost: w.hireFee, icon: 'farmer' }, why); };
     const toy = (k, why) => add(Object.keys(TOYS).filter((id) => TOYS[id][k]).map((id) => findItem(w, 'toy', id)).filter(can).sort((a, b) => TOYS[b.id][k] / b.cost ** 0.5 - TOYS[a.id][k] / a.cost ** 0.5)[0], why);
     // An empty shelf needs goods and hands. More shoppers would only make it worse.
     if (bad === 'goods') { for (const s of Object.values(f.signs)) if (f.building(s.key)) add(findItem(w, 'up', s.key), 'Shelves run empty'); const t = Object.keys(f.shelves).sort((a, b) => (f.today.missed[b] || f.yesterday?.missed[b] || 0) - (f.today.missed[a] || f.yesterday?.missed[a] || 0))[0]; if (t) add(findItem(w, 'up', f.cause(t).key), `People want more ${GOODS[t]}`); hire('More hands fill the shelves'); }
     if (bad === 'line') { if (!f.cashier) hire('The line is long'); add(findItem(w, 'up', 'till'), 'The line is long'); toy('patience', 'People leave the line'); }
     if (bad === 'patience') toy('patience', 'People leave too early');
     if (w.nextThing) add(findItem(w, 'pad', w.nextThing.id), 'Something new to sell');
-    if (f.workers.length < Object.keys(f.shelves).length) hire('More goods need more hands');
+    if (f.team.length < Object.keys(f.shelves).length) hire('More goods need more hands');
     const gear = itemsOf(w, 'gear').filter(can)[0]; if (gear && (gear.id !== 'tractor' || Object.keys(f.plots).length > 1 || w.expert)) add(gear, 'Saves a lot of walking');
     if (bad !== 'goods') toy('crowd', 'Brings more shoppers');
     toy('tip', 'Shoppers tip more'); add(itemsOf(w, 'you')[0], 'For you');
@@ -9555,16 +9727,17 @@ function createUI(app) {
     /* -------------------------------------------------------------- people */
 
     staff() {
-      const f = F(), w = W(), team = f.workers, open = f.jobs().filter((j) => j.k !== 'stock' && !team.some((x) => f.jobKey(x.job) === f.jobKey(j)));
+      const f = F(), w = W(), team = f.team, crew = f.rest?.crew || [], open = f.jobs().filter((j) => !['stock', 'waiter', 'cook'].includes(j.k) && !team.some((x) => f.jobKey(x.job) === f.jobKey(j)));
+      const row = (x) => `<button type="button" class="person" data-act="worker" data-id="${x.id}">${face(x)}<span class="who"><b>${esc(x.name)}</b>${rankTag(x)}${w.has('skills') ? `<small>${skillKeys.map((k) => `<span data-tip="${SKILLS[k].name}">${ico(SKILLS[k].icon, 16)}${Math.floor(x.skill[k])}</span>`).join('')}</small>` : ''}</span>${w.has('mood') ? `<span data-tip="${x.asks ? 'Asks for more pay' : moodText(x.mood)}">${ico(x.asks ? 'coin' : x.warned ? 'frown' : x.moodIcon, 24)}</span>` : ''}<span class="jobchip ${x.idleT > 14 ? 'idle' : ''}">${ico(x.idleT > 14 ? 'zzz' : f.jobIcon(x), 22)}<span>${x.dayOff ? 'Day off' : x.idleT > 14 ? 'Nothing to do' : esc(jobName(f, x.job))}</span></span></button>`;
       return {
         title: 'Your team', icon: 'farmer', topic: 'jobs',
         html: `${people()}${team.length ? teamLine() : '<p>Nobody works here yet.</p>'}
-          <div class="people">${team.map((x) => `<button type="button" class="person" data-act="worker" data-id="${x.id}">${face(x)}<span class="who"><b>${esc(x.name)}</b>${rankTag(x)}${w.has('skills') ? `<small>${skillKeys.map((k) => `<span data-tip="${SKILLS[k].name}">${ico(SKILLS[k].icon, 16)}${Math.floor(x.skill[k])}</span>`).join('')}</small>` : ''}</span>${w.has('mood') ? `<span data-tip="${x.asks ? 'Asks for more pay' : moodText(x.mood)}">${ico(x.asks ? 'coin' : x.warned ? 'frown' : x.moodIcon, 24)}</span>` : ''}<span class="jobchip ${x.idleT > 14 ? 'idle' : ''}">${ico(x.idleT > 14 ? 'zzz' : f.jobIcon(x), 22)}<span>${x.dayOff ? 'Day off' : x.idleT > 14 ? 'Nothing to do' : esc(jobName(f, x.job))}</span></span></button>`).join('')}</div>
+          <div class="people">${team.map(row).join('')}</div>${crew.length ? `<h3>At the restaurant</h3><p class="soft">They only work there and cost nothing. More come with more tables.</p><div class="people">${crew.map(row).join('')}</div>` : ''}
           ${team.length && open.length ? `<h3>Jobs without a worker</h3><div class="chips">${open.map((j) => `<button type="button" class="chip" data-act="addWorker" data-key="${f.jobKey(j)}">${ico(j.icon, 22)}<span>${jobName(f, j)}</span><b>+</b></button>`).join('')}</div>` : ''}`,
       };
     },
     hire() {
-      const f = F(), w = W(), full = f.workers.length >= w.maxStaff, fee = w.hireFee;
+      const f = F(), w = W(), full = f.team.length >= w.maxStaff, fee = w.hireFee;
       const one = (c) => { const b = bestSkill(c); return `<div class="cand"><div class="candtop">${face(c, 58)}<span><b>${esc(c.name)}</b>${w.has('skills') ? `<small><em>${TRAITS[c.trait].name}.</em> ${TRAITS[c.trait].info}</small>` : `<small>${ico(SKILLS[b].icon, 20)} ${SKILLS[b].good}</small>`}</span></div>${skills(c)}<div class="candend"><span>${w.has('wages') ? `<b>${usd(w.wageOf(c))}</b> a day` : ''}</span>${btn('hireOne', `Hire ${usd(fee)}`, { id: c.id, disabled: full || w.money < fee || undefined }, 'go')}</div></div>`; };
       return {
         title: 'Hire someone', icon: 'farmer', topic: w.has('skills') ? 'pay' : 'jobs', wide: true,
@@ -9578,17 +9751,17 @@ function createUI(app) {
       return {
         title: esc(x.name), pic: face(x, 52), topic: w.has('wages') ? 'pay' : 'jobs',
         html: `${w.has('skills') ? `<p class="trait"><b>${TRAITS[x.trait].name}.</b> ${TRAITS[x.trait].info}.</p>` : `<p class="trait">${SKILLS[bestSkill(x)].good}.</p>`}
-          ${w.has('wages') ? payRow(x) : ''}${skills(x, true)}
+          ${x.crew ? `<p class="soft">Works for the restaurant only, and costs you nothing.</p>` : w.has('wages') ? payRow(x) : ''}${skills(x, true)}
           <div class="rankline">${rankTag(x)}<span class="grow"><i style="width:${Math.round(rankPart(x) * 100)}%"></i></span><small>${rankOf(x) < 3 ? `Next: <b>${RANKS[rankOf(x) + 1].name}</b>. ${RANKS[rankOf(x) + 1].info}` : 'The best there is!'}</small></div>
           <div class="facts">${w.has('mood') ? `<div>${ico(x.moodIcon, 28)}<span><b>${moodText(x.mood)}</b><small>${x.warned ? 'Thinks about leaving!' : why}</small></span>${btn('dayOff', x.dayOff ? 'Work today' : 'Day off', { id }, 'small')}</div>` : ''}
-            <div>${ico(f.jobIcon(x), 28)}<span><b>${esc(jobName(f, x.job))}</b><small>${x.job ? fitWord(fit) : 'A fixed job is faster'}</small></span>${btn('assign', 'Give a job', { id }, 'go small')}</div>
+            <div>${ico(f.jobIcon(x), 28)}<span><b>${esc(jobName(f, x.job))}</b><small>${x.job ? fitWord(fit) : 'A fixed job is faster'}</small></span>${x.crew ? btn('crewJob', x.job?.k === 'cook' ? 'Be a waiter' : 'Be a cook', { id }, 'small') : btn('assign', 'Give a job', { id }, 'go small')}</div>
             ${x.canLoad && !w.guided ? `<div>${ico('truck', 28)}<span><b>Also loads order cars</b><small>${x.cars ? x.job?.k === 'till' ? 'The register has to wait meanwhile' : 'A waiting car comes first, then the usual job' : 'A second job, only when a car waits'}</small></span>${btn('carJob', x.cars ? 'On' : 'Off', { id }, `small${x.cars ? ' go' : ''}`)}</div>` : ''}</div>
-          <div class="row wrap quiet">${btn('letGo', 'Let go', { id }, 'small')}</div>`,
+          ${x.crew ? '' : `<div class="row wrap quiet">${btn('letGo', 'Let go', { id }, 'small')}</div>`}`,
       };
     },
     letGo({ id }) { const x = person(id), pay = W().wageOf(x); return { title: `Let ${esc(x.name)} go?`, pic: face(x), html: `<p>${esc(x.name)} ${pay ? `gets one last day of pay (${usd(pay)}) and ` : ''}leaves the farm.</p><div class="row">${btn('back', 'Keep')}${btn('letGoYes', 'Let go', { id }, 'danger')}</div>` }; },
     addWorker({ key }) {
-      const f = F(), j = f.findJob(/^(field|machine|till|stock|tractor|waiter):/.test(key) ? key : f.jobKey(f.jobFor(key))), k = f.jobKey(j), list = [...f.workers].sort((a, b) => b.fit(f, j) - a.fit(f, j));
+      const f = F(), j = f.findJob(/^(field|machine|till|stock|tractor|waiter|cook):/.test(key) ? key : f.jobKey(f.jobFor(key))), k = f.jobKey(j), list = f.team.sort((a, b) => b.fit(f, j) - a.fit(f, j));
       return {
         title: 'Who works here?', icon: j.icon, topic: 'jobs',
         html: `<p><b>${jobName(f, j)}.</b> The best fits come first.</p><div class="people">${list.map((x) => { const v = x.fit(f, j); return `<button type="button" class="person" data-act="pickWorker" data-id="${x.id}" data-key="${k}">${face(x)}<span class="who"><b>${esc(x.name)}</b><small>Now: ${esc(jobName(f, x.job))}</small></span><span class="jobchip">${ico(fitIcon(v), 26)}<span>${f.jobKey(x.job) === k ? 'Works here' : fitWord(v)}</span></span></button>`; }).join('')}</div>${list.length ? '' : '<p>Nobody works for you yet.</p>'}<div class="row">${btn('hire', 'Hire someone new')}</div>`,
@@ -9616,13 +9789,14 @@ function createUI(app) {
     },
     /** The counter of the restaurant: how the evening goes, who gets the food first, and the waiters. */
     restaurant() {
-      const f = F(), w = W(), r = f.rest, d = f.today, here = r.waiters, n = Math.max(1, Math.ceil(r.tables.length / REST.each)), up = f.offers('pass')[0], cost = up ? Math.max(1, f.upCost('pass', up.id) - (f.upPaid.pass || 0)) : 0, poor = w.money < cost;
+      const f = F(), w = W(), r = f.rest, d = f.today, here = r.waiters, all = [...here, ...f.workers.filter((x) => x.job?.k === 'cook')], up = f.offers('pass')[0], cost = up ? Math.max(1, f.upCost('pass', up.id) - (f.upPaid.pass || 0)) : 0, poor = w.money < cost;
       const side = (first, icon, name, text) => `<button type="button" class="opt pick ${r.first === first ? 'on' : ''}" data-act="foodFirst" data-v="${first ? 1 : ''}" aria-pressed="${r.first === first}">${ico(icon, 34)}<b>${name}</b><small>${text}</small></button>`;
       return {
         title: 'Irrfan\'s', icon: 'table', topic: 'rest', cls: 'buildcard restcard',
         html: `<div class="figures"><span><b>${d.tables}</b><small>tables today</small></span><span><b>${usd(d.tablePay)}</b><small>earned</small></span><span><b>${usd(d.tips)}</b><small>of it tips</small></span></div>
           <h3>Not enough food for everybody?</h3><div class="grid2">${side(true, 'table', 'Tables first', 'The counter fills up before the shelves.')}${side(false, 'basket', 'Shelves first', 'The counter gets what the shelves can spare.')}</div>
-          <div class="line">${here.length ? here.slice(0, 5).map((x) => `<button type="button" class="mini" data-act="worker" data-id="${x.id}" aria-label="${esc(x.name)}">${face(x, 36)}</button>`).join('') + `<p><b>${here.length} ${here.length === 1 ? 'waiter' : 'waiters'}.</b> ${here.length >= n ? 'Just right for' : `${n} would be good for`} ${r.tables.length} tables.</p>` : `${ico('tray')}<p><b>No waiter yet.</b> You can do it all alone, or choose somebody.</p>`}${w.has('staff') ? btn(f.workers.length ? 'addWorker' : 'hire', here.length ? 'One more' : 'Add waiter', { key: 'waiter:' }, 'small go') : ''}</div>
+          <div class="line crewline">${all.map((x) => `<button type="button" class="mini" data-act="worker" data-id="${x.id}" aria-label="${esc(x.name)}">${face(x, 36)}</button>`).join('')}<p><b>${here.length} ${here.length === 1 ? 'waiter' : 'waiters'}, ${all.length - here.length} ${all.length - here.length === 1 ? 'cook' : 'cooks'}.</b> ${r.tables.length < 10 ? 'More come with more tables.' : 'That is everybody!'}</p></div>
+          <p class="soft">${r.sign ? `<b>${esc(r.sign.text)}.</b> New guests wait for that.` : 'Guests come when there is food and somebody to serve it. Good service brings more of them.'}</p>
           ${up ? `<button type="button" class="opt" data-act="upgrade" data-key="pass" data-id="${up.id}"${poor ? ' disabled' : ''}><span class="nowafter" aria-hidden="true"><i data-look="pass"></i><em>→</em><i data-look="pass" data-next="${up.id}"></i></span><b>${up.name}</b><small>${f.effect('pass', up.id)}</small><span class="${poor ? '' : 'yes'}">${poor ? `${usd(cost)}<em> ${usd(cost - w.money)} more to earn</em>` : `Build it ${usd(cost)}`}</span></button>` : `<p class="soft got">✓ A bigger counter: ${REST.hold[1]} plates of each kitchen, ${REST.tray[1]} on a tray</p>`}`,
       };
     },
@@ -9856,6 +10030,7 @@ function createUI(app) {
     hireOne: (d) => { const x = W().hire(+d.id); if (x) { audio.fanfare(); app.save(); app.assign(x); } },
     assign: (d) => app.assign(person(d.id)),
     pay: (d) => { W().setPay(person(d.id), +d.n); good(); render(); }, payNo: (d) => { W().refuse(person(d.id)); done(); },
+    crewJob: (d) => { const x = person(d.id); F().assign(x, x.job?.k === 'cook' ? 'waiter:' : 'cook:'); x.happyT = 1.6; done(); },
     carJob: (d) => { const x = person(d.id); x.cars = !x.cars; if (!x.load) { x.release(); x.task = null; x.think = 0; } W().mark('carJob'); done(); },
     dayOff: (d) => { const x = person(d.id); x.dayOff = !x.dayOff; if (x.dayOff) x.drop(F()); done(); },
     letGo: (d) => push('letGo', { id: d.id }), letGoYes: (d) => { W().letGo(person(d.id)); app.save(); swap('staff'); },
@@ -10096,6 +10271,20 @@ function inView(at, m = 20) {
   return x > m && x < vw - m && y > r.t + m * 0.5 && y < vh - r.b - m * 0.5;
 }
 
+/** The camera moves in on the terrace: `zoom` is how far it is, between 1 and `closeUp()`. */
+let base = 1, zoom = 1;
+const closeUp = () => Math.max(1, Math.min(phone ? 1.5 : 1.45, Math.max(vw / 760, phone ? 0.8 : 1) / base));
+function glideZoom(dt) {
+  if (assigning || shoot) return;
+  const r = world.farm.rest, x = world.player.x, close = r?.open && !world.show && (zoom > 1.001 ? x > LAND.from - 60 : x > LAND.from + 30), to = close ? closeUp() : 1;
+  if (zoom === to) return;
+  zoom = calmer.matches || Math.abs(to - zoom) < 0.006 ? to : lerp(zoom, to, 1 - Math.exp(-5 * dt));
+  cam.scale = base * zoom; headroom = bars().t / cam.scale; footroom = bars().b / cam.scale;
+  // New sharp pictures only when the camera has arrived.
+  if (zoom === to) setPixelScale(cam.scale * dpr);
+}
+let sharp = 0;                        // the size for which the ground is painted
+
 function resize(force) {
   const w = window.innerWidth, h = window.innerHeight, d = window.devicePixelRatio || 1;
   if (w === vw && h === vh && d === dpr && !force) return;
@@ -10116,7 +10305,8 @@ function resize(force) {
     overview.x = (l + r) / 2; overview.y = (t + b) / 2;
     overview.scale = Math.min((vw - 84) / Math.max(300, r - l), (vh - (vh > 500 ? 330 : 235)) / Math.max(200, b - t), 1);
   }
-  cam.scale = assigning ? overview.scale : Math.max(Math.min(vw / 1180, vh / (!phone && vh < 760 ? 860 : 730)), vw / 1900, vh / FARM_H, 0.55);
+  base = Math.max(Math.min(vw / 1180, vh / (!phone && vh < 760 ? 860 : 730)), vw / 1900, vh / FARM_H, 0.55);
+  cam.scale = assigning ? overview.scale : base * zoom;
   headroom = bars().t / cam.scale; footroom = bars().b / cam.scale;
   setPixelScale(cam.scale * dpr);
 }
@@ -10519,10 +10709,10 @@ function updateScene() {
 }
 const dockOf = () => world?.farm.machines.find((m) => m.kind === 'dock');
 const still = () => Math.hypot(world.input.x, world.input.y) < 0.1 && Math.hypot(world.player.vx, world.player.vy) < 25;
-/** Glides to a place for a moment and comes back. Without `asked` it is polite: once per `key`,
+/** Glides to a place for a moment and comes back. Without `asked` it is polite: never away from the restaurant, once per `key`,
     never while the player moves or a card is open, and never for people who want less motion. */
 function lookAt(at, seconds = 2, asked = false, key = '') {
-  if (!asked && (glided === key || !still() || ui.isOpen || assigning || focus || speech || world.calm || world.paused || inView(at, at.road ? 90 : 40))) return false;
+  if (!asked && ((world.farm.rest?.open && world.player.x > LAND.from) || glided === key || !still() || ui.isOpen || assigning || focus || speech || world.calm || world.paused || inView(at, at.road ? 90 : 40))) return false;
   if (!asked) glided = key;
   focus = { ...at, glide: true, look: true, until: performance.now() + seconds * 1000 };
   return true;
@@ -10602,7 +10792,6 @@ function readEvents() {
     else if (e.type === 'express') toast(`${e.n} people at once! ${usd(e.tips)} in tips`);
     else if (e.type === 'fund') { toast(`+${usd(e.n)} for Rose's travel fund!`); save(); }
     else if (e.type === 'grown') toast(['', 'The farm has stone paths now!', 'Flowers grow along the paths!', 'New lamps light the farm!', 'The whole farm is in bloom!'][e.n]);
-    else if (e.type === 'boat') lookAt(BOAT_AT, 2, false, `boat${world.day}|${e.trip}`);
     else if (e.type === 'catch') { const what = Object.entries(e.load).map(([t, n]) => `${n} ${n === 1 ? single(t).toLowerCase() : GOODS[t]}`).join(' and '); if (e.first) toast(`${e.name} is back with ${what}`); world.float(`+${what}`, 330, 780, '#2f7f96', 24); if (e.first) audio.upgrade(); else audio.pop(4); }
     else if (e.type === 'find') { audio.fanfare(); toast(e.text ? `Rose wrote: "${e.text}"` : `${e.first ? 'New: ' : ''}${FINDS[e.id].name}!`); save(); }
     else if (e.type === 'collection') { toast(`The whole collection! +${usd(e.n)} for the travel fund`); save(); }
@@ -10622,11 +10811,10 @@ const POINT = {
   staff: () => ({ ui: ['#btnStaff'] }), express: () => ({ ui: ['#power-express'] }), harvest: () => ({ ui: ['#power-harvest'] }), shop: () => ({ ui: ['#btnShop'] }), camera: () => ({ ui: ['#btnCam'] }), board: () => ({ ui: ['#btnBoard'] }), fair: () => ({ ui: ['#btnPhoto'] }),
   upgrade: (w) => { const b = w.farm.building(w.slowKey || w.tale.first); return b && { x: b.x, y: b.y, h: b.kind === 'house' ? 150 : 85 }; },
   repairs: (w) => { const p = w.nextThing; return p && { x: p.x, y: p.y, h: 70 }; },
-  waiter: () => ({ x: 2735, y: 330, h: 60 }),
   car: (w) => { const c = w.cars.waiting; return c && { x: c.x, y: c.y, h: 150 }; },
   crop: (w) => w.surprise?.c && { x: w.surprise.c.x, y: w.surprise.c.y, h: 90 },
 };
-const DONE = { waiter: (w) => !!w.farm.rest?.waiters.length, car: (w) => w.marks.has('carDone') || !w.cars.waiting, staff: (w) => w.farm.workers.length > 0, express: (w) => w.marks.has('express'), harvest: (w) => w.marks.has('harvest'), shop: (w) => w.marks.has('openShop'), board: (w) => w.marks.has('openBoard'), upgrade: (w) => w.marks.has('upgraded'), crop: (w) => w.surprise?.k !== 'crop', camera: () => !!shoot, repairs: (w) => w.marks.has('openThing') };
+const DONE = { car: (w) => w.marks.has('carDone') || !w.cars.waiting, staff: (w) => w.farm.workers.length > 0, express: (w) => w.marks.has('express'), harvest: (w) => w.marks.has('harvest'), shop: (w) => w.marks.has('openShop'), board: (w) => w.marks.has('openBoard'), upgrade: (w) => w.marks.has('upgraded'), crop: (w) => w.surprise?.k !== 'crop', camera: () => !!shoot, repairs: (w) => w.marks.has('openThing') };
 function introduce(e) {
   const market = world.phase === 'day', show = () => { hint = { id: `new-${e.id}`, hint: true, say: e.say, at: POINT[e.id], done: DONE[e.id], t: market ? 12 : 16 }; };
   audio.pop(7); save();
@@ -10962,6 +11150,7 @@ let roadT = 0;                        // looking at the road goes a little below
 let free = false;                     // the player dragged the view while time stood still
 
 function render(dt) {
+  glideZoom(dt);
   const p = world.player, w = vw / cam.scale, h = vh / cam.scale, k = world.calm ? 1 : 1 - Math.exp(-6 * dt);
   if (focus && performance.now() > focus.until) focus = null;
   const target = pointAt();
@@ -10969,9 +11158,11 @@ function render(dt) {
   if (assigning || shoot) { x = overview.x - w / 2; y = overview.y - h / 2; }
   else {
     if (!world.paused) free = false;
+    // On the terrace the counter stays in view, not the sand below the boards.
+    const r = world.farm.rest, low = zoom > 1 && r?.open && p.x > LAND.from && p.y < r.bottom + 30 ? r.bottom + 70 + footroom - h / 2 : Infinity;
     const party = world.show ? { x: stageOf(world).x, y: stageOf(world).y + 20 } : null, on = world.show ? party : focus || party;
     if (on) { cam.x = lerp(cam.x, on.x, k * 0.6); cam.y = lerp(cam.y, on.y, k * 0.6); }
-    else if (!free) { cam.x = lerp(cam.x, p.x + p.vx * 0.16, k); cam.y = lerp(cam.y, p.y - 30 + p.vy * 0.12, k); }
+    else if (!free) { cam.x = lerp(cam.x, p.x + p.vx * 0.16, k); cam.y = lerp(cam.y, Math.min(p.y - 30 + p.vy * 0.12, low), k); }
     cam.x = clamp(cam.x, w / 2, Math.max(w / 2, world.width - w / 2)); cam.y = clamp(cam.y, h / 2 - headroom, Math.max(h / 2 - headroom, world.bottom + footroom - h / 2 + (roadT > 0 ? (phone ? 190 : 60) * Math.min(1, roadT) / cam.scale : 0)));
     roadT = focus?.road ? Math.min(1, roadT + dt * 2) : Math.max(0, roadT - dt * 1.5);
     x = cam.x - w / 2; y = cam.y - h / 2;
@@ -10984,7 +11175,9 @@ function render(dt) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (assigning || shoot || x < 0 || x + w > world.width) { ctx.fillStyle = '#8fd16a'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
   ctx.setTransform(s, 0, 0, s, -x * s, -y * s);
-  world.draw(ctx, { x: x - 2, y: y - 2, w: w + 4, h: h + 4, px: s });
+  const glide = !assigning && !shoot && zoom !== 1 && Math.abs(zoom - closeUp()) > 1e-9;
+  if (!glide || !sharp) sharp = s;
+  world.draw(ctx, { x: x - 2, y: y - 2, w: w + 4, h: h + 4, px: sharp, glide });
   if (target && !target.el && !ui.isOpen && !assigning) drawGuide({ h: 85, ...target }, x, y, w, h);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   // Evening light, and a short night between two days.

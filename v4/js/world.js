@@ -9,7 +9,7 @@ import {
 import './goods.js';
 import { GROWN, drawWorks, dress } from './looks.js';
 import { GOODS, STATES } from './levels.js';
-import { UNIT, GEAR, GIFTS, HOMES, LAST_CALL, FAIR_TIME, PERKS, PERSONAL, PRICES, SELL_BACK, SKILLS, TEAM, TOWN, TOYS, TRAITS, TRIPS } from './rules.js';
+import { UNIT, GEAR, GIFTS, HOMES, LAST_CALL, FAIR_TIME, PERKS, PERSONAL, PRICES, REST, SELL_BACK, SKILLS, TEAM, TOWN, TOYS, TRAITS, TRIPS } from './rules.js';
 import { newDay } from './market.js';
 import { Worker } from './staff.js';
 import { Builds } from './upgrades.js';
@@ -106,9 +106,9 @@ const decor = (() => {
   for (const [x, y] of [[890, 1012], [1080, 1050], [1222, 1050], [1508, 1050], [1652, 1050]]) bushes.push({ x, y });
   return { tufts, trees, bushes };
 })();
-const ground = { px: 0, tiles: new Map() };
+const ground = { px: 0, tiles: new Map(), other: { px: 0, tiles: new Map() } };
 /** The ground is painted again, because something flat has changed. */
-export function repaint() { ground.tiles.clear(); }
+export function repaint() { ground.tiles.clear(); ground.other.tiles.clear(); }
 const isPen = (b) => b.kind === 'cow' || b.kind === 'coop';
 /* -------------------------------------------------------------------- farm */
 
@@ -227,7 +227,7 @@ export class Farm extends Builds {
       if (!instant) this.plots[id].crops.forEach((x, i) => { x.pop = -0.5 - i * 0.28; });
     }
     else if (id === 'terrace') { this.rest.openUp(instant); repaint(); }
-    else if (/^table\d/.test(id)) this.rest.addTable(+id.slice(5), instant);
+    else if (/^table\d/.test(id)) { this.rest.addTable(+id.slice(5), instant); repaint(); }
     else if (id === 'field' || id === 'meadow' || id === 'square') repaint();
     else {
       const [x, y] = lot ? [lot.at[0], lot.at[1] + (id === 'ponies' ? 10 : 45)] : PERK_AT[id], p = new Perk(id, PERKS[id] || NOTES[id], x, y, instant);
@@ -370,7 +370,7 @@ export class Farm extends Builds {
     this.grown = GROWN.filter((x) => n >= x).length;
     this.greens = LOOKS.greens(this.grown);
     if (this.grown === was) return;
-    ground.tiles.clear();
+    repaint();
     if (!quiet && this.grown > was) { this.events.push({ type: 'grown', n: this.grown }); for (const g of this.greens) this.puff(g.x, g.y - 20, 6, '#fff3b0'); }
   }
   /** Pays for a site in one go. The game itself lets the farmer walk there instead. */
@@ -390,17 +390,18 @@ export class Farm extends Builds {
     const out = [];
     for (const t in this.plots) out.push({ k: 'field', id: t, icon: t, x: this.plots[t].x, y: this.plots[t].y });
     for (const m of this.machines) if (m.kind !== 'ice') out.push({ k: 'machine', id: m.id, icon: m.makes, x: m.kind === 'dock' ? m.x - 90 : m.x, y: m.y - (m.kind === 'house' ? 50 : 0) });
-    if (this.rest?.open) out.push({ k: 'waiter', id: '', icon: 'tray', x: 2735, y: 460 });
+    if (this.rest?.open) out.push({ k: 'waiter', id: '', icon: 'tray', x: 2735, y: 460 }, { k: 'cook', id: '', icon: 'pan', x: 2960, y: 460 });
     if (this.world.chest.own.tractor && Object.keys(this.plots).some((t) => !WET.has(t))) out.push({ k: 'tractor', id: '', icon: 'tractor', x: 505, y: 545 });
     out.push({ k: 'stock', id: '', icon: 'basket', x: 1300, y: 440 }, { k: 'till', id: '', icon: 'cash', x: 1010, y: 720 });
     return out;
   }
   jobKey(j) { return j ? `${j.k}:${j.id || ''}` : 'auto'; }
-  jobFor(key) { return key === 'till' ? { k: 'till', id: '' } : key === 'tractor' || key === 'angler' || key === 'waiter' ? { k: key, id: '' } : key.startsWith('shelf:') ? { k: 'stock', id: '' } : key === 'pass' || /^table\d/.test(key) ? { k: 'waiter', id: '' } : this.plots[key] ? { k: 'field', id: key } : { k: 'machine', id: key }; }
+  jobFor(key) { return key === 'till' ? { k: 'till', id: '' } : key === 'tractor' || key === 'angler' || key === 'waiter' || key === 'cook' ? { k: key, id: '' } : key.startsWith('shelf:') ? { k: 'stock', id: '' } : key === 'pass' || /^table\d/.test(key) ? { k: 'waiter', id: '' } : this.plots[key] ? { k: 'field', id: key } : { k: 'machine', id: key }; }
   findJob(key) { return this.jobs().find((j) => this.jobKey(j) === key); }
   jobIcon(w) { return this.jobs().find((j) => this.jobKey(j) === this.jobKey(w.job))?.icon || 'auto'; }
   /** Gives a worker a job. An empty job means that they decide. */
   assign(w, key) {
+    if (w.crew && !/^(waiter|cook):/.test(key)) return false;       // the restaurant keeps its people
     const j = key === 'auto' ? null : this.findJob(key), job = j && { k: j.k, id: j.id };
     if (!j && key !== 'auto') return false;
     // There is room for one person at the register, one on the tractor, one angler, and for one captain.
@@ -411,6 +412,8 @@ export class Farm extends Builds {
     this.world.mark('assigned');
     return true;
   }
+  /** Everybody who works for the market, without the people of the restaurant. */
+  get team() { return this.workers.filter((h) => !h.crew); }
   join(d) { const w = new Worker(d, 560 + this.workers.length * 40, 812); this.workers.push(w); return w; }
   remove(w) { w.drop(this); this.workers = this.workers.filter((x) => x !== w); }
   /** Goods somebody had to put down go back to their shelf when there is room. */
@@ -467,7 +470,7 @@ export class Farm extends Builds {
     if (!this.rush || this.queue.length > 1) return;
     this.rush = false;
     if (this.fiveT > 0) return;
-    const free = this.workers.filter((x) => !x.load && !x.atTill && !x.away && !x.driving && !x.dayOff && !['angler', 'till', 'waiter'].includes(x.job?.k));
+    const free = this.workers.filter((x) => !x.load && !x.atTill && !x.away && !x.driving && !x.dayOff && !x.crew && !['angler', 'till', 'waiter'].includes(x.job?.k));
     let best = null, near = 420;
     for (const a of free) for (const b of free) if (a !== b && dist(a.x, a.y, b.x, b.y) < near) { near = dist(a.x, a.y, b.x, b.y); best = [a, b]; }
     if (!best) return;
@@ -613,8 +616,8 @@ export class Farm extends Builds {
     for (const d of def.pads || []) this.savedPaid[d.id] = num(s.paid?.[d.id], d.cost - 1);
     for (const k in this.shelves) { const [n, b] = arr(s.shelves?.[k]); this.shelves[k].count = num(n, this.shelves[k].cap); this.shelves[k].back = num(b, 600); if (s.level?.[k] !== undefined) this.level[k] = num(s.level[k], PRICES.length - 1); this.miss[k] = num(s.miss?.[k], 99); }
     for (const k in this.plots) this.plots[k].crops.forEach((c, i) => { const g = arr(s.crops?.[k])[i]; if (Number.isFinite(g)) c.g = clamp(g, 0, 1); });
-    for (const m of this.machines) { const [o, ...p] = arr(s.machines?.[m.id]); m.output = num(o, m.outCap); m.ports.forEach((q, i) => { q.count = num(p[i], m.inCap); }); }
-    for (const d of arr(s.workers).map(readWorker).filter(Boolean).slice(0, TEAM.ever)) { const w = this.join(d); if (w.job && !this.findJob(this.jobKey(w.job))) w.job = null; }
+    for (const m of this.machines) { const [o, ...p] = arr(s.machines?.[m.id]); m.output = num(o, m.outCap && m.outCap + 12); m.ports.forEach((q, i) => { q.count = num(p[i], m.inCap); }); }
+    for (const d of arr(s.workers).map(readWorker).filter(Boolean).slice(0, TEAM.ever + REST.crew.length)) { const w = this.join(d); if (w.job && !this.findJob(this.jobKey(w.job))) w.job = null; }
     this.machines.find((m) => m.kind === 'dock')?.unpack(s.boat, this);
     this.ice?.unpack(s.ice);
     this.rest?.unpack(s.rest, this.world.savedPhase === 'day');
@@ -755,7 +758,7 @@ export class Farm extends Builds {
 
     // Paths to the road, the road, and a crossing at each door.
     ctx.fillStyle = '#efdfb4'; const doors = this.rest?.land ? [DOOR_IN, DOOR_OUT, REST_DOOR] : [DOOR_IN, DOOR_OUT];
-    if (this.rest?.land) ctx.fillRect(REST_DOOR - 56, DECK.y + DECK.h + 22, 112, 700);
+    if (this.rest?.land) ctx.fillRect(REST_DOOR - 56, this.rest.bottom + 22, 112, 1604 - this.rest.bottom);
     for (const x of [DOOR_IN, DOOR_OUT]) { const y = m.y + m.h + 8, h = MEADOW.bottom + 1400 - y; if (way && x + 56 > v.x && x - 56 < v.x + v.w) paintWay(ctx, x - 56, y, 112, h, way); else ctx.fillRect(x - 56, y, 112, h); }
     if (this.meadow.open) { if (way && v.y + v.h > WAY_Y - 30) paintWay(ctx, 40, WAY_Y - 26, right - 80, 52, way); else { rr(ctx, 40, WAY_Y - 24, right - 80, 48, 20); ctx.fill(); } }
     ctx.fillStyle = '#ddd2bb'; ctx.fillRect(v.x, ROAD_Y - 82, v.w, 40);
@@ -813,7 +816,7 @@ export function readWorker(d) {
   return {
     id: num(d.id), name: d.name.slice(0, 14).replace(/[^\p{L} .'-]/gu, ''), skill, trait: d.trait, wage: Math.max(1, num(d.wage, 5000)), mood: Number.isFinite(d.mood) ? clamp(d.mood, 0, 100) : 60,
     look: { skin: color(l.skin, '#f3c398'), hair: color(l.hair, '#6b4226'), shirt: color(l.shirt, '#5aa7e8'), band: color(l.band, '#5aa7e8'), apron: color(l.apron, '#7a5638'), shoes: '#4e3527', bun: !!l.bun, long: !!l.long, hat: l.hat === 'straw' ? 'straw' : '' },
-    job: j && typeof j.k === 'string' ? { k: j.k, id: typeof j.id === 'string' ? j.id : '' } : null, asks: num(d.asks, 5000), denied: num(d.denied, 5000), warned: !!d.warned, dayOff: !!d.dayOff, days: num(d.days), cars: !!d.cars,
+    job: j && typeof j.k === 'string' ? { k: j.k, id: typeof j.id === 'string' ? j.id : '' } : null, asks: num(d.asks, 5000), denied: num(d.denied, 5000), warned: !!d.warned, dayOff: !!d.dayOff, days: num(d.days), cars: !!d.cars, crew: !!d.crew,
     // Saves from before 3.2 know no ranks: whoever is good at something has worked for a while.
     exp: Number.isFinite(d.exp) ? clamp(d.exp, 0, 1e5) : Math.max(0, Math.max(...Object.values(skill)) - 3) * 2.6 * UNIT,
   };
@@ -907,7 +910,7 @@ export class World extends Guide {
       this.newSky();
       this.newOffers();
     }
-    ground.tiles.clear();
+    repaint();
   }
 
   get width() { return this.farm?.right || FARM_W; }
@@ -1152,7 +1155,8 @@ export class World extends Guide {
 
   /** Blits the ground from cached tiles, painting any that are missing. */
   drawGround(ctx, v) {
-    if (ground.px !== v.px) { ground.px = v.px; ground.tiles.clear(); }
+    // Tiles for the wide and for the close view are both kept.
+    if (ground.px !== v.px) { const { px, tiles, other } = ground; ground.other = { px, tiles }; ground.px = v.px; ground.tiles = other.px === v.px ? other.tiles : new Map(); }
     const size = 768 / v.px;       // each tile is 768 device pixels square
     const i0 = Math.floor(v.x / size), i1 = Math.floor((v.x + v.w) / size), j0 = Math.floor(v.y / size), j1 = Math.floor((v.y + v.h) / size);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
@@ -1165,7 +1169,7 @@ export class World extends Guide {
         this.farm.paintGround(g, { x, y, w: size, h: size });
       } else ground.tiles.delete(key);
       ground.tiles.set(key, c);    // most recently used goes last
-      ctx.drawImage(c, i * size, j * size, size, size);
+      ctx.drawImage(c, i * size, j * size, size + (v.glide ? 1 : 0), size + (v.glide ? 1 : 0));
     }
     const keep = (i1 - i0 + 2) * (j1 - j0 + 2) + 6;
     for (const k of ground.tiles.keys()) { if (ground.tiles.size <= keep) break; ground.tiles.delete(k); }

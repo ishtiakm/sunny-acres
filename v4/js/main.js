@@ -83,6 +83,20 @@ function inView(at, m = 20) {
   return x > m && x < vw - m && y > r.t + m * 0.5 && y < vh - r.b - m * 0.5;
 }
 
+/** The camera moves in on the terrace: `zoom` is how far it is, between 1 and `closeUp()`. */
+let base = 1, zoom = 1;
+const closeUp = () => Math.max(1, Math.min(phone ? 1.5 : 1.45, Math.max(vw / 760, phone ? 0.8 : 1) / base));
+function glideZoom(dt) {
+  if (assigning || shoot) return;
+  const r = world.farm.rest, x = world.player.x, close = r?.open && !world.show && (zoom > 1.001 ? x > LAND.from - 60 : x > LAND.from + 30), to = close ? closeUp() : 1;
+  if (zoom === to) return;
+  zoom = calmer.matches || Math.abs(to - zoom) < 0.006 ? to : lerp(zoom, to, 1 - Math.exp(-5 * dt));
+  cam.scale = base * zoom; headroom = bars().t / cam.scale; footroom = bars().b / cam.scale;
+  // New sharp pictures only when the camera has arrived.
+  if (zoom === to) setPixelScale(cam.scale * dpr);
+}
+let sharp = 0;                        // the size for which the ground is painted
+
 function resize(force) {
   const w = window.innerWidth, h = window.innerHeight, d = window.devicePixelRatio || 1;
   if (w === vw && h === vh && d === dpr && !force) return;
@@ -103,7 +117,8 @@ function resize(force) {
     overview.x = (l + r) / 2; overview.y = (t + b) / 2;
     overview.scale = Math.min((vw - 84) / Math.max(300, r - l), (vh - (vh > 500 ? 330 : 235)) / Math.max(200, b - t), 1);
   }
-  cam.scale = assigning ? overview.scale : Math.max(Math.min(vw / 1180, vh / (!phone && vh < 760 ? 860 : 730)), vw / 1900, vh / FARM_H, 0.55);
+  base = Math.max(Math.min(vw / 1180, vh / (!phone && vh < 760 ? 860 : 730)), vw / 1900, vh / FARM_H, 0.55);
+  cam.scale = assigning ? overview.scale : base * zoom;
   headroom = bars().t / cam.scale; footroom = bars().b / cam.scale;
   setPixelScale(cam.scale * dpr);
 }
@@ -506,10 +521,10 @@ function updateScene() {
 }
 const dockOf = () => world?.farm.machines.find((m) => m.kind === 'dock');
 const still = () => Math.hypot(world.input.x, world.input.y) < 0.1 && Math.hypot(world.player.vx, world.player.vy) < 25;
-/** Glides to a place for a moment and comes back. Without `asked` it is polite: once per `key`,
+/** Glides to a place for a moment and comes back. Without `asked` it is polite: never away from the restaurant, once per `key`,
     never while the player moves or a card is open, and never for people who want less motion. */
 function lookAt(at, seconds = 2, asked = false, key = '') {
-  if (!asked && (glided === key || !still() || ui.isOpen || assigning || focus || speech || world.calm || world.paused || inView(at, at.road ? 90 : 40))) return false;
+  if (!asked && ((world.farm.rest?.open && world.player.x > LAND.from) || glided === key || !still() || ui.isOpen || assigning || focus || speech || world.calm || world.paused || inView(at, at.road ? 90 : 40))) return false;
   if (!asked) glided = key;
   focus = { ...at, glide: true, look: true, until: performance.now() + seconds * 1000 };
   return true;
@@ -589,7 +604,6 @@ function readEvents() {
     else if (e.type === 'express') toast(`${e.n} people at once! ${usd(e.tips)} in tips`);
     else if (e.type === 'fund') { toast(`+${usd(e.n)} for Rose's travel fund!`); save(); }
     else if (e.type === 'grown') toast(['', 'The farm has stone paths now!', 'Flowers grow along the paths!', 'New lamps light the farm!', 'The whole farm is in bloom!'][e.n]);
-    else if (e.type === 'boat') lookAt(BOAT_AT, 2, false, `boat${world.day}|${e.trip}`);
     else if (e.type === 'catch') { const what = Object.entries(e.load).map(([t, n]) => `${n} ${n === 1 ? single(t).toLowerCase() : GOODS[t]}`).join(' and '); if (e.first) toast(`${e.name} is back with ${what}`); world.float(`+${what}`, 330, 780, '#2f7f96', 24); if (e.first) audio.upgrade(); else audio.pop(4); }
     else if (e.type === 'find') { audio.fanfare(); toast(e.text ? `Rose wrote: "${e.text}"` : `${e.first ? 'New: ' : ''}${FINDS[e.id].name}!`); save(); }
     else if (e.type === 'collection') { toast(`The whole collection! +${usd(e.n)} for the travel fund`); save(); }
@@ -609,11 +623,10 @@ const POINT = {
   staff: () => ({ ui: ['#btnStaff'] }), express: () => ({ ui: ['#power-express'] }), harvest: () => ({ ui: ['#power-harvest'] }), shop: () => ({ ui: ['#btnShop'] }), camera: () => ({ ui: ['#btnCam'] }), board: () => ({ ui: ['#btnBoard'] }), fair: () => ({ ui: ['#btnPhoto'] }),
   upgrade: (w) => { const b = w.farm.building(w.slowKey || w.tale.first); return b && { x: b.x, y: b.y, h: b.kind === 'house' ? 150 : 85 }; },
   repairs: (w) => { const p = w.nextThing; return p && { x: p.x, y: p.y, h: 70 }; },
-  waiter: () => ({ x: 2735, y: 330, h: 60 }),
   car: (w) => { const c = w.cars.waiting; return c && { x: c.x, y: c.y, h: 150 }; },
   crop: (w) => w.surprise?.c && { x: w.surprise.c.x, y: w.surprise.c.y, h: 90 },
 };
-const DONE = { waiter: (w) => !!w.farm.rest?.waiters.length, car: (w) => w.marks.has('carDone') || !w.cars.waiting, staff: (w) => w.farm.workers.length > 0, express: (w) => w.marks.has('express'), harvest: (w) => w.marks.has('harvest'), shop: (w) => w.marks.has('openShop'), board: (w) => w.marks.has('openBoard'), upgrade: (w) => w.marks.has('upgraded'), crop: (w) => w.surprise?.k !== 'crop', camera: () => !!shoot, repairs: (w) => w.marks.has('openThing') };
+const DONE = { car: (w) => w.marks.has('carDone') || !w.cars.waiting, staff: (w) => w.farm.workers.length > 0, express: (w) => w.marks.has('express'), harvest: (w) => w.marks.has('harvest'), shop: (w) => w.marks.has('openShop'), board: (w) => w.marks.has('openBoard'), upgrade: (w) => w.marks.has('upgraded'), crop: (w) => w.surprise?.k !== 'crop', camera: () => !!shoot, repairs: (w) => w.marks.has('openThing') };
 function introduce(e) {
   const market = world.phase === 'day', show = () => { hint = { id: `new-${e.id}`, hint: true, say: e.say, at: POINT[e.id], done: DONE[e.id], t: market ? 12 : 16 }; };
   audio.pop(7); save();
@@ -949,6 +962,7 @@ let roadT = 0;                        // looking at the road goes a little below
 let free = false;                     // the player dragged the view while time stood still
 
 function render(dt) {
+  glideZoom(dt);
   const p = world.player, w = vw / cam.scale, h = vh / cam.scale, k = world.calm ? 1 : 1 - Math.exp(-6 * dt);
   if (focus && performance.now() > focus.until) focus = null;
   const target = pointAt();
@@ -956,9 +970,11 @@ function render(dt) {
   if (assigning || shoot) { x = overview.x - w / 2; y = overview.y - h / 2; }
   else {
     if (!world.paused) free = false;
+    // On the terrace the counter stays in view, not the sand below the boards.
+    const r = world.farm.rest, low = zoom > 1 && r?.open && p.x > LAND.from && p.y < r.bottom + 30 ? r.bottom + 70 + footroom - h / 2 : Infinity;
     const party = world.show ? { x: stageOf(world).x, y: stageOf(world).y + 20 } : null, on = world.show ? party : focus || party;
     if (on) { cam.x = lerp(cam.x, on.x, k * 0.6); cam.y = lerp(cam.y, on.y, k * 0.6); }
-    else if (!free) { cam.x = lerp(cam.x, p.x + p.vx * 0.16, k); cam.y = lerp(cam.y, p.y - 30 + p.vy * 0.12, k); }
+    else if (!free) { cam.x = lerp(cam.x, p.x + p.vx * 0.16, k); cam.y = lerp(cam.y, Math.min(p.y - 30 + p.vy * 0.12, low), k); }
     cam.x = clamp(cam.x, w / 2, Math.max(w / 2, world.width - w / 2)); cam.y = clamp(cam.y, h / 2 - headroom, Math.max(h / 2 - headroom, world.bottom + footroom - h / 2 + (roadT > 0 ? (phone ? 190 : 60) * Math.min(1, roadT) / cam.scale : 0)));
     roadT = focus?.road ? Math.min(1, roadT + dt * 2) : Math.max(0, roadT - dt * 1.5);
     x = cam.x - w / 2; y = cam.y - h / 2;
@@ -971,7 +987,9 @@ function render(dt) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (assigning || shoot || x < 0 || x + w > world.width) { ctx.fillStyle = '#8fd16a'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
   ctx.setTransform(s, 0, 0, s, -x * s, -y * s);
-  world.draw(ctx, { x: x - 2, y: y - 2, w: w + 4, h: h + 4, px: s });
+  const glide = !assigning && !shoot && zoom !== 1 && Math.abs(zoom - closeUp()) > 1e-9;
+  if (!glide || !sharp) sharp = s;
+  world.draw(ctx, { x: x - 2, y: y - 2, w: w + 4, h: h + 4, px: sharp, glide });
   if (target && !target.el && !ui.isOpen && !assigning) drawGuide({ h: 85, ...target }, x, y, w, h);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   // Evening light, and a short night between two days.

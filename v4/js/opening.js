@@ -15,7 +15,7 @@ const body = (x, y, look, o = {}) => ({ x, y, vx: 0, vy: 0, fx: 0, fy: 0.5, walk
 
 export class Opening {
   constructor(world, rose) {
-    const f = world.farm, team = [world.player, ...f.workers];
+    const f = world.farm, team = [world.player, ...f.workers.slice(0, 19)];
     this.t = 0; this.cut = false; this.shot = false;
     if (stageOf(world) === TERRACE) { this.onTerrace(world, rose, team); return; }
     this.rose = body(STAGE.x, 610, { ...rose }, { to: { x: STAGE.x, y: 676 } });

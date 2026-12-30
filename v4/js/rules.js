@@ -1,6 +1,6 @@
 // Every number that shapes the game, apart from the levels (levels.js). Data only, no logic.
 
-export const VERSION = '4.3.1';
+export const VERSION = '4.4';
 
 /* ------------------------------------------------------------------- time */
 
@@ -34,7 +34,7 @@ export const SKILLS = {
   shop:    { name: 'Shop',    info: 'Shelves, register and tables', good: 'Good with shoppers', icon: 'basket' },
 };
 /** Which skill each kind of job uses. */
-export const JOB_SKILL = { field: 'field', machine: 'kitchen', stock: 'shop', till: 'shop', boat: 'field', tractor: 'field', angler: 'field', waiter: 'shop' };
+export const JOB_SKILL = { field: 'field', machine: 'kitchen', stock: 'shop', till: 'shop', boat: 'field', tractor: 'field', angler: 'field', waiter: 'shop', cook: 'kitchen' };
 
 /** Every trait has a good side and a price. */
 export const TRAITS = {
@@ -120,9 +120,14 @@ export const LEVEL_COST = [1, 1.8, 3];
     `eat` is dinner, `coins` how long money lies on a table, `swap` when a waiter offers something else, `drinks` how many tables want one.
     `hold`: plates of each kitchen on the counter, `tray`: plates that a waiter carries, each before and after the bigger counter.
     `cycle`: seconds a visit takes, so that the tables are well filled; `day` says how busy it is over a market, most of all at sunset.
-    No new guests come in the `last` seconds, up to `line` groups wait `queue` seconds. One waiter looks after `each` tables. */
+    No new guests come in the `last` seconds, up to `line` groups wait `queue` seconds.
+    `crew`: who comes with the terrace (the first two) and then with every second table. They belong to the restaurant only.
+    `cart`: plates that the food cart carries, before and after the bigger counter, and `drive` how fast it goes.
+    `busy`: guests keep away while one pair of hands has this many tables waiting; `praise`: how much a well served table adds
+    to the number of groups that come at the same time. */
 export const REST = { table: 1.5, tip: 0.3, quick: 20, slow: 75, candles: 0.1, hand: 45, dishes: 80, shade: 1.4, eat: 12, coins: 40, swap: 20, drinks: 0.85,
-  hold: [6, 14], tray: [2, 4], cycle: 42, day: [[0, 0.6], [0.3, 0.7], [0.55, 0.8], [0.78, 1.5], [1, 1.5]], last: 24, line: 3, queue: 50, each: 3 };
+  hold: [6, 14], tray: [2, 4], cycle: 42, day: [[0, 0.6], [0.3, 0.7], [0.55, 0.8], [0.78, 1.5], [1, 1.5]], last: 24, line: 3, queue: 50,
+  crew: ['waiter', 'cook', 'waiter', 'waiter', 'cook', 'waiter'], cart: [8, 14], drive: 310, busy: 3, praise: 0.5 };
 
 /** The player's own upgrades: cheap and small. */
 export const PERSONAL = {

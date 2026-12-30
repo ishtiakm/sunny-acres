@@ -1,6 +1,7 @@
 // Short lessons. Each new part of the game is explained once, when it first appears.
 // `say` is one bubble, `at` is what the arrow points at, `done` ends it early. No lesson needs a tap.
 
+import { LAND } from './restaurant.js';
 const plot = (w, t) => { const p = w.farm.plots[t]; return p && { x: p.x, y: p.y, h: 85 }; };
 const shelf = (w, t) => { const s = w.farm.shelves[t]; return s && { x: s.x, y: s.y, h: 95 }; };
 const pad = (w, id) => { const p = w.farm.pads.find((x) => x.id === id); return p && { x: p.x, y: p.y, h: 70 }; };
@@ -30,9 +31,9 @@ const FLORIDA = [
 const table = (w, s) => w.farm.rest?.tables.find((t) => t.visit?.s === s) || null;
 const spotOf = (t) => t && { x: t.x, y: t.y, h: 60 };
 const LATER = [
-  { id: 'r-hand', say: 'A hand goes up! Walk to the table, and you write down what they want.', when: (w) => table(w, 'hand'), at: (w) => spotOf(table(w, 'hand')), done: (w) => w.marks.has('tookOrder') },
-  { id: 'r-fetch', say: 'Their plates wait on the counter. Walk close, and you take what they ordered.', when: (w) => table(w, 'dishes') && !w.farm.rest.waiters.length, at: (w) => { const t = table(w, 'dishes'), r = w.farm.rest, o = t?.visit.order.find((x) => !x.here), b = o && (r.bin(o.type) || r.station(o.type)); return !o ? null : o.by || w.player.stack.includes(o.type) ? spotOf(t) : b ? { x: b.inX ?? b.outX, y: b.inY ?? b.outY, h: 60 } : null; }, done: (w) => w.farm.rest?.tables.some((t) => t.visit?.order.some((o) => o.here)) || w.marks.has('tablePaid') },
-  { id: 'r-coins', say: 'They have paid, with a tip! Stand at the table to pick up the coins.', when: (w) => table(w, 'coins') && !w.farm.rest.waiters.length, at: (w) => spotOf(table(w, 'coins')), done: (w) => w.marks.has('tablePaid') },
+  { id: 'r-hand', say: 'A hand goes up! Walk to the table, and you write down what they want.', when: (w) => table(w, 'hand') && w.player.x > LAND.from, at: (w) => spotOf(table(w, 'hand')), done: (w) => w.marks.has('tookOrder') },
+  { id: 'r-fetch', say: 'Walk to the counter. What your guests ordered comes into your hands by itself.', when: (w) => table(w, 'dishes') && w.player.x > LAND.from, at: (w) => { const t = table(w, 'dishes'), r = w.farm.rest, o = t?.visit.order.find((x) => !x.here), b = o && (r.bin(o.type) || r.station(o.type)); return !o ? null : o.by || w.player.stack.includes(o.type) ? spotOf(t) : b ? { x: b.inX ?? b.outX, y: b.inY ?? b.outY, h: 60 } : null; }, done: (w) => w.farm.rest?.tables.some((t) => t.visit?.order.some((o) => o.here)) || w.marks.has('tablePaid') },
+  { id: 'r-coins', say: 'They have paid, with a tip! Stand at the table to pick up the coins.', when: (w) => table(w, 'coins') && w.player.x > LAND.from, at: (w) => spotOf(table(w, 'coins')), done: (w) => w.marks.has('tablePaid') },
 /* After that, only what follows from something the player just got. */
   { id: 'open', calm: true, stay: true, say: 'Turn the sign when you are ready. The market opens!', when: (w) => w.baked && w.marks.has('openRose'), at: () => ui('#btnMarket'), done: (w) => w.has('market') },
   { id: 'job', say: 'Tap your helper and give them a job. They keep at it all day.', when: (w) => w.farm.workers.length > 0 && w.farm.workers[0].age > 3 && !w.farm.workers.some((x) => x.job), at: (w) => { const x = w.farm.workers[0]; return x && { x: x.x, y: x.y, h: 85 }; }, done: (w) => w.farm.workers.some((x) => x.job) },

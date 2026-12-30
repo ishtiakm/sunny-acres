@@ -32,8 +32,15 @@ export function rr(ctx, x, y, w, h, r) {
 /* Rasterising hundreds of small paths per frame is slow, so artwork that does not change is
    drawn once per device-pixel scale and then blitted 1:1. It stays exactly as sharp. */
 let pixelScale = 2;
-const sprites = new Map();
-export function setPixelScale(px) { if (px !== pixelScale) { pixelScale = px; sprites.clear(); } }
+/** Painted pictures for the two sizes used last: the camera goes in and out at the restaurant all the time. */
+const shelfOf = new Map();
+let sprites = new Map();
+export function setPixelScale(px) {
+  if (px === pixelScale) return;
+  shelfOf.set(pixelScale, sprites); pixelScale = px;
+  sprites = shelfOf.get(px) || new Map(); shelfOf.delete(px);
+  while (shelfOf.size > 1) shelfOf.delete(shelfOf.keys().next().value);
+}
 
 /** Draws `fn` (which paints around 0,0) at (x, y). Bounds are l/t/w/h relative to the origin. */
 const lk = (b) => LOOKS.key(b);
@@ -796,7 +803,7 @@ export class Machine {
   get busy() { return this.output < this.outCap && this.ports.every((p) => p.count > 0); }
   give(w, a) { this.output--; a.receive(w, this.makes, this.outX, this.outY - 22, a !== w.player); }
   finish(w) {
-    this.output++;
+    if (!w.rest?.claim(this.makes)) this.output++;
     this.hop = 1;
     w.sfx('ding');
     w.puff(this.outX, this.outY - 18, 4, '#fff3d0');
