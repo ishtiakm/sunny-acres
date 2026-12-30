@@ -87,19 +87,27 @@ export class Worker extends Actor {
       this.offer(w, type, 'field', add, null);
     }
     for (const m of w.machines) {
-      if (!(all || (k === 'machine' && job.id === m.id))) continue;
+      if (m.station || !(all || (k === 'machine' && job.id === m.id))) continue;
       for (const p of m.ports) if (p.space > 2) add(p.needs, p, 'kitchen', missing(m, p) + 1.5 + (1 - Math.min(1, (m.output + p.count) / 8)) * 1.6 + (w.short(m.makes) ? 1.8 : 0), m);
       for (const p of m.ports) this.fromIce(w, p.needs, 'kitchen', add, m);
       this.offer(w, m.makes, 'kitchen', add, m);
     }
     if (all || k === 'stock') { const c = w.world.cars.task(this, false); if (c) add(c.type, c.to, 'shop', 3.6, null); }
-    if (all || k === 'stock') for (const type in w.shelves) { this.fromIce(w, type, 'shop', add, null); this.toShelf(w, type, 'shop', add, null); this.toYard(w, type, 'shop', add, null); }
+    if (all || k === 'stock') for (const type in w.shelves) { this.fromIce(w, type, 'shop', add, null); this.toStore(w, type, 'shop', add, null); this.toShelf(w, type, 'shop', add, null); this.toYard(w, type, 'shop', add, null); }
   }
   toShelf(w, type, kind, add, m) {
     const s = w.shelves[type];
     if (!s) return;
     const heading = w.workers.reduce((a, h) => a + (h !== this && h.task?.to === s ? h.load : 0), 0), space = s.space - heading;
     if (space >= 2) add(type, s, kind, 1 + (space / s.cap) * 1.7 + (w.short(type) ? 1.7 : 0), m);
+  }
+  /** The storehouse of the restaurant comes before the shelves, apart from a shelf that is nearly empty.
+      The manager's cart fetches what grows far away. */
+  toStore(w, type, kind, add, m) {
+    const b = w.store?.bin(type), p = w.plots[type];
+    if (!b || !p || (w.managed && dist(p.x, p.y, b.inX, b.inY) > 1000)) return;
+    const heading = w.workers.reduce((a, h) => a + (h !== this && h.task?.to === b ? Math.max(h.load, h.cap || 0) : 0), 0), space = b.space - heading;
+    if (space >= 2) add(type, b, kind, 3.3 + (space / b.m.cap) * 0.8, m);
   }
   /** A big order that waits in the loading bay. */
   toYard(w, type, kind, add, m) {
@@ -110,9 +118,10 @@ export class Worker extends Actor {
   }
   /** Goods from one field or machine: to the shelf, or wherever else they are an ingredient. */
   offer(w, type, kind, add, m) {
+    this.toStore(w, type, kind, add, m);
     this.toShelf(w, type, kind, add, m);
     this.toYard(w, type, kind, add, m);
-    for (const o of w.machines) for (const p of o.ports) if (p.needs === type && p.space > 2) add(type, p, kind, missing(o, p) + (o.ports.length > 1 ? 1.6 : 1.2) + (1 - Math.min(1, (o.output + p.count) / 8)) * 1.5 + (w.short(o.makes) ? 1.5 : 0), m);
+    for (const o of w.machines) for (const p of o.ports) if (!o.station && p.needs === type && p.space > 2) add(type, p, kind, missing(o, p) + (o.ports.length > 1 ? 1.6 : 1.2) + (1 - Math.min(1, (o.output + p.count) / 8)) * 1.5 + (w.short(o.makes) ? 1.5 : 0), m);
     this.fromIce(w, type, kind, add, m);
     // A pond that is nearly full: the rest goes into the ice house, but only when nobody needs it.
     const b = w.ice?.bin(type), p = w.plots[type];
@@ -124,7 +133,7 @@ export class Worker extends Actor {
     const b = w.ice?.bin(type), s = w.shelves[type], low = (q) => q.count + q.incoming < 4 && !w.workers.some((h) => h !== this && h.task?.to === q);
     if (!b?.count) return;
     if (s && low(s)) add(type, s, kind, 1.9 + (w.short(type) ? 1.7 : 0), m, b);
-    for (const o of w.machines) for (const p of o.ports) if (p.needs === type && low(p)) add(type, p, kind, 2.1 + (w.short(o.makes) ? 1.2 : 0), m, b);
+    for (const o of w.machines) for (const p of o.ports) if (!o.station && p.needs === type && low(p)) add(type, p, kind, 2.1 + (w.short(o.makes) ? 1.2 : 0), m, b);
   }
 
   choose(w, job) {
@@ -222,8 +231,8 @@ export class Worker extends Actor {
     if (!f.hit && this.goto(w, dt, f.x + f.side * 15, f.y)) { this.fx = -f.side * 0.8; this.fy = 0.2; f.there = true; if (f.with.five?.there && f.with.five.with === this) { f.hit = f.with.five.hit = true; f.t = f.with.five.t = 0.7; w.sfx('pop', 9); w.float('★', f.x, f.y - 74, '#f2a81d', 26); } }
     if (f.t <= 0) this.five = null;
   }
-  homeX(w) { if (this.job?.k === 'cook' && w.rest?.open) return 1480 + (w.workers.filter((h) => h.job?.k === 'cook').indexOf(this) % 4) * 46; if (this.job?.k === 'waiter' && w.rest?.open) return 2630 + (w.rest.waiters.indexOf(this) % 7) * 40; return (w.bay ? 470 : 226) + (w.workers.indexOf(this) % 9) * 42; }
-  homeY(w) { if (this.job?.k === 'cook' && w.rest?.open) return 330; if (this.job?.k === 'waiter' && w.rest?.open) return w.rest.bottom + 40; return (w.bay ? 822 : 1058) + Math.floor(w.workers.indexOf(this) / 9) * 25; }
+  homeX(w) { if (this.job?.k === 'cook' && w.rest?.open) return 2840 + (w.rest.cooks.indexOf(this) % 8) * 46; if (this.job?.k === 'waiter' && w.rest?.open) return 3430 + (w.rest.waiters.indexOf(this) % 7) * 40; return (w.bay ? 470 : 226) + (w.workers.indexOf(this) % 9) * 42; }
+  homeY(w) { if (this.job?.k === 'cook' && w.rest?.open) return 470; if (this.job?.k === 'waiter' && w.rest?.open) return w.rest.bottom + 40; return (w.bay ? 822 : 1058) + Math.floor(w.workers.indexOf(this) / 9) * 25; }
 
   /** Somebody with the second job "order cars" sees a car they can bring something to. */
   carFirst(w) { return this.cars && !this.dayOff && !!w.world.cars.task(this, true); }
@@ -316,7 +325,9 @@ export class Worker extends Actor {
     const type = this.stack[this.stack.length - 1], old = this.task || {};
     if (!type) return null;
     const s = w.shelves[type], keep = { kind: old.kind || 'shop', m: old.m || null, focused: old.focused };
-    const other = w.targets().find((t) => t.needs === type && t.space > 0);
+    // The people of the restaurant bring it to a kitchen, the counter or the storehouse, all others to the market.
+    const yard = (t) => !!(t.plate || t.m?.station || t.m?.kind === 'store'), other = w.targets().find((t) => t.needs === type && t.space > 0 && (this.crew ? yard(t) : !t.plate && !t.m?.station));
+    if (this.crew) { if (other) return { type, to: other, ...keep }; this.drop(w); return null; }
     return { type, to: s && s.space > 0 ? s : other || s || old.to || Object.values(w.shelves)[0], ...keep };
   }
 

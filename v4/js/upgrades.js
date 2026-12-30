@@ -3,7 +3,7 @@
 
 import { Market } from './market.js';
 import { WET } from './entities.js';
-import { EFFECT, GEAR, ICE, HOME_WALK, LEVEL_COST, REST, UPGRADES } from './rules.js';
+import { EFFECT, GEAR, ICE, HOME_WALK, LEVEL_COST, REST, STORE, UPGRADES } from './rules.js';
 import { GOODS } from './levels.js';
 import { dress } from './looks.js';
 
@@ -73,7 +73,7 @@ export class Builds extends Market {
     else if (kind === 'shelf') { b.cap = EFFECT.shelf + n('space') * EFFECT.space; b.count = Math.min(b.count, b.cap); b.waits = 1 + n('display') * 0.4; }
     else if (kind === 'till') { b.speed = 1 / EFFECT.scan ** n('scan'); b.lanes = 1 + n('twin'); b.waits = 1 + n('sweets') * 0.4; b.tips = n('tips') * EFFECT.tips; }
     else if (kind === 'table' || kind === 'pass') return;
-    else if (kind !== 'dock' && kind !== 'ice') { b.speed = EFFECT.oven[n('more')]; b.thrift = n('thrift') * EFFECT.thrift; if (kind === 'cow' || kind === 'coop') b.grow(n('more')); }
+    else if (kind !== 'dock' && kind !== 'ice' && kind !== 'store') { b.speed = EFFECT.oven[n('more')]; b.thrift = n('thrift') * EFFECT.thrift; if (kind === 'cow' || kind === 'coop') b.grow(n('more')); }
   }
   growth(type, extra = 0) { return EFFECT.grow ** (this.count(type, 'fast') + extra) * this.world.gift('seeds') * (1 + (WET.has(type) ? 0 : this.gearBonus('sprinkler', 'grow'))) * (1 + this.charm('grow')); }
   /** What a machine that works all the time adds, for example 0.08 for 8% faster. */
@@ -101,7 +101,7 @@ export class Builds extends Market {
       space: `Holds ${b.cap} → ${b.cap + EFFECT.space}`, display: 'People wait 40% longer, pay 6% more', sign: '40% more people want it',
       scan: 'The line moves 40% faster', twin: `${b.lanes} → ${b.lanes + 1} people pay at the same time`, sweets: 'People wait in line 40% longer', tips: 'Every sale earns 5% more',
       seats: 'Room for 2 → 4 guests', shade: `Guests wait ${Math.round((REST.shade - 1) * 100)}% longer`, candles: `Tips are ${Math.round(REST.candles * 100)}% of the bill higher`, pass: `Holds ${REST.hold[0]} → ${REST.hold[1]} plates of each kitchen. Waiters carry ${REST.tray[0]} → ${REST.tray[1]}`,
-      engine: 'Every trip takes 18% less time', bait: 'Every trip brings home 20% more', room: `Holds ${ICE.small} → ${ICE.big} pieces`,
+      engine: 'Every trip takes 18% less time', bait: 'Every trip brings home 20% more', room: b.kind === 'store' ? `Holds ${b.cap} → ${STORE.cap[n('room') + 1]} of each` : `Holds ${ICE.small} → ${ICE.big} pieces`,
     }[id];
   }
 }

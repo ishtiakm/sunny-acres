@@ -2,6 +2,17 @@
 
 Version 4 has its own saved games. Everybody starts from the beginning, and versions 1, 2 and 3 stay as they are.
 
+## 4.6
+
+After playing 4.5. The market feeds the restaurant now, and each has its own people. Saved games go on.
+
+- **First the market, then the restaurant.** Next to the market you build a storehouse. Helpers fill it before the shelves. Your market is ready when, on one whole day, the storehouse gets 10 of each of the six goods and at most one shopper in twenty leaves because a shelf is empty. A long line does not count. A board shows what is missing, and until that day everything in the storehouse is sold at sunset.
+- **A manager for the market.** Then you hire Marisol. She finds a job for people without one, sends somebody to every order car, and her cart brings goods to the storehouse. She gets a wage and never spends your money. You can still work in the market at any time. With her, you can open the restaurant.
+- **The restaurant has its own kitchens.** The shrimp shack and the crab kitchen moved from the market to a kitchen yard beside the terrace, and the restaurant has a grill of its own. Coconut shrimp and spicy crab are served only at the tables, for better prices. The market keeps fish, limes, grilled fish, shrimp, crabs, coconuts and spices.
+- **Restaurant people work only there.** A cook carries goods from the storehouse to the kitchens and the finished dishes to the counter, and a waiter serves. You can do both jobs, too. Nobody swaps sides any more, and the switch between shelves and tables is gone.
+- Lime trees and crab traps grow a little faster. The challenge "All nine" is now "The whole market" in Florida, for its seven goods.
+- **Older saves:** an open restaurant stays open with its people. Kitchens you own move over for free with everything you added to them, the storehouse is free too, and dishes that were still on a market shelf are paid out. Marisol is yours to hire.
+
 ## 4.5
 
 After playing 4.4. Saved games go on, and people who already work at the restaurant stay.

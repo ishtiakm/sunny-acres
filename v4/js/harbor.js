@@ -1,7 +1,7 @@
 // Florida: the ice house, and how the ponds, the crab traps, the palms and Hotel Rosa look.
 
 import { ICONS, LOOKS, Machine, TAU, box, clamp, disc, drawIcon, elastic, label, rr, shadow, sprite } from './entities.js';
-import { FRESH, ICE } from './rules.js';
+import { FRESH, ICE, STORE } from './rules.js';
 
 const line = (c, col, w, pts) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); };
 const poly = (c, col, pts) => { c.fillStyle = col; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); };
@@ -58,6 +58,51 @@ LOOKS.ice = (c, b) => {
   disc(c, '#fff', 0, -112, 17); drawIcon(c, 'ice', 0, -112, 1);
   if (big) { box(c, '#bfe3ee', 48, -176, 34, 48, 6); disc(c, '#4fb3c9', 65, -176, 19, 7); disc(c, '#fff', 65, -178, 14, 4); }
   for (const s of [-1, 1]) for (let i = 0; i < 3; i++) poly(c, 'rgba(255,255,255,.95)', [[s * (W - 14 - i * 14) - 4, -84], [s * (W - 14 - i * 14) + 4, -84], [s * (W - 14 - i * 14), -70 + i * 3]]);
+};
+
+/* ---------------------------------------------------------- the storehouse */
+
+/** One kind of goods in the storehouse. The market brings it, the restaurant takes it. */
+class Rack extends Bin {
+  get space() { return Math.max(0, this.m.cap - this.count - this.incoming); }
+  accept(w, a, far) { const n = this.incoming; super.accept(w, a, far); if (this.incoming > n) this.m.note(w, this.needs); }
+}
+/** Between the market and the restaurant: two rows of boxes, one for every kind that the restaurant cooks with. */
+export class Storehouse extends Machine {
+  constructor(id, def, x, y, instant, raw) {
+    super({ id, kind: 'store', name: def.name, x, y, makes: 'store', rate: 1, outX: x, outY: y + 60, outCap: 0 }, instant);
+    this.solid = { x: x - 84, y: y - 40, w: 168, h: 44 };
+    this.bins = raw.map((t, i) => new Rack(this, t, x - 62 + (i % 3) * 62, y + 54 + Math.floor(i / 3) * 70));
+  }
+  get cap() { return STORE.cap[Math.min(this.lv || 0, 2)]; }
+  get busy() { return false; }
+  bin(type) { return this.bins.find((b) => b.needs === type); }
+  /** Counts what came in today: for the day that proves that the market feeds both. */
+  note(w, type) { const s = w.today.stored; s[type] = (s[type] || 0) + 1; }
+  update(dt) { this.age += dt; for (const b of this.bins) b.bump = Math.max(0, b.bump - dt * 5); }
+  pack() { return this.bins.map((b) => b.count + b.incoming); }
+  unpack(list) { (Array.isArray(list) ? list : []).slice(0, this.bins.length).forEach((n, i) => { if (Number.isInteger(n) && n > 0) this.bins[i].count = Math.min(n, STORE.cap[2] + 20); }); }
+  drawFloor() { /* the boxes stand in front */ }
+  drawLack() { /* it needs nothing */ }
+  collect(add, ctx) {
+    const s = elastic(this.age / 0.8);
+    add(this.y + 2, () => { ctx.save(); ctx.translate(this.x, this.y); ctx.scale(s, s); sprite(ctx, `store|${this.lv || 0}`, 0, 0, -130, -200, 260, 220, (c) => LOOKS.store(c, this)); ctx.restore(); });
+    for (const b of this.bins) add(b.inY, () => { this.crate(ctx, b.inX, b.inY, b.needs, Math.min(b.count, 9), '#b67a42', b.bump); label(ctx, String(b.count), b.inX, b.inY + 14, 15, '#fff', b.count ? '#7a4f2a' : '#c0432f', 4); });
+  }
+}
+LOOKS.store = (c, b) => {
+  const lv = b.lv || 0, W = 92, H = lv > 1 ? 112 : 84;
+  shadow(c, 0, 4, W + 12, 13);
+  box(c, '#a8683a', -W, -H, W * 2, H + 4, 6); for (let i = 0; i < Math.floor(H / 14); i++) box(c, i & 1 ? '#c98a4f' : '#d59a5e', -W + 4, -H + 4 + i * 14, W * 2 - 8, 12, 2);
+  poly(c, '#7d3f2a', [[-W - 16, -H + 4], [0, -H - 56], [W + 16, -H + 4]]); poly(c, '#b5563a', [[-W - 6, -H], [0, -H - 50], [W + 6, -H]]);
+  for (let i = 1; i < 4; i++) line(c, 'rgba(90,35,20,.35)', 2.5, [[-W + 6 + i * 21, -H - i * 10.4], [W - 6 - i * 21, -H - i * 10.4]]);
+  box(c, '#6b4426', -44, -58, 88, 62, 5);
+  for (const y of [-40, -20]) box(c, '#8c5a34', -40, y + 12, 80, 4, 1);
+  [['fish', -26, -36], ['lime', 0, -36], ['crab', 26, -36], ['coconut', -26, -14], ['shrimp', 0, -14], ['spice', 26, -14]].forEach(([k, x, y]) => drawIcon(c, k, x, y, 0.72));
+  for (const s of [-1, 1]) { box(c, '#7a4a2a', s * 60 - 14, -56, 28, 60, 4); line(c, '#a8683a', 4, [[s * 60 - 9, -50], [s * 60 + 9, -4]]); line(c, '#a8683a', 4, [[s * 60 + 9, -50], [s * 60 - 9, -4]]); }
+  if (lv > 1) for (const x of [-46, 0, 46]) { box(c, '#6b4426', x - 13, -96, 26, 24, 4); box(c, '#ffe6a6', x - 10, -93, 20, 18, 3); }
+  disc(c, '#fff', 0, -H - 20, 16); drawIcon(c, 'store', 0, -H - 20, 0.95);
+  if (lv) { box(c, '#b67a42', W - 4, -30, 26, 30, 4); box(c, '#8c5a34', W - 4, -18, 26, 4, 1); drawIcon(c, 'coconut', W + 9, -34, 0.6); }
 };
 
 /* ------------------------------------------------------- ponds and traps */

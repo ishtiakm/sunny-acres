@@ -230,7 +230,7 @@ function hit(sx, sy, touch) {
   if (plus) return ['building', { key: plus }];
   for (const t in f.shelves) if (inside(f.shelves[t], -62, -90, 62, 32)) return ['building', { key: `shelf:${t}` }];
   if (inside(f.register, -68, -60, 68, 32)) return ['building', { key: 'till' }];
-  for (const m of f.machines) if (m.kind === 'house' ? inside(m, -92, -150, 92, 14) : m.kind === 'dock' ? inside(m, -240, -95, 20, 60) : m.kind === 'drinks' || m.kind === 'platter' ? inside(m, -58, -112, 58, 16) : inside(m, -122, -90, 122, 95)) return ['building', { key: m.id }];
+  for (const m of f.machines) if (m.kind === 'house' ? inside(m, -92, -150, 92, 14) : m.kind === 'dock' ? inside(m, -240, -95, 20, 60) : m.kind === 'store' ? inside(m, -108, -146, 108, 130) : m.station ? inside(m, m.kind === 'kitchen' ? -74 : -58, m.kind === 'kitchen' ? -142 : -112, m.kind === 'kitchen' ? 74 : 58, 16) : inside(m, -122, -90, 122, 95)) return ['building', { key: m.id }];
   if (f.rest?.open) { if (inside(f.rest.pass, -122, -110, 160, 12)) return ['building', { key: 'pass' }]; for (const t of f.rest.tables) if (!t.visit && inside(t, -48, -48, 48, 14)) return ['building', { key: t.id }]; }
   if (f.tractor.lv && f.tractor.state === 'park' && !f.tractor.rider && dist(x, y, f.tractor.x, f.tractor.y - 30) < 46) return ['shop', {}];
   if (world.has('shop') && dist(x, y, 128, 1040) < 62) { if (touch !== undefined && world.toys.horn) audio.honk(world.toys.horn); return ['shop', {}]; }
@@ -501,7 +501,7 @@ function jump() {
   const w = world, p = w?.player;
   if (!p || !w.farm.rest?.open || !w.running || w.show || assigning) return;
   if (w.farm.tractor.rider) w.farm.tractor.dismount(w.farm);
-  const to = p.x > LAND.from ? { x: 1312, y: 690 } : { x: 2767, y: 556 };
+  const to = p.x > LAND.from ? { x: 1312, y: 690 } : { x: 3567, y: 556 };
   w.dust(p.x, p.y, 8); p.x = to.x; p.y = to.y; p.vx = p.vy = 0; p.squash = 1; w.dust(to.x, to.y, 8);
   focus = null; free = false; cam.x = to.x; cam.y = to.y - 30;
   audio.whoosh?.(); audio.pop(5); w.mark('jumped');
@@ -589,6 +589,8 @@ function readEvents() {
     else if (e.type === 'choose') { if (!ui.isOpen && !assigning) ui.open('building', { key: e.key }); }
     else if (e.type === 'intro') introduce(e);
     else if (e.type === 'fixed') fixed(e);
+    else if (e.type === 'ready') { save(); later.push(() => { audio.fanfare(); world.confetti(2690, 330, 40); story(fairTalk().ready2); }); }
+    else if (e.type === 'moved') later.push(() => ui.open('moved', { open: e.open }));
     else if (e.type === 'loan') { audio.cash(4); world.coins(p.x, p.y - 40, 14); toast(`${usd(e.get)} from Ms. Penny`); save(); }
     else if (e.type === 'paid') { audio.chime(); world.coins(p.x, p.y - 40, 18); penny(e.late ? 'paidLate' : 'paid'); }
     else if (e.type === 'late') penny(e.fee ? 'late' : 'wait', { n: usd(e.fee) });
@@ -629,7 +631,7 @@ const POINT = {
   staff: () => ({ ui: ['#btnStaff'] }), express: () => ({ ui: ['#power-express'] }), harvest: () => ({ ui: ['#power-harvest'] }), shop: () => ({ ui: ['#btnShop'] }), camera: () => ({ ui: ['#btnCam'] }), board: () => ({ ui: ['#btnBoard'] }), fair: () => ({ ui: ['#btnPhoto'] }),
   upgrade: (w) => { const b = w.farm.building(w.slowKey || w.tale.first); return b && { x: b.x, y: b.y, h: b.kind === 'house' ? 150 : 85 }; },
   repairs: (w) => { const p = w.nextThing; return p && { x: p.x, y: p.y, h: 70 }; },
-  waiter: () => ({ x: 2735, y: 330, h: 60 }),
+  waiter: () => ({ x: 3535, y: 330, h: 60 }),
   car: (w) => { const c = w.cars.waiting; return c && { x: c.x, y: c.y, h: 150 }; },
   crop: (w) => w.surprise?.c && { x: w.surprise.c.x, y: w.surprise.c.y, h: 90 },
 };
@@ -663,8 +665,8 @@ function fixed(e) {
   const say = [[world.tale.who, t.say[1]]];
   if (e.id !== 'meadow' && world.state.id === 'iowa' && t.main && world.mainDone === 2) say.push(...ft.meadow.slice(0, 1));
   if (e.id === (world.tale.site || 'meadow')) say.splice(0, 1, ...ft.ready);
-  // In Florida: two kitchens make Irrfan dream of tables, and six tables make Rosa dream of a festival.
-  if (ft.second && t.main && world.mainDone === 2 && !world.whole('terrace')) say.splice(0, 1, ...ft.second);
+  // In Florida: the storehouse makes Irrfan dream of tables, and six tables make Rosa dream of a festival.
+  if (ft.second && e.id === 'store') say.splice(0, 1, ...ft.second);
   if (ft.invite && (t.main || e.id === 'table6') && world.mainDone === 3 && world.whole('table6')) say.push(...ft.invite);
   if (world.phase === 'day') story(say.slice(0, 2)); else later.push(() => story(say.slice(0, 2)));
 }
@@ -751,6 +753,8 @@ function goalNow() {
   const w = world, o = w.phase === 'day' && w.cars.waiting, h = w.wishNow, t = w.nextThing;
   if (o) { const q = o.wants.find((x) => x.got < x.n) || o.wants[0]; return { icon: iconCanvas(q.type, 30), key: `car${q.type}${o.spot}`, text: 'A car waits', n: o.got, of: o.total, note: `${o.got}/${o.total}`, car: o }; }
   if (h) return { icon: wishCanvas(h, 34), key: h.kind + h.id, text: h.name, n: h.have, of: h.cost, note: h.have >= h.cost ? 'Yours!' : usd(h.cost), card: ['wish', {}] };
+  // The storehouse stands, and the market still has to show that it can fill it.
+  if (w.farm.store && !w.farm.ready) { const q = w.farm.trial; return { icon: iconCanvas('store', 30), key: 'feed', text: 'Fill the storehouse', n: q.n, of: q.of, note: `${q.n}/${q.of}`, card: ['building', { key: 'store' }] }; }
   if (t) return { icon: iconCanvas(t.def.icon, 30), key: t.id, text: t.def.label, n: Math.min(t.def.cost, w.money + t.paid), of: t.def.cost, note: w.money >= t.remaining ? 'Ready!' : usd(t.remaining), card: ['thing', { id: t.id }] };
   return null;
 }

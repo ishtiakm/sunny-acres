@@ -396,3 +396,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 @media (max-width: 620px) { .places { gap: 8px; } .place { padding: 5px 5px 10px; font-size: 15px; border-width: 2px; } .place span { font-size: 13px; } #trips small { white-space: normal; } }
 @media (max-height: 500px) and (min-width: 621px) { .hotelframe { width: 58vh; } .place .postcard { width: auto; height: 38vh; margin: 0 auto; } }
 .crewline { flex-wrap: wrap; } .crewline p { flex: 1 1 200px; }
+.feed { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 0 0 8px; } .feed span { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border-radius: 12px; background: #fff; border: 2px solid var(--edge); font-size: 15px; } .feed span.ok { border-color: var(--green); background: #eefaf0; color: var(--green-dark); }
+.feedlost { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; } .feedlost.ok b { color: var(--green-dark); }
+@media (max-width: 420px) { .feed { grid-template-columns: repeat(3, minmax(0, 1fr)); } .feed span { flex-direction: row; justify-content: center; } }
+.facts2.long { grid-template-columns: 1fr; }

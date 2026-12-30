@@ -34,7 +34,8 @@ export class Spots {
     if (k === 'field') return [b.x + b.w / 2 - 24, b.y + b.h / 2 + 22];
     if (k === 'table') return [b.x + 66, b.y + 40];
     if (k === 'pass') return [b.x - 150, b.y + 26];
-    if (k === 'drinks' || k === 'platter') return [b.x + 4, b.y + 100];
+    if (b.station) return [b.x + 4, b.y + 100];
+    if (k === 'store') return [b.x + 4, b.y + 176];
     return k === 'house' ? [b.x + 4, b.y + 52] : [b.x - 60, b.y + 112];
   }
   update(dt) {

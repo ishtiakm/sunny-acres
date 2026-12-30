@@ -3,7 +3,7 @@
 import { clamp } from './entities.js';
 import { CRATES, CRAVE, CROWD, EFFECT, LAST_CALL, MARKET, PERKS, POSTERS, PRICES, RUSH, UNIT } from './rules.js';
 
-export const newDay = () => ({ earned: 0, tickets: 0, tables: 0, guests: 0, tips: 0, plates: 0, tablePay: 0, tableFast: 0, tablesFull: 0, tablesLost: 0, full: 0, carsFull: 0, carsPart: 0, carsPay: 0, carFast: 0, carBig: 0, wages: 0, spent: 0, served: 0, dropped: 0, landed: 0, half: 0, halfPay: 0, lost: { empty: 0, queue: 0, price: 0 }, want: {}, sold: {}, missed: {}, pricey: {}, made: {} });
+export const newDay = () => ({ earned: 0, tickets: 0, tables: 0, guests: 0, tips: 0, plates: 0, tablePay: 0, tableFast: 0, tablesFull: 0, tablesLost: 0, full: 0, carsFull: 0, carsPart: 0, carsPay: 0, carFast: 0, carBig: 0, wages: 0, spent: 0, served: 0, dropped: 0, landed: 0, half: 0, halfPay: 0, lost: { empty: 0, queue: 0, price: 0 }, stored: {}, want: {}, sold: {}, missed: {}, pricey: {}, made: {} });
 const add = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
 
 export class Market {
@@ -24,7 +24,7 @@ export class Market {
     const from = src?.ports ? src.ports.reduce((a, p) => a + this.count(this.keyOf(p.needs), 'quality') * EFFECT.recipe, 0) : 0;
     return own + from + EFFECT.display * this.count(`shelf:${type}`, 'display');
   }
-  price(type, lv = this.priceLevel(type), extra = 0) { return Math.max(1, Math.round((this.craved(type) ? CRAVE.pay : 1) * this.def.prices[type] * PRICES[lv].mult * this.quality(type, extra))); }
+  price(type, lv = this.priceLevel(type), extra = 0) { return Math.max(1, Math.round((this.craved(type) ? CRAVE.pay : 1) * (this.def.prices[type] ?? this.def.menu[type]) * PRICES[lv].mult * this.quality(type, extra))); }
   /** Whether today's news or weather makes people want this. */
   craved(type, day = this.world.day) { return this.world.wanted(day).includes(type); }
   /** Chance that a shopper finds `type` too expensive. */
@@ -132,6 +132,7 @@ export class Market {
     const note = (id, k) => { (this.diag[id] ||= {})[k] = (this.diag[id][k] || 0) + dt; };
     for (const t in this.plots) { const p = this.plots[t]; note(t, p.ripeCount > p.crops.length * 0.5 ? 'full' : 'run'); }
     for (const m of this.machines) {
+      if (m.station || m.kind === 'store') continue;
       const starved = m.ports.find((p) => !p.count);
       note(m.makes, m.output >= Math.min(8, m.outCap - 1) ? 'full' : starved ? 'starve' : 'run');
       if (starved && m.output < 8) note(m.makes, `no:${starved.needs}`);

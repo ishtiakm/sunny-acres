@@ -350,7 +350,7 @@ const SEA = {
       if (!s) continue;
       let k = s.count + s.back;
       s.count = 0; s.back = 0;
-      for (const m of f.machines) for (const p of m.ports) if (p.needs === t) { k += p.count; p.count = 0; }
+      for (const m of f.machines) if (!m.station) for (const p of m.ports) if (p.needs === t) { k += p.count; p.count = 0; }
       n += k; pay += k * f.price(t) * HALF;
     }
     pay = Math.round(pay);

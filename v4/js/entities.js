@@ -434,11 +434,11 @@ export class Player extends Actor {
     if (full && !this.maxT) w.sfx('full');
     this.maxT = full ? this.maxT + dt : 0;
   }
-  /** At the ice house you put down what you bring. Come with free hands and stand still, and you take something out. */
+  /** At the ice house and the storehouse you put down what you bring. Come with free hands and stand still, and you take something out. */
   atIce(w) {
-    const bins = w.ice?.bins || [], b = bins.reduce((a, q) => (dist(this.x, this.y, q.inX, q.inY) < dist(this.x, this.y, a.inX, a.inY) ? q : a), bins[0]);
+    const bins = [...(w.ice?.bins || []), ...(w.store?.bins || [])], b = bins.reduce((a, q) => (dist(this.x, this.y, q.inX, q.inY) < dist(this.x, this.y, a.inX, a.inY) ? q : a), bins[0]);
     if (!b || dist(this.x, this.y, b.inX, b.inY) > 62) { this.iceTake = null; return null; }
-    this.iceTake ??= !this.stack.some((t) => w.ice.bin(t));
+    this.iceTake ??= !this.stack.some((t) => b.m.bin(t));
     return b;
   }
   transfer(w) {
@@ -452,7 +452,9 @@ export class Player extends Actor {
       if (!t.plate && dist(this.x, this.y, t.inX, t.inY) < (t.reach || 52) && t.space > 0 && this.stack.includes(t.needs)) { t.accept(w, this); this.xfer = step; return; }
     }
     for (const m of w.machines) {
-      if (m.kind !== 'drinks' && m.kind !== 'platter' && !this.full && m.output > 0 && dist(this.x, this.y, m.outX, m.outY) < 54) { m.give(w, this); this.xfer = step; return; }
+      // In the kitchen yard nobody picks up plates by walking past while the cooks carry them.
+      if (m.kind === 'drinks' || m.kind === 'platter' || (m.station && w.rest.stocked && this.stillT < 0.15)) continue;
+      if (!this.full && m.output > 0 && dist(this.x, this.y, m.outX, m.outY) < 54) { m.give(w, this); this.xfer = step; return; }
     }
   }
   draw(ctx, w) {
@@ -460,7 +462,7 @@ export class Player extends Actor {
     const look = w?.teamLook ? w.teamLook(this.look) : this.look;
     if (w?.rest?.drawRest(ctx, this, look)) return;
     drawPerson(ctx, this, look, this.stack.length > 0);
-    if (!(this.x > 2560 && w?.rest?.open && w.rest.drawTray(ctx, this))) this.drawStack(ctx);
+    if (!(w?.rest?.open && w.rest.near(this.x) && w.rest.drawTray(ctx, this))) this.drawStack(ctx);
   }
   drawOverlay(ctx) {
     this.drawRing(ctx);
@@ -803,7 +805,7 @@ export class Machine {
   get busy() { return this.output < this.outCap && this.ports.every((p) => p.count > 0); }
   give(w, a) { this.output--; a.receive(w, this.makes, this.outX, this.outY - 22, a !== w.player); }
   finish(w) {
-    if (!w.rest?.claim(this.makes)) this.output++;
+    this.output++;
     this.hop = 1;
     w.sfx('ding');
     w.puff(this.outX, this.outY - 18, 4, '#fff3d0');
