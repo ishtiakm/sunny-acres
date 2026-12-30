@@ -55,8 +55,8 @@ const SLOTS = {
   PEN: { x: 316, y: 690 }, COOP: { x: 316, y: 420 }, M1: { x: 840, y: 240 }, M2: { x: 1300, y: 240 }, M3: { x: 2310, y: 760 }, M4: { x: 700, y: 965 }, DOCK: { x: 455, y: 806 },
   // Florida: the spice garden, the crab traps in the bay, and the ice house.
   E: { x: 2270, y: 745, w: 270, h: 176 }, TRAPS: { x: 285, y: 966, w: 236, h: 150 }, ICE: { x: 650, y: 965 },
-  STORE: { x: 2690, y: 380 }, K1: { x: 2895, y: 328 }, K2: { x: 3088, y: 328 }, K3: { x: 3281, y: 328 },      // the kitchen yard of the restaurant
-  BAR: { x: 3752, y: 320 }, FIRE: { x: 3973, y: 320 },              // on the terrace
+  STORE: { x: 2720, y: 380 }, K1: { x: 2950, y: 328 }, K2: { x: 3210, y: 328 }, K3: { x: 3470, y: 328 },      // the kitchen yard of the restaurant
+  BAR: { x: 4090, y: 320 }, FIRE: { x: 4368, y: 320 },              // on the terrace
 };
 const SHELF_X = [970, 1135, 1300, 1465, 1630, 1782, 1960, 2125, 2290], SHELF_Y = 420;
 const POND = { x: 300, y: 965, rx: 150, ry: 66 };
@@ -103,7 +103,7 @@ const decor = (() => {
   for (let i = 0; i < 90; i++) { const x = FARM_W + r() * (FIELD_W - FARM_W), y = r() * MEADOW.bottom; if ((y > BACK.y - 24 && y < BACK.y + BACK.h + 24 && x < BACK.x + BACK.w + 20) || (y > ROAD_Y - 90 && y < ROAD_Y + 70)) continue; tufts.push({ x, y, k: r() < 0.3 ? 1 : 0, c: ['#fff', '#ffe27a', '#ffb3c8'][(r() * 3) | 0] }); }
   for (let x = FARM_W + 20; x < FIELD_W; x += 88 + r() * 40) trees.push({ x, y: 48 + r() * 16, s: 0.85 + r() * 0.35, v: (r() * 3) | 0 }, { x: x + 40, y: 1308 + r() * 10, s: 0.8 + r() * 0.3, v: (r() * 3) | 0 });
   for (let i = 0; i < 275; i++) { const x = FIELD_W + r() * 2590, y = r() * FARM_H; if (y > ROAD_Y - 90 && y < ROAD_Y + 70) continue; tufts.push({ x, y, k: r() < 0.3 ? 1 : 0, c: ['#fff', '#ffe27a', '#ffb3c8'][(r() * 3) | 0] }); }
-  for (let x = FIELD_W + 20; x < 5130; x += 88 + r() * 40) trees.push({ x, y: 48 + r() * 16, s: 0.85 + r() * 0.35, v: (r() * 3) | 0 }, { x: x + 40, y: 1308 + r() * 10, s: 0.8 + r() * 0.3, v: (r() * 3) | 0 });
+  for (let x = FIELD_W + 20; x < 5556; x += 88 + r() * 40) trees.push({ x, y: 48 + r() * 16, s: 0.85 + r() * 0.35, v: (r() * 3) | 0 }, { x: x + 40, y: 1308 + r() * 10, s: 0.8 + r() * 0.3, v: (r() * 3) | 0 });
   for (const [x, y] of [[890, 1012], [1080, 1050], [1222, 1050], [1508, 1050], [1652, 1050]]) bushes.push({ x, y });
   return { tufts, trees, bushes };
 })();
@@ -429,7 +429,7 @@ export class Farm extends Builds {
     const out = [];
     for (const t in this.plots) out.push({ k: 'field', id: t, icon: t, x: this.plots[t].x, y: this.plots[t].y });
     for (const m of this.machines) if (m.kind !== 'ice' && m.kind !== 'store' && !m.station) out.push({ k: 'machine', id: m.id, icon: m.makes, x: m.kind === 'dock' ? m.x - 90 : m.x, y: m.y - (m.kind === 'house' ? 50 : 0) });
-    if (this.rest?.open) out.push({ k: 'waiter', id: '', icon: 'tray', x: 3535, y: 460 }, { k: 'cook', id: '', icon: 'pan', x: 3088, y: 460 });
+    if (this.rest?.open) out.push({ k: 'waiter', id: '', icon: 'tray', x: 3798, y: 460 }, { k: 'cook', id: '', icon: 'pan', x: 3210, y: 460 });
     if (this.world.chest.own.tractor && Object.keys(this.plots).some((t) => !WET.has(t))) out.push({ k: 'tractor', id: '', icon: 'tractor', x: 505, y: 545 });
     out.push({ k: 'stock', id: '', icon: 'basket', x: 1300, y: 440 }, { k: 'till', id: '', icon: 'cash', x: 1010, y: 720 });
     return out;

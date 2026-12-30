@@ -231,7 +231,7 @@ export class Worker extends Actor {
     if (!f.hit && this.goto(w, dt, f.x + f.side * 15, f.y)) { this.fx = -f.side * 0.8; this.fy = 0.2; f.there = true; if (f.with.five?.there && f.with.five.with === this) { f.hit = f.with.five.hit = true; f.t = f.with.five.t = 0.7; w.sfx('pop', 9); w.float('★', f.x, f.y - 74, '#f2a81d', 26); } }
     if (f.t <= 0) this.five = null;
   }
-  homeX(w) { if (this.job?.k === 'cook' && w.rest?.open) return 2840 + (w.rest.cooks.indexOf(this) % 8) * 46; if (this.job?.k === 'waiter' && w.rest?.open) return 3430 + (w.rest.waiters.indexOf(this) % 7) * 40; return (w.bay ? 470 : 226) + (w.workers.indexOf(this) % 9) * 42; }
+  homeX(w) { if (this.job?.k === 'cook' && w.rest?.open) return 2880 + (w.rest.cooks.indexOf(this) % 8) * 80; if (this.job?.k === 'waiter' && w.rest?.open) return 3680 + (w.rest.waiters.indexOf(this) % 7) * 40; return (w.bay ? 470 : 226) + (w.workers.indexOf(this) % 9) * 42; }
   homeY(w) { if (this.job?.k === 'cook' && w.rest?.open) return 470; if (this.job?.k === 'waiter' && w.rest?.open) return w.rest.bottom + 40; return (w.bay ? 822 : 1058) + Math.floor(w.workers.indexOf(this) / 9) * 25; }
 
   /** Somebody with the second job "order cars" sees a car they can bring something to. */

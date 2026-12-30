@@ -19,8 +19,8 @@ export const PLACES = {
 };
 /** In Florida the rides and all small things stand behind the garden shelves and on the beach to the right, not across the road. */
 const BEACH = Object.fromEntries([
-  ...[[2060, 262, 'Behind the garden shelves'], [2360, 262, 'Behind the garden shelves, right'], [4310, 725, 'Beach, in the middle'], [4670, 725, 'Beach, on the right'], [4310, 1010, 'Beach, by the road'], [4670, 1010, 'Beach, far corner']].map(([x, y, name], i) => ['m' + 'abcdef'[i], { x, y, name }]),
-  ...[[1960, 690], [1960, 860], [2210, 250], [4145, 480], [4145, 640], [4145, 810], [4145, 980], [4490, 600], [4490, 690], [4490, 780], [4490, 860], [4490, 970], [4810, 480], [4810, 810]].map(([x, y], i) => [`s${i + 1}`, { x, y, name: `Beach, spot ${i + 1}` }]),
+  ...[[2060, 262, 'Behind the garden shelves'], [2360, 262, 'Behind the garden shelves, right'], [4736, 725, 'Beach, in the middle'], [5096, 725, 'Beach, on the right'], [4736, 1010, 'Beach, by the road'], [5096, 1010, 'Beach, far corner']].map(([x, y, name], i) => ['m' + 'abcdef'[i], { x, y, name }]),
+  ...[[1960, 690], [1960, 860], [2210, 250], [4571, 480], [4571, 640], [4571, 810], [4571, 980], [4916, 600], [4916, 690], [4916, 780], [4916, 860], [4916, 970], [5236, 480], [5236, 810]].map(([x, y], i) => [`s${i + 1}`, { x, y, name: `Beach, spot ${i + 1}` }]),
 ].map(([k, p]) => [k, { ...p, across: false, beach: true }]));
 /** In Florida the sea needs some of these places, so the things stand elsewhere. */
 const MOVED = { florida: { ...BEACH, e: { x: 700, y: 1062, name: 'By the ice house' }, h: { x: 400, y: 588, name: 'On the beach' }, g: { x: 1790, y: 720, name: 'By the big wall' }, truck: { x: 455, y: 700, name: 'On the pier' } } };
@@ -208,7 +208,7 @@ export class Toys {
   /** A free point near home where nobody works. */
   near(p, r) {
     if (p.floor) return { x: clamp(p.x + rand(-r, r), 915, 1720), y: clamp(p.y + rand(-r, r) * 0.7, 500, 968) };
-    if (p.beach) return { x: clamp(p.x + rand(-r, r) * 0.5, 1930, 5060), y: clamp(p.y + rand(-r, r) * 0.15, p.x > 2560 ? 280 : 120, 1060) };
+    if (p.beach) return { x: clamp(p.x + rand(-r, r) * 0.5, 1930, 5486), y: clamp(p.y + rand(-r, r) * 0.15, p.x > 2560 ? 280 : 120, 1060) };
     if (p.across) return { x: clamp(p.x + rand(-r, r), 50, 1850), y: clamp(p.y + rand(-r, r) * 0.4, 1375, 1850) };
     return { x: clamp(p.x + rand(-r, r) * 0.45, 70, 1830), y: clamp(p.y + rand(-r, r) * 0.18, 120, 1040) };
   }

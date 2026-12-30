@@ -13,28 +13,31 @@ const poly = (c, col, pts) => { c.fillStyle = col; c.beginPath(); pts.forEach(([
 /* ------------------------------------------------------------------ places */
 
 /** The land of the terrace: from here to here, and how far the sea comes down behind it. */
-export const LAND = { from: 2560, right: 4140, sea: 232 };
-export const DECK = { x: 3398, y: 258, w: 694 };
+export const LAND = { from: 2560, right: 4566, sea: 232 };
+export const DECK = { x: 3618, y: 258, w: 900 };
 /** The kitchen yard lies between the garden and the terrace: the storehouse, three kitchens, and the steps up to the boards. */
-export const HALL = 3368;
-const YARD = { x: 2830, y: 268, w: 540, h: 232 }, STAIRS = { x: 3384, y: 470 };
+export const HALL = 3588;
+const YARD = { x: 2830, y: 268, w: 760, h: 232 }, STAIRS = { x: 3604, y: 470 };
 /** Where somebody from the garden steps into the yard. */
 export const INTO = { x: 2590, y: 470 };
 /** The terrace grows with its tables: how far down the boards go for up to 4, 8 and 10 tables. */
 const BOTTOM = [640, 800, 904];
 /** From here up the player stands at the counter. */
 const AT_COUNTER = 462;
+/** The boxes of one kitchen stand this far apart, and the places on the counter that far. A dish comes into the hands only
+    from this close, so that two of them are never within reach at once. */
+const BOX = 72, PLACE = 100, REACH = 42;
 /** Marks an order that the player brings. */
 const ME = 'me';
 /** Where the manager's cart waits, and its way behind the shelves of the market. */
 const DOCK = { x: 2566, y: 540 }, ROAD = 338, TURN = 2440;
 /** The way from the garden onto the terrace, and the gate in the front fence where the guests come in. */
 export const STEP = { x: 2520, y: 470 };
-export const REST_DOOR = 3742;
-const TABLES = [[3655, 500], [3830, 500], [3480, 500], [4005, 500], [3480, 665], [3655, 665], [3830, 665], [4005, 665], [3480, 830], [4005, 830]];
+export const REST_DOOR = 4068;
+const TABLES = [[3955, 500], [4181, 500], [3728, 500], [4408, 500], [3728, 665], [3955, 665], [4181, 665], [4408, 665], [3728, 830], [4408, 830]];
 export const tableAt = (n) => TABLES[n - 1];
-const LANES = [410, 556, 722, 886], AISLES = [3567, 3742, 3917];
-const COUNTER = { x: 3535, y: 338 }, PICK = 412;
+const LANES = [410, 556, 722, 886], AISLES = [3842, 4068, 4294];
+const COUNTER = { x: 3798, y: 338 }, PICK = 412;
 const near = (list, v) => list.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
 /** Between the tables people walk along the lanes. */
 function way(x0, y0, x1, y1) {
@@ -96,7 +99,7 @@ class Plate {
 export class Station extends House {
   constructor(id, def, x, y, instant) {
     super(id, def, x, y, instant); this.station = true;
-    const n = def.needs.length, step = 62;
+    const n = def.needs.length, step = BOX;
     this.ports.forEach((p, i) => { p.inX = x - n * step / 2 + i * step; p.inY = y + 54; });
     this.outX = x + n * step / 2; this.outY = y + 54;
     this.solid = { x: x - 48, y: y - 30, w: 96, h: 32 }; this.inCap = 14;
@@ -119,7 +122,7 @@ export class Restaurant {
     Object.assign(this, { f: farm, tables: [], guests: [], line: [], plates: {}, nextT: 4, pass: { id: 'pass', kind: 'pass', name: 'The counter', ...COUNTER, age: 0, work: 0 }, calm: null, boomT: 1,
       buzz: 1, sign: null, signT: 0, cart: { ...DOCK, dir: -1, load: [], path: [], rest: 1 } });
     const { from, sea } = LAND;
-    this.water = { x: from, y: 0, w: 2800, h: sea + 14 };
+    this.water = { x: from, y: 0, w: 3300, h: sea + 14 };
   }
   get open() { return this.f.unlocked.has('terrace'); }
   /** The land shows as soon as the storehouse can be built, with the old boards still lying around. */
@@ -161,7 +164,7 @@ export class Restaurant {
 
   openUp(instant) {
     this.pass.age = instant ? 9 : 0;
-    this.f.solids.push(this.pass.solid = { x: COUNTER.x - 116, y: COUNTER.y - 34, w: 232, h: 40 });
+    this.f.solids.push(this.pass.solid = { x: COUNTER.x - 156, y: COUNTER.y - 34, w: 312, h: 40 });
     this.addTable(1, instant); this.addTable(2, instant);
     // Rosa has cooked for the opening: the first guests do not have to wait.
     if (!instant) { for (const b of this.bins) b.count = 4; this.buzz = 1; } else this.buzz = this.tables.length;
@@ -177,7 +180,7 @@ export class Restaurant {
   /** One place on the counter for every kitchen that cooks. */
   get bins() {
     if (!this.open) return [];
-    return this.f.def.main.map((id, i) => { const m = this.f.machines.find((x) => x.id === id); return m && (this.plates[m.makes] ||= new Plate(this, m.makes, COUNTER.x - 72 + i * 72)); }).filter(Boolean);
+    return this.f.def.main.map((id, i) => { const m = this.f.machines.find((x) => x.id === id); return m && (this.plates[m.makes] ||= new Plate(this, m.makes, COUNTER.x + (i - 1) * PLACE)); }).filter(Boolean);
   }
   bin(type) { return this.open ? this.bins.find((b) => b.needs === type) || null : null; }
   station(type) { return this.f.machines.find((m) => (m.kind === 'drinks' || m.kind === 'platter') && m.makes === type) || null; }
@@ -242,7 +245,7 @@ export class Restaurant {
     const x = boat ? SQUARE.x : beach ? this.f.right + 20 : REST_DOOR, y = boat ? 210 : beach ? 1046 : 1360, g = { t: 0, guests: [] };
     for (let i = 0; i < n; i++) { const p = new Guest(x + (i - n / 2) * 24, y + (i % 2) * 20, newLook()); g.guests.push(p); this.guests.push(p); }
     this.lineUp(g, this.line.length);
-    if (boat) g.guests.forEach((p, i) => p.path.unshift({ x: SQUARE.x + i * 14, y: 330 }, { x: 4200 + i * 16, y: 560 }, { x: 4190 + i * 16, y: 985 }));
+    if (boat) g.guests.forEach((p, i) => p.path.unshift({ x: SQUARE.x + i * 14, y: 330 }, { x: 4626 + i * 16, y: 560 }, { x: 4616 + i * 16, y: 985 }));
     return g;
   }
   lineUp(g, i) { const x = REST_DOOR + [0, -150, 150][i]; g.at = i; g.guests.forEach((p, k) => { const to = { x: x + (k - (g.guests.length - 1) / 2) * 30, y: this.bottom + 80 + (k % 2) * 16 }; p.go(p.y > 1000 && p.x < LAND.right ? [{ x: REST_DOOR + (k - 1) * 18, y: 1060 }, to] : [to]); }); }
@@ -363,21 +366,24 @@ export class Restaurant {
   }
   /** Plates in the player's hands or on the way there. */
   held(p, type) { return [...p.stack, ...p.air].filter((k) => k === type).length; }
-  /** Anywhere along the counter the ordered dishes come to the player by themselves, exactly as many as the tables still
+  /** Where one kind of dish lies ready, and whether the player stands right in front of it. */
+  place(type) { const m = this.station(type), b = m ? null : this.bin(type); return m ? { x: m.outX, y: m.outY } : b ? { x: b.inX, y: b.inY } : null; }
+  front(p, type) { const q = this.place(type); return !!q && Math.abs(p.x - q.x) < REACH && Math.abs(p.y - q.y) < 62; }
+  /** In front of a dish that somebody ordered it comes into the player's hands, exactly as many as the tables still
       wait for. The player goes before the waiters. Market goods in the hands never stop the plates. */
   gift(p) {
     const f = this.f, all = [...this.bins.map((b) => b.needs), ...f.machines.filter((m) => m.kind === 'drinks' || m.kind === 'platter').map((m) => m.makes)];
     if (all.reduce((n, k) => n + this.held(p, k), 0) >= Math.max(p.cap, REST.tray[1])) return false;
     for (const t of this.tables.filter((q) => q.visit?.s === 'dishes').sort((q, r) => r.visit.wait - q.visit.wait)) for (const o of t.visit.order) {
-      if (o.here || o.by === ME || !this.stock(o.type)) continue;
+      if (o.here || o.by === ME || !this.stock(o.type) || !this.front(p, o.type)) continue;
       if (this.f.workers.some((h) => h.serve?.items?.some((q) => q.it === o && q.got))) continue;     // a waiter brings it already
       o.by = ME; (this.station(o.type) || this.bin(o.type)).give(f, p); p.xfer = 0.14; return true;
     }
     return false;
   }
-  /** What no table waits for goes back onto the counter. */
+  /** What no table waits for goes back to its own place, from right in front of it. */
   putDown(p) {
-    const f = this.f, more = (k) => this.held(p, k) > this.wanted(k) + this.mine(k);
+    const f = this.f, more = (k) => this.front(p, k) && this.held(p, k) > this.wanted(k) + this.mine(k);
     for (const b of this.bins) if (p.stack.includes(b.needs) && more(b.needs) && b.space > 0) { b.accept(f, p); p.xfer = 0.085; return true; }
     for (const m of f.machines) if ((m.kind === 'drinks' || m.kind === 'platter') && p.stack.includes(m.makes) && more(m.makes)) { p.take(m.makes); m.output++; p.xfer = 0.12; return true; }
     return false;
@@ -388,7 +394,7 @@ export class Restaurant {
   late(p, dt) {
     this.lateT = (this.lateT || 0) - dt;
     if (this.lateT > 0) return false;
-    const o = this.tables.flatMap((t) => (t.visit?.s === 'dishes' ? t.visit.order : [])).find((q) => !q.here && !q.by && !this.stock(q.type));
+    const o = this.tables.flatMap((t) => (t.visit?.s === 'dishes' ? t.visit.order : [])).find((q) => !q.here && !q.by && !this.stock(q.type) && this.front(p, q.type));
     if (o) { this.lateT = 5; this.f.world.float(`${GOODS[o.type][0].toUpperCase()}${GOODS[o.type].slice(1)}: not ready yet`, p.x, p.y - 92, '#b0503a', 17); }
     return false;
   }
@@ -554,7 +560,7 @@ export class Restaurant {
     const f = this.f, W = f.world, b = f.toys.bursts;
     if (!this.party || W.calm || (this.boomT -= dt) > 0 || b.length > 6 || (W.phase === 'morning')) return;
     this.boomT = W.show ? rand(0.25, 0.5) : W.phase === 'day' ? rand(3, 6) : rand(1.2, 2.4);
-    const x = W.show ? 3745 + rand(-330, 330) : rand(LAND.from + 200, f.right - 80);
+    const x = W.show ? REST_DOOR + rand(-430, 430) : rand(LAND.from + 200, f.right - 80);
     b.push({ x0: x + rand(-40, 40), y0: 190, x, y: rand(44, 110), t: 0, c: pick(['#ffd66b', '#ff8fb5', '#8fe0ff', '#a9f0a0', '#ffb07a']) });
     f.sfx('pop', Math.floor(rand(0, 12)), 0.3);
   }
@@ -670,18 +676,18 @@ export class Restaurant {
     for (let i = Math.floor(x0 / 86); i * 86 < x1; i++) { const x = i * 86 + Math.sin(t * 0.7 + i) * 9, y = 30 + ((i * 53) % 150) + Math.sin(t + i * 2) * 3; ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 11, y - 6, x + 22, y); }
     ctx.stroke();
     if (this.party) for (let i = 0; i < 6; i++) lightBoat(ctx, LAND.from + 190 + ((i * 262 + t * (9 + i * 1.6)) % (this.f.right - LAND.from - 120)), 62 + (i * 47) % 108, t + i * 2, i);
-    if (this.calm === 'dolphins') for (let i = 0; i < 3; i++) dolphin(ctx, 3910 + i * 70, 128 + i * 22, (t * 0.45 + i * 0.27) % 1);
+    if (this.calm === 'dolphins') for (let i = 0; i < 3; i++) dolphin(ctx, 4336 + i * 70, 128 + i * 22, (t * 0.45 + i * 0.27) % 1);
   }
   collect(add, ctx, vis) {
     const f = this.f, t = f.time, W = f.world;
     // In the evening Rosa sits at the end of her pier, and there is room next to her.
     if (W.calmTime && W.phase === 'evening' && !W.show && f.unlocked.has('grill') && vis(CALM.pier.x, CALM.pier.y, 120)) add(CALM.pier.y - 1, () => sitting(ctx, CALM.pier.x - 38, CALM.pier.y - 1, ROSA, { ...PEOPLE.rosa.look, ...(this.calm === 'pier' ? { wave: Math.sin(t * 2) * 0.3 } : {}) }, t));
     if (f.managed && vis(this.cart.x, this.cart.y, 120)) add(this.cart.y, () => foodCart(ctx, this.cart, t));
-    if (f.store && !f.ready && !f.world.photoAll && vis(2690, 640, 200)) add(650, () => feedBoard(ctx, 2690, 650, f.trial));
-    if (!this.land || !vis(3745, 600, 760)) return;
-    if (!this.open) { for (const [i, [x, y]] of [[3500, 420], [3960, 470], [3590, 600], [4010, 590]].entries()) add(y, () => brokenChair(ctx, x, y, i)); add(300, () => LOOKS.irrfansSign(ctx, 3745, 296, 0, t, true)); return; }
+    if (f.store && !f.ready && !f.world.photoAll && vis(2720, 640, 200)) add(650, () => feedBoard(ctx, 2720, 650, f.trial));
+    if (!this.land || !vis(REST_DOOR, 600, 860)) return;
+    if (!this.open) { for (const [i, [x, y]] of [[3740, 420], [4350, 470], [3850, 600], [4410, 590]].entries()) add(y, () => brokenChair(ctx, x, y, i)); add(300, () => LOOKS.irrfansSign(ctx, REST_DOOR, 296, 0, t, true)); return; }
     const lit = this.lit;
-    add(262, () => LOOKS.irrfansSign(ctx, 3745, 262, lit, t));
+    add(262, () => LOOKS.irrfansSign(ctx, REST_DOOR, 262, lit, t));
     add(COUNTER.y + 2, () => { const s = elastic(this.pass.age / 0.8); ctx.save(); ctx.translate(COUNTER.x, COUNTER.y); ctx.scale(s, s); LOOKS.pass(ctx, this.pass); ctx.restore(); });
     for (const b of this.bins) add(b.inY - 20, () => this.drawPlates(ctx, b));
     for (const [x, y] of this.posts) add(y, () => lamp(ctx, x, y, lit));
@@ -691,7 +697,7 @@ export class Restaurant {
     add(CALM.umbrella.y - 26, () => parasol(ctx, CALM.umbrella.x + 40, CALM.umbrella.y - 26)); add(CALM.umbrella.y - 6, () => towel(ctx, CALM.umbrella.x, CALM.umbrella.y));
     if (f.unlocked.has('square')) this.collectSquare(add, ctx, t);
   }
-  get posts() { const b = this.bottom - 8; return [3412, 4078].flatMap((x) => [300, 520, 720, b].filter((y) => y <= b && (y === b || b - y > 60)).map((y) => [x, y])); }
+  get posts() { const b = this.bottom - 8; return [DECK.x + 14, DECK.x + DECK.w - 14].flatMap((x) => [300, 520, 720, b].filter((y) => y <= b && (y === b || b - y > 60)).map((y) => [x, y])); }
   /** How bright the lanterns are, from 0 to 1. */
   get lit() { const w = this.f.world; return clamp(((w.life?.hour ?? (w.phase === 'evening' ? 1 : 0)) - LIGHT.sunset) / 0.12, 0, 1); }
   drawPlates(ctx, b) { const s = 1 + b.bump * 0.1; for (let i = 0; i < Math.min(b.count, 10); i++) { const x = b.inX - 22 + (i % 3) * 22, y = b.inY - 58 - Math.floor(i / 3) * 9; disc(ctx, '#fff', x, y + 5, 11 * s, 4.5); drawIcon(ctx, b.needs, x, y - 1, 0.72); } label(ctx, String(b.count), b.inX, b.inY - 8, 15, '#fff', '#2f7f96', 4); }
@@ -710,6 +716,11 @@ export class Restaurant {
   drawOver(ctx) {
     const t = this.f.time;
     if (!this.open || this.f.world.show) return;
+    // A ring on the boards shows where an ordered dish lies ready for the player.
+    if (this.f.player.x > HALL) for (const k of new Set(this.tables.flatMap((q) => (q.visit?.s === 'dishes' ? q.visit.order : [])).filter((o) => !o.here && !o.by && this.stock(o.type)).map((o) => o.type))) {
+      const q = this.place(k), s = 1 + Math.sin(t * 5) * 0.06; if (!q) continue;
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 7; ctx.beginPath(); ctx.ellipse(q.x, q.y + 34, 33 * s, 13 * s, 0, 0, TAU); ctx.stroke(); ctx.strokeStyle = '#35b35c'; ctx.lineWidth = 4; ctx.stroke();
+    }
     for (const q of this.tables) {
       const v = q.visit;
       if (!v || v.s === 'come' || v.paid && v.s !== 'eating') continue;
@@ -752,7 +763,7 @@ export class Restaurant {
     add(y - 78, () => { for (const s of [-1, 1]) box(ctx, '#7a5230', x + s * 214 - 4, y - 196, 8, 120, 3); garland(ctx, x - 214, y - 190, x + 214, y - 190, 40, t, full ? 1 : this.lit); });
   }
   /** Lamps for the evening light: [x, y, radius]. */
-  get lamps() { const out = []; if (!this.open) return out; for (const [x, y] of this.posts) out.push([x, y - 66, 74]); out.push([3745, 165, 190]); for (const q of this.tables) out.push([q.x, q.y - 40, q.opt?.candles ? 58 : 36]); if (this.f.unlocked.has('square')) for (const s of [-1, 0, 1]) out.push([SQUARE.x + s * 150, SQUARE.y - 150, 120]); return out; }
+  get lamps() { const out = []; if (!this.open) return out; for (const [x, y] of this.posts) out.push([x, y - 66, 74]); out.push([REST_DOOR, 165, 190]); for (const q of this.tables) out.push([q.x, q.y - 40, q.opt?.candles ? 58 : 36]); if (this.f.unlocked.has('square')) for (const s of [-1, 0, 1]) out.push([SQUARE.x + s * 150, SQUARE.y - 150, 120]); return out; }
 
   /* --------------------------------------------------------- the calm evening */
 
@@ -773,8 +784,8 @@ export class Restaurant {
   }
 }
 /** Where the festival is, and the four places for a calm evening. */
-export const SQUARE = { x: 4440, y: 420 };
-export const CALM = { pier: { x: 222, y: 802 }, gulls: { x: 3650, y: 1040 }, umbrella: { x: 3450, y: 1022 }, dolphins: { x: 4062, y: 280 } };
+export const SQUARE = { x: 4866, y: 420 };
+export const CALM = { pier: { x: 222, y: 802 }, gulls: { x: 3970, y: 1040 }, umbrella: { x: 3670, y: 1022 }, dolphins: { x: 4488, y: 280 } };
 
 /* ------------------------------------------------------------- the manager */
 
@@ -845,7 +856,7 @@ function partyGuest(i) { return (party[i] ||= { body: { x: 0, y: 0, vx: 0, vy: 0
 LOOKS.tableTop = (c, x, y, b) => { const four = b.lv > 0; shadow(c, x, y + 3, 38, 8); box(c, '#8c5a2d', x - 5, y - 18, 10, 20, 3); box(c, four ? '#fffaf0' : '#c98a4c', x - 36, y - 42, 72, 28, 9); if (four) { box(c, '#e9dcc0', x - 36, y - 19, 72, 7, 3); box(c, b.opt?.candles ? '#e8a0a8' : '#8fd0d6', x - 36, y - 15, 72, 3, 1); } else { box(c, '#a5753f', x - 36, y - 18, 72, 5, 2); } };
 LOOKS.table = (c, b) => { const n = b.lv > 0 ? 4 : 2, at = [{ x: -57, y: -2 }, { x: 57, y: -2 }, { x: -24, y: -30 }, { x: 24, y: -30 }]; for (const i of [2, 3, 0, 1]) if (i < n) { chairBack(c, at[i], i); chairSeat(c, at[i], i); } if (b.opt?.shade) parasol(c, 0, -34, 0); LOOKS.tableTop(c, 0, 0, b); if (b.opt?.candles) for (const x of [-12, 0, 12]) flame(c, x, -38, x, true); };
 /** The counter for the finished plates. */
-LOOKS.pass = (c, b) => { const big = b.lv > 0; shadow(c, 0, 6, 122, 11); box(c, '#7a5230', -118, -34, 236, 42, 7); box(c, big ? '#2f8f9c' : '#b67a42', -114, -30, 228, 36, 5); for (let i = -3; i <= 3; i++) box(c, 'rgba(255,255,255,.16)', i * 33 - 12, -26, 24, 28, 3); box(c, '#fff3dc', -122, -46, 244, 15, 6); if (big) { for (const x of [-108, 108]) box(c, '#7a5230', x - 3, -104, 6, 60, 2); box(c, '#fff3dc', -116, -106, 232, 9, 4); for (const x of [-72, 0, 72]) { line(c, '#5b3a2a', 2, [[x, -98], [x, -90]]); poly(c, '#e8503f', [[x - 13, -80], [x + 13, -80], [x + 5, -91], [x - 5, -91]]); } } };
+LOOKS.pass = (c, b) => { const big = b.lv > 0; shadow(c, 0, 6, 162, 11); box(c, '#7a5230', -158, -34, 316, 42, 7); box(c, big ? '#2f8f9c' : '#b67a42', -154, -30, 308, 36, 5); for (let i = -4; i <= 4; i++) box(c, 'rgba(255,255,255,.16)', i * 33 - 12, -26, 24, 28, 3); box(c, '#fff3dc', -162, -46, 324, 15, 6); if (big) { for (const x of [-148, 148]) box(c, '#7a5230', x - 3, -104, 6, 60, 2); box(c, '#fff3dc', -156, -106, 312, 9, 4); for (const x of [-PLACE, 0, PLACE]) { line(c, '#5b3a2a', 2, [[x, -98], [x, -90]]); poly(c, '#e8503f', [[x - 13, -80], [x + 13, -80], [x + 5, -91], [x - 5, -91]]); } } };
 /** Limes, coconuts and ice: the drinks machine. A second tap gives it a second glass. */
 LOOKS.drinks = (c, b, t = 0) => { const lv = b.lv || 0; shadow(c, 0, 3, 54, 9); box(c, '#2f8f6d', -46, -72, 92, 76, 12); box(c, '#6fce9f', -42, -69, 84, 40, 9); box(c, 'rgba(255,255,255,.45)', -36, -64, 11, 28, 4); for (let i = 0; i < 5; i++) disc(c, i % 2 ? '#e7f7c8' : '#a9dc5a', -20 + i * 12, -44 + Math.sin(t * 3 + i * 1.7) * 6, 5.5); for (const x of lv > 1 ? [-20, 20] : [0]) { box(c, '#dfe6ec', x - 4, -30, 8, 12, 2); box(c, '#ffc93d', x - 10, -35, 20, 6, 3); drawIcon(c, 'cooler', x, -8, 0.72); } box(c, '#fff6e0', -26, -96, 52, 24, 7); drawIcon(c, 'lime', -10, -84, 0.75); drawIcon(c, 'coconut', 11, -84, 0.75); if (lv) { box(c, '#e8503f', 34, -92, 9, 24, 3); disc(c, '#ffc93d', 38, -94, 6 + Math.sin(t * 7)); } };
 /** Irrfan's own place at the back: a big pan over the fire. */

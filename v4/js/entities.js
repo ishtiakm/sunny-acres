@@ -452,8 +452,8 @@ export class Player extends Actor {
       if (!t.plate && dist(this.x, this.y, t.inX, t.inY) < (t.reach || 52) && t.space > 0 && this.stack.includes(t.needs)) { t.accept(w, this); this.xfer = step; return; }
     }
     for (const m of w.machines) {
-      // In the kitchen yard nobody picks up plates by walking past while the cooks carry them.
-      if (m.kind === 'drinks' || m.kind === 'platter' || (m.station && w.rest.stocked && this.stillT < 0.15)) continue;
+      // In the kitchen yard nobody picks up plates by walking past: stand in front of them.
+      if (m.kind === 'drinks' || m.kind === 'platter' || (m.station && this.stillT < 0.15)) continue;
       if (!this.full && m.output > 0 && dist(this.x, this.y, m.outX, m.outY) < 54) { m.give(w, this); this.xfer = step; return; }
     }
   }

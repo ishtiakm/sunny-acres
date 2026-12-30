@@ -501,7 +501,7 @@ function jump() {
   const w = world, p = w?.player;
   if (!p || !w.farm.rest?.open || !w.running || w.show || assigning) return;
   if (w.farm.tractor.rider) w.farm.tractor.dismount(w.farm);
-  const to = p.x > LAND.from ? { x: 1312, y: 690 } : { x: 3567, y: 556 };
+  const to = p.x > LAND.from ? { x: 1312, y: 690 } : { x: 3842, y: 556 };
   w.dust(p.x, p.y, 8); p.x = to.x; p.y = to.y; p.vx = p.vy = 0; p.squash = 1; w.dust(to.x, to.y, 8);
   focus = null; free = false; cam.x = to.x; cam.y = to.y - 30;
   audio.whoosh?.(); audio.pop(5); w.mark('jumped');
@@ -589,7 +589,7 @@ function readEvents() {
     else if (e.type === 'choose') { if (!ui.isOpen && !assigning) ui.open('building', { key: e.key }); }
     else if (e.type === 'intro') introduce(e);
     else if (e.type === 'fixed') fixed(e);
-    else if (e.type === 'ready') { save(); later.push(() => { audio.fanfare(); world.confetti(2690, 330, 40); story(fairTalk().ready2); }); }
+    else if (e.type === 'ready') { save(); later.push(() => { audio.fanfare(); world.confetti(2720, 330, 40); story(fairTalk().ready2); }); }
     else if (e.type === 'moved') later.push(() => ui.open('moved', { open: e.open }));
     else if (e.type === 'loan') { audio.cash(4); world.coins(p.x, p.y - 40, 14); toast(`${usd(e.get)} from Ms. Penny`); save(); }
     else if (e.type === 'paid') { audio.chime(); world.coins(p.x, p.y - 40, 18); penny(e.late ? 'paidLate' : 'paid'); }
@@ -631,7 +631,7 @@ const POINT = {
   staff: () => ({ ui: ['#btnStaff'] }), express: () => ({ ui: ['#power-express'] }), harvest: () => ({ ui: ['#power-harvest'] }), shop: () => ({ ui: ['#btnShop'] }), camera: () => ({ ui: ['#btnCam'] }), board: () => ({ ui: ['#btnBoard'] }), fair: () => ({ ui: ['#btnPhoto'] }),
   upgrade: (w) => { const b = w.farm.building(w.slowKey || w.tale.first); return b && { x: b.x, y: b.y, h: b.kind === 'house' ? 150 : 85 }; },
   repairs: (w) => { const p = w.nextThing; return p && { x: p.x, y: p.y, h: 70 }; },
-  waiter: () => ({ x: 3535, y: 330, h: 60 }),
+  waiter: () => ({ x: 3798, y: 330, h: 60 }),
   car: (w) => { const c = w.cars.waiting; return c && { x: c.x, y: c.y, h: 150 }; },
   crop: (w) => w.surprise?.c && { x: w.surprise.c.x, y: w.surprise.c.y, h: 90 },
 };

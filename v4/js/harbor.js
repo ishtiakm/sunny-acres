@@ -72,7 +72,7 @@ export class Storehouse extends Machine {
   constructor(id, def, x, y, instant, raw) {
     super({ id, kind: 'store', name: def.name, x, y, makes: 'store', rate: 1, outX: x, outY: y + 60, outCap: 0 }, instant);
     this.solid = { x: x - 84, y: y - 40, w: 168, h: 44 };
-    this.bins = raw.map((t, i) => new Rack(this, t, x - 62 + (i % 3) * 62, y + 54 + Math.floor(i / 3) * 70));
+    this.bins = raw.map((t, i) => new Rack(this, t, x - 72 + (i % 3) * 72, y + 54 + Math.floor(i / 3) * 76));
   }
   get cap() { return STORE.cap[Math.min(this.lv || 0, 2)]; }
   get busy() { return false; }
