@@ -2,6 +2,29 @@
 
 Version 4 has its own saved games. Everybody starts from the beginning, and versions 1, 2 and 3 stay as they are.
 
+## 4.6
+
+After playing 4.5. The market feeds the restaurant now, and each has its own people. Saved games go on.
+
+- **First the market, then the restaurant.** Next to the market you build a storehouse. Helpers fill it before the shelves. Your market is ready when, on one whole day, the storehouse gets 10 of each of the six goods and at most one shopper in twenty leaves because a shelf is empty. A long line does not count. A board shows what is missing, and until that day everything in the storehouse is sold at sunset.
+- **A manager for the market.** Then you hire Marisol. She finds a job for people without one, sends somebody to every order car, and her cart brings goods to the storehouse. She gets a wage and never spends your money. You can still work in the market at any time. With her, you can open the restaurant.
+- **The restaurant has its own kitchens.** The shrimp shack and the crab kitchen moved from the market to a kitchen yard beside the terrace, and the restaurant has a grill of its own. Coconut shrimp and spicy crab are served only at the tables, for better prices. The market keeps fish, limes, grilled fish, shrimp, crabs, coconuts and spices.
+- **Restaurant people work only there.** A cook carries goods from the storehouse to the kitchens and the finished dishes to the counter, and a waiter serves. You can do both jobs, too. Nobody swaps sides any more, and the switch between shelves and tables is gone.
+- **Nothing flies to you from far away.** An ordered dish comes into your hands only when you stand right in front of it, and a green ring shows where. In the kitchen yard you stand still for a moment to pick up a dish. Kitchens, boxes and tables stand further apart, so you never reach two things at once.
+- Lime trees and crab traps grow a little faster. The challenge "All nine" is now "The whole market" in Florida, for its seven goods.
+- **Older saves:** an open restaurant stays open with its people. Kitchens you own move over for free with everything you added to them, the storehouse is free too, and dishes that were still on a market shelf are paid out. Marisol is yours to hire.
+
+## 4.5
+
+After playing 4.4. Saved games go on, and people who already work at the restaurant stay.
+
+- **You hire the restaurant team yourself.** Nobody comes for free any more. The restaurant has one place for every table and one for every machine (the drinks machine and the platter), up to 12. The first person costs $250 to hire, each further one $200 more, and everybody gets a wage like the market team.
+- **A waiter serves, a cook stocks.** The cook fills the kitchens and sends the food cart to the counter. Without a cook the cart stands still, and you carry the dishes over yourself. One tap turns a waiter into a cook or back.
+- **Market and restaurant can swap people,** as long as the other side has a free place.
+- **A closer view in Florida's market.** While the market is open, the camera is as close as at the restaurant. The menu, or the Z key, brings the wide view back.
+- **Less clutter in Florida.** Plus signs that you cannot pay for yet show up only near you, and helpers with goods in their hands have no bubble over their heads.
+- With the close view the camera never glides away by itself.
+
 ## 4.4
 
 After playing 4.3: the restaurant can now run beside a busy market. Saved games go on.

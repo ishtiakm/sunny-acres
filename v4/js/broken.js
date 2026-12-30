@@ -24,7 +24,7 @@ export function model(id) {
   const home = STATES.find((s) => !s.soon && (s.machines[id] || s.crops[id]) && (s === IOWA || s.fresh));
   if (!home) return null;
   const m = home.machines[id], c = home.crops[id];
-  return models[id] ||= m?.kind === 'house' ? new House(id, m, ...(SPOT[id] || [0, 0]), true) : m && !m.needs.length ? null : m ? new Pen(id, m, 316, m.kind === 'coop' ? 420 : 690, true) : c ? field(id, ...({ apple: [2250, 965, 270, 200], shrimp: [0, 0, 270, 200], coconut: [0, 0, 270, 200], spice: [0, 0, 270, 176], crab: [0, 0, 236, 150] }[id] || [660, 690, 236, 176])) : null;
+  return models[id] ||= m?.kind === 'house' || m?.kind === 'kitchen' ? new House(id, m, ...(SPOT[id] || [0, 0]), true) : m && !m.needs.length ? null : m ? new Pen(id, m, 316, m.kind === 'coop' ? 420 : 690, true) : c ? field(id, ...({ apple: [2250, 965, 270, 200], shrimp: [0, 0, 270, 200], coconut: [0, 0, 270, 200], spice: [0, 0, 270, 176], crab: [0, 0, 236, 150] }[id] || [660, 690, 236, 176])) : null;
 }
 function field(type, x, y, w, h) { const p = new CropPlot(type, x, y, w, h, 1, 1, 0); for (const c of p.crops) c.pop = 1; return p; }
 /** A shop with cold ovens. */

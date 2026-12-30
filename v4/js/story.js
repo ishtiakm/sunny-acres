@@ -46,7 +46,7 @@ export const STORY = {
     fair: { name: 'The fair', say: ['When you are ready, dear. The fair has waited for twenty years, it can wait for one more market.', 'I had one blue ribbon. Now there are two.'] },
   },
   florida: {
-    who: 'rosa', lead: 'irrfan', first: 'grill', good: 'grill', bus: 'shack', picture: 'hotel', back: 'Another window lights up!', oven: ['The old grill is hot again', 'Your first kitchen'],
+    who: 'rosa', lead: 'irrfan', first: 'grill', good: 'grill', bus: 'coconut', picture: 'hotel', back: 'Another window lights up!', oven: ['The old grill is hot again', 'Your first kitchen'],
     site: 'square', skip: ['fair'], titles: { earn: 'Rosa\'s record' },
     says: {
       present: 'A good first day, Irrfan. Here, a little something for the pier. Put it wherever you like.',
@@ -60,6 +60,7 @@ export const STORY = {
       board: 'Four kinds of goods! This board shows what sells and what is missing.',
       crop: 'Did you see that? Now and then one of them turns to gold. Tap it quickly!',
       merchant: 'That is Barnaby. He buys what you have too much of. He even bought my old anchor.',
+      waiter: (w) => `Irrfan, slow down! Good people like ${w.pool[0]?.name || 'Cleo'} can carry plates, too. Tap the counter.`,
       bus: 'The beach camp is coming! Fill the shelves, children swim until they are starving.',
     },
     things: [
@@ -70,23 +71,26 @@ export const STORY = {
       { id: 'coconut', name: 'The coconut palms', at: [2250, 965], was: 'A quiet room. Only the coconuts made a noise at night.', miss: 'A retired sailor', brings: 'Coconuts', say: ['Do not stand under them. That is all I know about coconuts.', 'Plop! There goes the first one.'], photo: 'The first coconuts' },
       { id: 'crab', name: 'The crab traps', at: [285, 965], was: 'Somebody painted a crab on the wall here. It looks angry.', miss: 'A family with four children', brings: 'Crabs', say: ['My traps are still under the pier. I hope the crabs have forgotten me.', 'See how they wiggle? Mind your fingers!'], photo: 'The first crabs' },
       { id: 'ice', name: 'The ice house', at: [650, 930], was: 'Always the coldest room in the house. Nobody knows why.', miss: 'A couple from Alaska', brings: 'Everything from the sea stays fresh overnight', say: ['Without ice, my neighbors get everything at sunset. For half the price, the rascals.', 'Finally! Fish, shrimp and crabs can sleep here now.'], photo: 'The ice house' },
-      { id: 'shack', name: 'The shrimp shack', main: true, at: [1300, 180], was: 'A band used to sleep here. The walls still hum a little.', miss: 'A band with three guitars', brings: 'Coconut shrimp', say: ['Shrimp in coconut. My own recipe, from a very long rainy day.', 'You made it better than I ever did. Do not tell anybody.'], photo: 'The shrimp shack' },
       { id: 'spice', name: 'The spice garden', at: [2250, 745], was: 'The pillow still smells of pepper.', miss: 'A lady who sneezes', brings: 'Spices', say: ['Red, yellow and green. I never learned which one is the hot one.', 'Achoo! Yes, that is the right place.'], photo: 'Three colors of spice' },
       { id: 'dock', name: 'Rosa\'s boat', at: [350, 780], was: 'The captain\'s room. It is the only one with a round window.', miss: 'The captain\'s crew', brings: 'Fish, shrimp and crabs from the sea, trip after trip', say: ['She has waited at the pier longer than I have.', 'There she goes! I have something in my eye. It must be salt.'], photo: 'The boat sails again' },
-      { id: 'crabhouse', name: 'The crab kitchen', main: true, at: [1760, 180], was: 'A famous singer stayed here once, and ate nothing but crab.', miss: 'A famous singer', brings: 'Spicy crab', say: ['Crab with fire. It made a mayor cry once.', 'Look at those flames! And look at that line!'], photo: 'Flames in the crab kitchen' },
-      { id: 'terrace', name: 'Irrfan\'s', at: [2945, 560], was: 'The old restaurant below still has chairs on the tables.', miss: 'Everybody who eats standing up', brings: 'Your own restaurant, with two tables and a view', say: ['The best view in Florida, and nobody has sat there for years.', 'Look up, Irrfan. That is your name.'], photo: 'Opening night' },
-      { id: 'table6', name: 'Six tables', at: [2855, 700], was: 'A long room, big enough for a whole birthday party.', miss: 'A birthday party for grandpa', brings: 'Room for more guests, and for a festival', say: ['Two tables are a start. Six tables are a restaurant.', 'Six! I had four in my best year. Do not tell anybody.'], photo: 'Six tables' },
-      { id: 'platter', name: 'Irrfan\'s platter', at: [3173, 350], was: 'A cookbook lies open here. The last page is empty.', miss: 'A lady who writes about food', brings: 'Your own recipe, only at the tables', say: ['You cook my recipes so well. What would yours be?', 'Fish, shrimp and crab on one plate! I am not crying. It is the pepper.'], photo: 'The first platter' },
-      { id: 'square', name: 'The festival square', at: [3640, 420], was: 'The biggest window. From here you could see the whole festival.', miss: 'All of Florida', brings: 'The seafood festival, and room for the big rides', say: ['Boats with lights, all over the water. That was the seafood festival.', 'There it is! Now you only pick the day. Look at the hotel when you are ready.'], photo: 'The festival square' },
+      { id: 'store', name: 'The storehouse', at: [2720, 380], brings: 'A place for everything that a restaurant cooks with', say: ['A restaurant eats more than a market, Irrfan. First we need a place to keep it all.', 'Now fill it! When the market feeds both, you can leave it to somebody else.'], photo: 'The storehouse' },
+      { id: 'manager', name: 'Marisol, the manager', at: [2720, 560], brings: 'Somebody who runs the market while you cook', say: ['You cannot be everywhere. I tried. It is bad for the knees.', 'Marisol counts everything twice. Go and open your restaurant!'], photo: 'Marisol runs the market' },
+      { id: 'terrace', name: 'Irrfan\'s', at: [4068, 560], was: 'The old restaurant below still has chairs on the tables.', miss: 'Everybody who eats standing up', brings: 'Your own restaurant, with a grill, two tables and a view', say: ['The best view in Florida, and nobody has sat there for years.', 'Look up, Irrfan. That is your name.'], photo: 'Opening night' },
+      { id: 'shack', name: 'The shrimp shack', main: true, at: [3210, 250], was: 'A band used to sleep here. The walls still hum a little.', miss: 'A band with three guitars', brings: 'Coconut shrimp for your guests', say: ['Shrimp in coconut. My own recipe, from a very long rainy day.', 'You made it better than I ever did. Do not tell anybody.'], photo: 'The shrimp shack' },
+      { id: 'crabhouse', name: 'The crab kitchen', main: true, at: [3470, 250], was: 'A famous singer stayed here once, and ate nothing but crab.', miss: 'A famous singer', brings: 'Spicy crab for your guests', say: ['Crab with fire. It made a mayor cry once.', 'Look at those flames! And look at those faces!'], photo: 'Flames in the crab kitchen' },
+      { id: 'table6', name: 'Six tables', at: [3955, 700], was: 'A long room, big enough for a whole birthday party.', miss: 'A birthday party for grandpa', brings: 'Room for more guests, and for a festival', say: ['Two tables are a start. Six tables are a restaurant.', 'Six! I had four in my best year. Do not tell anybody.'], photo: 'Six tables' },
+      { id: 'platter', name: 'Irrfan\'s platter', at: [4368, 350], was: 'A cookbook lies open here. The last page is empty.', miss: 'A lady who writes about food', brings: 'Your own recipe, only at the tables', say: ['You cook my recipes so well. What would yours be?', 'Fish, shrimp and crab on one plate! I am not crying. It is the pepper.'], photo: 'The first platter' },
+      { id: 'square', name: 'The festival square', at: [4866, 420], was: 'The biggest window. From here you could see the whole festival.', miss: 'All of Florida', brings: 'The seafood festival, and room for the big rides', say: ['Boats with lights, all over the water. That was the seafood festival.', 'There it is! Now you only pick the day. Look at the hotel when you are ready.'], photo: 'The festival square' },
     ],
     // Two short lines after a big step: Irrfan writes to Rose, and she answers.
     letters: {
       grill: ['Dear Rose, I sold three grilled fish today. Nobody asked for the money back!', 'Dear Irrfan, my first bread was as hard as a brick. You are ahead of me!'],
       shrimp: ['Dear Rose, people call me by my name now. This morning I was still "the new boy".', 'Dear Irrfan, it took me two years to stop being "the girl with the wheat".'],
       field: ['Dear Rose, the pier has a garden now. I got lost in it, twice.', 'Dear Irrfan, a good garden should be a little too big. So should a good hat.'],
-      shack: ['Dear Rose, two kitchens! I gave my borrowed apron back. I have my own.', 'Dear Irrfan, keep the first stain on it. That one brings luck.'],
+      shack: ['Dear Rose, two kitchens in my restaurant! I gave my borrowed apron back. I have my own.', 'Dear Irrfan, keep the first stain on it. That one brings luck.'],
       dock: ['Dear Rose, today I sent out a boat. I waved until I could not see it. It came back after ten minutes.', 'Dear Irrfan, I still wave at my cows. They never go anywhere.'],
-      crabhouse: ['Dear Rose, everybody eats standing up here. If I had tables, would anybody come and sit down?', 'Dear Irrfan, I would. Keep a chair for me.'],
+      store: ['Dear Rose, everybody eats standing up here. If I had tables, would anybody come and sit down?', 'Dear Irrfan, I would. Keep a chair for me.'],
+      crabhouse: ['Dear Rose, there are real flames in my kitchen now. The good kind.', 'Dear Irrfan, stand a little further back than you think.'],
       terrace: ['Dear Rose, tonight a sign lit up, and it had my name on it. I read it four times.', 'Dear Irrfan, read it once more for me. I have a cake in the oven.'],
       table6: ['Dear Rose, somebody asked for "the usual". I have a usual!', 'Dear Irrfan, now you are a restaurant. The rest is only chairs.'],
       platter: ['Dear Rose, I put my own dish on the menu. A man closed his eyes and said nothing for a whole minute.', 'Dear Irrfan, that is the best thing anybody can say.'],
@@ -141,6 +145,30 @@ export function retire(s) {
   return s;
 }
 
+/** Before 4.6 the shrimp shack and the crab kitchen stood in the market, and the restaurant shared the grill. Both kitchens are
+    free in the new yard, with their improvements. Whoever has one gets the storehouse too, and an open restaurant its own grill. */
+export function moveKitchens(s) {
+  const have = s?.farm?.unlocked, open = Array.isArray(have) && have.includes('terrace');
+  if (!Array.isArray(have) || have.includes('store') || !(open || have.includes('shack') || have.includes('crabhouse'))) return s;
+  s = JSON.parse(JSON.stringify(s));
+  const f = s.farm, r = f.rest, n = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
+  f.unlocked = [...f.unlocked.filter((id) => id !== 'terrace'), 'store', ...(open ? ['terrace'] : [])];
+  // The kitchens are not empty on the first day.
+  if (open) {
+    f.ready = true; f.store = [10, 10, 10, 10, 10, 10];
+    const old = f.machines?.platter; if (Array.isArray(old)) f.machines.platter = [n(old[0]), 6, n(old[2]), n(old[3])];
+    f.machines = { ...f.machines, rgrill: [0, 6, 6] };
+  }
+  if (r && typeof r === 'object') {
+    const p = r.plates && typeof r.plates === 'object' ? r.plates : {}, q = r.set || {};
+    r.plates = { fishplate: n(p.grill) + n(q.grill), cshrimp: n(p.cshrimp) + n(q.cshrimp), scrab: n(p.scrab) + n(q.scrab) };
+    delete r.set; delete r.first;
+    for (const t of Array.isArray(r.tables) ? r.tables : []) for (const o of Array.isArray(t?.order) ? t.order : []) if (o?.[0] === 'grill') o[0] = 'fishplate';
+  }
+  s.moved = open ? 2 : 1;
+  return s;
+}
+
 export class Story extends Moments {
   setupStory() {
     this.fairs = 0;
@@ -178,7 +206,7 @@ export class Story extends Moments {
   get mainDone() { return this.farm.shops; }
   get fairReady() { return this.whole(this.tale.site || 'meadow'); }
   /** The building site that is worth a look now: one with money in it, else the cheapest. */
-  get nextThing() { return this.farm.pads.filter((p) => this.thing(p.id)).sort((a, b) => (b.id === 'meadow') - (a.id === 'meadow') || (b.id === 'terrace') - (a.id === 'terrace') || (b.paid > 0) - (a.paid > 0) || a.remaining - b.remaining)[0] || null; }
+  get nextThing() { return this.farm.pads.filter((p) => this.thing(p.id)).sort((a, b) => (b.id === 'meadow') - (a.id === 'meadow') || ['terrace', 'manager', 'store'].reduce((n, id) => n || (b.id === id) - (a.id === id), 0) || (b.paid > 0) - (a.paid > 0) || a.remaining - b.remaining)[0] || null; }
   get storyCrowd() { return this.things.reduce((a, t) => a + (t.id === this.tale.first || t.home || !this.whole(t.id) ? 0 : CROWD.built), 0); }
 
   /** A site from the photo is paid for: somebody comes by who missed it. */
@@ -262,7 +290,7 @@ export class Story extends Moments {
     if (c.k === 'sell') return d.sold[c.type] || 0;
     if (c.k === 'dishes') return this.state.main.reduce((a, id) => a + (d.sold[this.state.machines[id].makes] || 0), 0);
     if (c.k === 'kinds') return Object.values(d.sold).filter((n) => n >= 10).length;
-    if (c.k === 'nine') { const all = f.def.order.map((t) => d.sold[t] || 0); return all.length < 9 ? 0 : Math.min(...all); }
+    if (c.k === 'nine') { const all = f.def.order.map((t) => d.sold[t] || 0); return all.length < (f.def.terrace ? 7 : 9) ? 0 : Math.min(...all); }
     if (c.k === 'lost') return d.served >= c.served ? d.lost.empty + d.lost.queue + d.lost.price : null;
     if (c.k === 'hungry') return d.tables >= c.tables ? d.tablesLost : null;
     if (c.k === 'tableFast') return d.tableFast ? Math.ceil(d.tableFast) : null;

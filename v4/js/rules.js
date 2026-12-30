@@ -1,6 +1,6 @@
 // Every number that shapes the game, apart from the levels (levels.js). Data only, no logic.
 
-export const VERSION = '4.4';
+export const VERSION = '4.6';
 
 /* ------------------------------------------------------------------- time */
 
@@ -99,6 +99,8 @@ export const UPGRADES = {
   ice: { cost: 260, levels: [[o('room', 'Bigger ice house', 1)]] },
   // The restaurant.
   table: { cost: 240, levels: [[o('seats', 'Four seats', 1)], [o('shade', 'A sunshade', 1), o('candles', 'Candles', 1.1)]] },
+  store: { cost: 300, levels: [[o('room', 'Longer shelves', 1)], [o('room', 'A second floor', 1.4)]] },
+  kitchen: { cost: 130, levels: HOUSE('Second oven', 'Third oven') },
   pass: { cost: 1500, levels: [[o('pass', 'A bigger counter', 1)]] },
   drinks: { cost: 420, levels: [[o('more', 'Faster machine', 1)], [o('more', 'A second tap', 1)]] },
   platter: { cost: 0, levels: [] },
@@ -115,19 +117,28 @@ export const UPGRADES = {
 export const EFFECT = { quality: 0.15, recipe: 0.05, display: 0.06, sign: 0.4, thrift: 0.35, shelf: 10, space: 8, oven: [1, 2, 2.8], grow: 1.35, engine: 0.82, bait: 0.2, scan: 0.7, tips: 0.05 };
 export const LEVEL_COST = [1, 1.8, 3];
 
-/** The restaurant. `table`: a dish costs this much more than on the shelf. `tip`: the most for quick service, all of it up to `quick`
+/** The restaurant. `tip`: the most for quick service, all of it up to `quick`
     seconds and nothing after `slow`. `candles` come on top. `hand` and `dishes`: seconds that guests wait, `shade` makes it longer.
     `eat` is dinner, `coins` how long money lies on a table, `swap` when a waiter offers something else, `drinks` how many tables want one.
     `hold`: plates of each kitchen on the counter, `tray`: plates that a waiter carries, each before and after the bigger counter.
     `cycle`: seconds a visit takes, so that the tables are well filled; `day` says how busy it is over a market, most of all at sunset.
     No new guests come in the `last` seconds, up to `line` groups wait `queue` seconds.
-    `crew`: who comes with the terrace (the first two) and then with every second table. They belong to the restaurant only.
-    `cart`: plates that the food cart carries, before and after the bigger counter, and `drive` how fast it goes.
+    The restaurant has one place for every table and one for every machine, `most` in all. `fee`: what the first person costs
+    to hire, and how much more each further one.
+    `cart`: goods that the manager's cart carries from the market to the storehouse, and `drive` how fast it goes.
     `busy`: guests keep away while one pair of hands has this many tables waiting; `praise`: how much a well served table adds
     to the number of groups that come at the same time. */
-export const REST = { table: 1.5, tip: 0.3, quick: 20, slow: 75, candles: 0.1, hand: 45, dishes: 80, shade: 1.4, eat: 12, coins: 40, swap: 20, drinks: 0.85,
+export const REST = { tip: 0.3, quick: 20, slow: 75, candles: 0.1, hand: 45, dishes: 80, shade: 1.4, eat: 12, coins: 40, swap: 20, drinks: 0.85,
   hold: [6, 14], tray: [2, 4], cycle: 42, day: [[0, 0.6], [0.3, 0.7], [0.55, 0.8], [0.78, 1.5], [1, 1.5]], last: 24, line: 3, queue: 50,
-  crew: ['waiter', 'cook', 'waiter', 'waiter', 'cook', 'waiter'], cart: [8, 14], drive: 310, busy: 3, praise: 0.5 };
+  most: 15, fee: [250, 200], cart: 24, drive: 380, busy: 3, praise: 0.5 };
+
+/** The storehouse between the market and the restaurant. `cap`: how many of each kind it holds, before and after its two improvements.
+    The market can feed both on a day when `each` of every kind came in and at most one shopper in twenty (`share`, but never fewer than `lost`) left because a shelf was empty.
+    Until that day everything in it is sold at sunset for `sale` of its price, so that every market is a new try.
+    `team`: places for more helpers in the market. */
+export const STORE = { cap: [14, 26, 40], each: 10, lost: 5, share: 0.05, sale: 0.8, team: 2 };
+/** Who runs the market while the player is at the restaurant. The wage is counted like all others. */
+export const MANAGER = { name: 'Marisol', wage: 40 };
 
 /** The player's own upgrades: cheap and small. */
 export const PERSONAL = {
@@ -245,8 +256,9 @@ export const CHALLENGES = [
   { id: 'pie', k: 'sell', type: 'pie', n: [10, 25, 45], prize: 40 },
   { id: 'cake', k: 'sell', type: 'cake', n: [10, 25, 40], prize: 40 },
   { id: 'kinds', k: 'kinds', n: [3, 5, 7], prize: 30 },
-  { id: 'nine', k: 'nine', n: [1, 5, 10], prize: 50, last: true },
+  { id: 'nine', k: 'nine', state: 'iowa', n: [1, 5, 10], prize: 50, last: true },
   // Florida.
+  { id: 'seven', was: 'nine', k: 'nine', state: 'florida', n: [1, 5, 10], prize: 50, last: true },
   { id: 'fish', k: 'sell', type: 'fish', n: [30, 70, 120], prize: 20 },
   { id: 'grill', k: 'sell', type: 'grill', n: [15, 40, 70], prize: 30 },
   { id: 'shrimp', k: 'sell', type: 'shrimp', n: [20, 50, 90], prize: 20 },
@@ -367,7 +379,7 @@ export const TRIPS = {
 /** What spoils overnight. Without an ice house the neighbors buy it at sunset for this part of its price. */
 export const FRESH = ['fish', 'shrimp', 'crab'];
 /** Goods that are no longer sold, and what each piece in an old save is paid back with. */
-export const RETIRED = { snapper: 14 };
+export const RETIRED = { snapper: 14, cshrimp: 24, scrab: 28 };
 export const HALF = 0.5;
 /** The ice house: how many pieces it holds. */
 export const ICE = { small: 60, big: 120 };

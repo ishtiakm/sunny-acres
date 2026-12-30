@@ -34,7 +34,8 @@ export class Spots {
     if (k === 'field') return [b.x + b.w / 2 - 24, b.y + b.h / 2 + 22];
     if (k === 'table') return [b.x + 66, b.y + 40];
     if (k === 'pass') return [b.x - 150, b.y + 26];
-    if (k === 'drinks' || k === 'platter') return [b.x + 4, b.y + 100];
+    if (b.station) return [b.x + 4, b.y + 100];
+    if (k === 'store') return [b.x + 4, b.y + 176];
     return k === 'house' ? [b.x + 4, b.y + 52] : [b.x - 60, b.y + 112];
   }
   update(dt) {
@@ -72,6 +73,8 @@ export class Spots {
   draw(ctx) {
     const f = this.f, t = f.time;
     for (const s of this.list) {
+      // Signs that cannot be paid for yet show up only near the player, so the market stays easy to read.
+      if (!s.on && !s.here && f.def.terrace && Math.hypot(f.player.x - s.x, f.player.y - s.y) > 130) continue;
       const lit = s.on || s.here, k = elastic(s.age / 0.7) * (s.here ? 1.35 : s.on ? 1 + Math.sin(t * 4 + s.x) * 0.04 : 0.72);
       if (k <= 0) continue;
       ctx.globalAlpha = lit ? 1 : 0.5;

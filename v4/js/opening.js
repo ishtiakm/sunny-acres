@@ -7,7 +7,7 @@ import { HAIR, SHIRTS, SKINS, TAU, box, clamp, disc, drawPerson, pick, rand } fr
 /** Where it happens: the open floor in the middle of the market. */
 export const STAGE = { x: 1312, y: 640, w: 640, h: 430 };
 /** In Florida everybody stands under the sign with Irrfan's name. */
-const TERRACE = { x: 2945, y: 330, w: 640, h: 430 };
+const TERRACE = { x: 4068, y: 330, w: 850, h: 430 };
 export const stageOf = (world) => (world?.farm?.rest?.open ? TERRACE : STAGE);
 const CUT = 3.4, FLASH = 6.6, END = 8.8;
 const COLORS = ['#e8503f', '#ffc93d', '#4fa3e0', '#7ac46f', '#ff8fb5', '#9d7be0'];
