@@ -56,10 +56,10 @@ const num = (v, max) => (Number.isFinite(v) ? clamp(v, 0, max) : 0);
 
 const newLook = () => { const s = pick(SHIRTS); return { skin: pick(SKINS), hair: pick(HAIR), shirt: s, band: pick(SHIRTS), shoes: pick(['#5a4636', '#3f4757', '#c9a06a']), bun: Math.random() < 0.25, long: Math.random() < 0.35, hat: Math.random() < 0.22 ? 'straw' : '' }; };
 class Guest extends Actor {
-  constructor(x, y, look) { super(x, y); Object.assign(this, { look, path: [], seat: null, sit: false, out: false, gone: false, speed: rand(...REST.walk), age: 0.7, waveT: 0 }); }
+  constructor(x, y, look) { super(x, y); Object.assign(this, { look, path: [], seat: null, sit: false, out: false, gone: false, speed: rand(...REST.walk), age: 0.7, waveT: 0, clapT: 0 }); }
   go(list) { this.path = list; this.sit = false; }
   update(dt) {
-    this.vx = this.vy = 0; this.waveT = Math.max(0, this.waveT - dt);
+    this.vx = this.vy = 0; this.waveT = Math.max(0, this.waveT - dt); this.clapT = Math.max(0, this.clapT - dt);
     const q = this.path[0];
     if (q) { if (this.walkTo(dt, q.x, q.y, this.speed)) this.path.shift(); }
     else if (this.out) this.gone = true;
@@ -67,7 +67,7 @@ class Guest extends Actor {
     this.animate(dt);
   }
   draw(ctx, talk) {
-    const look = this.waveT > 0 ? { ...this.look, wave: Math.sin(this.waveT * 16) } : this.look;
+    const look = this.clapT > 0 ? { ...this.look, clap: 1 + Math.sin(this.age * 22) } : this.waveT > 0 ? { ...this.look, wave: Math.sin(this.waveT * 16) } : this.look;
     if (!this.sit) { drawPerson(ctx, this, look, false); return; }
     // On a chair the legs are out of sight.
     ctx.save(); ctx.beginPath(); ctx.rect(this.x - 40, this.y - 110, 80, 98); ctx.clip();
@@ -374,6 +374,8 @@ export class Restaurant {
     this.f.float(`${TREATS[k].say} +$${n}`, t.x, t.y - 84, '#e08a1e', 18);
     if (this.near(this.f.player.x)) this.f.sfx('pop', 7);
   }
+  /** One table or the whole terrace claps. */
+  applaud(t, s) { for (const p of t?.visit ? t.visit.guests : this.guests) if (p.sit) p.clapT = s + rand(0, 0.5); }
   /** What people do at a table while they read or eat: clink glasses, laugh, look at the sea, point at a boat. */
   enjoy(t, dt) {
     const v = t.visit;

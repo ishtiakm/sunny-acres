@@ -133,6 +133,11 @@ export const SAME_COST = [1, 1.8, 3];
 export const STAND = ['space', 'sign', 'display'];
 /** Building. From a price of `big` on it takes `time` seconds, with a fence, scaffolding and a ribbon; an improvement takes `step` seconds. */
 export const BUILD = { big: 400, time: 30, step: 4 };
+/** A hand now and then. From market `from` on, `first` seconds after opening, and `gap` seconds after the last one somebody
+    waves, never farther away than `near`. After `wait` seconds the team does it alone. A hand brings `tip` (a part of what the
+    farm sells in a market), but never less than `least`. `line`: from so many people the second till opens; `gold`: pieces of a
+    golden batch, which sell for double. */
+export const HAND = { from: 2, first: 22, gap: [42, 66], wait: 40, near: [430, 330], tip: 0.045, least: 3, line: 5, gold: 6 };
 /** Messages in the middle of the screen: seconds between two of them, and after how many seconds an old one is not worth saying. */
 export const SAY = { gap: 5, old: 20 };
 /** A helper costs this much, and more for each one who is already there. */

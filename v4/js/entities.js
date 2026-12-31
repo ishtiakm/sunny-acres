@@ -428,6 +428,7 @@ export class Player extends Actor {
     // Outside the market nothing is picked up or put down by walking past.
     w.rest?.rest(this);
     if (!w.world.trading) { this.release(); this.maxT = 0; return; }
+    if (w.world.hand.busy) { this.release(); this.maxT = 0; return; }           // both hands are full
     if (!this.riding) this.harvest(w, dt, w.harvestRate, 98); // reaches a whole plot from its middle
     if (!w.rest?.player(this, dt) && !this.xfer) this.transfer(w);
     const full = this.stack.length >= this.cap;
@@ -461,7 +462,7 @@ export class Player extends Actor {
     if (this.riding) return;
     const look = w?.teamLook ? w.teamLook(this.look) : this.look;
     if (w?.rest?.drawRest(ctx, this, look)) return;
-    drawPerson(ctx, this, look, this.stack.length > 0);
+    const hand = w?.world?.hand; drawPerson(ctx, this, hand?.five ? { ...look, five: hand.five.side } : look, this.stack.length > 0 && !hand?.busy);
     if (!(w?.rest?.open && w.rest.near(this.x) && w.rest.drawTray(ctx, this))) this.drawStack(ctx);
   }
   drawOverlay(ctx) {
@@ -502,8 +503,8 @@ export class Customer extends Actor {
   get shopping() { return this.state === 'enter' || this.state === 'browse'; }
 
   update(dt, w) {
-    this.vx = this.vy = 0;
-    this[this.state](dt, w);
+    this.vx = this.vy = 0; this.waveT = Math.max(0, (this.waveT || 0) - dt);
+    if (!this.held) this[this.state](dt, w);
     this.animate(dt);
     this.clapT -= dt;
   }
@@ -545,6 +546,7 @@ export class Customer extends Actor {
       this.shelf.count--;
       o.got++;
       this.total += w.price(o.type);
+      if (this.shelf.gold > 0) { this.shelf.gold--; this.total += w.price(o.type); w.float('×2', p.x, p.y - 26, '#d9930f', 20); }      // from a golden batch
       // It smells wonderful: a small smile.
       if (o.got === 1 && w.count(w.keyOf(o.type), 'quality') && Math.random() < 0.6) { this.squash = 1; w.steam(this.x + 14, this.y - 70); w.float('♥', this.x + 16, this.y - 84, '#f0607f', 20); }
       this.pat = Math.min(1, this.pat + 0.12);
@@ -611,8 +613,8 @@ export class Customer extends Actor {
       this.fx = fx; this.fy = fy; this.look.clap = 0;
       return;
     }
-    drawPerson(ctx, this, this.look, false);
-    const n = this.stack.length;
+    drawPerson(ctx, this, this.waveT > 0 ? { ...this.look, wave: Math.sin(this.age * 14) } : this.look, false);
+    const n = this.held ? 0 : this.stack.length;
     // Whoever has paid carries it home in a paper bag.
     if (n && this.state === 'leave') {
       const x = this.x + (this.fx < 0 ? -1 : 1) * 15, y = this.y - 5 - Math.abs(Math.sin(this.walk)) * 4 * this.moveAmt;
@@ -639,7 +641,7 @@ export class Customer extends Actor {
     if (this.state === 'queue' && w.queue[0] !== this && this.atSpot && this.pat < 0.9 && w.world.has('patience')) this.drawPatience(ctx, this.x, this.y - 68);
     if (this.shopping) rows = this.wants.filter((o, i) => o.got < o.n && (this.state === 'enter' || i === this.at)).map((o) => [o.type, `${o.n - o.got}`]);
     else if (this.state === 'queue' && w.queue[0] === this && this.atSpot) rows = [['cash', '']];
-    else if (this.state === 'leave' && this.moodT < 3) rows = [[this.mood === 'sad' ? { empty: 'noshelf', queue: 'clock', price: 'tag' }[this.why] || 'sad' : this.why ? 'meh' : 'heart', '']];
+    else if (this.state === 'leave' && this.moodT < 3 && !this.held) rows = [[this.mood === 'sad' ? { empty: 'noshelf', queue: 'clock', price: 'tag' }[this.why] || 'sad' : this.why ? 'meh' : 'heart', '']];
     if (!rows?.length) return;
     const cw = rows.map((r) => (r[1] ? 42 : 28)), W = cw.reduce((a, b) => a + b, 0) + 12, H = 34;
     const x = this.x, y = this.y - 82 + Math.sin(this.age * 2.4 + this.phase) * 1.6;
@@ -1054,7 +1056,7 @@ export class Register {
     this.bump = Math.max(0, this.bump - dt * 4);
     const you = this.helping(w) ? 1.1 : 0, clerk = w.cashier ? w.cashier.tillSpeed(w) : 0, go = this.manned(w) ? dt * Math.max(you, clerk) / MARKET.sale * this.speed : 0;
     // One more register: the next people in line pay at the same time.
-    for (let i = this.lanes - 1; i > 0; i--) {
+    for (let i = this.lanes - (this.second ? 0 : 1); i > 0; i--) {
       const c = w.queue[i];
       if (!c?.atSpot || !go) { c && (c.paid = 0); continue; }
       if ((c.paid = (c.paid || 0) + go) >= 1) this.sell(w, i);

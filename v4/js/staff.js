@@ -196,6 +196,7 @@ export class Worker extends Actor {
     this.happyT = Math.max(0, this.happyT - dt);
     this.greet(w, dt);
     if (this.five) { this.highFive(w, dt); this.animate(dt); return; }
+    if (this.held) { this.act = ''; this.animate(dt); return; }      // needs a hand, see hand.js
     const kind = this.task?.kind || JOB_SKILL[this.job?.k] || 'field';
     this.rate = this.pace(w);
     this.walkSpeed = this.stride;
