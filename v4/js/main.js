@@ -160,6 +160,7 @@ addEventListener('keydown', (e) => {
   if (ui.isOpen || assigning || !world) return;
   if (e.code === 'Space') { e.preventDefault(); if (world.farm.rod?.pull(world.farm)) return; if (world.phase === 'day') togglePause(); return; }
   if (e.code === 'KeyP') { startShot(); return; }
+  if (e.code === 'KeyX') { dropAll(); return; }
   if (e.code === 'KeyJ') { jump(); return; }
   if (e.code === 'KeyZ' && world?.farm.def.terrace && !e.metaKey && !e.ctrlKey) { toggleWide(); return; }
   if (DIRS[e.code]) { keys.add(e.code); e.preventDefault(); }
@@ -237,7 +238,8 @@ function hit(sx, sy, touch) {
   const r = touch ? 46 : 32, near = f.workers.filter((w) => !w.away && dist(x, y, w.x, w.y - 32) < r).sort((a, b) => dist(x, y, a.x, a.y - 32) - dist(x, y, b.x, b.y - 32))[0];
   if (near) return ['worker', { id: near.id }];
   if (world.guided) return null;
-  const plus = f.spots.at(x, y, touch ? 44 : 30);
+  const plus = f.spots.at(x, y, touch ? 44 : 30), helper = f.helpers.at(x, y);
+  if (helper && (helper === 'donkey' || !plus)) return ['item', { kind: 'gear', id: helper }];
   if (plus) return ['building', { key: plus }];
   for (const t in f.shelves) if (inside(f.shelves[t], -62, -90, 62, 32)) return ['building', { key: f.keyOf(t) }];
   if (inside(f.register, -68, -60, 68, 32)) return ['building', { key: 'till' }];
@@ -496,6 +498,9 @@ press('btnMarket', nextMarket);
 $('btnMarket').addEventListener('animationend', (e) => { if (e.animationName === 'flip') $('btnMarket').classList.remove('flip'); });
 press('btnMorning', () => app.toMorning());
 press('btnRide', () => { const t = world?.farm.tractor; if (!t || !world.running) return; if (t.rider) { t.dismount(world.farm); audio.click(); } else t.mount(world.farm); });
+/** Puts down everything the player carries, for good. */
+function dropAll() { const n = world?.running && !world.show && !assigning ? world.farm.dropAll() : 0; if (n) reply(n > 1 ? `You dropped all ${n}` : 'You dropped it'); }
+press('btnDrop', dropAll);
 press('btnMenu', () => ui.open('menu'));
 for (const s of document.querySelectorAll('[data-dock]')) s.append(iconCanvas(s.dataset.dock, 32));
 /** On a phone and on a desktop the same few buttons are there. */
@@ -766,6 +771,7 @@ for (const k in POWERS) {
   $('powers').append(b);
 }
 function updatePowers() {
+  set('drop', world.player.stack.length > 0 && world.trading && !world.guided && !assigning, (v) => { $('btnDrop').hidden = !v; });
   const t = world.farm.tractor;
   set('ride', assigning || world.phase !== 'day' ? '' : t.rider ? 'Get off' : t.near(world.farm) ? 'Ride' : '', (v) => { $('btnRide').hidden = !v; $('btnRide').lastElementChild.textContent = v; $('btnRide').setAttribute('aria-label', v === 'Ride' ? 'Ride the tractor' : 'Get off the tractor'); });
   for (const k in POWERS) {
@@ -900,7 +906,7 @@ function showMap(id) {
   ui.close(true); if (assigning) endAssign();
   world = null; speech = null; hint = null; talk.length = 0; later.length = 0; dropInput();
   $('map').hidden = false; document.body.classList.add('on-map');
-  for (const k of ['bubble', 'trips', 'ring', 'finger', 'btnBoat', 'btnJump', 'deal', 'power-harvest', 'power-express', 'btnRide', 'signs', 'strip']) $(k).hidden = true;
+  for (const k of ['bubble', 'trips', 'ring', 'finger', 'btnBoat', 'btnJump', 'deal', 'power-harvest', 'power-express', 'btnRide', 'btnDrop', 'signs', 'strip']) $(k).hidden = true;
   $('toast').classList.remove('show'); notes.length = 0; quietT = 99; pointTo = null; stars.length = 0;
   layoutMap();
   pickStop(id);

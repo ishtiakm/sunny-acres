@@ -13,6 +13,8 @@ After playing 4.6 in Iowa and Florida. No new buildings and no new goods: a farm
 - **Time to see it.** A big building takes about eight seconds, with a fence, scaffolding, a truck and a ribbon, and it opens when you are looking. The camera never moves by itself. Pictures at the edge of the screen show where something happens. Messages come one after the other, and the last 20 seconds of a market are quiet.
 - **A calm restaurant.** At most eight people, one waiter for every two tables, each with tables of their own. Guests come slowly, read the menu, stay longer and order something on top when they are happy. The evening is the busy time.
 - **The challenge book** asks for less in one market, because fewer people come. Stars you have stay.
+- **A Drop button.** While you carry something in the market, one tap (or the X key) empties your hands. What you drop is gone, and nothing new comes into your hands until you walk on.
+- **You choose what the donkey cart and the belts bring.** Tap the cart or a belt, or open it in the shop. The cart can now take food from kitchens, too, not only milk and eggs. A single belt can go to any kitchen, and long belts can be turned on or off for each one. Every farm remembers its own choice.
 - **Fixed:** goods that the tractor or Big Harvest threw into the storehouse did not count on its board. When the storehouse was full, the board could never be finished.
 - **Older saves:** the first time 4.7 opens, it copies your game from 4.6 and never changes the original. Everything you built and everybody you hired stays. What you have begun to pay for keeps its old price, or a lower one, and money in a half paid shelf comes back to you.
 

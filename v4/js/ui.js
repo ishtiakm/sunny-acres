@@ -378,7 +378,7 @@ export function createUI(app) {
       if (!x) return VIEWS.shop();
       const poor = x.cost && x.cost > (x.fund ? w.wallet : w.money), have = x.fund ? w.wallet : w.money, split = x.fund && !poor && x.cost ? w.split(x.cost) : null;
       const pay = x.wait ? `<p class="soft">${x.wait}</p>` : x.done ? '' : btn('buyItem', poor ? `${usd(x.cost)}` : `${x.verb || 'Buy'} ${usd(x.cost)}`, { kind, id, disabled: poor || undefined }, 'go wideb');
-      return { title: x.name, icon: x.icon || 'truck', cls: 'item', html: `<div class="itempic">${artOf(x, 250, 170, true)}</div><p class="big">${x.info}</p>${helps(w, kind, id).map((t) => `<p class="gain">${t}</p>`).join('')}${x.step ? `<p class="soft">${x.step}</p>` : ''}
+      return { title: x.name, icon: x.icon || 'truck', cls: 'item', html: `<div class="itempic">${artOf(x, 250, 170, true)}</div>${kind === 'gear' && x.own ? haulRow(w, id) : ''}<p class="big">${x.info}</p>${helps(w, kind, id).map((t) => `<p class="gain">${t}</p>`).join('')}${x.step ? `<p class="soft">${x.step}</p>` : ''}
         ${pay}${poor && !x.wait ? `<div class="meter"><i style="width:${clamp(have / x.cost * 100, 2, 100)}%"></i></div><p class="soft">${usd(x.cost - have)} more to save.</p>` : ''}${split && split.fund ? `<p class="soft">${usd(split.fund)} from the travel fund${split.farm ? `, ${usd(split.farm)} from the farm` : ''}</p>` : ''}
         <div class="row">${x.done && kind === 'toy' ? btn('place', isStyle(id) ? 'Choose' : w.toys[id] ? 'Move it' : 'Put it up', { id }, 'go') : ''}${x.done || x.wait ? '' : heart(w, x)}</div>` };
     },
@@ -539,6 +539,7 @@ export function createUI(app) {
     tile: (d) => push('tile', { id: d.id }), helps: () => push('helps'), item: (d) => (d.kind === 'hire' ? push('hire') : d.kind === 'up' ? push('building', { key: d.id }) : d.kind === 'pad' ? push('pad', { key: d.id }) : push('item', { kind: d.kind, id: d.id })),
     aim: (d) => { const w = W(); w.wish = d.kind ? { kind: d.kind, id: d.id } : null; audio.pop(6); app.save(); close(true); },
     heart: (d) => { W().setWish(d.kind, d.id); audio.pop(6); app.save(); render(); },
+    haul: ({ id, type }) => { if (F().helpers.assign(id, type)) { audio.pop(6); app.save(); render(); } },
     buyItem: ({ kind, id }) => {
       const w = W();
       if (kind === 'toy') { if (!w.buyToy(id)) return; audio.fanfare(); app.save(); if (isStyle(id)) { render(); push('style', { id }); } else if (TOYS[id].where === 'lights') { close(true); app.showOff({ x: 1310, y: 800 }); } else { close(true); app.place(id, true); } }
@@ -584,6 +585,13 @@ export function createUI(app) {
     draw(0.4);
     return { el, draw };
   }
+  /** What the donkey cart or the conveyor belts bring on this farm. */
+  const haulRow = (w, id) => {
+    const h = w.farm.helpers, list = id === 'belt' || id === 'donkey' ? h.choices(id) : [];
+    if (!list.length) return '';
+    const one = h.single(id), none = !list.some((t) => h.brings(id, t));
+    return `<h3>${id === 'donkey' ? 'What should the cart bring?' : one ? 'Which kitchen gets the belt?' : 'Which kitchens get a belt?'}</h3><div class="styles haul">${list.map((t) => { const on = h.brings(id, t); return `<button type="button" class="opt pick ${on ? 'on' : ''}" data-act="haul" data-id="${id}" data-type="${t}" aria-pressed="${on}">${ico(t, 40)}<b>${GOODS[t][0].toUpperCase()}${GOODS[t].slice(1)}</b><small>${on ? '✓ Yes' : 'No'}</small></button>`; }).join('')}</div><p class="soft">${none ? id === 'donkey' ? 'The donkey rests. Workers carry everything.' : 'All belts are off. Workers carry everything.' : one ? 'Tap another kitchen to move the belt there.' : 'Tap to change it, as often as you like.'}</p>`;
+  };
   const kindMoves = (id) => id === 'tractor' || id === 'donkey';
   function hydrate(root) {
     for (const i of root.querySelectorAll('[data-ic]')) i.replaceWith(iconCanvas(i.dataset.ic, +i.dataset.sz));

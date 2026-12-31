@@ -428,8 +428,10 @@ export class Player extends Actor {
     // Outside the market nothing is picked up or put down by walking past.
     w.rest?.rest(this);
     if (!w.world.trading) { this.release(); this.maxT = 0; return; }
-    if (!this.riding) this.harvest(w, dt, w.harvestRate, 98); // reaches a whole plot from its middle
-    if (!w.rest?.player(this, dt) && !this.xfer) this.transfer(w);
+    // After dropping everything the hands stay empty until the player walks on.
+    if (this.dropped) { if (dist(this.x, this.y, this.dropped.x, this.dropped.y) > 70) this.dropped = null; else if (this.stack.length) w.dropAll(); }
+    if (!this.riding && !this.dropped) this.harvest(w, dt, w.harvestRate, 98); // reaches a whole plot from its middle
+    if (!w.rest?.player(this, dt) && !this.xfer && !this.dropped) this.transfer(w);
     const full = this.stack.length >= this.cap;
     if (full && !this.maxT) w.sfx('full');
     this.maxT = full ? this.maxT + dt : 0;

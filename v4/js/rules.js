@@ -210,11 +210,11 @@ export const GEAR = {
     { name: 'Milking parlor',  cost: 1500, speed: 0.3,  info: 'Cows give milk 30% faster instead of 15%' },
   ] },
   belt: { needs: 'house', name: 'Conveyor belt', icon: 'basket', levels: [
-    { name: 'Conveyor belt', cost: 900,  kitchens: 1, every: 2.4, info: 'Brings the food of one kitchen to its shelf' },
-    { name: 'Long belts',    cost: 2600, kitchens: 9, every: 1.7, info: 'Every kitchen gets a belt, and all run faster' },
+    { name: 'Conveyor belt', cost: 900,  kitchens: 1, every: 2.4, info: 'Brings the food of one kitchen to its shelf. You choose the kitchen' },
+    { name: 'Long belts',    cost: 2600, kitchens: 9, every: 1.7, info: 'Every kitchen can have a belt, and all run faster' },
   ] },
   donkey: { needs: 'pen', name: 'Donkey cart', icon: 'truck', levels: [
-    { name: 'Donkey cart', cost: 640,  load: 6,  info: 'A donkey brings milk and fish to where they are needed, 6 at a time' },
+    { name: 'Donkey cart', cost: 640,  load: 6,  info: 'A donkey brings goods to where they are needed, 6 at a time. You choose which' },
     { name: 'Big cart',    cost: 1700, load: 12, info: 'Carries 12 at a time instead of 6' },
   ] },
   skiff: { needs: 'boat', name: 'Second boat', icon: 'boat', levels: [

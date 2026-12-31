@@ -410,7 +410,7 @@ export class Restaurant {
       if (v.s === 'dishes' && !p.xfer) { const o = v.order.find((x) => !x.here && p.stack.includes(x.type)); if (o) { this.serve(t, o, p); return true; } }
     }
     if (p.xfer) return p.y < AT_COUNTER;
-    if (p.y > AT_COUNTER || !f.world.trading) return false;
+    if (p.y > AT_COUNTER || !f.world.trading || p.dropped) return false;
     return this.gift(p) || this.putDown(p) || this.late(p, dt);
   }
   /** Plates in the player's hands or on the way there. */

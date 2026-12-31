@@ -444,11 +444,11 @@ const GEAR = {
     { name: 'Milking parlor',  cost: 1500, speed: 0.3,  info: 'Cows give milk 30% faster instead of 15%' },
   ] },
   belt: { needs: 'house', name: 'Conveyor belt', icon: 'basket', levels: [
-    { name: 'Conveyor belt', cost: 900,  kitchens: 1, every: 2.4, info: 'Brings the food of one kitchen to its shelf' },
-    { name: 'Long belts',    cost: 2600, kitchens: 9, every: 1.7, info: 'Every kitchen gets a belt, and all run faster' },
+    { name: 'Conveyor belt', cost: 900,  kitchens: 1, every: 2.4, info: 'Brings the food of one kitchen to its shelf. You choose the kitchen' },
+    { name: 'Long belts',    cost: 2600, kitchens: 9, every: 1.7, info: 'Every kitchen can have a belt, and all run faster' },
   ] },
   donkey: { needs: 'pen', name: 'Donkey cart', icon: 'truck', levels: [
-    { name: 'Donkey cart', cost: 640,  load: 6,  info: 'A donkey brings milk and fish to where they are needed, 6 at a time' },
+    { name: 'Donkey cart', cost: 640,  load: 6,  info: 'A donkey brings goods to where they are needed, 6 at a time. You choose which' },
     { name: 'Big cart',    cost: 1700, load: 12, info: 'Carries 12 at a time instead of 6' },
   ] },
   skiff: { needs: 'boat', name: 'Second boat', icon: 'boat', levels: [
@@ -963,7 +963,7 @@ const NEWS = [
 
 /** One picture and two or three sentences per topic. */
 const HELP = [
-  { id: 'controls', icon: 'hand', name: 'Controls', text: 'Drag anywhere to walk, or use the arrow keys or WASD. Tap a building, a sign or a worker to open its card. Space pauses the market.' },
+  { id: 'controls', icon: 'hand', name: 'Controls', text: 'Drag anywhere to walk, or use the arrow keys or WASD. Tap a building, a sign or a worker to open its card. Space pauses the market. The Drop button, or the X key, empties your hands. What you drop is gone.' },
   { id: 'day', icon: 'sun', name: 'The three parts of a day', text: 'In the morning and in the evening nothing runs away: walk, build, decorate, shop. The market opens when you turn the big sign, and it lasts longer when your farm is bigger. "Close" ends it early. You keep everything.' },
   { id: 'hotel', icon: 'house', name: 'Hotel Rosa', feature: 'photo', state: 'florida', text: 'Every window belongs to a place at your pier. Tap a dark one to see what is missing, what it costs and where it stands. When you build it, the light goes on, somebody moves in, and more guests come down to the market.' },
   { id: 'ice', icon: 'ice', name: 'Fresh from the sea', state: 'florida', text: 'Fish, shrimp and crabs do not keep. What is left at sunset goes to Rosa\'s neighbors for half the price. With the ice house everything stays fresh. Helpers fill it when a pond is full, and fetch from it when a kitchen or a shelf runs low. You can do both, too: come with full hands to put things in, or with free hands and stand still to take some out.' },
@@ -979,7 +979,7 @@ const HELP = [
   { id: 'jobs', icon: 'farmer', name: 'Workers and jobs', feature: 'staff', text: 'Tap a worker, then "Give a job", then a place. The happier the face, the better they fit. When their job is done, they help elsewhere.' },
   { id: 'build', icon: 'plot', name: 'When something is built', feature: 'upgrade', text: 'A big building takes a few seconds. First there is a fence, then a truck brings wood, and then you see the ribbon. Come and look: it opens when you see it. The builders do one big thing at a time. A picture at the edge of the screen shows where something happens. Tap it to look there.' },
   { id: 'ranks', icon: 'star', name: 'Beginner to Master', feature: 'staff', text: 'Whoever works gets better. Trained people carry 1 more, experts now and then bring one extra, and masters do that twice as often. Nobody has to run. You see it by the hat and the badge.' },
-  { id: 'machines', icon: 'tractor', name: 'Machines', feature: 'shop', text: 'A tractor, sprinklers, a milking machine, belts and a donkey cart. You buy each size once, and it rides along to every state. A worker drives the tractor, or you do.' },
+  { id: 'machines', icon: 'tractor', name: 'Machines', feature: 'shop', text: 'A tractor, sprinklers, a milking machine, belts and a donkey cart. You buy each size once, and it rides along to every state. A worker drives the tractor, or you do. Tap the donkey cart or a belt to choose what it brings. They take what is ready at kitchens and pens, but not what grows on fields.' },
   { id: 'cars', icon: 'truck', name: 'Order cars', feature: 'market', text: 'Now and then a car waits at the loading place. Its bubble shows what it wants. Carry the goods there, or tap the car to send a helper. Or give a helper this second job on their card: Also loads order cars. A full car pays 30% more. If it has to go, it pays for what it got.' },
   { id: 'powers', icon: 'star', name: 'Special powers', feature: 'express', text: 'The round buttons fill up while you sell. Big Harvest picks a whole field. Express Checkout lets everybody in line pay at once, and a long line tips more.' },
   { id: 'pay', icon: 'coin', name: 'Skills and pay', feature: 'wages', text: 'Stars show what people are good at, and they grow with practice. Wages are paid every evening. You can raise the pay on every worker card.' },
@@ -1431,8 +1431,10 @@ class Player extends Actor {
     // Outside the market nothing is picked up or put down by walking past.
     w.rest?.rest(this);
     if (!w.world.trading) { this.release(); this.maxT = 0; return; }
-    if (!this.riding) this.harvest(w, dt, w.harvestRate, 98); // reaches a whole plot from its middle
-    if (!w.rest?.player(this, dt) && !this.xfer) this.transfer(w);
+    // After dropping everything the hands stay empty until the player walks on.
+    if (this.dropped) { if (dist(this.x, this.y, this.dropped.x, this.dropped.y) > 70) this.dropped = null; else if (this.stack.length) w.dropAll(); }
+    if (!this.riding && !this.dropped) this.harvest(w, dt, w.harvestRate, 98); // reaches a whole plot from its middle
+    if (!w.rest?.player(this, dt) && !this.xfer && !this.dropped) this.transfer(w);
     const full = this.stack.length >= this.cap;
     if (full && !this.maxT) w.sfx('full');
     this.maxT = full ? this.maxT + dt : 0;
@@ -5372,7 +5374,7 @@ const { WET, TAU, box, disc, dist, drawIcon, drawPerson, shadow } = M.entities;
 const { line, tri } = M.fair;
 const { GEAR } = M.rules;
 
-const HOME = { x: 575, y: 905 }, WAY = 505, NORTH = 300, GATE = { x: 846, y: 556 }, BEHIND = 356;
+const HOME = { x: 575, y: 905 }, WAY = 505, NORTH = 300, GATE = { x: 846, y: 556 }, BEHIND = 356, FLOOR = 588, EAST = 2412;
 const SEA = { x: 96, y: 868 };
 
 /* ----------------------------------------------------------------- pictures */
@@ -5423,12 +5425,43 @@ function track(c, x0, y0, x1, y1, t) {
 /* -------------------------------------------------------------- at work */
 
 class Helpers {
-  constructor(farm) { Object.assign(this, { f: farm, belts: {}, donkey: { ...HOME, dir: 1, run: false, path: [], load: 0, type: '', rest: 2 }, boat: { ...SEA, dir: -1, t: 0, state: 'home', rest: 5, load: 0 } }); }
+  constructor(farm) { Object.assign(this, { f: farm, haul: {}, belts: {}, donkey: { ...HOME, dir: 1, run: false, path: [], load: 0, type: '', rest: 2 }, boat: { ...SEA, dir: -1, t: 0, state: 'home', rest: 5, load: 0 } }); }
   get own() { return this.f.world.chest.own; }
   spec(kind) { return GEAR[kind].levels[(this.own[kind] || 0) - 1]; }
   /** Goods that are on the way right now, so that a save keeps them. */
   cargo(type) { let n = this.donkey.type === type ? this.donkey.load : 0; for (const id in this.belts) for (const i of this.belts[id].items) if (i.type === type) n++; return n; }
-  get houses() { const s = this.spec('belt'); return s ? this.f.machines.filter((m) => m.kind === 'house' && this.f.shelves[m.makes]).slice(0, s.kitchens) : []; }
+  /** What the belts or the cart could bring on this farm: everything that waits ready at a kitchen or a pen. */
+  choices(kind) { return this.f.machines.filter((m) => (m.kind === 'house' || kind === 'donkey' && (m.kind === 'cow' || m.kind === 'coop')) && this.f.shelves[m.makes]).map((m) => m.makes); }
+  /** With one belt only one kitchen can have it. The cart and the long belts take as many goods as you like. */
+  single(kind) { return kind === 'belt' && this.spec('belt')?.kitchens === 1; }
+  /** Whether `type` is brought by the belts or the cart. Without a choice the cart takes milk and eggs, and belts go to every kitchen they can. */
+  brings(kind, type) {
+    const pick = this.haul[kind] || {};
+    if (this.single(kind)) { const l = this.choices(kind); return type === (l.includes(this.haul.one) ? this.haul.one : l[0]); }
+    return pick[type] ?? (kind === 'belt' || this.f.machines.some((m) => m.makes === type && m.kind !== 'house'));
+  }
+  /** The player decides. */
+  assign(kind, type) {
+    if (!this.spec(kind) || !this.choices(kind).includes(type)) return false;
+    if (this.single(kind)) this.haul.one = type; else (this.haul[kind] ||= {})[type] = !this.brings(kind, type);
+    // What still lies on a belt that goes away arrives at once.
+    const on = this.houses.map((m) => m.id);
+    for (const id in this.belts) if (!on.includes(id)) this.unload(id);
+    return true;
+  }
+  pack() { return JSON.parse(JSON.stringify(this.haul)); }
+  unpack(s) {
+    if (!s || typeof s !== 'object') return;
+    if (typeof s.one === 'string') this.haul.one = s.one;
+    for (const kind of ['belt', 'donkey']) for (const t of Object.keys(this.f.shelves)) if (typeof s[kind]?.[t] === 'boolean') (this.haul[kind] ||= {})[t] = s[kind][t];
+  }
+  get houses() { return this.spec('belt') ? this.f.machines.filter((m) => m.kind === 'house' && this.f.shelves[m.makes] && this.brings('belt', m.makes)) : []; }
+  /** The cart or a belt under a finger: 'donkey', 'belt' or null. */
+  at(x, y) {
+    if (this.own.donkey && Math.abs(x - this.donkey.x + 20 * this.donkey.dir) < 62 && y > this.donkey.y - 62 && y < this.donkey.y + 12) return 'donkey';
+    for (const m of this.houses) { const [x0, y0, x1, y1] = this.route(m), dx = x1 - x0, dy = y1 - y0, k = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy))); if (dist(x, y, x0 + dx * k, y0 + dy * k) < 20) return 'belt'; }
+    return null;
+  }
   route(m) { const s = this.f.shelves[m.makes]; return [m.outX, m.outY - 52, s.x + 34, s.y - 58]; }
   update(dt) { if (this.own.belt) this.runBelts(dt); if (this.own.donkey) this.runDonkey(dt); if (this.own.skiff && this.f.bay) this.runBoat(dt); }
   runBelts(dt) {
@@ -5440,11 +5473,11 @@ class Helpers {
       if ((b.t -= dt) <= 0 && m.output > 0 && s.space > b.items.length) { b.t = spec.every; m.output--; b.items.push({ k: 0, type: m.makes }); }
     }
   }
-  /** Something to fetch: milk or fish that is ready, and somebody who needs it. */
+  /** Something to fetch: goods that are ready and that the cart may take, and somebody who needs them. */
   job() {
     const f = this.f; let best = null, top = 2;
     for (const m of f.machines) {
-      if ((m.kind !== 'cow' && m.kind !== 'coop') || m.output < 3) continue;
+      if (m.output < 3 || !this.choices('donkey').includes(m.makes) || !this.brings('donkey', m.makes)) continue;
       const s = f.shelves[m.makes], port = f.targets().filter((q) => q.needs === m.makes && q.space > 1).sort((a, b) => a.count - b.count)[0], room = (s?.space || 0) + (port?.space || 0), n = Math.min(m.output, room);
       if (n > top) { top = n; best = { m, port: port && (!s || port.count <= s.count) ? port : null, s }; }
     }
@@ -5461,17 +5494,26 @@ class Helpers {
       return;
     }
     const to = k.path[0];
-    if (to.get) { const { m, s } = k.job, n = Math.min(this.spec('donkey').load, m.output); k.path.shift(); if (!n) return; m.output -= n; k.load = n; k.type = m.makes; f.sfx('pop', 4, 0.6); const { port } = k.job; k.path = [...this.way(k, port ? { x: port.inX, y: port.inY + 46 } : { x: s.x, y: BEHIND, shop: true }), { drop: true }]; return; }
+    if (to.get) { const { m, s } = k.job, n = this.brings('donkey', m.makes) ? Math.min(this.spec('donkey').load, m.output) : 0; k.path.shift(); if (!n) return; m.output -= n; k.load = n; k.type = m.makes; f.sfx('pop', 4, 0.6); const { port } = k.job; k.path = [...this.way(k, port ? { x: port.inX, y: port.inY + 46 } : { x: s.x, y: BEHIND, shop: true }), { drop: true }]; return; }
     if (to.drop) { k.path.shift(); for (let i = 0; i < k.load; i++) f.world.fling(k.type, k.x - 46 * k.dir, k.y - 34, i * 0.06, !!k.job.port); k.load = 0; k.rest = 0.6; k.path = []; return; }
     const d = dist(k.x, k.y, to.x, to.y), v = Math.min(d, 128 * dt); k.run = true;
     if (d > 0.01) { k.x += (to.x - k.x) / d * v; k.y += (to.y - k.y) / d * v; if (Math.abs(to.x - k.x) > 2) k.dir = to.x > k.x ? 1 : -1; }
     if (d <= v + 0.5) k.path.shift();
   }
-  /** Along the paths of the farm: down the west side, and through the gate behind the shelves. */
+  /** Along the paths of the farm: down the west side, through the gate, along the lane behind the shelves,
+      and over the market floor to a kitchen in the back field, around the shelves on the shorter side. */
   way(a, b) {
-    const west = (p) => p.x < 880, out = [];
-    if (west(a)) out.push({ x: WAY, y: a.y }); else out.push({ x: GATE.x, y: BEHIND }, GATE, { x: WAY, y: GATE.y });
-    if (b.shop || !west(b)) { if (b.y < 330 && !b.shop) out.push({ x: WAY, y: NORTH }); else out.push({ x: WAY, y: GATE.y }, GATE, { x: GATE.x, y: BEHIND }); } else out.push({ x: WAY, y: b.y });
+    const zone = (p) => (p.shop ? 1 : p.x < 880 ? 0 : p.y < 400 ? 1 : 2), z = zone(a), e = zone(b), out = [], N = { x: GATE.x, y: BEHIND }, S = { x: GATE.x, y: FLOOR };
+    if (z === e) { const l = [(p) => ({ x: WAY, y: p.y }), (p) => ({ x: p.x, y: BEHIND }), (p) => ({ x: p.x, y: FLOOR })][z]; out.push(l(a), l(b)); }
+    else if (z + e === 3) {
+      const x = this.f.fieldOpen && EAST * 2 - a.x - b.x < a.x + b.x - GATE.x * 2 ? EAST : GATE.x, y = z === 1 ? [BEHIND, FLOOR] : [FLOOR, BEHIND];
+      out.push({ x: a.x, y: y[0] }, { x, y: y[0] }, { x, y: y[1] }, { x: b.x, y: y[1] });
+    } else {
+      if (z === 0) out.push({ x: WAY, y: a.y }); else if (z === 1) out.push({ x: a.x, y: BEHIND }, N, GATE, { x: WAY, y: GATE.y }); else out.push({ x: a.x, y: FLOOR }, S, GATE, { x: WAY, y: GATE.y });
+      if (e === 0) out.push({ x: WAY, y: b.y });
+      else if (e === 1 && b.y < 330 && !b.shop) out.push({ x: WAY, y: NORTH }, { x: b.x, y: NORTH });
+      else out.push({ x: WAY, y: GATE.y }, GATE, e === 1 ? N : S, { x: b.x, y: e === 1 ? BEHIND : FLOOR });
+    }
     out.push({ x: b.x, y: b.y }); return out;
   }
   /** Captain Pepe sails around the bay and comes home with a few fish. */
@@ -5483,9 +5525,10 @@ class Helpers {
     if (q < 1) return;
     const n = b.load; Object.assign(b, { ...SEA, state: 'home', rest: 6, load: 0, dir: -1 }); for (let i = 0; i < n; i++) { f.made('fish'); f.stow('fish', b.x + 30, b.y - 20, i * 0.06); } W.lv.catch = (W.lv.catch || 0) + n; f.today.landed += n; W.float(`+${n}`, b.x, b.y - 100, '#2f7f96', 24); f.sfx('pop', 6, 0.7);
   }
+  unload(id) { for (const i of this.belts[id].items) { const s = this.f.shelves[i.type]; if (s) { if (s.space > 0) s.count++; else s.back++; } } this.belts[id].items = []; }
   /** Closing time: everything that is on the way arrives. */
   close() {
-    for (const id in this.belts) { for (const i of this.belts[id].items) { const s = this.f.shelves[i.type]; if (s) { if (s.space > 0) s.count++; else s.back++; } } this.belts[id].items = []; }
+    for (const id in this.belts) this.unload(id);
     const k = this.donkey, s = this.f.shelves[k.type]; if (s) { const n = Math.min(s.space, k.load); s.count += n; s.back += k.load - n; } Object.assign(k, { ...HOME, path: [], load: 0, rest: 2, run: false });
     if (this.boat.state === 'out') for (let i = 0; i < this.boat.load; i++) { this.f.made('fish'); this.f.stow('fish', this.boat.x, this.boat.y); } Object.assign(this.boat, { ...SEA, state: 'home', rest: 5, load: 0 });
   }
@@ -6728,7 +6771,7 @@ class Restaurant {
       if (v.s === 'dishes' && !p.xfer) { const o = v.order.find((x) => !x.here && p.stack.includes(x.type)); if (o) { this.serve(t, o, p); return true; } }
     }
     if (p.xfer) return p.y < AT_COUNTER;
-    if (p.y > AT_COUNTER || !f.world.trading) return false;
+    if (p.y > AT_COUNTER || !f.world.trading || p.dropped) return false;
     return this.gift(p) || this.putDown(p) || this.late(p, dt);
   }
   /** Plates in the player's hands or on the way there. */
@@ -9215,6 +9258,14 @@ class Farm extends Builds {
   get fussy() { return this.world.guided && this.machines.some((m) => m.ports.length > 1); }
   /** How many more of `type` fit on its shelf and into the kitchens. */
   room(type) { return (this.shelves[type]?.space || 0) + this.targets().reduce((n, t) => n + (t.needs === type ? t.space : 0), 0); }
+  /** One button empties the player's hands. What falls down is gone, like in the compost. */
+  dropAll() {
+    const p = this.player, n = p.stack.length;
+    if (!n || !this.world.trading || this.world.guided) return 0;
+    for (let i = 0; i < n; i++) { const q = p.take(), x = p.x + rand(-40, 40), y = p.y + rand(6, 26); this.send(q.type, q.x, q.y, { x, y }, () => this.puff(x, y, 3, '#a5dd7c'), { delay: i * 0.03, dur: 0.4, h: 30 }); }
+    p.release(); p.dropped = { x: p.x, y: p.y }; this.sfx('pop', 0, 0.8);
+    return n;
+  }
   /** Units of `type` that shoppers still want to pick up. */
   demand(type) {
     let n = 0;
@@ -9236,7 +9287,7 @@ class Farm extends Builds {
     for (const m of this.machines) machines[m.id] = [m.output + (this.rest?.station(m.makes) ? held[m.makes] || 0 : 0), ...m.ports.map((p) => p.count + p.incoming)];
     return {
       unlocked: [...this.unlocked, ...(this.site ? [this.site.id] : [])], placed: { ...this.placed }, base: { ...this.base }, spentOn: { ...this.spentOn }, served: this.stats.served, paid, shelves, crops, machines,
-      boat: this.machines.find((m) => m.kind === 'dock')?.pack() || null, ice: this.ice?.pack() || null, rest: this.rest?.pack() || undefined, store: this.store?.pack() || undefined, ready: this.ready || undefined, readyDay: this.readyDay, board: { ...this.board },
+      boat: this.machines.find((m) => m.kind === 'dock')?.pack() || null, ice: this.ice?.pack() || null, rest: this.rest?.pack() || undefined, haul: this.helpers.pack(), store: this.store?.pack() || undefined, ready: this.ready || undefined, readyDay: this.readyDay, board: { ...this.board },
       floor: this.cash.value,            // cash on the floor or in the air is kept as well
       ups: JSON.parse(JSON.stringify(this.ups)), upPaid: { ...this.upPaid }, upPick: { ...this.upPick }, upOld: { ...this.upOld }, padOld: { ...this.padOld }, level: { ...this.level }, miss: { ...this.miss },
       workers: this.workers.map((w) => w.pack()), today: this.today, yesterday: this.yesterday,
@@ -9265,7 +9316,7 @@ class Farm extends Builds {
     for (const m of this.machines) { const [o, ...p] = arr(s.machines?.[m.id]); m.output = num(o, m.outCap && m.outCap + 12); m.ports.forEach((q, i) => { q.count = num(p[i], m.inCap); }); }
     for (const d of arr(s.workers).map(readWorker).filter(Boolean).slice(0, TEAM.saved)) { const w = this.join(d); if (w.job && !this.findJob(this.jobKey(w.job))) w.job = null; }
     this.machines.find((m) => m.kind === 'dock')?.unpack(s.boat, this);
-    this.ice?.unpack(s.ice); this.store?.unpack(s.store);
+    this.helpers.unpack(s.haul); this.ice?.unpack(s.ice); this.store?.unpack(s.store);
     this.rest?.unpack(s.rest, this.world.savedPhase === 'day');
     for (const h of this.workers) { const q = h.place(this); h.x = q.x; h.y = q.y; }      // everybody is where they work
     this.today = readDay(s.today) || this.today;
@@ -10589,7 +10640,7 @@ function createUI(app) {
       if (!x) return VIEWS.shop();
       const poor = x.cost && x.cost > (x.fund ? w.wallet : w.money), have = x.fund ? w.wallet : w.money, split = x.fund && !poor && x.cost ? w.split(x.cost) : null;
       const pay = x.wait ? `<p class="soft">${x.wait}</p>` : x.done ? '' : btn('buyItem', poor ? `${usd(x.cost)}` : `${x.verb || 'Buy'} ${usd(x.cost)}`, { kind, id, disabled: poor || undefined }, 'go wideb');
-      return { title: x.name, icon: x.icon || 'truck', cls: 'item', html: `<div class="itempic">${artOf(x, 250, 170, true)}</div><p class="big">${x.info}</p>${helps(w, kind, id).map((t) => `<p class="gain">${t}</p>`).join('')}${x.step ? `<p class="soft">${x.step}</p>` : ''}
+      return { title: x.name, icon: x.icon || 'truck', cls: 'item', html: `<div class="itempic">${artOf(x, 250, 170, true)}</div>${kind === 'gear' && x.own ? haulRow(w, id) : ''}<p class="big">${x.info}</p>${helps(w, kind, id).map((t) => `<p class="gain">${t}</p>`).join('')}${x.step ? `<p class="soft">${x.step}</p>` : ''}
         ${pay}${poor && !x.wait ? `<div class="meter"><i style="width:${clamp(have / x.cost * 100, 2, 100)}%"></i></div><p class="soft">${usd(x.cost - have)} more to save.</p>` : ''}${split && split.fund ? `<p class="soft">${usd(split.fund)} from the travel fund${split.farm ? `, ${usd(split.farm)} from the farm` : ''}</p>` : ''}
         <div class="row">${x.done && kind === 'toy' ? btn('place', isStyle(id) ? 'Choose' : w.toys[id] ? 'Move it' : 'Put it up', { id }, 'go') : ''}${x.done || x.wait ? '' : heart(w, x)}</div>` };
     },
@@ -10750,6 +10801,7 @@ function createUI(app) {
     tile: (d) => push('tile', { id: d.id }), helps: () => push('helps'), item: (d) => (d.kind === 'hire' ? push('hire') : d.kind === 'up' ? push('building', { key: d.id }) : d.kind === 'pad' ? push('pad', { key: d.id }) : push('item', { kind: d.kind, id: d.id })),
     aim: (d) => { const w = W(); w.wish = d.kind ? { kind: d.kind, id: d.id } : null; audio.pop(6); app.save(); close(true); },
     heart: (d) => { W().setWish(d.kind, d.id); audio.pop(6); app.save(); render(); },
+    haul: ({ id, type }) => { if (F().helpers.assign(id, type)) { audio.pop(6); app.save(); render(); } },
     buyItem: ({ kind, id }) => {
       const w = W();
       if (kind === 'toy') { if (!w.buyToy(id)) return; audio.fanfare(); app.save(); if (isStyle(id)) { render(); push('style', { id }); } else if (TOYS[id].where === 'lights') { close(true); app.showOff({ x: 1310, y: 800 }); } else { close(true); app.place(id, true); } }
@@ -10795,6 +10847,13 @@ function createUI(app) {
     draw(0.4);
     return { el, draw };
   }
+  /** What the donkey cart or the conveyor belts bring on this farm. */
+  const haulRow = (w, id) => {
+    const h = w.farm.helpers, list = id === 'belt' || id === 'donkey' ? h.choices(id) : [];
+    if (!list.length) return '';
+    const one = h.single(id), none = !list.some((t) => h.brings(id, t));
+    return `<h3>${id === 'donkey' ? 'What should the cart bring?' : one ? 'Which kitchen gets the belt?' : 'Which kitchens get a belt?'}</h3><div class="styles haul">${list.map((t) => { const on = h.brings(id, t); return `<button type="button" class="opt pick ${on ? 'on' : ''}" data-act="haul" data-id="${id}" data-type="${t}" aria-pressed="${on}">${ico(t, 40)}<b>${GOODS[t][0].toUpperCase()}${GOODS[t].slice(1)}</b><small>${on ? '✓ Yes' : 'No'}</small></button>`; }).join('')}</div><p class="soft">${none ? id === 'donkey' ? 'The donkey rests. Workers carry everything.' : 'All belts are off. Workers carry everything.' : one ? 'Tap another kitchen to move the belt there.' : 'Tap to change it, as often as you like.'}</p>`;
+  };
   const kindMoves = (id) => id === 'tractor' || id === 'donkey';
   function hydrate(root) {
     for (const i of root.querySelectorAll('[data-ic]')) i.replaceWith(iconCanvas(i.dataset.ic, +i.dataset.sz));
@@ -11038,6 +11097,7 @@ addEventListener('keydown', (e) => {
   if (ui.isOpen || assigning || !world) return;
   if (e.code === 'Space') { e.preventDefault(); if (world.farm.rod?.pull(world.farm)) return; if (world.phase === 'day') togglePause(); return; }
   if (e.code === 'KeyP') { startShot(); return; }
+  if (e.code === 'KeyX') { dropAll(); return; }
   if (e.code === 'KeyJ') { jump(); return; }
   if (e.code === 'KeyZ' && world?.farm.def.terrace && !e.metaKey && !e.ctrlKey) { toggleWide(); return; }
   if (DIRS[e.code]) { keys.add(e.code); e.preventDefault(); }
@@ -11115,7 +11175,8 @@ function hit(sx, sy, touch) {
   const r = touch ? 46 : 32, near = f.workers.filter((w) => !w.away && dist(x, y, w.x, w.y - 32) < r).sort((a, b) => dist(x, y, a.x, a.y - 32) - dist(x, y, b.x, b.y - 32))[0];
   if (near) return ['worker', { id: near.id }];
   if (world.guided) return null;
-  const plus = f.spots.at(x, y, touch ? 44 : 30);
+  const plus = f.spots.at(x, y, touch ? 44 : 30), helper = f.helpers.at(x, y);
+  if (helper && (helper === 'donkey' || !plus)) return ['item', { kind: 'gear', id: helper }];
   if (plus) return ['building', { key: plus }];
   for (const t in f.shelves) if (inside(f.shelves[t], -62, -90, 62, 32)) return ['building', { key: f.keyOf(t) }];
   if (inside(f.register, -68, -60, 68, 32)) return ['building', { key: 'till' }];
@@ -11374,6 +11435,9 @@ press('btnMarket', nextMarket);
 $('btnMarket').addEventListener('animationend', (e) => { if (e.animationName === 'flip') $('btnMarket').classList.remove('flip'); });
 press('btnMorning', () => app.toMorning());
 press('btnRide', () => { const t = world?.farm.tractor; if (!t || !world.running) return; if (t.rider) { t.dismount(world.farm); audio.click(); } else t.mount(world.farm); });
+/** Puts down everything the player carries, for good. */
+function dropAll() { const n = world?.running && !world.show && !assigning ? world.farm.dropAll() : 0; if (n) reply(n > 1 ? `You dropped all ${n}` : 'You dropped it'); }
+press('btnDrop', dropAll);
 press('btnMenu', () => ui.open('menu'));
 for (const s of document.querySelectorAll('[data-dock]')) s.append(iconCanvas(s.dataset.dock, 32));
 /** On a phone and on a desktop the same few buttons are there. */
@@ -11644,6 +11708,7 @@ for (const k in POWERS) {
   $('powers').append(b);
 }
 function updatePowers() {
+  set('drop', world.player.stack.length > 0 && world.trading && !world.guided && !assigning, (v) => { $('btnDrop').hidden = !v; });
   const t = world.farm.tractor;
   set('ride', assigning || world.phase !== 'day' ? '' : t.rider ? 'Get off' : t.near(world.farm) ? 'Ride' : '', (v) => { $('btnRide').hidden = !v; $('btnRide').lastElementChild.textContent = v; $('btnRide').setAttribute('aria-label', v === 'Ride' ? 'Ride the tractor' : 'Get off the tractor'); });
   for (const k in POWERS) {
@@ -11778,7 +11843,7 @@ function showMap(id) {
   ui.close(true); if (assigning) endAssign();
   world = null; speech = null; hint = null; talk.length = 0; later.length = 0; dropInput();
   $('map').hidden = false; document.body.classList.add('on-map');
-  for (const k of ['bubble', 'trips', 'ring', 'finger', 'btnBoat', 'btnJump', 'deal', 'power-harvest', 'power-express', 'btnRide', 'signs', 'strip']) $(k).hidden = true;
+  for (const k of ['bubble', 'trips', 'ring', 'finger', 'btnBoat', 'btnJump', 'deal', 'power-harvest', 'power-express', 'btnRide', 'btnDrop', 'signs', 'strip']) $(k).hidden = true;
   $('toast').classList.remove('show'); notes.length = 0; quietT = 99; pointTo = null; stars.length = 0;
   layoutMap();
   pickStop(id);

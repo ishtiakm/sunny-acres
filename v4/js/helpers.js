@@ -5,7 +5,7 @@ import { WET, TAU, box, disc, dist, drawIcon, drawPerson, shadow } from './entit
 import { line, tri } from './fair.js';
 import { GEAR } from './rules.js';
 
-const HOME = { x: 575, y: 905 }, WAY = 505, NORTH = 300, GATE = { x: 846, y: 556 }, BEHIND = 356;
+const HOME = { x: 575, y: 905 }, WAY = 505, NORTH = 300, GATE = { x: 846, y: 556 }, BEHIND = 356, FLOOR = 588, EAST = 2412;
 const SEA = { x: 96, y: 868 };
 
 /* ----------------------------------------------------------------- pictures */
@@ -56,12 +56,43 @@ function track(c, x0, y0, x1, y1, t) {
 /* -------------------------------------------------------------- at work */
 
 export class Helpers {
-  constructor(farm) { Object.assign(this, { f: farm, belts: {}, donkey: { ...HOME, dir: 1, run: false, path: [], load: 0, type: '', rest: 2 }, boat: { ...SEA, dir: -1, t: 0, state: 'home', rest: 5, load: 0 } }); }
+  constructor(farm) { Object.assign(this, { f: farm, haul: {}, belts: {}, donkey: { ...HOME, dir: 1, run: false, path: [], load: 0, type: '', rest: 2 }, boat: { ...SEA, dir: -1, t: 0, state: 'home', rest: 5, load: 0 } }); }
   get own() { return this.f.world.chest.own; }
   spec(kind) { return GEAR[kind].levels[(this.own[kind] || 0) - 1]; }
   /** Goods that are on the way right now, so that a save keeps them. */
   cargo(type) { let n = this.donkey.type === type ? this.donkey.load : 0; for (const id in this.belts) for (const i of this.belts[id].items) if (i.type === type) n++; return n; }
-  get houses() { const s = this.spec('belt'); return s ? this.f.machines.filter((m) => m.kind === 'house' && this.f.shelves[m.makes]).slice(0, s.kitchens) : []; }
+  /** What the belts or the cart could bring on this farm: everything that waits ready at a kitchen or a pen. */
+  choices(kind) { return this.f.machines.filter((m) => (m.kind === 'house' || kind === 'donkey' && (m.kind === 'cow' || m.kind === 'coop')) && this.f.shelves[m.makes]).map((m) => m.makes); }
+  /** With one belt only one kitchen can have it. The cart and the long belts take as many goods as you like. */
+  single(kind) { return kind === 'belt' && this.spec('belt')?.kitchens === 1; }
+  /** Whether `type` is brought by the belts or the cart. Without a choice the cart takes milk and eggs, and belts go to every kitchen they can. */
+  brings(kind, type) {
+    const pick = this.haul[kind] || {};
+    if (this.single(kind)) { const l = this.choices(kind); return type === (l.includes(this.haul.one) ? this.haul.one : l[0]); }
+    return pick[type] ?? (kind === 'belt' || this.f.machines.some((m) => m.makes === type && m.kind !== 'house'));
+  }
+  /** The player decides. */
+  assign(kind, type) {
+    if (!this.spec(kind) || !this.choices(kind).includes(type)) return false;
+    if (this.single(kind)) this.haul.one = type; else (this.haul[kind] ||= {})[type] = !this.brings(kind, type);
+    // What still lies on a belt that goes away arrives at once.
+    const on = this.houses.map((m) => m.id);
+    for (const id in this.belts) if (!on.includes(id)) this.unload(id);
+    return true;
+  }
+  pack() { return JSON.parse(JSON.stringify(this.haul)); }
+  unpack(s) {
+    if (!s || typeof s !== 'object') return;
+    if (typeof s.one === 'string') this.haul.one = s.one;
+    for (const kind of ['belt', 'donkey']) for (const t of Object.keys(this.f.shelves)) if (typeof s[kind]?.[t] === 'boolean') (this.haul[kind] ||= {})[t] = s[kind][t];
+  }
+  get houses() { return this.spec('belt') ? this.f.machines.filter((m) => m.kind === 'house' && this.f.shelves[m.makes] && this.brings('belt', m.makes)) : []; }
+  /** The cart or a belt under a finger: 'donkey', 'belt' or null. */
+  at(x, y) {
+    if (this.own.donkey && Math.abs(x - this.donkey.x + 20 * this.donkey.dir) < 62 && y > this.donkey.y - 62 && y < this.donkey.y + 12) return 'donkey';
+    for (const m of this.houses) { const [x0, y0, x1, y1] = this.route(m), dx = x1 - x0, dy = y1 - y0, k = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy))); if (dist(x, y, x0 + dx * k, y0 + dy * k) < 20) return 'belt'; }
+    return null;
+  }
   route(m) { const s = this.f.shelves[m.makes]; return [m.outX, m.outY - 52, s.x + 34, s.y - 58]; }
   update(dt) { if (this.own.belt) this.runBelts(dt); if (this.own.donkey) this.runDonkey(dt); if (this.own.skiff && this.f.bay) this.runBoat(dt); }
   runBelts(dt) {
@@ -73,11 +104,11 @@ export class Helpers {
       if ((b.t -= dt) <= 0 && m.output > 0 && s.space > b.items.length) { b.t = spec.every; m.output--; b.items.push({ k: 0, type: m.makes }); }
     }
   }
-  /** Something to fetch: milk or fish that is ready, and somebody who needs it. */
+  /** Something to fetch: goods that are ready and that the cart may take, and somebody who needs them. */
   job() {
     const f = this.f; let best = null, top = 2;
     for (const m of f.machines) {
-      if ((m.kind !== 'cow' && m.kind !== 'coop') || m.output < 3) continue;
+      if (m.output < 3 || !this.choices('donkey').includes(m.makes) || !this.brings('donkey', m.makes)) continue;
       const s = f.shelves[m.makes], port = f.targets().filter((q) => q.needs === m.makes && q.space > 1).sort((a, b) => a.count - b.count)[0], room = (s?.space || 0) + (port?.space || 0), n = Math.min(m.output, room);
       if (n > top) { top = n; best = { m, port: port && (!s || port.count <= s.count) ? port : null, s }; }
     }
@@ -94,17 +125,26 @@ export class Helpers {
       return;
     }
     const to = k.path[0];
-    if (to.get) { const { m, s } = k.job, n = Math.min(this.spec('donkey').load, m.output); k.path.shift(); if (!n) return; m.output -= n; k.load = n; k.type = m.makes; f.sfx('pop', 4, 0.6); const { port } = k.job; k.path = [...this.way(k, port ? { x: port.inX, y: port.inY + 46 } : { x: s.x, y: BEHIND, shop: true }), { drop: true }]; return; }
+    if (to.get) { const { m, s } = k.job, n = this.brings('donkey', m.makes) ? Math.min(this.spec('donkey').load, m.output) : 0; k.path.shift(); if (!n) return; m.output -= n; k.load = n; k.type = m.makes; f.sfx('pop', 4, 0.6); const { port } = k.job; k.path = [...this.way(k, port ? { x: port.inX, y: port.inY + 46 } : { x: s.x, y: BEHIND, shop: true }), { drop: true }]; return; }
     if (to.drop) { k.path.shift(); for (let i = 0; i < k.load; i++) f.world.fling(k.type, k.x - 46 * k.dir, k.y - 34, i * 0.06, !!k.job.port); k.load = 0; k.rest = 0.6; k.path = []; return; }
     const d = dist(k.x, k.y, to.x, to.y), v = Math.min(d, 128 * dt); k.run = true;
     if (d > 0.01) { k.x += (to.x - k.x) / d * v; k.y += (to.y - k.y) / d * v; if (Math.abs(to.x - k.x) > 2) k.dir = to.x > k.x ? 1 : -1; }
     if (d <= v + 0.5) k.path.shift();
   }
-  /** Along the paths of the farm: down the west side, and through the gate behind the shelves. */
+  /** Along the paths of the farm: down the west side, through the gate, along the lane behind the shelves,
+      and over the market floor to a kitchen in the back field, around the shelves on the shorter side. */
   way(a, b) {
-    const west = (p) => p.x < 880, out = [];
-    if (west(a)) out.push({ x: WAY, y: a.y }); else out.push({ x: GATE.x, y: BEHIND }, GATE, { x: WAY, y: GATE.y });
-    if (b.shop || !west(b)) { if (b.y < 330 && !b.shop) out.push({ x: WAY, y: NORTH }); else out.push({ x: WAY, y: GATE.y }, GATE, { x: GATE.x, y: BEHIND }); } else out.push({ x: WAY, y: b.y });
+    const zone = (p) => (p.shop ? 1 : p.x < 880 ? 0 : p.y < 400 ? 1 : 2), z = zone(a), e = zone(b), out = [], N = { x: GATE.x, y: BEHIND }, S = { x: GATE.x, y: FLOOR };
+    if (z === e) { const l = [(p) => ({ x: WAY, y: p.y }), (p) => ({ x: p.x, y: BEHIND }), (p) => ({ x: p.x, y: FLOOR })][z]; out.push(l(a), l(b)); }
+    else if (z + e === 3) {
+      const x = this.f.fieldOpen && EAST * 2 - a.x - b.x < a.x + b.x - GATE.x * 2 ? EAST : GATE.x, y = z === 1 ? [BEHIND, FLOOR] : [FLOOR, BEHIND];
+      out.push({ x: a.x, y: y[0] }, { x, y: y[0] }, { x, y: y[1] }, { x: b.x, y: y[1] });
+    } else {
+      if (z === 0) out.push({ x: WAY, y: a.y }); else if (z === 1) out.push({ x: a.x, y: BEHIND }, N, GATE, { x: WAY, y: GATE.y }); else out.push({ x: a.x, y: FLOOR }, S, GATE, { x: WAY, y: GATE.y });
+      if (e === 0) out.push({ x: WAY, y: b.y });
+      else if (e === 1 && b.y < 330 && !b.shop) out.push({ x: WAY, y: NORTH }, { x: b.x, y: NORTH });
+      else out.push({ x: WAY, y: GATE.y }, GATE, e === 1 ? N : S, { x: b.x, y: e === 1 ? BEHIND : FLOOR });
+    }
     out.push({ x: b.x, y: b.y }); return out;
   }
   /** Captain Pepe sails around the bay and comes home with a few fish. */
@@ -116,9 +156,10 @@ export class Helpers {
     if (q < 1) return;
     const n = b.load; Object.assign(b, { ...SEA, state: 'home', rest: 6, load: 0, dir: -1 }); for (let i = 0; i < n; i++) { f.made('fish'); f.stow('fish', b.x + 30, b.y - 20, i * 0.06); } W.lv.catch = (W.lv.catch || 0) + n; f.today.landed += n; W.float(`+${n}`, b.x, b.y - 100, '#2f7f96', 24); f.sfx('pop', 6, 0.7);
   }
+  unload(id) { for (const i of this.belts[id].items) { const s = this.f.shelves[i.type]; if (s) { if (s.space > 0) s.count++; else s.back++; } } this.belts[id].items = []; }
   /** Closing time: everything that is on the way arrives. */
   close() {
-    for (const id in this.belts) { for (const i of this.belts[id].items) { const s = this.f.shelves[i.type]; if (s) { if (s.space > 0) s.count++; else s.back++; } } this.belts[id].items = []; }
+    for (const id in this.belts) this.unload(id);
     const k = this.donkey, s = this.f.shelves[k.type]; if (s) { const n = Math.min(s.space, k.load); s.count += n; s.back += k.load - n; } Object.assign(k, { ...HOME, path: [], load: 0, rest: 2, run: false });
     if (this.boat.state === 'out') for (let i = 0; i < this.boat.load; i++) { this.f.made('fish'); this.f.stow('fish', this.boat.x, this.boat.y); } Object.assign(this.boat, { ...SEA, state: 'home', rest: 5, load: 0 });
   }

@@ -640,6 +640,14 @@ export class Farm extends Builds {
   get fussy() { return this.world.guided && this.machines.some((m) => m.ports.length > 1); }
   /** How many more of `type` fit on its shelf and into the kitchens. */
   room(type) { return (this.shelves[type]?.space || 0) + this.targets().reduce((n, t) => n + (t.needs === type ? t.space : 0), 0); }
+  /** One button empties the player's hands. What falls down is gone, like in the compost. */
+  dropAll() {
+    const p = this.player, n = p.stack.length;
+    if (!n || !this.world.trading || this.world.guided) return 0;
+    for (let i = 0; i < n; i++) { const q = p.take(), x = p.x + rand(-40, 40), y = p.y + rand(6, 26); this.send(q.type, q.x, q.y, { x, y }, () => this.puff(x, y, 3, '#a5dd7c'), { delay: i * 0.03, dur: 0.4, h: 30 }); }
+    p.release(); p.dropped = { x: p.x, y: p.y }; this.sfx('pop', 0, 0.8);
+    return n;
+  }
   /** Units of `type` that shoppers still want to pick up. */
   demand(type) {
     let n = 0;
@@ -661,7 +669,7 @@ export class Farm extends Builds {
     for (const m of this.machines) machines[m.id] = [m.output + (this.rest?.station(m.makes) ? held[m.makes] || 0 : 0), ...m.ports.map((p) => p.count + p.incoming)];
     return {
       unlocked: [...this.unlocked, ...(this.site ? [this.site.id] : [])], placed: { ...this.placed }, base: { ...this.base }, spentOn: { ...this.spentOn }, served: this.stats.served, paid, shelves, crops, machines,
-      boat: this.machines.find((m) => m.kind === 'dock')?.pack() || null, ice: this.ice?.pack() || null, rest: this.rest?.pack() || undefined, store: this.store?.pack() || undefined, ready: this.ready || undefined, readyDay: this.readyDay, board: { ...this.board },
+      boat: this.machines.find((m) => m.kind === 'dock')?.pack() || null, ice: this.ice?.pack() || null, rest: this.rest?.pack() || undefined, haul: this.helpers.pack(), store: this.store?.pack() || undefined, ready: this.ready || undefined, readyDay: this.readyDay, board: { ...this.board },
       floor: this.cash.value,            // cash on the floor or in the air is kept as well
       ups: JSON.parse(JSON.stringify(this.ups)), upPaid: { ...this.upPaid }, upPick: { ...this.upPick }, upOld: { ...this.upOld }, padOld: { ...this.padOld }, level: { ...this.level }, miss: { ...this.miss },
       workers: this.workers.map((w) => w.pack()), today: this.today, yesterday: this.yesterday,
@@ -690,7 +698,7 @@ export class Farm extends Builds {
     for (const m of this.machines) { const [o, ...p] = arr(s.machines?.[m.id]); m.output = num(o, m.outCap && m.outCap + 12); m.ports.forEach((q, i) => { q.count = num(p[i], m.inCap); }); }
     for (const d of arr(s.workers).map(readWorker).filter(Boolean).slice(0, TEAM.saved)) { const w = this.join(d); if (w.job && !this.findJob(this.jobKey(w.job))) w.job = null; }
     this.machines.find((m) => m.kind === 'dock')?.unpack(s.boat, this);
-    this.ice?.unpack(s.ice); this.store?.unpack(s.store);
+    this.helpers.unpack(s.haul); this.ice?.unpack(s.ice); this.store?.unpack(s.store);
     this.rest?.unpack(s.rest, this.world.savedPhase === 'day');
     for (const h of this.workers) { const q = h.place(this); h.x = q.x; h.y = q.y; }      // everybody is where they work
     this.today = readDay(s.today) || this.today;
