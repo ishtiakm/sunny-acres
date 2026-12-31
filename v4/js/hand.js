@@ -25,8 +25,8 @@ const KINDS = {
       return s && { who, s, side: who.x > 1000 ? -1 : 1, icon: s.type };
     },
     begin: (o) => { o.who.release(); o.who.task = null; },
-    at: (o) => ({ x: o.who.x + o.side * 66, y: o.who.y + 2 }), goal: (o) => front(o.s), slow: 0.52,
-    step(o, h, dt, p, f) { o.who.walkTo(dt, p.x - o.side * 62, p.y - 2, 190); o.who.fx = o.side; o.who.fy = 0.2; return o.s.near(p) || dist(p.x, p.y, o.s.x, o.s.y + 62) < 70; },
+    at: (o) => ({ x: o.who.x + o.side * 66, y: o.who.y + 2 }), goal: (o) => front(o.s), slow: 0.46,
+    step(o, h, dt, p, f) { o.who.walkTo(dt, p.x - o.side * 62, p.y - 2, 122); o.who.fx = o.side; o.who.fy = 0.2; return o.s.near(p) || dist(p.x, p.y, o.s.x, o.s.y + 62) < 70; },
     done(o, h, f, p) { h.fill(f, o.s, 10, (p.x + o.who.x) / 2, p.y - 10); },
     alone(o, h, f) { h.fill(f, o.s, 5, o.who.x, o.who.y - 10); },
     bubble: (o) => ({ x: o.who.x, y: o.who.y - 98 }),
@@ -36,7 +36,7 @@ const KINDS = {
   basket: {
     find(h, f) { const l = f.customers.filter((c) => c.state === 'leave' && !c.kid && !c.held && c.stack.length && c.mood !== 'sad' && h.close(c) && dist(c.x, c.y, DOOR.x, DOOR.y) > 210 && c.y < 900); const who = l.find((c) => c.look.hair === '#8d8d96') || l[0]; return who && { who, bag: who.stack[0], icon: 'basket' }; },
     at: (o) => ({ x: o.who.x + 46, y: o.who.y + 4 }), goal: () => DOOR, slow: 0.42,
-    step(o, h, dt, p, f) { if (dist(o.who.x, o.who.y, p.x, p.y) > 50) o.who.walkTo(dt, p.x - 34, p.y - 14, 150); if (dist(p.x, p.y, DOOR.x, DOOR.y) >= 72) return false; o.who.waveT = 0.3; if (!o.bye) { o.bye = 0.001; f.float('Thank you, dear!', o.who.x, o.who.y - 92, '#8a5a2d', 18); } return (o.bye += dt) > 1.2; },
+    step(o, h, dt, p, f) { if (dist(o.who.x, o.who.y, p.x, p.y) > 50) o.who.walkTo(dt, p.x - 34, p.y - 14, 118); if (dist(p.x, p.y, DOOR.x, DOOR.y) >= 72) return false; o.who.waveT = 0.3; if (!o.bye) { o.bye = 0.001; f.float('Thank you, dear!', o.who.x, o.who.y - 92, '#8a5a2d', 18); } return (o.bye += dt) > 1.2; },
     bubble: (o) => ({ x: o.who.x, y: o.who.y - 96 }),
     draw(o, add, c, p) { const x = o.on ? p.x + (p.fx < 0 ? -16 : 16) : o.who.x + 32, y = o.on ? p.y + 2 : o.who.y + 5, up = o.on ? 14 : 0; add(y + 2, () => { if (!o.on) shadow(c, x, y, 20, 5); c.strokeStyle = '#9a6330'; c.lineWidth = 3.4; c.beginPath(); c.arc(x, y - 18 - up, 15, Math.PI, 0); c.stroke(); for (let i = 0; i < 6; i++) drawIcon(c, o.who.stack[i % o.who.stack.length] || o.bag, x - 12 + (i % 3) * 12, y - 22 - up - Math.floor(i / 3) * 9, 0.82); box(c, '#c58446', x - 20, y - 19 - up, 40, 19, 5); box(c, '#dea263', x - 20, y - 19 - up, 40, 6, 3); }); },
   },
@@ -141,8 +141,14 @@ export class Hand {
   /** What the player carries right now: then nothing else jumps into their hands. */
   get busy() { return !!this.now?.on; }
   get slow() { return this.now?.on && KINDS[this.now.k].slow || 1; }
-  /** Fills a shelf. What has no room waits in the crates beside it. */
-  fill(f, s, n, x, y) { for (let i = 0; i < n; i++) f.world.fling(s.type, x + rand(-14, 14), y - 14, i * 0.07); }
+  /** Fills a shelf. What has no room goes where it is needed. */
+  fill(f, s, n, x, y) {
+    for (let i = 0; i < n; i++) {
+      const a = x + rand(-14, 14), b = y - 14;
+      if (s.space < 1) { f.world.fling(s.type, a, b, i * 0.07); continue; }
+      s.incoming++; f.send(s.type, a, b, s.itemPos(Math.min(s.cap - 1, s.count + s.incoming - 1)), () => { s.incoming--; s.count = Math.min(s.cap, s.count + 1); s.bump = 1; }, { dur: 0.6, h: 90, delay: i * 0.07 });
+    }
+  }
 
   update(dt) {
     const w = this.w, f = w.farm, p = w.player, o = this.now;

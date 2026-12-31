@@ -62,8 +62,8 @@ export const STAFF = {
   load: [4, 1.5],         // items per trip at no stars, and what each star adds
   tower: 6, crate: 10,    // up to `tower` pieces in the arms, then a crate, and from `crate` on a small cart
   least: 3,               // they start to walk for this many pieces, or when a shelf is nearly empty
-  rest: [1, 2],           // seconds after every delivery. A fixed job needs only the first
-  busy: 0.55,             // at most this share of the team has something to fetch at the same time
+  rest: [1.8, 3.4],           // seconds after every delivery. A fixed job needs only the first
+  busy: 0.5,             // at most this share of the team has something to fetch at the same time
   extra: 0.015,           // chance of one extra piece for each star
   tip: 0.01,              // what each star of the person at the register adds to the tip
   growth: 0.2,            // stars per fully busy day at two stars
@@ -105,7 +105,7 @@ export const UPGRADES = {
   shallow: { cost: 75, levels: [[o('more', 'More shrimp', 1)], [o('fast', 'Fresh water', 1.1), o('quality', 'Finer food', 1.1)], [o('more', 'More shrimp', 1), o('quality', 'Finer food', 1.1)]] },
   traps: { cost: 100, levels: [[o('more', 'A second row of traps', 1)], [o('fast', 'Better bait', 1.1), o('quality', 'Bigger crabs', 1.1)], [o('more', 'More traps', 1), o('quality', 'Bigger crabs', 1.1)]] },
   grove: { cost: 80, levels: [[o('more', 'More palms', 1)], [o('fast', 'Sea grass in the sand', 1.1), o('quality', 'Sweeter coconuts', 1.1)], [o('more', 'More palms', 1), o('quality', 'Sweeter coconuts', 1.1)]] },
-  dock: { cost: 260, levels: [[o('engine', 'Faster engine', 1)], [o('engine', 'Faster engine', 1), o('bait', 'Better bait', 1)], [o('engine', 'Faster engine', 1), o('bait', 'Better bait', 1)]] },
+  dock: { cost: 380, levels: [[o('engine', 'Faster engine', 1)], [o('engine', 'Faster engine', 1), o('bait', 'Better bait', 1)], [o('engine', 'Faster engine', 1), o('bait', 'Better bait', 1)]] },
   ice: { cost: 260, levels: [[o('room', 'Bigger ice house', 1)]] },
   // The restaurant.
   table: { cost: 240, levels: [[o('seats', 'Four seats', 1)], [o('shade', 'A sunshade', 1), o('candles', 'Candles', 1.1)]] },
@@ -129,6 +129,8 @@ export const EFFECT = { quality: 0.2, recipe: 0.05, display: 0.1, sign: 0.4, mor
     and the storehouse, and for a step that somebody had begun to pay for before 4.7. */
 export const LEVEL_COST = [1, 2.8, 6];
 export const SAME_COST = [1, 1.8, 3];
+/** Goods that come later sell for more, so their steps cost more, too. */
+export const LATER = { apple: 1.5, coconut: 2, spice: 2, pie: 1.6, cake: 1.6, rgrill: 2.4, shack: 2.4, crabhouse: 2.4 };
 /** The stand of a product grows with its field or kitchen. These are its steps. */
 export const STAND = ['space', 'sign', 'display'];
 /** Building. From a price of `big` on it takes `time` seconds, with a fence, scaffolding and a ribbon; an improvement takes `step` seconds. */
@@ -174,9 +176,9 @@ export const MANAGER = { name: 'Marisol', wage: 40 };
 
 /** The player's own upgrades: cheap and small. */
 export const PERSONAL = {
-  carry:   { name: 'Bigger basket', info: 'Carry 2 more',      icon: 'basket', cost: [20, 45, 90, 160] },
-  speed:   { name: 'Good boots',    info: 'Walk 8% faster',    icon: 'boots',  cost: [20, 45, 90, 160] },
-  harvest: { name: 'Quick hands',   info: 'Pick 20% faster',   icon: 'hand',   cost: [20, 45, 90, 160] },
+  carry:   { name: 'Bigger basket', info: 'Carry 2 more',      icon: 'basket', cost: [20, 80, 240, 480] },
+  speed:   { name: 'Good boots',    info: 'Walk 8% faster',    icon: 'boots',  cost: [20, 80, 240, 480] },
+  harvest: { name: 'Quick hands',   info: 'Pick 20% faster',   icon: 'hand',   cost: [20, 80, 240, 480] },
 };
 
 /** Gifts from Rose's truck. They work in every state from then on. */
@@ -195,7 +197,7 @@ export const GIFTS = {
     `plants` is how many a pass picks, `speed` how fast the tractor drives, `fish` the share a net adds to the catch. */
 export const GEAR = {
   tractor: { needs: 'fields', name: 'Tractor', icon: 'tractor', levels: [
-    { name: 'Little tractor',   cost: 320,  plants: 8,  speed: 185, info: 'Harvests 8 plants at once instead of 1' },
+    { name: 'Little tractor',   cost: 480,  plants: 8,  speed: 185, info: 'Harvests 8 plants at once instead of 1' },
     { name: 'Farm tractor',     cost: 1300, plants: 12, speed: 235, info: 'Harvests 12 plants at once instead of 8. Its trailer drives to the shelves' },
     { name: 'Harvest champion', cost: 3200, plants: 16, speed: 300, info: 'Harvests 16 plants at once instead of 12, and drives much faster' },
   ] },
@@ -205,7 +207,7 @@ export const GEAR = {
     { name: 'Giant net', cost: 3400, fish: 1,   info: 'Every trip brings home twice as much' },
   ] },
   sprinkler: { needs: 'fields', name: 'Sprinkler', icon: 'rain', levels: [
-    { name: 'Garden sprinkler', cost: 380,  grow: 0.08, info: 'All plants grow 8% faster' },
+    { name: 'Garden sprinkler', cost: 640,  grow: 0.08, info: 'All plants grow 8% faster' },
     { name: 'Rainbow sprinkler', cost: 1200, grow: 0.16, info: 'All plants grow 16% faster instead of 8%' },
   ] },
   milker: { needs: 'cow', name: 'Milking machine', icon: 'milk', levels: [

@@ -4,6 +4,7 @@
 
 import { Moments } from './moments.js';
 import { rand } from './entities.js';
+import { STATES } from './levels.js';
 import { CARS, CHALLENGES, CROWD, FAIR, FRESH, GEAR, HOMES, PERSONAL, RETIRED, TOWN, TOYS } from './rules.js';
 import { Ride } from './vehicles.js';
 import { PEOPLE } from './texts.js';
@@ -178,6 +179,12 @@ export function calmDown(s) {
   let back = 0;
   f.upOld = {};
   for (const k in paid) if (k.startsWith('shelf:')) { back += n(paid[k]); delete paid[k]; } else if (n(paid[k])) f.upOld[k] = 1;
+  // A site that somebody had begun keeps its old price. Where the price went down, what was paid too much goes back.
+  f.padOld = {};
+  for (const d of STATES.flatMap((x) => x.pads || []).filter((x) => x.was)) {
+    const p = n(f.paid?.[d.id]);
+    if (p && d.was > d.cost) { back += Math.max(0, p - d.cost + 1); f.paid[d.id] = Math.min(p, d.cost - 1); } else if (p) f.padOld[d.id] = 1;
+  }
   f.board = { ...(f.today?.stored || {}) };
   if (String(s.story?.wish?.id).startsWith('shelf:')) s.story.wish = null;
   s.money = n(s.money) + Math.round(back);

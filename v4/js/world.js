@@ -231,7 +231,8 @@ export class Farm extends Builds {
     }
     else if (id === 'terrace') { this.build('rgrill', instant); this.rest.openUp(instant); repaint(); }
     else if (id === 'manager') this.boss = new Manager();
-    else if (/^table\d/.test(id)) { this.rest.addTable(+id.slice(5), instant); repaint(); }
+    else if (/^table\d/.test(id)) { this.rest.addTable(+id.slice(5), instant); if (!instant && !this.ups[id]?.length) this.ups[id] = ['seats'];      // a new table comes with four seats
+      repaint(); }
     else if (id === 'field' || id === 'meadow' || id === 'square') repaint();
     else {
       const [x, y] = lot ? [lot.at[0], lot.at[1] + (id === 'ponies' ? 10 : 45)] : PERK_AT[id], p = new Perk(id, PERKS[id] || NOTES[id], x, y, instant);
@@ -257,6 +258,8 @@ export class Farm extends Builds {
     this.ready = true; this.readyDay = this.world.day;
     this.refreshPads(false); this.world.events.push({ type: 'ready' });
   }
+  /** What is in the storehouse is on the board, whoever brought it. */
+  recount() { if (this.store && !this.ready) for (const b of this.store.bins) while (!this.ready && (this.board[b.needs] || 0) < Math.min(b.count, STORE.each)) this.counted(b.needs); }
   /** What the evening report says about the board. What is in the storehouse stays there. */
   storeNight() { return !this.store || (this.ready && this.readyDay !== this.world.day) ? null : { goods: this.trial.goods, ok: !!this.ready }; }
   /** Why a site cannot be paid for yet, in a few words, or ''. */
@@ -306,7 +309,7 @@ export class Farm extends Builds {
       // Only the next few sites show, so that nobody has to choose between ten things. What has money in it always shows.
       if (!paid && !d.free && this.pads.filter((p) => !p.def.free).length >= (def.sites || 99)) continue;
       const recipe = def.machines[d.id]?.needs;
-      if (d.needs.every((x) => this.unlocked.has(x)) && this.shops >= (d.shops || 0)) this.pads.push(new Pad({ ...d, x: d.at[0], y: d.at[1], recipe: recipe?.length > 1 ? recipe : null }, paid, instant));
+      if (d.needs.every((x) => this.unlocked.has(x)) && this.shops >= (d.shops || 0)) this.pads.push(new Pad({ ...d, cost: this.padOld?.[d.id] && d.was || d.cost, x: d.at[0], y: d.at[1], recipe: recipe?.length > 1 ? recipe : null }, paid, instant));
     }
     for (const l of def.lots || []) {
       if (l.level > n || Object.values(this.placed).includes(l.id) || this.lots.some((x) => x.id === l.id) || this.pads.some((p) => p.def.lot === l.id)) continue;
@@ -516,7 +519,7 @@ export class Farm extends Builds {
   /** Everything that only runs while the market is open. */
   trade(dt) {
     this.lookT -= dt;
-    if (this.lookT <= 0) { this.lookT += 0.5; this.look(); this.diagnose(0.5); }
+    if (this.lookT <= 0) { this.lookT += 0.5; this.look(); this.recount(); this.diagnose(0.5); }
     for (const k in this.plots) this.plots[k].update(dt, this);
     for (const m of this.machines) m.update(dt, this);
     for (const k in this.shelves) this.shelves[k].update(dt, this);
@@ -661,7 +664,7 @@ export class Farm extends Builds {
       unlocked: [...this.unlocked, ...(this.site ? [this.site.id] : [])], placed: { ...this.placed }, base: { ...this.base }, spentOn: { ...this.spentOn }, served: this.stats.served, paid, shelves, crops, machines,
       boat: this.machines.find((m) => m.kind === 'dock')?.pack() || null, ice: this.ice?.pack() || null, rest: this.rest?.pack() || undefined, store: this.store?.pack() || undefined, ready: this.ready || undefined, readyDay: this.readyDay, board: { ...this.board },
       floor: this.cash.value,            // cash on the floor or in the air is kept as well
-      ups: JSON.parse(JSON.stringify(this.ups)), upPaid: { ...this.upPaid }, upPick: { ...this.upPick }, upOld: { ...this.upOld }, level: { ...this.level }, miss: { ...this.miss },
+      ups: JSON.parse(JSON.stringify(this.ups)), upPaid: { ...this.upPaid }, upPick: { ...this.upPick }, upOld: { ...this.upOld }, padOld: { ...this.padOld }, level: { ...this.level }, miss: { ...this.miss },
       workers: this.workers.map((w) => w.pack()), today: this.today, yesterday: this.yesterday,
     };
   }
@@ -681,8 +684,8 @@ export class Farm extends Builds {
       if (list.length && list.every((id, i) => ok[i].some((x) => x.id === id))) { this.ups[key] = list; this.applyUps(key); this.spentOn[key] = num(s.spentOn?.[key], 5000); }
     }
     for (const key of this.keys()) { this.growStand(key); if (s.upOld?.[key]) this.upOld[key] = 1; const n = num(s.upPaid?.[key], 5000); if (n && this.offers(key).length) this.upPaid[key] = n; if (this.offers(key).some((x) => x.id === s.upPick?.[key])) this.upPick[key] = s.upPick[key]; }
-    this.savedPaid = {}; this.ready = !!s.ready; this.readyDay = num(s.readyDay); this.board = {}; for (const t of def.raw || []) this.board[t] = num(s.board?.[t], 9999);
-    for (const d of def.pads || []) this.savedPaid[d.id] = num(s.paid?.[d.id], d.holds ? d.cost : d.cost - 1);
+    this.savedPaid = {}; this.padOld = { ...s.padOld }; this.ready = !!s.ready; this.readyDay = num(s.readyDay); this.board = {}; for (const t of def.raw || []) this.board[t] = num(s.board?.[t], 9999);
+    for (const d of def.pads || []) this.savedPaid[d.id] = num(s.paid?.[d.id], d.holds ? d.cost : (s.padOld?.[d.id] && d.was || d.cost) - 1);
     for (const k in this.shelves) { const [n, b] = arr(s.shelves?.[k]); this.shelves[k].count = num(n, this.shelves[k].cap); this.shelves[k].back = num(b, 600); if (s.level?.[k] !== undefined) this.level[k] = num(s.level[k], PRICES.length - 1); this.miss[k] = num(s.miss?.[k], 99); }
     for (const k in this.plots) this.plots[k].crops.forEach((c, i) => { const g = arr(s.crops?.[k])[i]; if (Number.isFinite(g)) c.g = clamp(g, 0, 1); });
     for (const m of this.machines) { const [o, ...p] = arr(s.machines?.[m.id]); m.output = num(o, m.outCap && m.outCap + 12); m.ports.forEach((q, i) => { q.count = num(p[i], m.inCap); }); }

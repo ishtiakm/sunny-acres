@@ -296,8 +296,8 @@ const STAFF = {
   load: [4, 1.5],         // items per trip at no stars, and what each star adds
   tower: 6, crate: 10,    // up to `tower` pieces in the arms, then a crate, and from `crate` on a small cart
   least: 3,               // they start to walk for this many pieces, or when a shelf is nearly empty
-  rest: [1, 2],           // seconds after every delivery. A fixed job needs only the first
-  busy: 0.55,             // at most this share of the team has something to fetch at the same time
+  rest: [1.8, 3.4],           // seconds after every delivery. A fixed job needs only the first
+  busy: 0.5,             // at most this share of the team has something to fetch at the same time
   extra: 0.015,           // chance of one extra piece for each star
   tip: 0.01,              // what each star of the person at the register adds to the tip
   growth: 0.2,            // stars per fully busy day at two stars
@@ -339,7 +339,7 @@ const UPGRADES = {
   shallow: { cost: 75, levels: [[o('more', 'More shrimp', 1)], [o('fast', 'Fresh water', 1.1), o('quality', 'Finer food', 1.1)], [o('more', 'More shrimp', 1), o('quality', 'Finer food', 1.1)]] },
   traps: { cost: 100, levels: [[o('more', 'A second row of traps', 1)], [o('fast', 'Better bait', 1.1), o('quality', 'Bigger crabs', 1.1)], [o('more', 'More traps', 1), o('quality', 'Bigger crabs', 1.1)]] },
   grove: { cost: 80, levels: [[o('more', 'More palms', 1)], [o('fast', 'Sea grass in the sand', 1.1), o('quality', 'Sweeter coconuts', 1.1)], [o('more', 'More palms', 1), o('quality', 'Sweeter coconuts', 1.1)]] },
-  dock: { cost: 260, levels: [[o('engine', 'Faster engine', 1)], [o('engine', 'Faster engine', 1), o('bait', 'Better bait', 1)], [o('engine', 'Faster engine', 1), o('bait', 'Better bait', 1)]] },
+  dock: { cost: 380, levels: [[o('engine', 'Faster engine', 1)], [o('engine', 'Faster engine', 1), o('bait', 'Better bait', 1)], [o('engine', 'Faster engine', 1), o('bait', 'Better bait', 1)]] },
   ice: { cost: 260, levels: [[o('room', 'Bigger ice house', 1)]] },
   // The restaurant.
   table: { cost: 240, levels: [[o('seats', 'Four seats', 1)], [o('shade', 'A sunshade', 1), o('candles', 'Candles', 1.1)]] },
@@ -363,6 +363,8 @@ const EFFECT = { quality: 0.2, recipe: 0.05, display: 0.1, sign: 0.4, more: 0.3,
     and the storehouse, and for a step that somebody had begun to pay for before 4.7. */
 const LEVEL_COST = [1, 2.8, 6];
 const SAME_COST = [1, 1.8, 3];
+/** Goods that come later sell for more, so their steps cost more, too. */
+const LATER = { apple: 1.5, coconut: 2, spice: 2, pie: 1.6, cake: 1.6, rgrill: 2.4, shack: 2.4, crabhouse: 2.4 };
 /** The stand of a product grows with its field or kitchen. These are its steps. */
 const STAND = ['space', 'sign', 'display'];
 /** Building. From a price of `big` on it takes `time` seconds, with a fence, scaffolding and a ribbon; an improvement takes `step` seconds. */
@@ -408,9 +410,9 @@ const MANAGER = { name: 'Marisol', wage: 40 };
 
 /** The player's own upgrades: cheap and small. */
 const PERSONAL = {
-  carry:   { name: 'Bigger basket', info: 'Carry 2 more',      icon: 'basket', cost: [20, 45, 90, 160] },
-  speed:   { name: 'Good boots',    info: 'Walk 8% faster',    icon: 'boots',  cost: [20, 45, 90, 160] },
-  harvest: { name: 'Quick hands',   info: 'Pick 20% faster',   icon: 'hand',   cost: [20, 45, 90, 160] },
+  carry:   { name: 'Bigger basket', info: 'Carry 2 more',      icon: 'basket', cost: [20, 80, 240, 480] },
+  speed:   { name: 'Good boots',    info: 'Walk 8% faster',    icon: 'boots',  cost: [20, 80, 240, 480] },
+  harvest: { name: 'Quick hands',   info: 'Pick 20% faster',   icon: 'hand',   cost: [20, 80, 240, 480] },
 };
 
 /** Gifts from Rose's truck. They work in every state from then on. */
@@ -429,7 +431,7 @@ const GIFTS = {
     `plants` is how many a pass picks, `speed` how fast the tractor drives, `fish` the share a net adds to the catch. */
 const GEAR = {
   tractor: { needs: 'fields', name: 'Tractor', icon: 'tractor', levels: [
-    { name: 'Little tractor',   cost: 320,  plants: 8,  speed: 185, info: 'Harvests 8 plants at once instead of 1' },
+    { name: 'Little tractor',   cost: 480,  plants: 8,  speed: 185, info: 'Harvests 8 plants at once instead of 1' },
     { name: 'Farm tractor',     cost: 1300, plants: 12, speed: 235, info: 'Harvests 12 plants at once instead of 8. Its trailer drives to the shelves' },
     { name: 'Harvest champion', cost: 3200, plants: 16, speed: 300, info: 'Harvests 16 plants at once instead of 12, and drives much faster' },
   ] },
@@ -439,7 +441,7 @@ const GEAR = {
     { name: 'Giant net', cost: 3400, fish: 1,   info: 'Every trip brings home twice as much' },
   ] },
   sprinkler: { needs: 'fields', name: 'Sprinkler', icon: 'rain', levels: [
-    { name: 'Garden sprinkler', cost: 380,  grow: 0.08, info: 'All plants grow 8% faster' },
+    { name: 'Garden sprinkler', cost: 640,  grow: 0.08, info: 'All plants grow 8% faster' },
     { name: 'Rainbow sprinkler', cost: 1200, grow: 0.16, info: 'All plants grow 16% faster instead of 8%' },
   ] },
   milker: { needs: 'cow', name: 'Milking machine', icon: 'milk', levels: [
@@ -681,7 +683,7 @@ const COLLECTION = 300;
 
 const CONTRACT = { offers: 3, fine: 0.25, pay: [1.4, 2], days: [1, 2], size: 0.55 };
 
-return { VERSION, MARKET_TIME, GROWING, FAIR_TIME, UNIT, RUSH, CROWD, QUIET, HAPPY, LIGHT, TEAM, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, RANKS, RANK, MOOD, UPGRADES, EFFECT, LEVEL_COST, SAME_COST, STAND, BUILD, HAND, SAY, HIRE, REST, TREATS, STORE, MANAGER, PERSONAL, GIFTS, GEAR, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, POWERS, SURPRISE, BUS, MERCHANT_DEAL, PRIZE, FAIR, CARS, CHALLENGES, BANK, TOYS, CHARM, TICKETS, HOME_LOAD, HOMES, TOWN, KEEP, PERKS, TRIPS, FRESH, RETIRED, HALF, ICE, BOAT_REST, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, FINDS, COLLECTION, CONTRACT };
+return { VERSION, MARKET_TIME, GROWING, FAIR_TIME, UNIT, RUSH, CROWD, QUIET, HAPPY, LIGHT, TEAM, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, RANKS, RANK, MOOD, UPGRADES, EFFECT, LEVEL_COST, SAME_COST, LATER, STAND, BUILD, HAND, SAY, HIRE, REST, TREATS, STORE, MANAGER, PERSONAL, GIFTS, GEAR, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, POWERS, SURPRISE, BUS, MERCHANT_DEAL, PRIZE, FAIR, CARS, CHALLENGES, BANK, TOYS, CHARM, TICKETS, HOME_LOAD, HOMES, TOWN, KEEP, PERKS, TRIPS, FRESH, RETIRED, HALF, ICE, BOAT_REST, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, FINDS, COLLECTION, CONTRACT };
 })();
 
 /* levels.js */
@@ -728,7 +730,7 @@ const STATES = [
       { id: 'apple', label: 'Apple orchard', cost: 450, at: [2250, 965], icon: 'apple', needs: ['field'] },
       { id: 'pie', label: 'Rose\'s pie shop', cost: 1500, at: [2310, 818], icon: 'pie', needs: ['apple'] },
       { id: 'cake', label: 'Rose\'s cake shop', cost: 2800, at: [700, 1026], icon: 'cake', needs: ['field'] },
-      { id: 'meadow', label: 'Fair entrance', cost: 5000, at: [1150, 1450], icon: 'flag', needs: [], shops: 2, free: true },
+      { id: 'meadow', label: 'Fair entrance', cost: 4000, was: 5000, at: [1150, 1450], icon: 'flag', needs: [], shops: 2, free: true },
     ],
     event: { name: 'County fair', crowd: 1.9 },
     card: { title: 'Greetings from Iowa', text: 'The blue ribbon hangs above the oven again.' },
@@ -803,8 +805,8 @@ const STATES = [
       { id: 'ice', label: 'Ice house', cost: 550, at: [650, 975], icon: 'ice', needs: ['shrimp'] },
       { id: 'field', label: 'The old garden', cost: 1600, at: [1775, 750], icon: 'plot', needs: ['shrimp'] },
       { id: 'crab', label: 'Crab traps', cost: 480, at: [470, 950], icon: 'crab', needs: ['shrimp'] },
-      { id: 'coconut', label: 'Coconut palms', cost: 350, at: [2250, 965], icon: 'coconut', needs: ['field'] },
-      { id: 'spice', label: 'Spice garden', cost: 450, at: [2250, 745], icon: 'spice', needs: ['field'] },
+      { id: 'coconut', label: 'Coconut palms', cost: 600, was: 350, at: [2250, 965], icon: 'coconut', needs: ['field'] },
+      { id: 'spice', label: 'Spice garden', cost: 900, was: 450, at: [2250, 745], icon: 'spice', needs: ['field'] },
       { id: 'dock', label: 'Rosa\'s boat', cost: 1300, at: [440, 800], icon: 'boat', needs: ['crab'] },
       // The way to the restaurant: first the storehouse, then somebody who runs the market. `ready` waits until the board of the storehouse is full.
       // `holds`: it can be paid for at any time, and is built when that is there. `groups`: happy groups at the last table come first.
@@ -814,7 +816,7 @@ const STATES = [
       { id: 'terrace', label: 'The old beach terrace', cost: 2400, at: [4068, 610], icon: 'table', needs: ['store'], holds: 'manager', free: true },
       { id: 'shack', label: 'The shrimp shack', cost: 950, at: [3210, 400], icon: 'cshrimp', needs: ['terrace'], free: true },
       { id: 'crabhouse', label: 'The crab kitchen', cost: 2400, at: [3470, 400], icon: 'scrab', needs: ['shack'], free: true },
-      ...[400, 600, 800, 1000, 1300, 1600, 2000, 2400].map((cost, i) => ({ id: `table${i + 3}`, label: `Table ${i + 3}`, cost, at: TABLES[i], icon: 'table', needs: [i ? `table${i + 2}` : 'terrace'], groups: true, free: true })),
+      ...[[700, 400], [950, 600], [1200, 800], [1500, 1000], [1800, 1300], [2100, 1600], [2500, 2000], [2900, 2400]].map(([cost, was], i) => ({ id: `table${i + 3}`, label: `Table ${i + 3}`, cost, was, at: TABLES[i], icon: 'table', needs: [i ? `table${i + 2}` : 'terrace'], groups: true, free: true })),
       { id: 'drinks', label: 'The drinks machine', cost: 900, at: [4090, 392], icon: 'cooler', needs: ['terrace'], free: true },
       { id: 'platter', label: 'Irrfan\'s platter', cost: 7000, at: [4368, 392], icon: 'platter', needs: ['terrace'], shops: 3, free: true },
       { id: 'square', label: 'The festival square', cost: 9000, at: [4408, 1000], icon: 'flag', needs: ['table6'], shops: 3, free: true },
@@ -3474,7 +3476,7 @@ M.upgrades = (() => {
 
 const { Market } = M.market;
 const { WET } = M.entities;
-const { EFFECT, GEAR, ICE, HOME_LOAD, LEVEL_COST, REST, SAME_COST, STAND, STORE, UPGRADES } = M.rules;
+const { EFFECT, GEAR, ICE, HOME_LOAD, LATER, LEVEL_COST, REST, SAME_COST, STAND, STORE, UPGRADES } = M.rules;
 const { GOODS } = M.levels;
 const { dress } = M.looks;
 
@@ -3516,7 +3518,7 @@ class Builds extends Market {
     if (!opt) return 0;
     const old = this.upOld[key] || ['till', 'table', 'pass', 'store'].includes(this.kindOf(key)), s = old ? null : this.stand(key);
     // The price is for both: the field or kitchen, and its stand. A stand that is already that big costs nothing.
-    return Math.round((u.cost * opt.cost + (s && this.upLevel(s) <= level ? UPGRADES.shelf.cost : 0)) * (old ? SAME_COST : LEVEL_COST)[level] * this.k / 5) * 5;
+    return Math.round((u.cost * opt.cost + (s && this.upLevel(s) <= level ? UPGRADES.shelf.cost : 0)) * (old ? SAME_COST : LEVEL_COST)[level] * (old ? 1 : LATER[key] || 1) * this.k / 5) * 5;
   }
   option(key, id) { return this.options(key)[this.upLevel(key)]?.find((x) => x.id === id); }
   /** What can be chosen for the next step: one thing at first, then one of two. Empty at the top. */
@@ -7319,8 +7321,8 @@ const KINDS = {
       return s && { who, s, side: who.x > 1000 ? -1 : 1, icon: s.type };
     },
     begin: (o) => { o.who.release(); o.who.task = null; },
-    at: (o) => ({ x: o.who.x + o.side * 66, y: o.who.y + 2 }), goal: (o) => front(o.s), slow: 0.52,
-    step(o, h, dt, p, f) { o.who.walkTo(dt, p.x - o.side * 62, p.y - 2, 190); o.who.fx = o.side; o.who.fy = 0.2; return o.s.near(p) || dist(p.x, p.y, o.s.x, o.s.y + 62) < 70; },
+    at: (o) => ({ x: o.who.x + o.side * 66, y: o.who.y + 2 }), goal: (o) => front(o.s), slow: 0.46,
+    step(o, h, dt, p, f) { o.who.walkTo(dt, p.x - o.side * 62, p.y - 2, 122); o.who.fx = o.side; o.who.fy = 0.2; return o.s.near(p) || dist(p.x, p.y, o.s.x, o.s.y + 62) < 70; },
     done(o, h, f, p) { h.fill(f, o.s, 10, (p.x + o.who.x) / 2, p.y - 10); },
     alone(o, h, f) { h.fill(f, o.s, 5, o.who.x, o.who.y - 10); },
     bubble: (o) => ({ x: o.who.x, y: o.who.y - 98 }),
@@ -7330,7 +7332,7 @@ const KINDS = {
   basket: {
     find(h, f) { const l = f.customers.filter((c) => c.state === 'leave' && !c.kid && !c.held && c.stack.length && c.mood !== 'sad' && h.close(c) && dist(c.x, c.y, DOOR.x, DOOR.y) > 210 && c.y < 900); const who = l.find((c) => c.look.hair === '#8d8d96') || l[0]; return who && { who, bag: who.stack[0], icon: 'basket' }; },
     at: (o) => ({ x: o.who.x + 46, y: o.who.y + 4 }), goal: () => DOOR, slow: 0.42,
-    step(o, h, dt, p, f) { if (dist(o.who.x, o.who.y, p.x, p.y) > 50) o.who.walkTo(dt, p.x - 34, p.y - 14, 150); if (dist(p.x, p.y, DOOR.x, DOOR.y) >= 72) return false; o.who.waveT = 0.3; if (!o.bye) { o.bye = 0.001; f.float('Thank you, dear!', o.who.x, o.who.y - 92, '#8a5a2d', 18); } return (o.bye += dt) > 1.2; },
+    step(o, h, dt, p, f) { if (dist(o.who.x, o.who.y, p.x, p.y) > 50) o.who.walkTo(dt, p.x - 34, p.y - 14, 118); if (dist(p.x, p.y, DOOR.x, DOOR.y) >= 72) return false; o.who.waveT = 0.3; if (!o.bye) { o.bye = 0.001; f.float('Thank you, dear!', o.who.x, o.who.y - 92, '#8a5a2d', 18); } return (o.bye += dt) > 1.2; },
     bubble: (o) => ({ x: o.who.x, y: o.who.y - 96 }),
     draw(o, add, c, p) { const x = o.on ? p.x + (p.fx < 0 ? -16 : 16) : o.who.x + 32, y = o.on ? p.y + 2 : o.who.y + 5, up = o.on ? 14 : 0; add(y + 2, () => { if (!o.on) shadow(c, x, y, 20, 5); c.strokeStyle = '#9a6330'; c.lineWidth = 3.4; c.beginPath(); c.arc(x, y - 18 - up, 15, Math.PI, 0); c.stroke(); for (let i = 0; i < 6; i++) drawIcon(c, o.who.stack[i % o.who.stack.length] || o.bag, x - 12 + (i % 3) * 12, y - 22 - up - Math.floor(i / 3) * 9, 0.82); box(c, '#c58446', x - 20, y - 19 - up, 40, 19, 5); box(c, '#dea263', x - 20, y - 19 - up, 40, 6, 3); }); },
   },
@@ -7435,8 +7437,14 @@ class Hand {
   /** What the player carries right now: then nothing else jumps into their hands. */
   get busy() { return !!this.now?.on; }
   get slow() { return this.now?.on && KINDS[this.now.k].slow || 1; }
-  /** Fills a shelf. What has no room waits in the crates beside it. */
-  fill(f, s, n, x, y) { for (let i = 0; i < n; i++) f.world.fling(s.type, x + rand(-14, 14), y - 14, i * 0.07); }
+  /** Fills a shelf. What has no room goes where it is needed. */
+  fill(f, s, n, x, y) {
+    for (let i = 0; i < n; i++) {
+      const a = x + rand(-14, 14), b = y - 14;
+      if (s.space < 1) { f.world.fling(s.type, a, b, i * 0.07); continue; }
+      s.incoming++; f.send(s.type, a, b, s.itemPos(Math.min(s.cap - 1, s.count + s.incoming - 1)), () => { s.incoming--; s.count = Math.min(s.cap, s.count + 1); s.bump = 1; }, { dur: 0.6, h: 90, delay: i * 0.07 });
+    }
+  }
 
   update(dt) {
     const w = this.w, f = w.farm, p = w.player, o = this.now;
@@ -7656,7 +7664,7 @@ class Moments extends Orders {
   fling(type, x, y, delay = 0, only = false) {
     const f = this.farm, s = f.shelves[type], ports = f.targets().filter((q) => q.needs === type && q.space > 0).sort((a, b) => a.count + a.incoming - b.count - b.incoming), port = ports[0];
     const o = { dur: 0.75, h: 130, delay };
-    if (port && (only || !s || s.space <= 0 || port.count + port.incoming < s.count + s.incoming)) { port.incoming++; this.send(type, x, y, { x: port.inX, y: port.inY - 14 }, () => { port.incoming--; port.count++; port.bump = 1; }, o); return; }
+    if (port && (only || !s || s.space <= 0 || port.count + port.incoming < s.count + s.incoming)) { port.incoming++; port.m?.note?.(f, type); this.send(type, x, y, { x: port.inX, y: port.inY - 14 }, () => { port.incoming--; port.count++; port.bump = 1; }, o); return; }
     if (!s) return;
     if (s.space > 0) { s.incoming++; this.send(type, x, y, s.itemPos(s.count + s.incoming - 1), () => { s.incoming--; if (!this.packs(type, s)) s.count = Math.min(s.cap, s.count + 1); s.bump = 1; }, o); } else this.send(type, x, y, { x: s.x + 77, y: s.y }, () => { s.back++; }, o);
   }
@@ -8256,6 +8264,7 @@ M.story = (() => {
 
 const { Moments } = M.moments;
 const { rand } = M.entities;
+const { STATES } = M.levels;
 const { CARS, CHALLENGES, CROWD, FAIR, FRESH, GEAR, HOMES, PERSONAL, RETIRED, TOWN, TOYS } = M.rules;
 const { Ride } = M.vehicles;
 const { PEOPLE } = M.texts;
@@ -8430,6 +8439,12 @@ function calmDown(s) {
   let back = 0;
   f.upOld = {};
   for (const k in paid) if (k.startsWith('shelf:')) { back += n(paid[k]); delete paid[k]; } else if (n(paid[k])) f.upOld[k] = 1;
+  // A site that somebody had begun keeps its old price. Where the price went down, what was paid too much goes back.
+  f.padOld = {};
+  for (const d of STATES.flatMap((x) => x.pads || []).filter((x) => x.was)) {
+    const p = n(f.paid?.[d.id]);
+    if (p && d.was > d.cost) { back += Math.max(0, p - d.cost + 1); f.paid[d.id] = Math.min(p, d.cost - 1); } else if (p) f.padOld[d.id] = 1;
+  }
   f.board = { ...(f.today?.stored || {}) };
   if (String(s.story?.wish?.id).startsWith('shelf:')) s.story.wish = null;
   s.money = n(s.money) + Math.round(back);
@@ -9046,7 +9061,8 @@ class Farm extends Builds {
     }
     else if (id === 'terrace') { this.build('rgrill', instant); this.rest.openUp(instant); repaint(); }
     else if (id === 'manager') this.boss = new Manager();
-    else if (/^table\d/.test(id)) { this.rest.addTable(+id.slice(5), instant); repaint(); }
+    else if (/^table\d/.test(id)) { this.rest.addTable(+id.slice(5), instant); if (!instant && !this.ups[id]?.length) this.ups[id] = ['seats'];      // a new table comes with four seats
+      repaint(); }
     else if (id === 'field' || id === 'meadow' || id === 'square') repaint();
     else {
       const [x, y] = lot ? [lot.at[0], lot.at[1] + (id === 'ponies' ? 10 : 45)] : PERK_AT[id], p = new Perk(id, PERKS[id] || NOTES[id], x, y, instant);
@@ -9072,6 +9088,8 @@ class Farm extends Builds {
     this.ready = true; this.readyDay = this.world.day;
     this.refreshPads(false); this.world.events.push({ type: 'ready' });
   }
+  /** What is in the storehouse is on the board, whoever brought it. */
+  recount() { if (this.store && !this.ready) for (const b of this.store.bins) while (!this.ready && (this.board[b.needs] || 0) < Math.min(b.count, STORE.each)) this.counted(b.needs); }
   /** What the evening report says about the board. What is in the storehouse stays there. */
   storeNight() { return !this.store || (this.ready && this.readyDay !== this.world.day) ? null : { goods: this.trial.goods, ok: !!this.ready }; }
   /** Why a site cannot be paid for yet, in a few words, or ''. */
@@ -9121,7 +9139,7 @@ class Farm extends Builds {
       // Only the next few sites show, so that nobody has to choose between ten things. What has money in it always shows.
       if (!paid && !d.free && this.pads.filter((p) => !p.def.free).length >= (def.sites || 99)) continue;
       const recipe = def.machines[d.id]?.needs;
-      if (d.needs.every((x) => this.unlocked.has(x)) && this.shops >= (d.shops || 0)) this.pads.push(new Pad({ ...d, x: d.at[0], y: d.at[1], recipe: recipe?.length > 1 ? recipe : null }, paid, instant));
+      if (d.needs.every((x) => this.unlocked.has(x)) && this.shops >= (d.shops || 0)) this.pads.push(new Pad({ ...d, cost: this.padOld?.[d.id] && d.was || d.cost, x: d.at[0], y: d.at[1], recipe: recipe?.length > 1 ? recipe : null }, paid, instant));
     }
     for (const l of def.lots || []) {
       if (l.level > n || Object.values(this.placed).includes(l.id) || this.lots.some((x) => x.id === l.id) || this.pads.some((p) => p.def.lot === l.id)) continue;
@@ -9331,7 +9349,7 @@ class Farm extends Builds {
   /** Everything that only runs while the market is open. */
   trade(dt) {
     this.lookT -= dt;
-    if (this.lookT <= 0) { this.lookT += 0.5; this.look(); this.diagnose(0.5); }
+    if (this.lookT <= 0) { this.lookT += 0.5; this.look(); this.recount(); this.diagnose(0.5); }
     for (const k in this.plots) this.plots[k].update(dt, this);
     for (const m of this.machines) m.update(dt, this);
     for (const k in this.shelves) this.shelves[k].update(dt, this);
@@ -9476,7 +9494,7 @@ class Farm extends Builds {
       unlocked: [...this.unlocked, ...(this.site ? [this.site.id] : [])], placed: { ...this.placed }, base: { ...this.base }, spentOn: { ...this.spentOn }, served: this.stats.served, paid, shelves, crops, machines,
       boat: this.machines.find((m) => m.kind === 'dock')?.pack() || null, ice: this.ice?.pack() || null, rest: this.rest?.pack() || undefined, store: this.store?.pack() || undefined, ready: this.ready || undefined, readyDay: this.readyDay, board: { ...this.board },
       floor: this.cash.value,            // cash on the floor or in the air is kept as well
-      ups: JSON.parse(JSON.stringify(this.ups)), upPaid: { ...this.upPaid }, upPick: { ...this.upPick }, upOld: { ...this.upOld }, level: { ...this.level }, miss: { ...this.miss },
+      ups: JSON.parse(JSON.stringify(this.ups)), upPaid: { ...this.upPaid }, upPick: { ...this.upPick }, upOld: { ...this.upOld }, padOld: { ...this.padOld }, level: { ...this.level }, miss: { ...this.miss },
       workers: this.workers.map((w) => w.pack()), today: this.today, yesterday: this.yesterday,
     };
   }
@@ -9496,8 +9514,8 @@ class Farm extends Builds {
       if (list.length && list.every((id, i) => ok[i].some((x) => x.id === id))) { this.ups[key] = list; this.applyUps(key); this.spentOn[key] = num(s.spentOn?.[key], 5000); }
     }
     for (const key of this.keys()) { this.growStand(key); if (s.upOld?.[key]) this.upOld[key] = 1; const n = num(s.upPaid?.[key], 5000); if (n && this.offers(key).length) this.upPaid[key] = n; if (this.offers(key).some((x) => x.id === s.upPick?.[key])) this.upPick[key] = s.upPick[key]; }
-    this.savedPaid = {}; this.ready = !!s.ready; this.readyDay = num(s.readyDay); this.board = {}; for (const t of def.raw || []) this.board[t] = num(s.board?.[t], 9999);
-    for (const d of def.pads || []) this.savedPaid[d.id] = num(s.paid?.[d.id], d.holds ? d.cost : d.cost - 1);
+    this.savedPaid = {}; this.padOld = { ...s.padOld }; this.ready = !!s.ready; this.readyDay = num(s.readyDay); this.board = {}; for (const t of def.raw || []) this.board[t] = num(s.board?.[t], 9999);
+    for (const d of def.pads || []) this.savedPaid[d.id] = num(s.paid?.[d.id], d.holds ? d.cost : (s.padOld?.[d.id] && d.was || d.cost) - 1);
     for (const k in this.shelves) { const [n, b] = arr(s.shelves?.[k]); this.shelves[k].count = num(n, this.shelves[k].cap); this.shelves[k].back = num(b, 600); if (s.level?.[k] !== undefined) this.level[k] = num(s.level[k], PRICES.length - 1); this.miss[k] = num(s.miss?.[k], 99); }
     for (const k in this.plots) this.plots[k].crops.forEach((c, i) => { const g = arr(s.crops?.[k])[i]; if (Number.isFinite(g)) c.g = clamp(g, 0, 1); });
     for (const m of this.machines) { const [o, ...p] = arr(s.machines?.[m.id]); m.output = num(o, m.outCap && m.outCap + 12); m.ports.forEach((q, i) => { q.count = num(p[i], m.inCap); }); }

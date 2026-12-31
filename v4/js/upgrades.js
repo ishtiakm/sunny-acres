@@ -3,7 +3,7 @@
 
 import { Market } from './market.js';
 import { WET } from './entities.js';
-import { EFFECT, GEAR, ICE, HOME_LOAD, LEVEL_COST, REST, SAME_COST, STAND, STORE, UPGRADES } from './rules.js';
+import { EFFECT, GEAR, ICE, HOME_LOAD, LATER, LEVEL_COST, REST, SAME_COST, STAND, STORE, UPGRADES } from './rules.js';
 import { GOODS } from './levels.js';
 import { dress } from './looks.js';
 
@@ -45,7 +45,7 @@ export class Builds extends Market {
     if (!opt) return 0;
     const old = this.upOld[key] || ['till', 'table', 'pass', 'store'].includes(this.kindOf(key)), s = old ? null : this.stand(key);
     // The price is for both: the field or kitchen, and its stand. A stand that is already that big costs nothing.
-    return Math.round((u.cost * opt.cost + (s && this.upLevel(s) <= level ? UPGRADES.shelf.cost : 0)) * (old ? SAME_COST : LEVEL_COST)[level] * this.k / 5) * 5;
+    return Math.round((u.cost * opt.cost + (s && this.upLevel(s) <= level ? UPGRADES.shelf.cost : 0)) * (old ? SAME_COST : LEVEL_COST)[level] * (old ? 1 : LATER[key] || 1) * this.k / 5) * 5;
   }
   option(key, id) { return this.options(key)[this.upLevel(key)]?.find((x) => x.id === id); }
   /** What can be chosen for the next step: one thing at first, then one of two. Empty at the top. */
