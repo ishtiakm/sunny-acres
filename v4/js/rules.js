@@ -1,6 +1,6 @@
 // Every number that shapes the game, apart from the levels (levels.js). Data only, no logic.
 
-export const VERSION = '4.6';
+export const VERSION = '4.7';
 
 /* ------------------------------------------------------------------- time */
 

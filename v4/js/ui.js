@@ -461,7 +461,7 @@ export function createUI(app) {
     /** Before the first farm: new here, or an old friend. */
     start() {
       const one = (s) => `<button type="button" class="place" data-act="pickStart" data-id="${s.id}"><i data-first="${s.id}"></i><b>${s.name}: ${s.id === 'iowa' ? 'Rose\'s farm' : s.farm}</b><span>${{ iowa: 'Fields, a bakery and a fair', florida: 'The sea, a grill and an old hotel' }[s.id]}</span></button>`;
-      return { title: 'Where do you want to start?', wide: true, cls: 'startcard', html: `<div class="places">${STATES.filter((s) => isOpen(s, {})).map(one).join('')}</div><p class="soft">You can play both, in any order. Each one waits for you, just as you left it.</p>` };
+      return { title: 'Where do you want to start?', wide: true, cls: 'startcard', html: `<div class="places">${STATES.filter((s) => isOpen(s, {})).map(one).join('')}</div><p class="soft">You can play both, in any order. Each one waits for you, just as you left it.</p><p class="soft"><a class="oldlink" href="../v4.6/index.html">Play version 4.6</a></p>` };
     },
     /** New here, or an old friend? */
     known({ id }) { const s = STATES.find((x) => x.id === id), who = STORY[id].who; return { title: s.farm, pic: `<i data-who="${who}" data-sz="48"></i>`, html: `<p class="big">${PEOPLE[who].name} shows you everything, one thing at a time.</p><div class="menu">${btn('begin', 'Start', { id }, 'go')}${btn('beginExpert', 'I know this game', { id })}</div><p class="soft">"I know this game" skips the hints and shows every button early.</p>` }; },
@@ -477,7 +477,7 @@ export function createUI(app) {
       const w = W();
       return { title: 'Menu', icon: 'deed', badge: `Version ${VERSION}`, html: `<div class="menu">${w && w.has('loan') ? btn('bank', w.bill ? `Ms. Penny: ${usd(w.bill.amount)} to pay back` : 'Ms. Penny from the bank') : ''}${w && !w.guided ? btn('book', 'The challenge book') : ''}${w ? btn('toMap', 'To the map') : ''}${btn('mute', audio.muted ? 'Turn sound and music on' : 'Turn sound and music off')}${w?.farm.def.terrace ? btn('closer', app.wide() ? 'Closer view in the market' : 'Wider view in the market') : ''}${btn('album', 'Photos and postcards')}${btn('help', 'How to play')}${btn('feedback', 'Send feedback')}${btn('resetAsk', 'Erase the whole journey', {}, 'danger')}</div><p class="soft">Your game saves itself.</p>` };
     },
-    resetAsk() { return { title: 'Erase everything?', icon: 'sad', html: `<p>This erases your farm and your photos in version 4. It cannot be undone. Versions 1, 2 and 3 are not touched.</p><div class="row">${btn('back', 'Keep playing')}${btn('reset', 'Erase', {}, 'danger')}</div>` }; },
+    resetAsk() { return { title: 'Erase everything?', icon: 'sad', html: `<p>This erases your farm and your photos in version ${VERSION}. It cannot be undone. Version 4.6 and the older ones are not touched.</p><div class="row">${btn('back', 'Keep playing')}${btn('reset', 'Erase', {}, 'danger')}</div>` }; },
     feedback() {
       return { title: 'Your feedback', icon: 'heart', html: `<label for="fbText">Where did you get stuck? What was fun, boring or broken?</label><textarea id="fbText" rows="5" maxlength="4000"></textarea><p class="details"><b>Added to your message:</b> <span id="fbInfo">${esc(app.feedbackInfo())}</span></p><p id="fbDone" role="status" aria-live="polite" hidden></p><div class="row">${navigator.share && matchMedia('(pointer: coarse)').matches ? btn('fbShare', 'Share') : ''}${btn('fbCopy', 'Copy feedback', {}, 'go')}</div>` };
     },

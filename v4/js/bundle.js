@@ -234,7 +234,7 @@ return { audio };
 M.rules = (() => {
 // Every number that shapes the game, apart from the levels (levels.js). Data only, no logic.
 
-const VERSION = '4.6';
+const VERSION = '4.7';
 
 /* ------------------------------------------------------------------- time */
 
@@ -10230,7 +10230,7 @@ function createUI(app) {
     /** Before the first farm: new here, or an old friend. */
     start() {
       const one = (s) => `<button type="button" class="place" data-act="pickStart" data-id="${s.id}"><i data-first="${s.id}"></i><b>${s.name}: ${s.id === 'iowa' ? 'Rose\'s farm' : s.farm}</b><span>${{ iowa: 'Fields, a bakery and a fair', florida: 'The sea, a grill and an old hotel' }[s.id]}</span></button>`;
-      return { title: 'Where do you want to start?', wide: true, cls: 'startcard', html: `<div class="places">${STATES.filter((s) => isOpen(s, {})).map(one).join('')}</div><p class="soft">You can play both, in any order. Each one waits for you, just as you left it.</p>` };
+      return { title: 'Where do you want to start?', wide: true, cls: 'startcard', html: `<div class="places">${STATES.filter((s) => isOpen(s, {})).map(one).join('')}</div><p class="soft">You can play both, in any order. Each one waits for you, just as you left it.</p><p class="soft"><a class="oldlink" href="../v4.6/index.html">Play version 4.6</a></p>` };
     },
     /** New here, or an old friend? */
     known({ id }) { const s = STATES.find((x) => x.id === id), who = STORY[id].who; return { title: s.farm, pic: `<i data-who="${who}" data-sz="48"></i>`, html: `<p class="big">${PEOPLE[who].name} shows you everything, one thing at a time.</p><div class="menu">${btn('begin', 'Start', { id }, 'go')}${btn('beginExpert', 'I know this game', { id })}</div><p class="soft">"I know this game" skips the hints and shows every button early.</p>` }; },
@@ -10246,7 +10246,7 @@ function createUI(app) {
       const w = W();
       return { title: 'Menu', icon: 'deed', badge: `Version ${VERSION}`, html: `<div class="menu">${w && w.has('loan') ? btn('bank', w.bill ? `Ms. Penny: ${usd(w.bill.amount)} to pay back` : 'Ms. Penny from the bank') : ''}${w && !w.guided ? btn('book', 'The challenge book') : ''}${w ? btn('toMap', 'To the map') : ''}${btn('mute', audio.muted ? 'Turn sound and music on' : 'Turn sound and music off')}${w?.farm.def.terrace ? btn('closer', app.wide() ? 'Closer view in the market' : 'Wider view in the market') : ''}${btn('album', 'Photos and postcards')}${btn('help', 'How to play')}${btn('feedback', 'Send feedback')}${btn('resetAsk', 'Erase the whole journey', {}, 'danger')}</div><p class="soft">Your game saves itself.</p>` };
     },
-    resetAsk() { return { title: 'Erase everything?', icon: 'sad', html: `<p>This erases your farm and your photos in version 4. It cannot be undone. Versions 1, 2 and 3 are not touched.</p><div class="row">${btn('back', 'Keep playing')}${btn('reset', 'Erase', {}, 'danger')}</div>` }; },
+    resetAsk() { return { title: 'Erase everything?', icon: 'sad', html: `<p>This erases your farm and your photos in version ${VERSION}. It cannot be undone. Version 4.6 and the older ones are not touched.</p><div class="row">${btn('back', 'Keep playing')}${btn('reset', 'Erase', {}, 'danger')}</div>` }; },
     feedback() {
       return { title: 'Your feedback', icon: 'heart', html: `<label for="fbText">Where did you get stuck? What was fun, boring or broken?</label><textarea id="fbText" rows="5" maxlength="4000"></textarea><p class="details"><b>Added to your message:</b> <span id="fbInfo">${esc(app.feedbackInfo())}</span></p><p id="fbDone" role="status" aria-live="polite" hidden></p><div class="row">${navigator.share && matchMedia('(pointer: coarse)').matches ? btn('fbShare', 'Share') : ''}${btn('fbCopy', 'Copy feedback', {}, 'go')}</div>` };
     },
@@ -10451,9 +10451,12 @@ const { HOUSE_AT } = M.meadow;
 /* All versions live at the same web address, so every key here has its own name. */
 /** For tests: ?test=florida starts a new farm in Florida. It has a save of its own and never touches the real one. */
 const TEST = new URLSearchParams(location.search).get('test') === 'florida' ? 'florida' : '';
-const SAVE_KEY = TEST ? 'sunny-acres-4-test' : 'sunny-acres-4-save';
-const MUTE_KEY = 'sunny-acres-4-muted';
-const PHOTO_KEY = TEST ? 'sunny-acres-4-test-photos' : 'sunny-acres-4-photos';
+const SAVE_KEY = TEST ? 'sunny-acres-47-test' : 'sunny-acres-47-save';
+const MUTE_KEY = 'sunny-acres-47-muted';
+const PHOTO_KEY = TEST ? 'sunny-acres-47-test-photos' : 'sunny-acres-47-photos';
+const WIDE_KEY = 'sunny-acres-47-wide', COPIED_KEY = 'sunny-acres-47-copied';
+/** Version 4.6 stays playable in its own folder. Its keys are read once and never written. */
+const OLD_KEYS = { [SAVE_KEY]: 'sunny-acres-4-save', [MUTE_KEY]: 'sunny-acres-4-muted', [WIDE_KEY]: 'sunny-acres-4-wide', [PHOTO_KEY]: 'sunny-acres-4-photos' };
 const $ = (id) => document.getElementById(id);
 
 /* Storage can throw (private windows, blocked cookies); the game still runs without it. */
@@ -10462,6 +10465,16 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
   del(k) { try { localStorage.removeItem(k); } catch { /* nothing to remove */ } },
 };
+/* Both versions share the space of one web address, so the album here stays small enough for the save of 4.6 to always fit. */
+const ALBUM = 14, ALBUM_SIZE = 1.6e6;
+/** The first time this version opens, it copies the game of version 4.6. */
+function copyOld() {
+  if (TEST || store.get(COPIED_KEY) || store.get(SAVE_KEY) || !store.get(OLD_KEYS[SAVE_KEY])) return;
+  for (const k of [SAVE_KEY, MUTE_KEY, WIDE_KEY]) { const v = store.get(OLD_KEYS[k]); if (v !== null && !store.set(k, v)) return; }
+  try { const list = JSON.parse(store.get(OLD_KEYS[PHOTO_KEY])) || []; while (list.length && (JSON.stringify(list).length > ALBUM_SIZE || !store.set(PHOTO_KEY, JSON.stringify(list)))) list.shift(); } catch { /* the photos stay in the album of 4.6 */ }
+  store.set(COPIED_KEY, '1');
+}
+copyOld();
 /** The saved journey, or a new one. A damaged save must never stop the game. */
 function loadJourney() { try { return new Journey(JSON.parse(store.get(SAVE_KEY))); } catch { return new Journey(null); } }
 let journey = loadJourney();
@@ -10469,14 +10482,13 @@ let journey = loadJourney();
 let world = null;
 const save = () => { if (journey.started) store.set(SAVE_KEY, JSON.stringify(journey.serialize(world))); };
 /* Photos have a place of their own, so a full album never gets in the way of the save. */
-const ALBUM = 14;
 let photos = [];
 try { photos = (JSON.parse(store.get(PHOTO_KEY)) || []).filter((p) => p && typeof p.id === 'string' && typeof p.text === 'string' && /^data:image\/(jpeg|png);base64,[\w+/=]+$/.test(p.img)); } catch { photos = []; }
 /** Puts a picture into the album. The oldest one makes room, but photos of a grand opening stay the longest. */
 function addPhoto(img, text, big) {
   photos.push({ id: `p${Date.now().toString(36)}${photos.length}`, img, text, big: !!big });
   const oldest = () => { const i = photos.findIndex((p, k) => !p.big && k < photos.length - 1); return i < 0 ? 0 : i; };
-  while (photos.length > ALBUM) photos.splice(oldest(), 1);
+  while (photos.length > 1 && (photos.length > ALBUM || JSON.stringify(photos).length > ALBUM_SIZE)) photos.splice(oldest(), 1);
   while (!store.set(PHOTO_KEY, JSON.stringify(photos)) && photos.length > 1) photos.splice(oldest(), 1);
 }
 /** Paints the part `v` of the farm on a canvas of its own. Nothing on the page is in the picture. */
@@ -10512,7 +10524,6 @@ function inView(at, m = 20) {
 }
 
 /** The player can choose the old wide view for the market, in the menu or with Z. The restaurant is always close. */
-const WIDE_KEY = 'sunny-acres-4-wide';
 let wide = store.get(WIDE_KEY) === '1';
 function toggleWide() { wide = !wide; store.set(WIDE_KEY, wide ? '1' : ''); toast(wide ? 'The market: wide view' : 'The market: close view'); }
 /** The camera moves in on the terrace and, in Florida, while the market is open: `zoom` is how far it is, between 1 and `closeUp()`. */
@@ -10793,7 +10804,7 @@ const app = {
   dropPhoto(id) { photos = photos.filter((p) => p.id !== id); store.set(PHOTO_KEY, JSON.stringify(photos)); },
   savePhoto(id) { const p = photos.find((x) => x.id === id); if (p) Object.assign(document.createElement('a'), { href: p.img, download: `sunny-acres-${p.text.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.jpg` }).click(); },
   toMap() { showMap(world.state.id); },
-  reset() { store.del(SAVE_KEY); store.del(PHOTO_KEY); photos = []; journey = new Journey(null); world = null; showMap(TEST || 'iowa'); if (TEST) startFarm(TEST); else ui.open('start'); },
+  reset() { store.set(COPIED_KEY, '1'); store.del(SAVE_KEY); store.del(PHOTO_KEY); photos = []; journey = new Journey(null); world = null; showMap(TEST || 'iowa'); if (TEST) startFarm(TEST); else ui.open('start'); },
   start(expert, id = 'iowa') { journey.expert = expert; startFarm(id); },
   /** "Build it": the farmer walks there alone. */
   build(kind, key, id) { world.sendFarmer(kind, key, id); save(); },

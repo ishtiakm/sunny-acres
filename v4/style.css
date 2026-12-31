@@ -400,3 +400,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .feedlost { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; } .feedlost.ok b { color: var(--green-dark); }
 @media (max-width: 420px) { .feed { grid-template-columns: repeat(3, minmax(0, 1fr)); } .feed span { flex-direction: row; justify-content: center; } }
 .facts2.long { grid-template-columns: 1fr; }
+/* The way back to version 4.6. */
+.oldlink { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; color: inherit; font-weight: 600; }
+#mapOld { position: absolute; z-index: 5; right: max(12px, env(safe-area-inset-right)); bottom: max(26px, calc(env(safe-area-inset-bottom) + 14px)); font-size: 14px; color: #fff; text-shadow: 0 1px 3px rgba(20, 60, 90, .8); }
+@media (max-width: 620px) { #mapOld { bottom: auto; top: calc(max(14px, env(safe-area-inset-top)) + 50px); } }
