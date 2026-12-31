@@ -2,7 +2,7 @@
 // All of it is a bonus. Nothing goes wrong when nobody touches it. World inherits from Moments.
 
 import { Customer, TREES, clamp, disc, dist, label, pick, rand } from './entities.js';
-import { BUS, MERCHANT_DEAL, POWERS, PRIZE, SURPRISE, TOYS } from './rules.js';
+import { BUS, MARKET, MERCHANT_DEAL, POWERS, PRIZE, SURPRISE, TOYS } from './rules.js';
 import { Cars } from './cars.js';
 import { Orders } from './bay.js';
 import { Ride } from './vehicles.js';
@@ -13,11 +13,14 @@ const BUS_X = 1365, WAGON_X = 480;
 class Kid extends Customer {
   constructor(w, x, y, wants, i) {
     super(w, x, y, wants);
-    this.kid = true; this.speed = rand(185, 225); this.look.hat = ''; this.pat = 1;
+    this.kid = true; this.speed = rand(...MARKET.kid); this.off = false; this.look.hat = ''; this.pat = 1;
     this.path = [{ x: this.lane, y: 1150 }, { x: this.lane, y: 560 }];
-    this.wait = i * 0.28;
+    this.wait = i * 0.7;
   }
-  enter(dt, w) { if ((this.wait -= dt) > 0) return; super.enter(dt, w); }
+  enter(dt, w) {
+    if (!this.off) { if ((this.wait -= dt) > 0 || w.inShop >= w.inside) return; this.off = true; }      // the others wait in the bus until there is room
+    super.enter(dt, w);
+  }
   exit(w) { super.exit(w); this.path[this.path.length - 1] = { x: this.path[0].x, y: 1190 }; this.path.push({ x: BUS_X + 80, y: 1200 }); }
   /** Children never give up. They take whatever is there. */
   lose() {}
@@ -27,8 +30,8 @@ class Kid extends Customer {
     super.startShelf(w);
   }
   small(ctx, k, fn) { ctx.save(); ctx.translate(this.x, this.y); ctx.scale(k, k); ctx.translate(-this.x, -this.y); fn(); ctx.restore(); }
-  draw(ctx, w) { if (this.wait > 0) return; this.small(ctx, 0.74, () => super.draw(ctx, w)); }
-  drawBubble(ctx, w) { if (this.wait > 0) return; this.small(ctx, 0.84, () => super.drawBubble(ctx, w)); }
+  draw(ctx, w) { if (!this.off) return; this.small(ctx, 0.74, () => super.draw(ctx, w)); }
+  drawBubble(ctx, w) { if (!this.off) return; this.small(ctx, 0.84, () => super.drawBubble(ctx, w)); }
 }
 
 export class Moments extends Orders {
@@ -196,6 +199,7 @@ export class Moments extends Orders {
       }
     }
     s.left -= dt;
+    for (const c of s.left <= dt ? s.kids : []) if (!c.off) c.gone = true;      // no time left for the last ones
     const away = s.kids.filter((c) => !c.gone && c.state !== 'leave');
     if (s.left <= 0 && !s.over) {
       s.over = true; s.left = 0; f.sfx('horn');

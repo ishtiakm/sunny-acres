@@ -5,7 +5,7 @@
 import { audio } from './audio.js';
 import { ICONS, LOOKS, clamp, drawPerson, setPixelScale } from './entities.js';
 import { GOODS, STATES, single } from './levels.js';
-import { COLLECTION, CRATES, CRAVE, FINDS, GEAR, HOMES, MANAGER, PERKS, PERSONAL, POSTERS, PRICES, RANKS, REST, SKILLS, STORE, TEAM, TOWN, TOYS, TRAITS, TRIPS, VERSION } from './rules.js';
+import { COLLECTION, CRATES, CRAVE, FINDS, GEAR, HAPPY, HOMES, MANAGER, PERKS, PERSONAL, POSTERS, PRICES, RANKS, REST, SKILLS, STORE, TEAM, TOWN, TOYS, TRAITS, TRIPS, VERSION } from './rules.js';
 import { BOOK, EVENING, HELP, PEOPLE } from './texts.js';
 import { STORY } from './story.js';
 import { isOpen } from './journey.js';
@@ -178,7 +178,7 @@ export function createUI(app) {
     if (w.nextThing) add(findItem(w, 'pad', w.nextThing.id), 'Something new to sell');
     if (f.team.length < Object.keys(f.shelves).length) hire('More goods need more hands');
     const gear = itemsOf(w, 'gear').filter(can)[0]; if (gear && (gear.id !== 'tractor' || Object.keys(f.plots).length > 1 || w.expert)) add(gear, 'Saves a lot of walking');
-    if (bad !== 'goods') toy('crowd', 'Brings more shoppers');
+    if (bad !== 'goods') toy('crowd', 'Makes shoppers happy');
     toy('tip', 'Shoppers tip more'); add(itemsOf(w, 'you')[0], 'For you');
     return out;
   }
@@ -195,7 +195,7 @@ export function createUI(app) {
 
     staff() {
       const f = F(), w = W(), team = f.team, crew = f.rest?.crew || [], open = f.jobs().filter((j) => !['stock', 'waiter', 'cook'].includes(j.k) && !team.some((x) => f.jobKey(x.job) === f.jobKey(j)));
-      const row = (x) => `<button type="button" class="person" data-act="worker" data-id="${x.id}">${face(x)}<span class="who"><b>${esc(x.name)}</b>${rankTag(x)}${w.has('skills') ? `<small>${skillKeys.map((k) => `<span data-tip="${SKILLS[k].name}">${ico(SKILLS[k].icon, 16)}${Math.floor(x.skill[k])}</span>`).join('')}</small>` : ''}</span>${w.has('mood') ? `<span data-tip="${x.asks ? 'Asks for more pay' : moodText(x.mood)}">${ico(x.asks ? 'coin' : x.warned ? 'frown' : x.moodIcon, 24)}</span>` : ''}<span class="jobchip ${x.idleT > 14 ? 'idle' : ''}">${ico(x.idleT > 14 ? 'zzz' : f.jobIcon(x), 22)}<span>${x.dayOff ? 'Day off' : x.idleT > 14 ? 'Nothing to do' : esc(jobName(f, x.job))}</span></span></button>`;
+      const row = (x) => `<button type="button" class="person" data-act="worker" data-id="${x.id}">${face(x)}<span class="who"><b>${esc(x.name)}</b>${rankTag(x)}${w.has('skills') ? `<small>${skillKeys.map((k) => `<span data-tip="${SKILLS[k].name}">${ico(SKILLS[k].icon, 16)}${Math.floor(x.skill[k])}</span>`).join('')}</small>` : ''}</span>${w.has('mood') ? `<span data-tip="${x.asks ? 'Asks for more pay' : moodText(x.mood)}">${ico(x.asks ? 'coin' : x.warned ? 'frown' : x.moodIcon, 24)}</span>` : ''}<span class="jobchip ${x.idleT > 60 ? 'idle' : ''}">${ico(f.jobIcon(x), 22)}<span>${x.dayOff ? 'Day off' : x.idleT > 60 ? 'Has a rest' : esc(jobName(f, x.job))}</span></span></button>`;
       return {
         title: 'Your team', icon: 'farmer', topic: 'jobs',
         html: `${people()}${team.length ? teamLine() : '<p>Nobody works here yet.</p>'}
@@ -221,7 +221,7 @@ export function createUI(app) {
           ${x.crew ? `<p class="soft">${x.job?.k === 'cook' ? 'Carries goods from the storehouse to the kitchens, and dishes to the counter.' : 'Takes orders, brings plates and picks up the coins.'}</p>` : ''}${w.has('wages') ? payRow(x) : ''}${skills(x, true)}
           <div class="rankline">${rankTag(x)}<span class="grow"><i style="width:${Math.round(rankPart(x) * 100)}%"></i></span><small>${rankOf(x) < 3 ? `Next: <b>${RANKS[rankOf(x) + 1].name}</b>. ${RANKS[rankOf(x) + 1].info}` : 'The best there is!'}</small></div>
           <div class="facts">${w.has('mood') ? `<div>${ico(x.moodIcon, 28)}<span><b>${moodText(x.mood)}</b><small>${x.warned ? 'Thinks about leaving!' : why}</small></span>${btn('dayOff', x.dayOff ? 'Work today' : 'Day off', { id }, 'small')}</div>` : ''}
-            <div>${ico(f.jobIcon(x), 28)}<span><b>${esc(jobName(f, x.job))}</b><small>${x.job ? fitWord(fit) : 'A fixed job is faster'}</small></span>${x.crew ? btn('crewJob', x.job?.k === 'cook' ? 'Be a waiter' : 'Be a cook', { id }, 'small') : ''}${x.crew ? '' : btn('assign', 'Give a job', { id }, 'go small')}</div>
+            <div>${ico(f.jobIcon(x), 28)}<span><b>${esc(jobName(f, x.job))}</b><small>${x.job ? fitWord(fit) : 'A fixed job needs shorter breaks'}</small></span>${x.crew ? btn('crewJob', x.job?.k === 'cook' ? 'Be a waiter' : 'Be a cook', { id }, 'small') : ''}${x.crew ? '' : btn('assign', 'Give a job', { id }, 'go small')}</div>
             ${x.canLoad && !w.guided ? `<div>${ico('truck', 28)}<span><b>Also loads order cars</b><small>${x.cars ? x.job?.k === 'till' ? 'The register has to wait meanwhile' : 'A waiting car comes first, then the usual job' : 'A second job, only when a car waits'}</small></span>${btn('carJob', x.cars ? 'On' : 'Off', { id }, `small${x.cars ? ' go' : ''}`)}</div>` : ''}</div>
           <div class="row wrap quiet">${btn('letGo', 'Let go', { id }, 'small')}</div>`,
       };
@@ -240,7 +240,7 @@ export function createUI(app) {
     building({ key }) {
       const f = F(), w = W(), perk = f.perks.find((p) => p.id === key), b = f.building(key);
       if (key === 'pass' && f.rest?.open) return VIEWS.restaurant();
-      if (perk) return { title: perk.name, icon: perk.icon, html: `<p class="big">${PERKS[key]?.info || { ice: 'Fish keeps overnight here', sign: '15% more shoppers' }[key]}.</p>${sellRow(f, key)}` };
+      if (perk) return { title: perk.name, icon: perk.icon, html: `<p class="big">${PERKS[key]?.info || { ice: 'Fish keeps overnight here', sign: '6% more shoppers, and 9% fuller baskets' }[key]}.</p>${sellRow(f, key)}` };
       if (key === 'tractor') return VIEWS.item({ kind: 'gear', id: 'tractor' });
       if (!b) return VIEWS.shop();
       const type = f.typeOf(key), shelf = key.startsWith('shelf:'), make = !shelf && key !== 'till', dock = key === 'dock', cold = key === 'ice', store = key === 'store', station = !!b.station, table = key.startsWith('table'), day = f.today;
@@ -487,7 +487,7 @@ export function createUI(app) {
   function postersRow(w) {
     if (!w.has('posters')) return '';
     const on = w.posters > w.day, cost = w.posterCost;
-    return `<div class="line">${ico('news')}<p><b>Posters.</b> ${Math.round((POSTERS.crowd - 1) * 100)}% more shoppers at the next market.</p>${on ? '<b class="plus">Planned</b>' : btn('posters', usd(cost), { disabled: w.money < cost || undefined }, 'small go')}</div>`;
+    return `<div class="line">${ico('news')}<p><b>Posters.</b> ${Math.round((POSTERS.crowd - 1) * HAPPY.come * 100)}% more shoppers at the next market, and ${Math.round((POSTERS.crowd - 1) * HAPPY.basket * 100)}% fuller baskets.</p>${on ? '<b class="plus">Planned</b>' : btn('posters', usd(cost), { disabled: w.money < cost || undefined }, 'small go')}</div>`;
   }
 
   /* ------------------------------------------------------------------ actions */

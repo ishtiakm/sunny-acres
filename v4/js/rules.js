@@ -12,11 +12,15 @@ export const GROWING = { market: [90, 150, 200], goods: { 1: 90, 2: 90, 3: 160 }
 export const FAIR_TIME = 360;
 /** The short day of the older versions. Speeds are still measured with it: shoppers, ranks, skills, powers. */
 export const UNIT = 75;
-/** Two busy times in every market: [when, how strong, how long]. The rest is calmer, so the average stays 1. */
-export const RUSH = { base: 0.74, peaks: [[0.46, 0.62, 0.1], [0.86, 0.72, 0.075]] };
+/** Two busy times in every market: [when, how strong, how long]. Between them only a few people are in the shop. */
+export const RUSH = { base: 0.45, peaks: [[0.3, 1.05, 0.09], [0.66, 1.05, 0.09]] };
 /** Rose's word gets around: how many shoppers come at first, and what brings more of them. */
-export const CROWD = { start: 0.74, word: [0, 0.14, 0.24, 0.3], building: 0.08, upgrade: 0.035, built: 0.05, idle: 0.35, most: 1.9 };
-export const LAST_CALL = 8;        // nobody new arrives this many seconds before sunset
+export const CROWD = { start: 0.62, word: [0, 0.04, 0.07, 0.1], building: 0.02, upgrade: 0.004, built: 0.02, most: 0.95 };
+/** The quiet end of a market: `time` seconds, but never more than this `part` of a short one. Nobody new arrives `before` it begins. */
+export const QUIET = { time: 30, part: 0.15, before: 6 };
+/** What used to bring more shoppers now also makes them happier. A thing with "crowd: 0.1" brings `come` of it as more shoppers,
+    and it fills their baskets, their tips and their patience by these shares of it. */
+export const HAPPY = { come: 0.4, basket: 0.6, tip: 0.1, wait: 0.4 };
 
 /** The light of a day, as shares of its length: when the gold of the morning is gone, when the sky turns orange,
     and when the first lamp goes on. Then how much small life there is; `cars` is the time between two of them. */
@@ -26,8 +30,8 @@ export const LIGHT = { morning: 0.2, sunset: 0.66, lamps: 0.74, butterflies: 7, 
 /* ------------------------------------------------------------------ staff */
 
 /** How many can work here: `start` with two goods, one more for every further good up to `most`, and one more
-    for every step of Rose's house. */
-export const TEAM = { start: 6, goods: 2, most: 13, ever: 19 };
+    for every step of Rose's house. Whoever already has more keeps them, up to `saved` in an old save. */
+export const TEAM = { start: 3, goods: 2, most: 9, ever: 13, saved: 34 };
 export const SKILLS = {
   field:   { name: 'Field',   info: 'Picking and fishing', good: 'Good at picking', icon: 'farmer' },
   kitchen: { name: 'Kitchen', info: 'Kitchens and animals', good: 'Good in the kitchen', icon: 'pan' },
@@ -39,7 +43,7 @@ export const JOB_SKILL = { field: 'field', machine: 'kitchen', stock: 'shop', ti
 /** Every trait has a good side and a price. */
 export const TRAITS = {
   learner: { name: 'Fast learner', info: 'Learns twice as fast, asks for raises sooner', wage: 1 },
-  owl:     { name: 'Night owl',    info: 'Slow in the morning, quick later', wage: 0.95 },
+  owl:     { name: 'Night owl',    info: 'Carries 1 less in the morning, 2 more later', wage: 0.95 },
   animals: { name: 'Animal lover', info: 'Great with animals, a bit bored elsewhere', wage: 1 },
   chatty:  { name: 'Chatty',       info: 'Shoppers wait longer, the line moves slower', wage: 0.95 },
   clumsy:  { name: 'Clumsy',       info: 'Drops things now and then, but works for less', wage: 0.7 },
@@ -53,9 +57,15 @@ export const NAMES = ['Ana', 'Ben', 'Cleo', 'Dev', 'Elif', 'Finn', 'Gia', 'Hugo'
 export const STAFF = {
   /** What a worker with these stars is worth per day: base + best * a + others * b. */
   wage: { base: 4, best: 12, other: 3 },
-  pace: [0.5, 0.17],      // speed at no stars, and what each star adds
-  load: [2, 1.1],         // items per trip, in the same way
-  focus: 1.2,             // a worker with a fixed job knows the way
+  walk: [98, 112],        // how fast they walk, for everybody and for good. Nothing makes it faster than `quick`
+  slow: 85, quick: 125,
+  load: [4, 1.5],         // items per trip at no stars, and what each star adds
+  tower: 6, crate: 10,    // up to `tower` pieces in the arms, then a crate, and from `crate` on a small cart
+  least: 3,               // they start to walk for this many pieces, or when a shelf is nearly empty
+  rest: [1, 2],           // seconds after every delivery. A fixed job needs only the first
+  busy: 0.55,             // at most this share of the team has something to fetch at the same time
+  extra: 0.015,           // chance of one extra piece for each star
+  tip: 0.01,              // what each star of the person at the register adds to the tip
   growth: 0.2,            // stars per fully busy day at two stars
   raiseAt: 1.12,          // asks once worth this much more than the wage
   talent: [2.1, 0.06],    // skill of applicants at first, and what each level adds
@@ -65,9 +75,9 @@ export const RANKS = [
   { name: 'Beginner', days: 0,    info: 'Still learning the job' },
   { name: 'Trained',  days: 1.6,  info: 'Carries 1 more' },
   { name: 'Expert',   days: 5,    info: 'Now and then brings one extra' },
-  { name: 'Master',   days: 11,   info: 'Works 6% faster' },
+  { name: 'Master',   days: 11,   info: 'Brings one extra twice as often' },
 ];
-export const RANK = { carry: 1, extra: 0.1, pace: 1.06 };
+export const RANK = { carry: 1, extra: 0.08 };
 /** Mood changes, out of 100. */
 export const MOOD = { yes: 16, no: -7, later: 7, goodJob: 5, badJob: -5, dayOff: 26, tired: -6, unpaid: -14, leaves: 14 };
 
@@ -151,10 +161,10 @@ export const PERSONAL = {
 export const GIFTS = {
   oven:   { name: 'Rose\'s oven mitts', info: 'All kitchens are 20% faster', icon: 'pan', v: 1.2 },
   bell:   { name: 'The old shop bell',  info: 'Shoppers wait 35% longer', icon: 'clock', v: 1.35 },
-  boots:  { name: 'Lucky boots',        info: 'Workers walk 15% faster', icon: 'boots', v: 1.15 },
+  boots:  { name: 'Lucky boots',        info: 'Workers carry 1 more', icon: 'boots', v: 1.15 },
   seeds:  { name: 'Heirloom seeds',     info: 'Everything grows 25% faster', icon: 'wheat', v: 1.25 },
   basket: { name: 'Woven baskets',      info: 'Workers carry 2 more', icon: 'basket', v: 2 },
-  horn:   { name: 'The truck horn',     info: '12% more shoppers', icon: 'truck', v: 1.12 },
+  horn:   { name: 'The truck horn',     info: '5% more shoppers, and 7% fuller baskets', icon: 'truck', v: 1.12 },
 };
 
 /* --------------------------------------------------------------- machines */
@@ -197,11 +207,15 @@ export const GEAR = {
 /* ----------------------------------------------------------------- market */
 
 export const MARKET = {
-  base: 15, perShelf: 9, few: 3, more: 3,  // shoppers per UNIT: for each of the first `few` goods, and for every one after them
+  base: 14, perShelf: 6, few: 3, more: 1.5,  // shoppers per UNIT: for each of the first `few` goods, and for every one after them
   patience: 17,           // seconds at an empty shelf
   hidden: 14,             // the same, before patience is part of the game
   crowd: 3,               // at most this many people wait at one empty shelf
-  inside: 40,
+  inside: { start: 6, goods: 2, each: 2, most: 20, bus: 26 },   // room for shoppers with the first two goods, more for every further one, and with a bus
+  bare: 0.3,              // how much people still want what they see is empty
+  line: 8,                // with this many in line the next ones look around first
+  walk: [96, 118], kid: [112, 128],   // how fast shoppers and children walk
+  sale: 2,                // seconds for one shopper at the register
 };
 export const PRICES = [
   { name: 'Low',     mult: 0.8,  want: 1.45, refuse: 0,    extra: 0.3 },
@@ -226,7 +240,7 @@ export const POWERS = {
 /** `at` is when a surprise may come, `end` how long before sunset none begins, `crop` how long a plant glows. */
 export const SURPRISE = { kinds: ['bus', 'crop', 'merchant'], first: [30, 50], gap: [55, 85], most: 3, end: 40, crop: 22, deal: 24 };
 /** `kids` on board: at least, and more for each shelf. `good` is the share to serve for the bonus. */
-export const BUS = { time: 36, kids: [7, 2], good: 0.7 };
+export const BUS = { time: 62, kids: [5, 1], good: 0.7 };
 export const MERCHANT_DEAL = { most: 12, pay: 1.3 };
 /** The golden crop, by state. */
 export const PRIZE = [15, 45, 70];
@@ -246,7 +260,7 @@ export const CHALLENGES = [
   { id: 'smile', k: 'lost', n: [10, 5, 2], low: true, night: true, served: 40, prize: 30 },
   { id: 'car', k: 'fast', n: [30, 20, 12], low: true, needs: 'cars', prize: 30 },
   { id: 'cars', k: 'cars', n: [2, 4, 6], needs: 'cars', prize: 30 },
-  { id: 'kids', k: 'kids', n: [5, 10, 15], needs: 'bus', prize: 20 },
+  { id: 'kids', k: 'kids', n: [4, 8, 12], needs: 'bus', prize: 20 },
   { id: 'powers', k: 'powers', n: [2, 4, 6], needs: 'harvest', prize: 20 },
   { id: 'tomato', k: 'sell', type: 'tomato', n: [30, 70, 120], prize: 20 },
   { id: 'egg', k: 'sell', type: 'egg', n: [20, 45, 80], prize: 20 },
@@ -337,8 +351,8 @@ export const TOYS = {
 export const CHARM = { crowd: 0.5, patience: 1, tip: 0.25, grow: 0.25 };
 /** The seconds between two tickets of one big ride. */
 export const TICKETS = [4.5, 6.5];
-/** Rose's farmhouse grows in four steps. Each one has a bed for one more worker, and lets all workers walk faster. */
-export const HOME_WALK = 0.04;
+/** Rose's farmhouse grows in four steps. Each one has a bed for one more worker, and everybody carries `HOME_LOAD` more. */
+export const HOME_LOAD = 1;
 export const HOMES = [
   { name: 'Cottage',      cost: 700,  info: 'A small home across the road, with your first photo on the wall' },
   { name: 'Family house', cost: 1800, info: 'A second room, a porch and a chimney' },
@@ -361,6 +375,7 @@ export const KEEP = { share: 0.06, days: 3, most: 300 };
 
 /** Buildings that make nothing themselves but change how the farm earns. */
 export const PERKS = {
+  sign:      { name: 'Roadside sign', icon: 'news', crowd: 0.15 },
   billboard: { name: 'Billboard',  icon: 'news',   cost: 260, info: '30% more shoppers', down: 'You need more goods', crowd: 1.3 },
   windmill:  { name: 'Windmill',   icon: 'mill',   cost: 280, info: 'Kitchens and animals are 40% faster', down: 'They need more corn', speed: 1.4 },
   bunkhouse: { name: 'Bunkhouse',  icon: 'zzz',    cost: 240, info: 'Room for 2 more workers, and wages are 20% lower', down: 'Only helps a big team', staff: 2, wages: 0.8 },

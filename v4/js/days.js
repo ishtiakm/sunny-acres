@@ -8,7 +8,7 @@ import { Bank } from './bank.js';
 import { clamp } from './entities.js';
 import { newDay } from './market.js';
 import { candidate, fairWage } from './staff.js';
-import { CRATES, FAIR_TIME, GROWING, MANAGER, MARKET_TIME, MOOD, PERKS, POSTERS, STAFF, STORE, TEAM, UNIT } from './rules.js';
+import { CRATES, FAIR_TIME, GROWING, MANAGER, MARKET_TIME, MOOD, PERKS, POSTERS, QUIET, STAFF, STORE, TEAM, UNIT } from './rules.js';
 
 /** Parts of the game that cost money are never locked. Rose only waits with the explanation. */
 const FREE = {
@@ -51,6 +51,10 @@ export class Days extends Bank {
   get eventOn() { return this.fairDay === this.day && this.phase !== 'evening'; }
   /** The market that is open now, or else the next one. */
   get dayLen() { return this.phase === 'day' && this.len ? this.len : this.lengthOf(this.day + (this.phase === 'evening')); }
+  /** The quiet end of the market, in seconds, and the moment from which nobody new arrives. */
+  get quietLen() { return this.eventOn ? 8 : Math.min(QUIET.time, this.dayLen * QUIET.part); }
+  get lastCall() { return this.quietLen + QUIET.before; }
+  get quiet() { return this.phase === 'day' && !this.guided && this.t > this.dayLen - this.quietLen; }
   lengthOf(day) { return this.fairDay === day ? FAIR_TIME : day === 1 ? GROWING.market[0] : Math.max(GROWING.market[day - 1] || MARKET_TIME, GROWING.goods[this.farm ? Object.keys(this.farm.shelves).length : 1] || MARKET_TIME); }
 
   /* ------------------------------------------------------------------ staff */

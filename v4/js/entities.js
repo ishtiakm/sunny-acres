@@ -2,7 +2,7 @@
 // Entities receive the Farm they belong to as `w`, so this file has no dependency on world.js.
 // Sounds go through w.sfx(), which stays silent for farms the player is not on.
 
-import { EFFECT } from './rules.js';
+import { EFFECT, MARKET } from './rules.js';
 import { GOODS } from './levels.js';
 
 /** How buildings look at each stage. looks.js fills this in. */
@@ -482,7 +482,7 @@ export class Customer extends Actor {
   constructor(w, x, y, wants) {
     super(x, y);
     this.look = { skin: pick(SKINS), hair: pick(HAIR), shirt: pick(SHIRTS), shoes: pick(['#5a4636', '#3f4757', '#8a4b3a']), bun: Math.random() < 0.25, long: Math.random() < 0.3, hat: w.def.id === 'texas' && Math.random() < 0.55 ? 'straw' : '', band: '#8c5a2d' };
-    this.speed = rand(150, 182);
+    this.speed = rand(...MARKET.walk);
     this.lane = w.doorIn + rand(-24, 24);
     this.path = [{ x: y > 1000 ? this.lane : x, y: 560 }];
     this.state = 'enter';
@@ -511,7 +511,7 @@ export class Customer extends Actor {
   clap(at, t = 1.7) { this.clapT = t + rand(0, 0.4); const d = Math.max(1, dist(this.x, this.y, at.x, at.y)); this.clapX = (at.x - this.x) / d; this.clapY = Math.max(-0.45, (at.y - this.y) / d); }
 
   enter(dt, w) {
-    if (this.walkTo(dt, this.path[0].x, this.path[0].y, this.speed * (this.y > 1290 ? 2 : 1))) { this.path.shift(); if (!this.path.length) this.startShelf(w); }
+    if (this.walkTo(dt, this.path[0].x, this.path[0].y, this.speed * (this.y > 1290 ? 1.5 : 1))) { this.path.shift(); if (!this.path.length) this.startShelf(w); }
   }
 
   startShelf(w) {
@@ -558,8 +558,24 @@ export class Customer extends Actor {
 
   finishShopping(w) {
     this.shelf = null;
-    if (this.wants.some((o) => o.got)) { this.state = 'queue'; this.pat = Math.max(this.pat, 0.75); w.queue.push(this); }
+    if (this.wants.some((o) => o.got)) { if (w.queue.length < MARKET.line) this.line(w); else { this.state = 'stroll'; this.seeT = 0; } }
+    else if (!this.second && this.why === 'empty' && this.other(w)) this.startShelf(w);
     else { w.lost(this, this.why); this.exit(w); }
+  }
+
+  line(w) { this.state = 'queue'; this.pat = Math.max(this.pat, 0.75); w.queue.push(this); }
+  /** What they came for is gone, so they look for something else once. */
+  other(w) {
+    const t = Object.keys(w.shelves).filter((k) => w.shelves[k].count > 2 && !this.wants.some((o) => o.type === k)).sort((a, b) => w.shelves[b].count - w.shelves[a].count)[0];
+    this.second = true;
+    if (t) this.wants.push({ type: t, n: 1, got: 0 });
+    return !!t;
+  }
+  /** The line is long. They look around until there is room, and lose no patience. */
+  stroll(dt, w) {
+    if (w.queue.length < MARKET.line && w.customers.find((c) => c.state === 'stroll') === this) { this.line(w); return; }
+    if (!this.see || (this.seeT -= dt) <= 0) { this.see = { x: rand(1190, 1770), y: rand(860, 968) }; this.seeT = rand(5, 9); this.look0 = rand(-1, 1); }
+    if (this.walkTo(dt, this.see.x, this.see.y, this.speed * 0.8)) { this.fx = lerp(this.fx, this.look0, dt * 4); this.fy = lerp(this.fy, 0.3, dt * 4); }
   }
 
   exit(w) { this.state = 'leave'; this.path = w.pathOut(this.x); this.moodT = 0; }
@@ -582,7 +598,7 @@ export class Customer extends Actor {
   leave(dt) {
     this.moodT += dt;
     if (this.stopT > 0) { this.stopT -= dt; return; }       // looks at something nice
-    if (this.walkTo(dt, this.path[0].x, this.path[0].y, this.speed * (this.y > 1290 ? 1.6 : 1.08))) { this.path.shift(); if (!this.path.length) this.gone = true; }
+    if (this.walkTo(dt, this.path[0].x, this.path[0].y, this.speed * (this.y > 1290 ? 1.5 : 1))) { this.path.shift(); if (!this.path.length) this.gone = true; }
   }
 
   draw(ctx) {
@@ -856,7 +872,7 @@ export class Machine {
     });
   }
   /** The ingredient that has been missing for a while, or null. */
-  get lacks() { return this.lackT > 2.5 ? this.ports.find((p) => !p.count)?.needs || null : null; }
+  get lacks() { return this.lackT > 10 ? this.ports.find((p) => !p.count)?.needs || null : null; }
   /** Says clearly what the building waits for. */
   drawLack(ctx, w) {
     const type = this.lacks;
@@ -1032,7 +1048,7 @@ export class Register {
   manned(w) { return !!w.cashier || this.helping(w); }
   update(dt, w) {
     this.bump = Math.max(0, this.bump - dt * 4);
-    const you = this.helping(w) ? 1 / 0.8 : 0, clerk = w.cashier ? w.cashier.tillSpeed(w) / 1.75 : 0, go = this.manned(w) ? dt * Math.max(you, clerk) * this.speed : 0;
+    const you = this.helping(w) ? 1.1 : 0, clerk = w.cashier ? w.cashier.tillSpeed(w) : 0, go = this.manned(w) ? dt * Math.max(you, clerk) / MARKET.sale * this.speed : 0;
     // One more register: the next people in line pay at the same time.
     for (let i = this.lanes - 1; i > 0; i--) {
       const c = w.queue[i];
@@ -1069,8 +1085,11 @@ export class Register {
     scaled(ctx, x - 26, y - 14, 1 + b, 1 - b, () => sprite(ctx, `till|${lk(this)}`, x, y, -50, -76, 60, 66, (c) => LOOKS.till(c, this)));
     if (this.opt) sprite(ctx, `tillX|${lk(this)}`, x, y, -70, -64, 130, 56, (c) => LOOKS.tillExtras(c, this));
   }
-  drawProgress(ctx) {
+  drawProgress(ctx, w) {
     if (this.prog <= 0) return;
+    // What this shopper buys lies on the counter, one piece after the other.
+    const buys = w.queue[0]?.stack || [];
+    for (let i = 0; i < Math.min(6, buys.length); i++) if (this.prog > i * 0.11) drawIcon(ctx, buys[i], this.x + 10 + (i % 3) * 18, this.y - 26 - Math.floor(i / 3) * 13, 0.82);
     const x = this.x + 36, y = this.y - 56;
     disc(ctx, 'rgba(66,46,32,.8)', x, y, 17);
     ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.strokeStyle = '#7ee08f'; ctx.beginPath(); ctx.arc(x, y, 12, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, this.prog)); ctx.stroke();

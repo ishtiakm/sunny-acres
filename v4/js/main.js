@@ -6,7 +6,7 @@ import { stageOf } from './opening.js';
 import { LAND } from './restaurant.js';
 import { Life, hour, veil } from './life.js';
 import { clamp, dist, lerp, setPixelScale } from './entities.js';
-import { FINDS, LAST_CALL, LIGHT, POWERS, RANKS, TOYS, TRIPS, VERSION } from './rules.js';
+import { FINDS, LIGHT, POWERS, RANKS, TOYS, TRIPS, VERSION } from './rules.js';
 import { GOODS, STATES, single } from './levels.js';
 import { FAIRTALK, FIRST, OPENING, PEOPLE, PENNY, SURPRISES } from './texts.js';
 import { MERCHANT } from './vehicles.js';
@@ -789,7 +789,7 @@ function updateHud(dt) {
   set('clockOn', market, (v) => { $('clock').hidden = !v; });
   set('sun', Math.round(clamp(w.t / w.dayLen, 0, 1) * 200) / 2, (v) => { $('sun').style.left = `${v}%`; });
   set('clock', clock(Math.ceil(left)), (v) => { $('dayClock').textContent = v; });
-  set('late', left < LAST_CALL + 12, (v) => { $('dayClock').classList.toggle('late', v); });
+  set('late', left < w.quietLen, (v) => { $('dayClock').classList.toggle('late', v); });
   set('paused', w.paused, (v) => { $('btnPause').classList.toggle('paused', v); $('btnPause').setAttribute('aria-label', v ? 'Go on' : 'Pause'); $('pausedNote').hidden = !v; });
   set('speed', w.speed, (v) => { $('btnSpeed').textContent = `${v}x`; $('btnSpeed').classList.toggle('fast', v > 1); });
 
@@ -841,7 +841,7 @@ let tripsOpen = false, tripsT = 0, tripsAsked = 0;
 function updateTrips(dt) {
   const w = world, dock = dockOf(), cap = dock?.captain(w.farm);
   set('btnBoat', !!dock && w.phase === 'day' && !assigning, (v) => { $('btnBoat').hidden = !v; });
-  if (dock && !w.tripDay && tripsAsked !== w.day && w.phase === 'day' && !speech && w.t < w.dayLen - LAST_CALL - 25) { tripsOpen = true; tripsAsked = w.day; }
+  if (dock && !w.tripDay && tripsAsked !== w.day && w.phase === 'day' && !speech && w.t < w.dayLen - w.lastCall - 20) { tripsOpen = true; tripsAsked = w.day; }
   if (tripsT > 0 && (tripsT -= dt) <= 0) tripsOpen = false;
   const on = tripsOpen && dock && w.phase === 'day' && !ui.isOpen && !assigning && !speech;
   const key = !on ? '' : !cap ? 'none' : `${w.trip}|${w.tripDay > 0}|${Object.keys(TRIPS).map((t) => [t, dock.runs(w.farm, t), ...Object.entries(dock.guess(w.farm, t, cap)).flat()].join(',')).join('|')}`;

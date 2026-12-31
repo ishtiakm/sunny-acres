@@ -3,7 +3,7 @@
 
 import { Market } from './market.js';
 import { WET } from './entities.js';
-import { EFFECT, GEAR, ICE, HOME_WALK, LEVEL_COST, REST, STORE, UPGRADES } from './rules.js';
+import { EFFECT, GEAR, ICE, HOME_LOAD, LEVEL_COST, REST, STORE, UPGRADES } from './rules.js';
 import { GOODS } from './levels.js';
 import { dress } from './looks.js';
 
@@ -76,9 +76,9 @@ export class Builds extends Market {
     else if (kind !== 'dock' && kind !== 'ice' && kind !== 'store') { b.speed = EFFECT.oven[n('more')]; b.thrift = n('thrift') * EFFECT.thrift; if (kind === 'cow' || kind === 'coop') b.grow(n('more')); }
   }
   growth(type, extra = 0) { return EFFECT.grow ** (this.count(type, 'fast') + extra) * this.world.gift('seeds') * (1 + (WET.has(type) ? 0 : this.gearBonus('sprinkler', 'grow'))) * (1 + this.charm('grow')); }
+  /** Whoever sleeps well in Rose's house carries more. */
+  get homeLoad() { return HOME_LOAD * (this.world.chest.own.house || 0); }
   /** What a machine that works all the time adds, for example 0.08 for 8% faster. */
-  /** Rose's house makes everybody quick on their feet. */
-  get homeWalk() { return 1 + HOME_WALK * (this.world.chest.own.house || 0); }
   gearBonus(kind, what) { return GEAR[kind].levels[this.world.chest.own[kind] - 1]?.[what] || 0; }
   /** Everything that makes kitchens and pens faster. */
   hurry(m) { return m.speed * this.world.gift('oven') * (this.perk('windmill') ? 1.4 : 1) * (m.kind === 'cow' ? 1 + this.gearBonus('milker', 'speed') : 1); }

@@ -1,7 +1,7 @@
 // Shoppers, prices, patience and what is missing. Farm inherits from Market.
 
 import { clamp } from './entities.js';
-import { CRATES, CRAVE, CROWD, EFFECT, LAST_CALL, MARKET, PERKS, POSTERS, PRICES, RUSH, UNIT } from './rules.js';
+import { CRATES, CRAVE, CROWD, EFFECT, GIFTS, HAPPY, MARKET, PERKS, POSTERS, PRICES, RUSH, STAFF, UNIT } from './rules.js';
 
 export const newDay = () => ({ earned: 0, tickets: 0, tables: 0, guests: 0, tips: 0, plates: 0, tablePay: 0, tableFast: 0, tablesFull: 0, tablesLost: 0, full: 0, carsFull: 0, carsPart: 0, carsPay: 0, carFast: 0, carBig: 0, wages: 0, spent: 0, served: 0, dropped: 0, landed: 0, half: 0, halfPay: 0, lost: { empty: 0, queue: 0, price: 0 }, stored: {}, want: {}, sold: {}, missed: {}, pricey: {}, made: {} });
 const add = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
@@ -37,8 +37,16 @@ export class Market {
   /** Seconds that a shopper waits. `plain` leaves out what is only true for a moment. */
   patience(plain) {
     const w = this.world, chatty = w.has('skills') && this.workers.some((h) => h.trait === 'chatty' && !h.dayOff && (h.atTill || h.job?.k === 'stock'));
-    return (!plain && w.surprise?.k === 'bus' ? 2.5 : 1) * (w.has('patience') ? MARKET.patience : MARKET.hidden) * (w.guided && !plain ? 40 : 1) * w.gift('bell') * (chatty ? 1.3 : 1) * (this.perk('ponies') ? PERKS.ponies.patience : 1) * (1 + this.charm('patience'));
+    return (!plain && w.surprise?.k === 'bus' ? 2.5 : 1) * (w.has('patience') ? MARKET.patience : MARKET.hidden) * (w.guided && !plain ? 40 : 1) * w.gift('bell') * (chatty ? 1.3 : 1) * (this.perk('ponies') ? PERKS.ponies.patience : 1) * (1 + this.charm('patience') + HAPPY.wait * this.joy());
   }
+  /** Everything that makes people glad to come: the big sign, posters, rides, shows, gifts to the town. See HAPPY in rules.js. */
+  joy(plain) {
+    const w = this.world;
+    return this.charm('crowd') + (w.gifts.includes('horn') ? GIFTS.horn.v - 1 : 0) + (this.perk('sign') ? PERKS.sign.crowd : 0) + (this.perk('billboard') ? PERKS.billboard.crowd - 1 : 0) + (!plain && w.posters === w.day && w.day ? POSTERS.crowd - 1 : 0);
+  }
+  /** How much fuller a basket gets, and what comes on top of the price. */
+  get basket() { return HAPPY.basket * this.joy(); }
+  get tips() { const c = this.cashier; return this.register.tips + this.charm('tip') + HAPPY.tip * this.joy() + (c ? STAFF.tip * c.skill.shop : 0); }
   weight(type) {
     return PRICES[this.priceLevel(type)].want * (1 + EFFECT.sign * this.count(`shelf:${type}`, 'sign')) * (this.craved(type) ? CRAVE.boost : 1);
   }
@@ -52,9 +60,11 @@ export class Market {
   }
   /** What a new shopper wants, or null when the shop has nothing for them right now. */
   makeOrder() {
-    const types = Object.keys(this.shelves);
-    const pickOne = (list) => { let r = Math.random() * list.reduce((a, t) => a + this.weight(t), 0); for (const t of list) if ((r -= this.weight(t)) <= 0) return t; return list[0]; };
-    const n = (type) => 1 + (Math.random() < clamp(0.5 + PRICES[this.priceLevel(type)].extra, 0, 1));
+    const open = Object.keys(this.shelves).filter((t) => !this.blocked(t)), types = open.length ? open : Object.keys(this.shelves);
+    // From the gate they see which shelves are empty, and most of them want something else then.
+    const like = (t) => this.weight(t) * (this.shelves[t].count > 1 ? 1 : MARKET.bare);
+    const pickOne = (list) => { let r = Math.random() * list.reduce((a, t) => a + like(t), 0); for (const t of list) if ((r -= like(t)) <= 0) return t; return list[0]; };
+    const n = (type) => { const more = (0.5 + PRICES[this.priceLevel(type)].extra) + 1.5 * this.basket; return 1 + Math.floor(more) + (Math.random() < more % 1); };
     const smell = this.world.guided && this.world.tale.good;
     if (smell && this.shelves[smell]) return [{ type: smell, n: 1, got: 0 }];   // everybody came for the smell of it
     if (this.world.guided && this.stats.served < 3) return [{ type: types[0], n: 3, got: 0 }];
@@ -73,10 +83,16 @@ export class Market {
     const w = this.world, own = this.keys().filter((k) => !/^(shelf:|table|pass)/.test(k)), ups = own.reduce((a, k) => a + this.upLevel(k), 0);   // the tables have guests of their own
     return Math.min(CROWD.most, CROWD.start + CROWD.word[Math.min(w.day, CROWD.word.length) - 1] + CROWD.building * Math.max(0, own.length - 2) + CROWD.upgrade * ups + (w.storyCrowd || 0));
   }
+  /** How many shoppers have room at the same time. */
+  get inside() { const I = MARKET.inside; return this.world.surprise?.k === 'bus' ? I.bus : Math.min(I.most, I.start + I.each * Math.max(0, Object.keys(this.shelves).length - I.goods)); }
+  /** Three people wait in front of empty shelves: the next ones stay outside for a moment. */
+  get crowded() { return this.customers.reduce((n, c) => n + (c.state === 'browse' && c.arrived && !c.shelf.count), 0) >= MARKET.crowd; }
+  /** Everybody who is in the shop or on the way in. Children in the bus and people outside the gate do not count. */
+  get inShop() { let n = 0; for (const c of this.customers) if (!(c.kid && !c.off) && !(c.state === 'leave' && c.y > 1096)) n++; return n; }
   /** Shoppers per second right now. */
   arrival() {
     const w = this.world, goods = Object.keys(this.shelves).length, n = MARKET.base + MARKET.perShelf * Math.min(goods, MARKET.few) + MARKET.more * Math.max(0, goods - MARKET.few);
-    return n * (1 + this.charm('crowd')) * this.crowd() * w.gift('horn') * (this.perk('sign') ? 1.15 : 1) * (this.perk('billboard') ? PERKS.billboard.crowd : 1) * (w.posters === w.day ? POSTERS.crowd : 1) * w.sky.crowd * (w.wanted(w.day).length ? CRAVE.crowd : 1) * (w.eventOn ? w.state.event.crowd : 1) * this.flow() / (UNIT - LAST_CALL);
+    return n * (1 + HAPPY.come * this.joy()) * this.crowd() * w.sky.crowd * (w.wanted(w.day).length ? CRAVE.crowd : 1) * (w.eventOn ? w.state.event.crowd : 1) * this.flow() / 67;
   }
 
   /* --------------------------------------------------------------- bookkeeping */
@@ -100,7 +116,7 @@ export class Market {
     this.cash.pay(this, n, x, y);
   }
   checkout(c) {
-    const pay = Math.round(c.total * (1 + this.register.tips + this.charm('tip'))) + (this.perk('ponies') ? PERKS.ponies.tip : 0), w = this.world;
+    const pay = Math.round(c.total * (1 + this.tips)) + (this.perk('ponies') ? PERKS.ponies.tip : 0), w = this.world;
     this.stats.served++; this.today.served++;
     this.today.earned += pay;
     w.lv.earned += pay; w.lv.served++;
@@ -108,6 +124,7 @@ export class Market {
     w.charged(); this.toys.sold();
     for (const o of c.wants) if (o.got) { add(this.today.sold, o.type, o.got); add(w.lv.sold, o.type, o.got); }
     this.cash.pay(this, pay, c.x, c.y - 24);
+    this.float(`+$${pay}`, c.x + 6, c.y - 78, '#2f9e55', 19);
   }
 
   /* -------------------------------------------------------- extra crates */
