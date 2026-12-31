@@ -199,7 +199,7 @@ export function createUI(app) {
       return {
         title: 'Your team', icon: 'farmer', topic: 'jobs',
         html: `${people()}${team.length ? teamLine() : '<p>Nobody works here yet.</p>'}
-          <div class="people">${team.map(row).join('')}</div>${f.rest?.open ? `<h3>At the restaurant: ${crew.length} of ${f.rest.places}</h3><p class="soft">One place for every table and every machine. They work only there.</p><div class="people">${crew.map(row).join('')}</div><div class="row">${btn('hireRest', 'Hire for the restaurant', { disabled: !f.rest.free || undefined }, 'go small')}</div>` : ''}
+          <div class="people">${team.map(row).join('')}</div>${f.rest?.open ? `<h3>At the restaurant: ${crew.length} of ${f.rest.places}</h3><p class="soft">One waiter for every two tables, and up to three cooks. They work only there.</p><div class="people">${crew.map(row).join('')}</div><div class="row">${btn('hireRest', 'Hire for the restaurant', { disabled: !f.rest.free || undefined }, 'go small')}</div>` : ''}
           ${team.length && open.length ? `<h3>Jobs without a worker</h3><div class="chips">${open.map((j) => `<button type="button" class="chip" data-act="addWorker" data-key="${f.jobKey(j)}">${ico(j.icon, 22)}<span>${jobName(f, j)}</span><b>+</b></button>`).join('')}</div>` : ''}`,
       };
     },
@@ -208,7 +208,7 @@ export function createUI(app) {
       const one = (c) => { const b = bestSkill(c); return `<div class="cand"><div class="candtop">${face(c, 58)}<span><b>${esc(c.name)}</b>${w.has('skills') ? `<small><em>${TRAITS[c.trait].name}.</em> ${TRAITS[c.trait].info}</small>` : `<small>${ico(SKILLS[b].icon, 20)} ${SKILLS[b].good}</small>`}</span></div>${skills(c)}<div class="candend"><span>${w.has('wages') ? `<b>${usd(w.wageOf(c))}</b> a day` : ''}</span>${btn('hireOne', `Hire ${usd(fee)}`, { id: c.id, rest: r ? 1 : undefined, disabled: full || w.money < fee || undefined }, 'go')}</div></div>`; };
       return {
         title: r ? 'Hire' : 'Hire someone', icon: r ? 'table' : 'farmer', topic: r ? 'waiter' : w.has('skills') ? 'pay' : 'jobs', wide: true,
-        html: `${people()}${r ? `<p class="teamline">${ico('tray', 26)}<span><b>Restaurant ${r.crew.length} of ${r.places}.</b> ${r.free ? `The next one will be a ${r.next}. You can change that.` : r.places < REST.most ? 'One more with every table and every machine.' : 'That is everybody!'}</span></p>` : teamLine()}${w.pool.length ? `<div class="cands">${w.pool.map(one).join('')}</div>` : '<p>Nobody else today.</p>'}<p class="soft">New people come every morning, and right after you hire someone.</p>`,
+        html: `${people()}${r ? `<p class="teamline">${ico('tray', 26)}<span><b>Restaurant ${r.crew.length} of ${r.places}.</b> ${r.free ? `The next one will be a ${r.next}. You can change that.` : r.places < REST.most ? 'One more waiter with every second table.' : 'That is everybody!'}</span></p>` : teamLine()}${w.pool.length ? `<div class="cands">${w.pool.map(one).join('')}</div>` : '<p>Nobody else today.</p>'}<p class="soft">New people come every morning, and right after you hire someone.</p>`,
       };
     },
     worker({ id }) {

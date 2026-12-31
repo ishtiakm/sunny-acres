@@ -144,14 +144,20 @@ export const HIRE = [40, 30];
     `hold`: plates of each kitchen on the counter, `tray`: plates that a waiter carries, each before and after the bigger counter.
     `cycle`: seconds a visit takes, so that the tables are well filled; `day` says how busy it is over a market, most of all at sunset.
     No new guests come in the `last` seconds, up to `line` groups wait `queue` seconds.
-    The restaurant has one place for every table and one for every machine, `most` in all. `fee`: what the first person costs
+    `walk`: how fast guests go; `read`: they look at the menu first; `ask`: never more tables than this want something at the same
+    moment; `bill`: the bill stays on the table this long; `treat`: how often a happy table orders something on top.
+    `fill`: this part of many tables is taken at most. `help`: after so many seconds another waiter may help in somebody's zone.
+    `rest` and `cook`: the breath a waiter and a cook take after every job.
+    The restaurant has one waiter for every two tables and up to `cooks` cooks, `most` in all. `fee`: what the first person costs
     to hire, and how much more each further one.
     `cart`: goods that the manager's cart carries from the market to the storehouse, and `drive` how fast it goes.
     `busy`: guests keep away while one pair of hands has this many tables waiting; `praise`: how much a well served table adds
     to the number of groups that come at the same time. */
-export const REST = { tip: 0.3, quick: 20, slow: 75, candles: 0.1, hand: 45, dishes: 80, shade: 1.4, eat: 12, coins: 40, swap: 20, drinks: 0.85,
-  hold: [6, 14], tray: [2, 4], cycle: 42, day: [[0, 0.6], [0.3, 0.7], [0.55, 0.8], [0.78, 1.5], [1, 1.5]], last: 24, line: 3, queue: 50,
-  most: 15, fee: [250, 200], cart: 24, drive: 380, busy: 3, praise: 0.5 };
+export const REST = { tip: 0.4, quick: 30, slow: 95, candles: 0.1, hand: 60, dishes: 100, shade: 1.4, walk: [85, 105], read: 4, eat: 24, bill: 2.5, coins: 40, swap: 20, drinks: 0.85,
+  hold: [6, 14], tray: [6, 10], cycle: 78, day: [[0, 0.55], [0.3, 0.6], [0.5, 0.8], [0.68, 1.5], [1, 1.5]], last: 36, line: 3, queue: 70, fill: 0.7, ask: 2,
+  most: 8, cooks: 3, fee: [250, 200], cart: 24, drive: 230, busy: 3, praise: 0.5, treat: 0.75, help: 14, rest: 1.2, cook: 5 };
+/** What a happy table orders on top while it eats: part of the bill, and how often. */
+export const TREATS = { dessert: { say: 'Dessert!', part: 0.4, often: 3 }, drink: { say: 'One more drink!', part: 0.3, often: 3 }, round: { say: 'A round for the table!', part: 0.6, often: 2 } };
 
 /** The storehouse between the market and the restaurant. `cap`: how many of each kind it holds, before and after its two improvements.
     The market can feed both when `each` of every kind came in, all markets together. The board counts, and a tick stays.

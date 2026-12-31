@@ -1,7 +1,7 @@
 // Workers: people with a face, three skills, a trait, a wage, a mood and a job.
 
 import { Actor, SKINS, HAIR, SHIRTS, clamp, lerp, rand, pick, dist, drawPerson, drawIcon, disc, box, shadow, Shelf } from './entities.js';
-import { UNIT, JOB_SKILL, MOOD, NAMES, RANK, RANKS, SKILLS, STAFF, TRAITS } from './rules.js';
+import { REST, UNIT, JOB_SKILL, MOOD, NAMES, RANK, RANKS, SKILLS, STAFF, TRAITS } from './rules.js';
 
 const KINDS = Object.keys(SKILLS);
 /** Places for people without a fixed job: x, y, what they do, and where they look. */
@@ -40,6 +40,13 @@ export const dressed = (x, look) => (x.job?.k === 'cook' ? { ...look, hat: 'chef
 
 /* ----------------------------------------------------------------- worker */
 
+/** People of the restaurant walk on the right side of every lane, so they never push through each other. */
+function keepRight(x0, y0, via, x1, y1) {
+  const l = [{ x: x0, y: y0 }, ...via, { x: x1, y: y1 }], off = (a, b) => { const dx = b.x - a.x, dy = b.y - a.y; return Math.abs(dx) > Math.abs(dy) ? [0, dx > 0 ? 10 : -10] : [dy > 0 ? -11 : 11, 0]; };
+  return via.map((p, i) => { const [a, b] = off(l[i], p), [c, d] = off(p, l[i + 2]); return { x: p.x + (a || c), y: p.y + (b || d) }; });
+}
+/** A napkin that is folded again and again. */
+function poly3(c, col, x, y, r, k) { c.fillStyle = 'rgba(58,48,16,.18)'; c.fillRect(x - r, y - r * 0.5 + 2, r * 2, r); c.fillStyle = col; c.beginPath(); c.moveTo(x - r, y - r * 0.7); c.lineTo(x + r, y - r * 0.7); c.lineTo(x + r * (1 - k * 0.8), y + r * 0.7); c.lineTo(x - r * (1 - k * 0.8), y + r * 0.7); c.fill(); }
 const SAVED = ['id', 'name', 'look', 'skill', 'trait', 'wage', 'mood', 'job', 'asks', 'denied', 'warned', 'dayOff', 'days', 'exp', 'cars', 'crew'];
 
 /** A kitchen with two crates: what is missing most comes first, and a full crate waits for the other one. */
@@ -168,7 +175,7 @@ export class Worker extends Actor {
 
   goto(w, dt, x, y) {
     const r = this.route;
-    if (!r || Math.abs(r.x - x) > 3 || Math.abs(r.y - y) > 3) this.route = { x, y, via: w.waypoints(this.x, this.y, x, y) };
+    if (!r || Math.abs(r.x - x) > 3 || Math.abs(r.y - y) > 3) this.route = { x, y, via: this.crew ? keepRight(this.x, this.y, w.waypoints(this.x, this.y, x, y), x, y) : w.waypoints(this.x, this.y, x, y) };
     const via = this.route.via[0];
     if (via) { if (this.walkTo(dt, via.x, via.y + (this.phase - 3) * 5, this.walkSpeed)) this.route.via.shift(); return false; }
     return this.walkTo(dt, x, y, this.walkSpeed);
@@ -267,7 +274,11 @@ export class Worker extends Actor {
   }
   /** Where somebody with this job waits for work, and what they do there: { x, y, act, fx, fy }. */
   place(w) {
-    if (this.crew && w.rest?.open) return this.job?.k === 'waiter' ? { x: 3680 + (w.rest.waiters.indexOf(this) % 7) * 40, y: w.rest.bottom + 40 } : { x: 2880 + (w.rest.cooks.indexOf(this) % 8) * 80, y: 470 };
+    if (this.crew && w.rest?.open) {
+      if (this.job?.k === 'waiter') return w.rest.stand(this);
+      const i = w.rest.cooks.indexOf(this);
+      return { x: 2910 + (i % 3) * 230 + Math.floor(i / 3) * 44, y: 478, act: 'wipe', fx: 0.6, fy: -0.4 };
+    }
     const j = this.job, i = Math.max(0, w.workers.filter((h) => sameJob(h.job, j) && !h.crew).indexOf(this)), p = j?.k === 'field' && w.plots[j.id], m = j?.k === 'machine' && w.machines.find((k) => k.id === j.id);
     if (p) return j.id === 'crab' ? { x: 470 + i * 34, y: 976, act: 'look', fx: -0.9, fy: 0.1 } : { x: p.x - p.w / 2 + 34 + i * 42, y: Math.min(1062, p.y + p.h / 2 + 16), act: w.def.crops[j.id].kind === 'pond' || w.def.crops[j.id].kind === 'shallow' ? 'feed' : 'water', fx: 0.4, fy: -0.7 };
     if (m?.kind === 'cow' || m?.kind === 'coop') return { x: m.x + 138, y: m.y + 14 + i * 34, act: 'pet', fx: -0.95, fy: 0.1 };
@@ -351,7 +362,7 @@ export class Worker extends Actor {
   deliver(w, dt) {
     const { to } = this.task, shelf = to instanceof Shelf;
     if (!w.exists(to)) { this.task = this.redirect(w); return; }
-    if (!this.stack.length) { if (!this.incoming) { this.task = null; this.think = 0; this.idleT = 0; const [a, b] = STAFF.rest; if (!this.crew) this.restT = this.job ? rand(a, (a + b) / 2) : rand(a, b); } return; }
+    if (!this.stack.length) { if (!this.incoming) { this.task = null; this.think = 0; this.idleT = 0; const [a, b] = STAFF.rest; if (this.crew) this.restT = REST.cook * rand(0.8, 1.2); else this.restT = this.job ? rand(a, (a + b) / 2) : rand(a, b); } return; }
     const [x, y] = shelf ? [to.x, to.y - 48] : [to.inX, to.inY + 10];
     if (!this.goto(w, dt, x, y)) return;
     if (to.space > 0) {
@@ -447,6 +458,8 @@ export class Worker extends Actor {
     drawPerson(ctx, this, look, false);
     const x = this.x + d * (17 + (a === 'wipe' ? s * 5 : 0)), y = this.y - 18;
     if (a === 'wipe') { box(ctx, '#fff', x - 7, y - 4, 14, 9, 4); box(ctx, '#8cc7f5', x - 7, y - 4, 14, 3, 1.5); }
+    else if (a === 'napkin') { const k = (t * 0.6) % 1; poly3(ctx, '#fff', x, y, 9, k); }
+    else if (a === 'candle') { box(ctx, '#fff6e0', x + d * 2 - 3, y - 6, 6, 12, 2); disc(ctx, '#ffb02e', x + d * 2, y - 11 + s * 0.6, 3.2, 5); }
     else if (a === 'water') { box(ctx, '#4fa3e0', x - 7, y - 7, 15, 13, 4); ctx.strokeStyle = '#4fa3e0'; ctx.lineWidth = 3.4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x + d * 7, y); ctx.lineTo(x + d * 15, y - 6); ctx.stroke(); }
     else if (a === 'feed') { box(ctx, '#c58446', x - 7, y - 5, 14, 11, 4); if (Math.sin(t * 6) > 0.3) disc(ctx, '#f3d28a', x + d * (8 + (t * 20) % 10), y - 10 + (t * 26) % 16, 1.8); }
     else if (a === 'pet') disc(ctx, look.skin, x + d * 3, y + s * 2, 4.4);

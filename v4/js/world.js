@@ -689,6 +689,7 @@ export class Farm extends Builds {
     this.machines.find((m) => m.kind === 'dock')?.unpack(s.boat, this);
     this.ice?.unpack(s.ice); this.store?.unpack(s.store);
     this.rest?.unpack(s.rest, this.world.savedPhase === 'day');
+    for (const h of this.workers) { const q = h.place(this); h.x = q.x; h.y = q.y; }      // everybody is where they work
     this.today = readDay(s.today) || this.today;
     this.yesterday = readDay(s.yesterday);
     const floor = num(s.floor);
