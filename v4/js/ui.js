@@ -143,7 +143,7 @@ export function createUI(app) {
     home: { name: 'House and town', icon: 'house', art: () => ({ kind: 'house', id: 'house', lv: 3 }) },
     you: { name: 'You', icon: 'boots', art: () => ({ kind: 'me', id: 'speed' }), count: (w) => `${Object.values(w.up).reduce((a, n) => a + n, 0)} of ${Object.values(PERSONAL).reduce((a, p) => a + p.cost.length, 0)}` },
   };
-  const NEED = { cow: 'Needs cows', pen: 'Needs cows', house: 'Needs a kitchen', boat: 'Needs a boat, in Florida', fields: 'Needs a field' };
+  const NEED = { cow: 'Needs cows', rest: 'Needs the restaurant, in Florida', pen: 'Needs a kitchen', house: 'Needs a kitchen', boat: 'Needs a boat, in Florida', fields: 'Needs a field' };
   /** Every item is { kind, id, name, cost, info, own, done, wait, fund }. `fund`: the travel fund pays too. */
   function findItem(w, kind, id) {
     const f = w.farm, o = w.chest.own;
@@ -587,12 +587,12 @@ export function createUI(app) {
   }
   /** What the donkey cart or the conveyor belts bring on this farm. */
   const haulRow = (w, id) => {
-    const h = w.farm.helpers, list = id === 'belt' || id === 'donkey' ? h.choices(id) : [];
+    const h = w.farm.helpers, list = ['belt', 'donkey', 'wagon'].includes(id) ? h.choices(id) : [];
     if (!list.length) return '';
-    const one = h.single(id), none = !list.some((t) => h.brings(id, t));
-    return `<h3>${id === 'donkey' ? 'What should the cart bring?' : one ? 'Which kitchen gets the belt?' : 'Which kitchens get a belt?'}</h3><div class="styles haul">${list.map((t) => { const on = h.brings(id, t); return `<button type="button" class="opt pick ${on ? 'on' : ''}" data-act="haul" data-id="${id}" data-type="${t}" aria-pressed="${on}">${ico(t, 40)}<b>${GOODS[t][0].toUpperCase()}${GOODS[t].slice(1)}</b><small>${on ? '✓ Yes' : 'No'}</small></button>`; }).join('')}</div><p class="soft">${none ? id === 'donkey' ? 'The donkey rests. Workers carry everything.' : 'All belts are off. Workers carry everything.' : one ? 'Tap another kitchen to move the belt there.' : 'Tap to change it, as often as you like.'}</p>`;
+    const one = h.single(id), cart = id !== 'belt', none = !list.some((t) => h.brings(id, t));
+    return `<h3>${id === 'wagon' ? 'What should it bring to the restaurant?' : cart ? 'What should the cart bring?' : one ? 'Which kitchen gets the belt?' : 'Which kitchens get a belt?'}</h3><div class="styles haul">${list.map((t) => { const on = h.brings(id, t); return `<button type="button" class="opt pick ${on ? 'on' : ''}" data-act="haul" data-id="${id}" data-type="${t}" aria-pressed="${on}">${ico(t, 40)}<b>${GOODS[t][0].toUpperCase()}${GOODS[t].slice(1)}</b><small>${on ? '✓ Yes' : 'No'}</small></button>`; }).join('')}</div><p class="soft">${none ? cart ? 'The donkey rests. Workers carry everything.' : 'All belts are off. Workers carry everything.' : one ? 'Tap another kitchen to move the belt there.' : 'Tap to change it, as often as you like.'}</p>`;
   };
-  const kindMoves = (id) => id === 'tractor' || id === 'donkey';
+  const kindMoves = (id) => id === 'tractor' || id === 'donkey' || id === 'wagon';
   function hydrate(root) {
     for (const i of root.querySelectorAll('[data-ic]')) i.replaceWith(iconCanvas(i.dataset.ic, +i.dataset.sz));
     for (const i of root.querySelectorAll('[data-face]')) { const x = person(i.dataset.face); i.replaceWith(faceCanvas(rankLook(x), +i.dataset.sz, x.mood < 25)); }

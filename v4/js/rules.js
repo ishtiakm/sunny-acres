@@ -214,8 +214,13 @@ export const GEAR = {
     { name: 'Long belts',    cost: 2600, kitchens: 9, every: 1.7, info: 'Every kitchen can have a belt, and all run faster' },
   ] },
   donkey: { needs: 'pen', name: 'Donkey cart', icon: 'truck', levels: [
-    { name: 'Donkey cart', cost: 640,  load: 6,  info: 'A donkey brings goods to where they are needed, 6 at a time. You choose which' },
-    { name: 'Big cart',    cost: 1700, load: 12, info: 'Carries 12 at a time instead of 6' },
+    { name: 'Donkey cart', cost: 640,  load: 6,  speed: 128, info: 'A donkey brings goods from fields, kitchens and animals to where they are needed, 6 at a time. You choose which' },
+    { name: 'Big cart',    cost: 1700, load: 12, speed: 128, info: 'Carries 12 at a time instead of 6' },
+  ] },
+  // Brings what the restaurant cooks with, from the fields and the storehouse to its kitchens. It never goes to the market shelves.
+  wagon: { needs: 'rest', name: 'Restaurant cart', icon: 'table', levels: [
+    { name: 'Restaurant cart',     cost: 1200, load: 8,  speed: 170, info: 'A second donkey brings goods to the restaurant, 8 at a time. You choose which' },
+    { name: 'Big restaurant cart', cost: 2800, load: 16, speed: 200, info: 'Carries 16 at a time instead of 8, and is faster' },
   ] },
   skiff: { needs: 'boat', name: 'Second boat', icon: 'boat', levels: [
     { name: 'Second boat', cost: 2200, fish: 6, info: 'Captain Pepe sails it alone and brings 6 fish each trip' },

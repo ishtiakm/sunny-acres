@@ -239,7 +239,7 @@ function hit(sx, sy, touch) {
   if (near) return ['worker', { id: near.id }];
   if (world.guided) return null;
   const plus = f.spots.at(x, y, touch ? 44 : 30), helper = f.helpers.at(x, y);
-  if (helper && (helper === 'donkey' || !plus)) return ['item', { kind: 'gear', id: helper }];
+  if (helper && (helper !== 'belt' || !plus)) return ['item', { kind: 'gear', id: helper }];
   if (plus) return ['building', { key: plus }];
   for (const t in f.shelves) if (inside(f.shelves[t], -62, -90, 62, 32)) return ['building', { key: f.keyOf(t) }];
   if (inside(f.register, -68, -60, 68, 32)) return ['building', { key: 'till' }];
@@ -679,7 +679,7 @@ function readEvents() {
     else if (e.type === 'showEnd') { document.body.classList.remove('showtime'); const f = afterShow; afterShow = null; f?.(); }
   }
 }
-const gearSpot = (kind) => { const f = world.farm, m = f.machines.find((x) => (kind === 'milker' ? x.kind === 'cow' : x.kind === 'house')); return kind === 'tractor' ? { x: f.tractor.x, y: f.tractor.y } : ['belt', 'milker'].includes(kind) && m ? { x: m.x, y: m.y } : { x: 560, y: 560 }; };
+const gearSpot = (kind) => { const f = world.farm, m = f.machines.find((x) => (kind === 'milker' ? x.kind === 'cow' : x.kind === 'house')); return kind === 'tractor' ? { x: f.tractor.x, y: f.tractor.y } : kind === 'wagon' ? { x: f.helpers.wagon.x, y: f.helpers.wagon.y } : ['belt', 'milker'].includes(kind) && m ? { x: m.x, y: m.y } : { x: 560, y: 560 }; };
 
 /* ----------------------------------------------------------- Rose's story */
 
