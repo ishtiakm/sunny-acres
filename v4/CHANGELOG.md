@@ -2,6 +2,23 @@
 
 Version 4 has its own saved games. Everybody starts from the beginning, and versions 1, 2 and 3 stay as they are.
 
+## 4.7
+
+After playing 4.6 in Iowa and Florida. No new buildings and no new goods: a farm grows by getting better, not by getting faster and fuller. Version 4.6 stays playable in the folder `v4.6/`, and there is a link to it on the map.
+
+- **A calm market.** Fewer shoppers, who each buy more: at most 20 at the same time, 26 with a bus, and never more than 8 in line. Who sees a long line looks around first.
+- **A calm team.** Workers walk a little slower than in 4.6, and at the same speed as shoppers. Skill, rank and good mood make people carry more or bring one extra. Whoever has nothing to carry stands at their place, wipes the counter or waters the plants.
+- **Things are earned.** Things cost more time than in 4.6, but there is something new to buy in every market. The stand of a product now grows together with its field or kitchen, so there is one step instead of two. The second and third steps cost more, and steps of late goods cost more than those of early ones. Among the building sites, these prices changed: the fair entrance ($4,000 instead of $5,000), coconut palms ($600), the spice garden ($900) and tables 3 to 10 ($700 to $2,900). New tables come with four seats.
+- **The storehouse board counts over many markets.** A tick stays. You can pay for the terrace while the board fills, and it opens when the manager is there.
+- **Time to see it.** A big building takes about eight seconds, with a fence, scaffolding, a truck and a ribbon, and it opens when you are looking. The camera never moves by itself. Pictures at the edge of the screen show where something happens. Messages come one after the other, and the last 20 seconds of a market are quiet.
+- **A calm restaurant.** At most eight people, one waiter for every two tables, each with tables of their own. Guests come slowly, read the menu, stay longer and order something on top when they are happy. The evening is the busy time.
+- **The challenge book** asks for less in one market, because fewer people come. Stars you have stay.
+- **A Drop button.** While you carry something in the market, one tap (or the X key) empties your hands. What you drop is gone, and nothing new comes into your hands until you walk on.
+- **You choose what the donkey cart and the belts bring.** Tap the cart or a belt, or open it in the shop. The cart now loads everything your market sells, at fields, ponds, kitchens and pens, and can bring several goods in one trip. A single belt can go to any kitchen, and long belts can be turned on or off for each one. Every farm remembers its own choice.
+- **A cart for the restaurant.** In Florida you can buy a second cart ($1,200, and $2,800 for the big one). It brings what you choose, for example only limes, from the fields and the storehouse to the restaurant's kitchens, the drinks machine and the platter. What they have no room for goes into the storehouse.
+- **Fixed:** goods that the tractor or Big Harvest threw into the storehouse did not count on its board. When the storehouse was full, the board could never be finished.
+- **Older saves:** the first time 4.7 opens, it copies your game from 4.6 and never changes the original. Everything you built and everybody you hired stays. What you have begun to pay for keeps its old price, or a lower one, and money in a half paid shelf comes back to you.
+
 ## 4.6
 
 After playing 4.5. The market feeds the restaurant now, and each has its own people. Saved games go on.

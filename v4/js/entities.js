@@ -2,7 +2,7 @@
 // Entities receive the Farm they belong to as `w`, so this file has no dependency on world.js.
 // Sounds go through w.sfx(), which stays silent for farms the player is not on.
 
-import { EFFECT } from './rules.js';
+import { EFFECT, MARKET } from './rules.js';
 import { GOODS } from './levels.js';
 
 /** How buildings look at each stage. looks.js fills this in. */
@@ -428,8 +428,10 @@ export class Player extends Actor {
     // Outside the market nothing is picked up or put down by walking past.
     w.rest?.rest(this);
     if (!w.world.trading) { this.release(); this.maxT = 0; return; }
-    if (!this.riding) this.harvest(w, dt, w.harvestRate, 98); // reaches a whole plot from its middle
-    if (!w.rest?.player(this, dt) && !this.xfer) this.transfer(w);
+    // After dropping everything the hands stay empty until the player walks on.
+    if (this.dropped) { if (dist(this.x, this.y, this.dropped.x, this.dropped.y) > 70) this.dropped = null; else if (this.stack.length) w.dropAll(); }
+    if (!this.riding && !this.dropped) this.harvest(w, dt, w.harvestRate, 98); // reaches a whole plot from its middle
+    if (!w.rest?.player(this, dt) && !this.xfer && !this.dropped) this.transfer(w);
     const full = this.stack.length >= this.cap;
     if (full && !this.maxT) w.sfx('full');
     this.maxT = full ? this.maxT + dt : 0;
@@ -482,7 +484,7 @@ export class Customer extends Actor {
   constructor(w, x, y, wants) {
     super(x, y);
     this.look = { skin: pick(SKINS), hair: pick(HAIR), shirt: pick(SHIRTS), shoes: pick(['#5a4636', '#3f4757', '#8a4b3a']), bun: Math.random() < 0.25, long: Math.random() < 0.3, hat: w.def.id === 'texas' && Math.random() < 0.55 ? 'straw' : '', band: '#8c5a2d' };
-    this.speed = rand(150, 182);
+    this.speed = rand(...MARKET.walk);
     this.lane = w.doorIn + rand(-24, 24);
     this.path = [{ x: y > 1000 ? this.lane : x, y: 560 }];
     this.state = 'enter';
@@ -511,7 +513,7 @@ export class Customer extends Actor {
   clap(at, t = 1.7) { this.clapT = t + rand(0, 0.4); const d = Math.max(1, dist(this.x, this.y, at.x, at.y)); this.clapX = (at.x - this.x) / d; this.clapY = Math.max(-0.45, (at.y - this.y) / d); }
 
   enter(dt, w) {
-    if (this.walkTo(dt, this.path[0].x, this.path[0].y, this.speed * (this.y > 1290 ? 2 : 1))) { this.path.shift(); if (!this.path.length) this.startShelf(w); }
+    if (this.walkTo(dt, this.path[0].x, this.path[0].y, this.speed * (this.y > 1290 ? 1.5 : 1))) { this.path.shift(); if (!this.path.length) this.startShelf(w); }
   }
 
   startShelf(w) {
@@ -545,6 +547,8 @@ export class Customer extends Actor {
       this.shelf.count--;
       o.got++;
       this.total += w.price(o.type);
+      // It smells wonderful: a small smile.
+      if (o.got === 1 && w.count(w.keyOf(o.type), 'quality') && Math.random() < 0.6) { this.squash = 1; w.steam(this.x + 14, this.y - 70); w.float('♥', this.x + 16, this.y - 84, '#f0607f', 20); }
       this.pat = Math.min(1, this.pat + 0.12);
       this.receive(w, o.type, p.x, p.y, true);
       return;
@@ -558,8 +562,24 @@ export class Customer extends Actor {
 
   finishShopping(w) {
     this.shelf = null;
-    if (this.wants.some((o) => o.got)) { this.state = 'queue'; this.pat = Math.max(this.pat, 0.75); w.queue.push(this); }
+    if (this.wants.some((o) => o.got)) { if (w.queue.length < MARKET.line) this.line(w); else { this.state = 'stroll'; this.seeT = 0; } }
+    else if (!this.second && this.why === 'empty' && this.other(w)) this.startShelf(w);
     else { w.lost(this, this.why); this.exit(w); }
+  }
+
+  line(w) { this.state = 'queue'; this.pat = Math.max(this.pat, 0.75); w.queue.push(this); }
+  /** What they came for is gone, so they look for something else once. */
+  other(w) {
+    const t = Object.keys(w.shelves).filter((k) => w.shelves[k].count > 2 && !this.wants.some((o) => o.type === k)).sort((a, b) => w.shelves[b].count - w.shelves[a].count)[0];
+    this.second = true;
+    if (t) this.wants.push({ type: t, n: 1, got: 0 });
+    return !!t;
+  }
+  /** The line is long. They look around until there is room, and lose no patience. */
+  stroll(dt, w) {
+    if (w.queue.length < MARKET.line && w.customers.find((c) => c.state === 'stroll') === this) { this.line(w); return; }
+    if (!this.see || (this.seeT -= dt) <= 0) { this.see = { x: rand(1190, 1770), y: rand(860, 968) }; this.seeT = rand(5, 9); this.look0 = rand(-1, 1); }
+    if (this.walkTo(dt, this.see.x, this.see.y, this.speed * 0.8)) { this.fx = lerp(this.fx, this.look0, dt * 4); this.fy = lerp(this.fy, 0.3, dt * 4); }
   }
 
   exit(w) { this.state = 'leave'; this.path = w.pathOut(this.x); this.moodT = 0; }
@@ -582,7 +602,7 @@ export class Customer extends Actor {
   leave(dt) {
     this.moodT += dt;
     if (this.stopT > 0) { this.stopT -= dt; return; }       // looks at something nice
-    if (this.walkTo(dt, this.path[0].x, this.path[0].y, this.speed * (this.y > 1290 ? 1.6 : 1.08))) { this.path.shift(); if (!this.path.length) this.gone = true; }
+    if (this.walkTo(dt, this.path[0].x, this.path[0].y, this.speed * (this.y > 1290 ? 1.5 : 1))) { this.path.shift(); if (!this.path.length) this.gone = true; }
   }
 
   draw(ctx) {
@@ -856,7 +876,7 @@ export class Machine {
     });
   }
   /** The ingredient that has been missing for a while, or null. */
-  get lacks() { return this.lackT > 2.5 ? this.ports.find((p) => !p.count)?.needs || null : null; }
+  get lacks() { return this.lackT > 10 ? this.ports.find((p) => !p.count)?.needs || null : null; }
   /** Says clearly what the building waits for. */
   drawLack(ctx, w) {
     const type = this.lacks;
@@ -1018,6 +1038,8 @@ export class Shelf {
       sprite(ctx, `shelf|${this.type}|${lk(this)}`, x, y, ...LOOKS.shelfSize, (c) => LOOKS.shelf(c, this));
       for (let row = 0; row < 2; row++) for (let i = 0; i < this.count; i++) { if (Math.floor(i % 10 / 5) !== row) continue; const p = this.itemPos(i); drawIcon(ctx, this.type, p.x, p.y, 0.92); }
       sprite(ctx, `shelfF|${this.type}|${lk(this)}`, x, y, ...LOOKS.shelfSize, (c) => LOOKS.shelfFront(c, this));
+      // Finer goods shine.
+      if (this.count && w.count(w.keyOf(this.type), 'quality')) for (let i = 0; i < 2; i++) { const k = (w.time * 0.55 + i * 0.5) % 1, p = this.itemPos((Math.floor(w.time * 0.55 + i * 0.5) * 7 + i * 3) % Math.min(10, this.count)), a = Math.sin(k * Math.PI) * 7; for (const [dx, dy] of [[a, 1.6], [1.6, a]]) { ctx.fillStyle = '#fffbe0'; ctx.beginPath(); ctx.ellipse(p.x + 5, p.y - 7, dx, dy, 0, 0, 7); ctx.fill(); } }
       if (!this.count && w.demand(this.type) && Math.sin(w.time * 5) > -0.3) label(ctx, 'EMPTY', x, y - 12, 15, '#fff', '#c94a38', 5);
     });
   }
@@ -1032,7 +1054,7 @@ export class Register {
   manned(w) { return !!w.cashier || this.helping(w); }
   update(dt, w) {
     this.bump = Math.max(0, this.bump - dt * 4);
-    const you = this.helping(w) ? 1 / 0.8 : 0, clerk = w.cashier ? w.cashier.tillSpeed(w) / 1.75 : 0, go = this.manned(w) ? dt * Math.max(you, clerk) * this.speed : 0;
+    const you = this.helping(w) ? 1.1 : 0, clerk = w.cashier ? w.cashier.tillSpeed(w) : 0, go = this.manned(w) ? dt * Math.max(you, clerk) / MARKET.sale * this.speed : 0;
     // One more register: the next people in line pay at the same time.
     for (let i = this.lanes - 1; i > 0; i--) {
       const c = w.queue[i];
@@ -1069,8 +1091,11 @@ export class Register {
     scaled(ctx, x - 26, y - 14, 1 + b, 1 - b, () => sprite(ctx, `till|${lk(this)}`, x, y, -50, -76, 60, 66, (c) => LOOKS.till(c, this)));
     if (this.opt) sprite(ctx, `tillX|${lk(this)}`, x, y, -70, -64, 130, 56, (c) => LOOKS.tillExtras(c, this));
   }
-  drawProgress(ctx) {
+  drawProgress(ctx, w) {
     if (this.prog <= 0) return;
+    // What this shopper buys lies on the counter, one piece after the other.
+    const buys = w.queue[0]?.stack || [];
+    for (let i = 0; i < Math.min(6, buys.length); i++) if (this.prog > i * 0.11) drawIcon(ctx, buys[i], this.x + 10 + (i % 3) * 18, this.y - 26 - Math.floor(i / 3) * 13, 0.82);
     const x = this.x + 36, y = this.y - 56;
     disc(ctx, 'rgba(66,46,32,.8)', x, y, 17);
     ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.strokeStyle = '#7ee08f'; ctx.beginPath(); ctx.arc(x, y, 12, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, this.prog)); ctx.stroke();
@@ -1175,24 +1200,28 @@ export class Pad {
     // A site that appears under the player waits until they step off it first.
     if (!on && this.age > 0.4) this.armed = true;
     this.press = lerp(this.press, on ? 1 : 0, 1 - Math.exp(-14 * dt));
-    if (!on || !this.armed || p.stillT < still || w.money <= 0) return;
+    this.lock = w.padLock(this);
+    if (this.remaining <= 0) { if (!this.lock) w.unlockPad(this); return; }        // paid, and now everything else is there too
+    if (!on || this.lock || !this.armed || p.stillT < still || w.money <= 0) return;
     this.paid += pour(w, this, this.x, this.y, this.def.cost, this.remaining, dt);
-    if (this.remaining <= 0) w.unlockPad(this);
+    if (this.remaining <= 0 && w.padFree(this)) w.unlockPad(this);
   }
   draw(ctx, w) {
     const { x, y } = this, s = elastic(this.age / 0.8);
     if (s <= 0) return;
-    const can = w.money >= this.remaining, pulse = can ? 0.5 + Math.sin(w.time * 5) * 0.5 : 0.15;
+    // One big thing at a time: the next site is only an outline.
+    if (this.lock && w.site && !this.def.groups) { ctx.setLineDash([12, 11]); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.75)'; rr(ctx, x - 68, y - 44, 136, 88, 18); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 0.55; drawIcon(ctx, this.def.icon, x, y, 1.2); ctx.globalAlpha = 1; return; }
+    const lock = this.lock, can = !lock && w.money >= this.remaining, pulse = can ? 0.5 + Math.sin(w.time * 5) * 0.5 : 0.15;
     scaled(ctx, x, y, s, s, () => {
       const W = 146 + pulse * 5 - this.press * 7, H = 98 + pulse * 5 - this.press * 7, L = x - W / 2, T = y - H / 2;
-      ctx.fillStyle = `rgba(150,255,150,${0.2 + pulse * 0.25})`; rr(ctx, L - 9, T - 9, W + 18, H + 18, 28); ctx.fill();
-      box(ctx, 'rgba(58,190,92,.78)', L, T, W, H, 21);
+      ctx.fillStyle = lock ? 'rgba(255,255,255,.2)' : `rgba(150,255,150,${0.2 + pulse * 0.25})`; rr(ctx, L - 9, T - 9, W + 18, H + 18, 28); ctx.fill();
+      box(ctx, lock ? 'rgba(150,146,132,.72)' : 'rgba(58,190,92,.78)', L, T, W, H, 21);
       // The pad fills from the bottom as money goes in.
       const f = this.paid / this.def.cost;
       if (f > 0) { ctx.save(); rr(ctx, L, T, W, H, 21); ctx.clip(); ctx.fillStyle = '#ffd04a'; ctx.fillRect(L, T + H * (1 - f), W, H * f); ctx.restore(); }
       ctx.setLineDash([14, 10]); ctx.lineDashOffset = -w.time * 16; ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; rr(ctx, L + 5, T + 5, W - 10, H - 10, 17); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
       disc(ctx, 'rgba(255,255,255,.92)', x, y - 4, 27); drawIcon(ctx, this.def.icon, x, y - 4, 1.4);
-      const text = `${this.def.label}: $${this.remaining.toLocaleString('en-US')}`;
+      const text = lock ? (this.def.groups ? `${this.def.label}: ${lock}` : lock) : `${this.def.label}: $${this.remaining.toLocaleString('en-US')}`;
       ctx.font = `800 16px ${FONT}`;
       const tw = ctx.measureText(text).width + 26;
       box(ctx, 'rgba(50,36,24,.2)', x - tw / 2, y + 31, tw, 30, 15); box(ctx, '#fffaf0', x - tw / 2, y + 28, tw, 30, 15);

@@ -41,6 +41,7 @@
       <button id="btnMenu" class="btn round" type="button" title="Menu" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
       <div id="pausedNote" hidden>Paused</div>
   </div>
+  <button id="edge0" class="edge" type="button" hidden><span></span><i></i><small></small></button><button id="edge1" class="edge" type="button" hidden><span></span><i></i><small></small></button>
   <div id="strip" role="status" aria-live="polite" hidden></div>
   <div id="flash" aria-hidden="true"></div>
 
@@ -50,6 +51,7 @@
       <button id="btnBoat" class="roundkey" type="button" aria-label="Go to the boat" data-tip="The boat" hidden><span data-dock="boat"></span></button>
       <button id="btnRide" class="roundkey" type="button" aria-label="Ride the tractor" data-tip="Ride the tractor" hidden><span data-dock="tractor"></span><small></small></button>
       <button id="btnJump" class="roundkey" type="button" aria-label="Go to the restaurant" hidden><span></span><small></small><i class="dot" hidden></i></button>
+      <button id="btnDrop" class="roundkey" type="button" aria-label="Drop everything you carry" data-tip="Drop everything you carry (X)" hidden><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 3v9m-4-4 4 4 4-4M4 14l1.6 6h12.8L20 14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><small>Drop</small></button>
       <span id="powers"></span>
     </div>
     <div id="trips" hidden></div>
@@ -72,6 +74,7 @@
     <div class="maptop"><h1>Sunny Acres 4<small>Rose's Old Photo</small></h1><span class="pill fundpill" title="Rose's travel fund"><i id="fundIcon" aria-hidden="true"></i><b id="fundSum" aria-label="Rose's travel fund"></b><small id="fundNote" role="status" hidden></small></span><button id="mapAlbum" class="btn" type="button">Postcards</button><button id="mapMenu" class="btn round" type="button" title="Menu" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>
     <div id="farmRow" aria-label="Your farms"></div>
     <div id="mapPanel"><div><h2 id="mapTitle"></h2><ul id="mapStars"></ul></div><button id="mapGo" class="btn go big" type="button">Play</button></div>
+    <a id="mapOld" class="oldlink" href="../v4.6/index.html">Play version 4.6</a>
   </div>
   <div id="version">Version 4.1</div>
   <div id="tray" hidden aria-label="Your things"></div>

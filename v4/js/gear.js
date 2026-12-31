@@ -48,7 +48,7 @@ export function drawTractor(ctx, x, y, lv, o = {}) {
 /** A machine in the shop, painted into a box of w by h. */
 export function paintGear(c, kind, lv, w, h) {
   c.save(); c.translate(w / 2, h - 10);
-  if (kind !== 'tractor' && kind !== 'nets') { if (lv) paintHelper(c, kind, lv, w - 6, h - 12); else { c.globalAlpha = 0.5; drawIcon(c, { sprinkler: 'rain', milker: 'milk', belt: 'basket', donkey: 'hand', skiff: 'fish' }[kind], 0, -h / 2 + 10, h / 34); } }
+  if (kind !== 'tractor' && kind !== 'nets') { if (lv) paintHelper(c, kind, lv, w - 6, h - 12); else { c.globalAlpha = 0.5; drawIcon(c, { sprinkler: 'rain', milker: 'milk', belt: 'basket', donkey: 'hand', wagon: 'table', skiff: 'fish' }[kind], 0, -h / 2 + 10, h / 34); } }
   else if (!lv) { c.globalAlpha = 0.5; drawIcon(c, kind === 'tractor' ? 'hand' : 'rod', 0, -h / 2 + 10, h / 34); }
   else if (kind === 'tractor') { const s = Math.min(w / (lv === 1 ? 100 : 206), h / 112); drawTractor(c, lv === 1 ? 0 : 28 * s, 0, lv, { s }); } else drawNet(c, 0, -h / 2 + 6, lv, 1, 0, Math.min(w / 118, h / 88));
   c.restore();

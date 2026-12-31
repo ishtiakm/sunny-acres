@@ -1,6 +1,6 @@
 // Every number that shapes the game, apart from the levels (levels.js). Data only, no logic.
 
-export const VERSION = '4.6';
+export const VERSION = '4.7';
 
 /* ------------------------------------------------------------------- time */
 
@@ -12,22 +12,26 @@ export const GROWING = { market: [90, 150, 200], goods: { 1: 90, 2: 90, 3: 160 }
 export const FAIR_TIME = 360;
 /** The short day of the older versions. Speeds are still measured with it: shoppers, ranks, skills, powers. */
 export const UNIT = 75;
-/** Two busy times in every market: [when, how strong, how long]. The rest is calmer, so the average stays 1. */
-export const RUSH = { base: 0.74, peaks: [[0.46, 0.62, 0.1], [0.86, 0.72, 0.075]] };
+/** Two busy times in every market: [when, how strong, how long]. Between them only a few people are in the shop. */
+export const RUSH = { base: 0.45, peaks: [[0.3, 1.05, 0.09], [0.66, 1.05, 0.09]] };
 /** Rose's word gets around: how many shoppers come at first, and what brings more of them. */
-export const CROWD = { start: 0.74, word: [0, 0.14, 0.24, 0.3], building: 0.08, upgrade: 0.035, built: 0.05, idle: 0.35, most: 1.9 };
-export const LAST_CALL = 8;        // nobody new arrives this many seconds before sunset
+export const CROWD = { start: 0.62, word: [0, 0.04, 0.07, 0.1], building: 0.02, upgrade: 0.004, built: 0.02, most: 0.95 };
+/** The quiet end of a market: `time` seconds, but never more than this `part` of a short one. Nobody new arrives `before` it begins. */
+export const QUIET = { time: 20, part: 0.15, before: 6 };
+/** What used to bring more shoppers now also makes them happier. A thing with "crowd: 0.1" brings `come` of it as more shoppers,
+    and it fills their baskets, their tips and their patience by these shares of it. */
+export const HAPPY = { come: 0.4, basket: 0.6, tip: 0.1, wait: 0.4 };
 
 /** The light of a day, as shares of its length: when the gold of the morning is gone, when the sky turns orange,
     and when the first lamp goes on. Then how much small life there is; `cars` is the time between two of them. */
-export const LIGHT = { morning: 0.2, sunset: 0.66, lamps: 0.74, butterflies: 7, birds: 4, fireflies: 34, cars: [5, 13] };
+export const LIGHT = { morning: 0.2, sunset: 0.66, lamps: 0.785, butterflies: 7, birds: 4, fireflies: 34, cars: [5, 13] };
 
 
 /* ------------------------------------------------------------------ staff */
 
 /** How many can work here: `start` with two goods, one more for every further good up to `most`, and one more
-    for every step of Rose's house. */
-export const TEAM = { start: 6, goods: 2, most: 13, ever: 19 };
+    for every step of Rose's house. Whoever already has more keeps them, up to `saved` in an old save. */
+export const TEAM = { start: 3, goods: 2, most: 9, ever: 13, saved: 34 };
 export const SKILLS = {
   field:   { name: 'Field',   info: 'Picking and fishing', good: 'Good at picking', icon: 'farmer' },
   kitchen: { name: 'Kitchen', info: 'Kitchens and animals', good: 'Good in the kitchen', icon: 'pan' },
@@ -39,7 +43,7 @@ export const JOB_SKILL = { field: 'field', machine: 'kitchen', stock: 'shop', ti
 /** Every trait has a good side and a price. */
 export const TRAITS = {
   learner: { name: 'Fast learner', info: 'Learns twice as fast, asks for raises sooner', wage: 1 },
-  owl:     { name: 'Night owl',    info: 'Slow in the morning, quick later', wage: 0.95 },
+  owl:     { name: 'Night owl',    info: 'Carries 1 less in the morning, 2 more later', wage: 0.95 },
   animals: { name: 'Animal lover', info: 'Great with animals, a bit bored elsewhere', wage: 1 },
   chatty:  { name: 'Chatty',       info: 'Shoppers wait longer, the line moves slower', wage: 0.95 },
   clumsy:  { name: 'Clumsy',       info: 'Drops things now and then, but works for less', wage: 0.7 },
@@ -53,9 +57,15 @@ export const NAMES = ['Ana', 'Ben', 'Cleo', 'Dev', 'Elif', 'Finn', 'Gia', 'Hugo'
 export const STAFF = {
   /** What a worker with these stars is worth per day: base + best * a + others * b. */
   wage: { base: 4, best: 12, other: 3 },
-  pace: [0.5, 0.17],      // speed at no stars, and what each star adds
-  load: [2, 1.1],         // items per trip, in the same way
-  focus: 1.2,             // a worker with a fixed job knows the way
+  walk: [155, 170],        // how fast they walk, for everybody and for good. Nothing makes it faster than `quick`
+  slow: 130, quick: 180,
+  load: [4, 1.5],         // items per trip at no stars, and what each star adds
+  tower: 6, crate: 10,    // up to `tower` pieces in the arms, then a crate, and from `crate` on a small cart
+  least: 3,               // they start to walk for this many pieces, or when a shelf is nearly empty
+  rest: [0.4, 0.8],           // seconds after every delivery. A fixed job needs only the first
+  busy: 0.8,             // at most this share of the team has something to fetch at the same time
+  extra: 0.015,           // chance of one extra piece for each star
+  tip: 0.01,              // what each star of the person at the register adds to the tip
   growth: 0.2,            // stars per fully busy day at two stars
   raiseAt: 1.12,          // asks once worth this much more than the wage
   talent: [2.1, 0.06],    // skill of applicants at first, and what each level adds
@@ -65,9 +75,9 @@ export const RANKS = [
   { name: 'Beginner', days: 0,    info: 'Still learning the job' },
   { name: 'Trained',  days: 1.6,  info: 'Carries 1 more' },
   { name: 'Expert',   days: 5,    info: 'Now and then brings one extra' },
-  { name: 'Master',   days: 11,   info: 'Works 6% faster' },
+  { name: 'Master',   days: 11,   info: 'Brings one extra twice as often' },
 ];
-export const RANK = { carry: 1, extra: 0.1, pace: 1.06 };
+export const RANK = { carry: 1, extra: 0.08 };
 /** Mood changes, out of 100. */
 export const MOOD = { yes: 16, no: -7, later: 7, goodJob: 5, badJob: -5, dayOff: 26, tired: -6, unpaid: -14, leaves: 14 };
 
@@ -95,7 +105,7 @@ export const UPGRADES = {
   shallow: { cost: 75, levels: [[o('more', 'More shrimp', 1)], [o('fast', 'Fresh water', 1.1), o('quality', 'Finer food', 1.1)], [o('more', 'More shrimp', 1), o('quality', 'Finer food', 1.1)]] },
   traps: { cost: 100, levels: [[o('more', 'A second row of traps', 1)], [o('fast', 'Better bait', 1.1), o('quality', 'Bigger crabs', 1.1)], [o('more', 'More traps', 1), o('quality', 'Bigger crabs', 1.1)]] },
   grove: { cost: 80, levels: [[o('more', 'More palms', 1)], [o('fast', 'Sea grass in the sand', 1.1), o('quality', 'Sweeter coconuts', 1.1)], [o('more', 'More palms', 1), o('quality', 'Sweeter coconuts', 1.1)]] },
-  dock: { cost: 260, levels: [[o('engine', 'Faster engine', 1)], [o('engine', 'Faster engine', 1), o('bait', 'Better bait', 1)], [o('engine', 'Faster engine', 1), o('bait', 'Better bait', 1)]] },
+  dock: { cost: 380, levels: [[o('engine', 'Faster engine', 1)], [o('engine', 'Faster engine', 1), o('bait', 'Better bait', 1)], [o('engine', 'Faster engine', 1), o('bait', 'Better bait', 1)]] },
   ice: { cost: 260, levels: [[o('room', 'Bigger ice house', 1)]] },
   // The restaurant.
   table: { cost: 240, levels: [[o('seats', 'Four seats', 1)], [o('shade', 'A sunshade', 1), o('candles', 'Candles', 1.1)]] },
@@ -114,8 +124,21 @@ export const UPGRADES = {
     [o('twin', 'One more register', 1.1), o('tips', 'Tip jar', 1.1), was(o('sweets', 'Free sweets', 0.8))]] },
 };
 /** What the options do, in numbers. */
-export const EFFECT = { quality: 0.15, recipe: 0.05, display: 0.06, sign: 0.4, thrift: 0.35, shelf: 10, space: 8, oven: [1, 2, 2.8], grow: 1.35, engine: 0.82, bait: 0.2, scan: 0.7, tips: 0.05 };
-export const LEVEL_COST = [1, 1.8, 3];
+export const EFFECT = { quality: 0.2, recipe: 0.05, display: 0.1, sign: 0.4, more: 0.3, thrift: 0.35, shelf: 10, space: 8, oven: [1, 2, 2.8], grow: 1.35, engine: 0.82, bait: 0.2, scan: 0.7, tips: 0.05 };
+/** What the first, second and third step cost. `SAME_COST` is for what stayed as it was in 4.6: the register, tables, the counter
+    and the storehouse, and for a step that somebody had begun to pay for before 4.7. */
+export const LEVEL_COST = [1, 2.1, 3.8];
+export const SAME_COST = [1, 1.8, 3];
+/** Goods that come later sell for more, so their steps cost more, too. */
+export const LATER = { apple: 1.5, coconut: 1.7, spice: 1.7, pie: 1.6, cake: 1.6, rgrill: 2, shack: 2, crabhouse: 2 };
+/** The stand of a product grows with its field or kitchen. These are its steps. */
+export const STAND = ['space', 'sign', 'display'];
+/** Building. From a price of `big` on it takes `time` seconds, with a fence, scaffolding and a ribbon; an improvement takes `step` seconds. */
+export const BUILD = { big: 400, time: 8, step: 1.5 };
+/** Messages in the middle of the screen: seconds between two of them, and after how many seconds an old one is not worth saying. */
+export const SAY = { gap: 3, old: 20 };
+/** A helper costs this much, and more for each one who is already there. */
+export const HIRE = [40, 30];
 
 /** The restaurant. `tip`: the most for quick service, all of it up to `quick`
     seconds and nothing after `slow`. `candles` come on top. `hand` and `dishes`: seconds that guests wait, `shade` makes it longer.
@@ -123,38 +146,44 @@ export const LEVEL_COST = [1, 1.8, 3];
     `hold`: plates of each kitchen on the counter, `tray`: plates that a waiter carries, each before and after the bigger counter.
     `cycle`: seconds a visit takes, so that the tables are well filled; `day` says how busy it is over a market, most of all at sunset.
     No new guests come in the `last` seconds, up to `line` groups wait `queue` seconds.
-    The restaurant has one place for every table and one for every machine, `most` in all. `fee`: what the first person costs
+    `walk`: how fast guests go; `read`: they look at the menu first; `ask`: never more tables than this want something at the same
+    moment; `bill`: the bill stays on the table this long; `treat`: how often a happy table orders something on top.
+    `fill`: this part of many tables is taken at most. `help`: after so many seconds another waiter may help in somebody's zone.
+    `rest` and `cook`: the breath a waiter and a cook take after every job.
+    The restaurant has one waiter for every two tables and up to `cooks` cooks, `most` in all. `fee`: what the first person costs
     to hire, and how much more each further one.
     `cart`: goods that the manager's cart carries from the market to the storehouse, and `drive` how fast it goes.
     `busy`: guests keep away while one pair of hands has this many tables waiting; `praise`: how much a well served table adds
     to the number of groups that come at the same time. */
-export const REST = { tip: 0.3, quick: 20, slow: 75, candles: 0.1, hand: 45, dishes: 80, shade: 1.4, eat: 12, coins: 40, swap: 20, drinks: 0.85,
-  hold: [6, 14], tray: [2, 4], cycle: 42, day: [[0, 0.6], [0.3, 0.7], [0.55, 0.8], [0.78, 1.5], [1, 1.5]], last: 24, line: 3, queue: 50,
-  most: 15, fee: [250, 200], cart: 24, drive: 380, busy: 3, praise: 0.5 };
+export const REST = { tip: 0.4, quick: 30, slow: 95, candles: 0.1, hand: 60, dishes: 100, shade: 1.4, walk: [116, 140], read: 1.5, eat: 15, bill: 1, coins: 40, swap: 20, drinks: 0.85,
+  hold: [6, 14], tray: [6, 10], cycle: 51, day: [[0, 0.55], [0.3, 0.6], [0.5, 0.8], [0.68, 1.5], [1, 1.5]], last: 36, line: 3, queue: 70, fill: 0.7, ask: 2,
+  most: 8, cooks: 3, fee: [250, 200], cart: 24, drive: 230, busy: 3, praise: 0.5, treat: 0.75, help: 8, rest: 0.25, cook: 1.2 };
+/** What a happy table orders on top while it eats: part of the bill, and how often. */
+export const TREATS = { dessert: { say: 'Dessert!', part: 0.4, often: 3 }, drink: { say: 'One more drink!', part: 0.3, often: 3 }, round: { say: 'A round for the table!', part: 0.6, often: 2 } };
 
 /** The storehouse between the market and the restaurant. `cap`: how many of each kind it holds, before and after its two improvements.
-    The market can feed both on a day when `each` of every kind came in and at most one shopper in twenty (`share`, but never fewer than `lost`) left because a shelf was empty.
-    Until that day everything in it is sold at sunset for `sale` of its price, so that every market is a new try.
+    The market can feed both when `each` of every kind came in, all markets together. The board counts, and a tick stays.
+    A new table can be bought when `groups` groups went home happy from the last one.
     `team`: places for more helpers in the market. */
-export const STORE = { cap: [14, 26, 40], each: 10, lost: 5, share: 0.05, sale: 0.8, team: 2 };
+export const STORE = { cap: [14, 26, 40], each: 10, groups: 3, team: 2 };
 /** Who runs the market while the player is at the restaurant. The wage is counted like all others. */
 export const MANAGER = { name: 'Marisol', wage: 40 };
 
 /** The player's own upgrades: cheap and small. */
 export const PERSONAL = {
-  carry:   { name: 'Bigger basket', info: 'Carry 2 more',      icon: 'basket', cost: [20, 45, 90, 160] },
-  speed:   { name: 'Good boots',    info: 'Walk 8% faster',    icon: 'boots',  cost: [20, 45, 90, 160] },
-  harvest: { name: 'Quick hands',   info: 'Pick 20% faster',   icon: 'hand',   cost: [20, 45, 90, 160] },
+  carry:   { name: 'Bigger basket', info: 'Carry 2 more',      icon: 'basket', cost: [20, 80, 240, 480] },
+  speed:   { name: 'Good boots',    info: 'Walk 8% faster',    icon: 'boots',  cost: [20, 80, 240, 480] },
+  harvest: { name: 'Quick hands',   info: 'Pick 20% faster',   icon: 'hand',   cost: [20, 80, 240, 480] },
 };
 
 /** Gifts from Rose's truck. They work in every state from then on. */
 export const GIFTS = {
   oven:   { name: 'Rose\'s oven mitts', info: 'All kitchens are 20% faster', icon: 'pan', v: 1.2 },
   bell:   { name: 'The old shop bell',  info: 'Shoppers wait 35% longer', icon: 'clock', v: 1.35 },
-  boots:  { name: 'Lucky boots',        info: 'Workers walk 15% faster', icon: 'boots', v: 1.15 },
+  boots:  { name: 'Lucky boots',        info: 'Workers carry 1 more', icon: 'boots', v: 1.15 },
   seeds:  { name: 'Heirloom seeds',     info: 'Everything grows 25% faster', icon: 'wheat', v: 1.25 },
   basket: { name: 'Woven baskets',      info: 'Workers carry 2 more', icon: 'basket', v: 2 },
-  horn:   { name: 'The truck horn',     info: '12% more shoppers', icon: 'truck', v: 1.12 },
+  horn:   { name: 'The truck horn',     info: '5% more shoppers, and 7% fuller baskets', icon: 'truck', v: 1.12 },
 };
 
 /* --------------------------------------------------------------- machines */
@@ -163,7 +192,7 @@ export const GIFTS = {
     `plants` is how many a pass picks, `speed` how fast the tractor drives, `fish` the share a net adds to the catch. */
 export const GEAR = {
   tractor: { needs: 'fields', name: 'Tractor', icon: 'tractor', levels: [
-    { name: 'Little tractor',   cost: 320,  plants: 8,  speed: 185, info: 'Harvests 8 plants at once instead of 1' },
+    { name: 'Little tractor',   cost: 480,  plants: 8,  speed: 185, info: 'Harvests 8 plants at once instead of 1' },
     { name: 'Farm tractor',     cost: 1300, plants: 12, speed: 235, info: 'Harvests 12 plants at once instead of 8. Its trailer drives to the shelves' },
     { name: 'Harvest champion', cost: 3200, plants: 16, speed: 300, info: 'Harvests 16 plants at once instead of 12, and drives much faster' },
   ] },
@@ -173,7 +202,7 @@ export const GEAR = {
     { name: 'Giant net', cost: 3400, fish: 1,   info: 'Every trip brings home twice as much' },
   ] },
   sprinkler: { needs: 'fields', name: 'Sprinkler', icon: 'rain', levels: [
-    { name: 'Garden sprinkler', cost: 380,  grow: 0.08, info: 'All plants grow 8% faster' },
+    { name: 'Garden sprinkler', cost: 640,  grow: 0.08, info: 'All plants grow 8% faster' },
     { name: 'Rainbow sprinkler', cost: 1200, grow: 0.16, info: 'All plants grow 16% faster instead of 8%' },
   ] },
   milker: { needs: 'cow', name: 'Milking machine', icon: 'milk', levels: [
@@ -181,12 +210,17 @@ export const GEAR = {
     { name: 'Milking parlor',  cost: 1500, speed: 0.3,  info: 'Cows give milk 30% faster instead of 15%' },
   ] },
   belt: { needs: 'house', name: 'Conveyor belt', icon: 'basket', levels: [
-    { name: 'Conveyor belt', cost: 900,  kitchens: 1, every: 2.4, info: 'Brings the food of one kitchen to its shelf' },
-    { name: 'Long belts',    cost: 2600, kitchens: 9, every: 1.7, info: 'Every kitchen gets a belt, and all run faster' },
+    { name: 'Conveyor belt', cost: 900,  kitchens: 1, every: 2.4, info: 'Brings the food of one kitchen to its shelf. You choose the kitchen' },
+    { name: 'Long belts',    cost: 2600, kitchens: 9, every: 1.7, info: 'Every kitchen can have a belt, and all run faster' },
   ] },
   donkey: { needs: 'pen', name: 'Donkey cart', icon: 'truck', levels: [
-    { name: 'Donkey cart', cost: 640,  load: 6,  info: 'A donkey brings milk and fish to where they are needed, 6 at a time' },
-    { name: 'Big cart',    cost: 1700, load: 12, info: 'Carries 12 at a time instead of 6' },
+    { name: 'Donkey cart', cost: 640,  load: 6,  speed: 128, info: 'A donkey brings goods from fields, kitchens and animals to where they are needed, 6 at a time. You choose which' },
+    { name: 'Big cart',    cost: 1700, load: 12, speed: 128, info: 'Carries 12 at a time instead of 6' },
+  ] },
+  // Brings what the restaurant cooks with, from the fields and the storehouse to its kitchens. It never goes to the market shelves.
+  wagon: { needs: 'rest', name: 'Restaurant cart', icon: 'table', levels: [
+    { name: 'Restaurant cart',     cost: 1200, load: 8,  speed: 170, info: 'A second donkey brings goods to the restaurant, 8 at a time. You choose which' },
+    { name: 'Big restaurant cart', cost: 2800, load: 16, speed: 200, info: 'Carries 16 at a time instead of 8, and is faster' },
   ] },
   skiff: { needs: 'boat', name: 'Second boat', icon: 'boat', levels: [
     { name: 'Second boat', cost: 2200, fish: 6, info: 'Captain Pepe sails it alone and brings 6 fish each trip' },
@@ -197,11 +231,15 @@ export const GEAR = {
 /* ----------------------------------------------------------------- market */
 
 export const MARKET = {
-  base: 15, perShelf: 9, few: 3, more: 3,  // shoppers per UNIT: for each of the first `few` goods, and for every one after them
+  base: 18, perShelf: 7.5, few: 3, more: 1.5,  // shoppers per UNIT: for each of the first `few` goods, and for every one after them
   patience: 17,           // seconds at an empty shelf
   hidden: 14,             // the same, before patience is part of the game
   crowd: 3,               // at most this many people wait at one empty shelf
-  inside: 40,
+  inside: { start: 6, goods: 2, each: 2, most: 20, bus: 26 },   // room for shoppers with the first two goods, more for every further one, and with a bus
+  bare: 0.3,              // how much people still want what they see is empty
+  line: 8,                // with this many in line the next ones look around first
+  walk: [155, 170], kid: [160, 176],   // how fast shoppers and children walk
+  sale: 1.1,                // seconds for one shopper at the register
 };
 export const PRICES = [
   { name: 'Low',     mult: 0.8,  want: 1.45, refuse: 0,    extra: 0.3 },
@@ -226,7 +264,7 @@ export const POWERS = {
 /** `at` is when a surprise may come, `end` how long before sunset none begins, `crop` how long a plant glows. */
 export const SURPRISE = { kinds: ['bus', 'crop', 'merchant'], first: [30, 50], gap: [55, 85], most: 3, end: 40, crop: 22, deal: 24 };
 /** `kids` on board: at least, and more for each shelf. `good` is the share to serve for the bonus. */
-export const BUS = { time: 36, kids: [7, 2], good: 0.7 };
+export const BUS = { time: 62, kids: [5, 1], good: 0.7 };
 export const MERCHANT_DEAL = { most: 12, pay: 1.3 };
 /** The golden crop, by state. */
 export const PRIZE = [15, 45, 70];
@@ -241,42 +279,42 @@ export const CARS = { from: 2, first: [16, 26], gap: [14, 26], last: 38, time: 7
     `low` means that less is better, `night` that it is decided at sunset. `prize` goes into the travel fund, once, twice
     and three times. `type` and `needs` say what must be on the farm first. The names are in texts.js. */
 export const CHALLENGES = [
-  { id: 'bread', k: 'sell', type: 'bread', n: [30, 70, 130], prize: 20 },
-  { id: 'serve', k: 'serve', n: [40, 90, 160], prize: 20 },
+  { id: 'bread', k: 'sell', type: 'bread', n: [25, 50, 80], prize: 20 },
+  { id: 'serve', k: 'serve', n: [40, 80, 120], prize: 20 },
   { id: 'smile', k: 'lost', n: [10, 5, 2], low: true, night: true, served: 40, prize: 30 },
   { id: 'car', k: 'fast', n: [30, 20, 12], low: true, needs: 'cars', prize: 30 },
-  { id: 'cars', k: 'cars', n: [2, 4, 6], needs: 'cars', prize: 30 },
-  { id: 'kids', k: 'kids', n: [5, 10, 15], needs: 'bus', prize: 20 },
+  { id: 'cars', k: 'cars', n: [2, 3, 5], needs: 'cars', prize: 30 },
+  { id: 'kids', k: 'kids', n: [4, 8, 12], needs: 'bus', prize: 20 },
   { id: 'powers', k: 'powers', n: [2, 4, 6], needs: 'harvest', prize: 20 },
-  { id: 'tomato', k: 'sell', type: 'tomato', n: [30, 70, 120], prize: 20 },
-  { id: 'egg', k: 'sell', type: 'egg', n: [20, 45, 80], prize: 20 },
-  { id: 'milk', k: 'sell', type: 'milk', n: [20, 45, 80], prize: 20 },
-  { id: 'pizza', k: 'sell', type: 'pizza', n: [15, 35, 60], prize: 30 },
-  { id: 'apple', k: 'sell', type: 'apple', n: [25, 60, 100], prize: 30 },
+  { id: 'tomato', k: 'sell', type: 'tomato', n: [25, 45, 65], prize: 20 },
+  { id: 'egg', k: 'sell', type: 'egg', n: [15, 35, 60], prize: 20 },
+  { id: 'milk', k: 'sell', type: 'milk', n: [15, 35, 60], prize: 20 },
+  { id: 'pizza', k: 'sell', type: 'pizza', n: [12, 30, 50], prize: 30 },
+  { id: 'apple', k: 'sell', type: 'apple', n: [20, 45, 70], prize: 30 },
   { id: 'pie', k: 'sell', type: 'pie', n: [10, 25, 45], prize: 40 },
   { id: 'cake', k: 'sell', type: 'cake', n: [10, 25, 40], prize: 40 },
   { id: 'kinds', k: 'kinds', n: [3, 5, 7], prize: 30 },
   { id: 'nine', k: 'nine', state: 'iowa', n: [1, 5, 10], prize: 50, last: true },
   // Florida.
   { id: 'seven', was: 'nine', k: 'nine', state: 'florida', n: [1, 5, 10], prize: 50, last: true },
-  { id: 'fish', k: 'sell', type: 'fish', n: [30, 70, 120], prize: 20 },
-  { id: 'grill', k: 'sell', type: 'grill', n: [15, 40, 70], prize: 30 },
-  { id: 'shrimp', k: 'sell', type: 'shrimp', n: [20, 50, 90], prize: 20 },
-  { id: 'coconut', k: 'sell', type: 'coconut', n: [20, 45, 80], prize: 30 },
-  { id: 'cshrimp', k: 'sell', type: 'cshrimp', n: [10, 30, 55], prize: 40 },
-  { id: 'crab', k: 'sell', type: 'crab', n: [20, 45, 80], prize: 30 },
-  { id: 'scrab', k: 'sell', type: 'scrab', n: [10, 25, 45], prize: 40 },
-  { id: 'dishes', k: 'dishes', state: 'florida', n: [25, 70, 130], prize: 40 },
+  { id: 'fish', k: 'sell', type: 'fish', n: [25, 45, 70], prize: 20 },
+  { id: 'grill', k: 'sell', type: 'grill', n: [15, 35, 55], prize: 30 },
+  { id: 'shrimp', k: 'sell', type: 'shrimp', n: [15, 30, 50], prize: 20 },
+  { id: 'coconut', k: 'sell', type: 'coconut', n: [15, 35, 50], prize: 30 },
+  { id: 'cshrimp', k: 'sell', type: 'cshrimp', n: [5, 10, 15], prize: 40 },
+  { id: 'crab', k: 'sell', type: 'crab', n: [15, 35, 55], prize: 30 },
+  { id: 'scrab', k: 'sell', type: 'scrab', n: [5, 10, 15], prize: 40 },
+  { id: 'dishes', k: 'dishes', state: 'florida', n: [12, 25, 40], prize: 40 },
   { id: 'landed', k: 'landed', state: 'florida', needs: 'boat', n: [40, 100, 180], prize: 30 },
   { id: 'trips', k: 'trips', state: 'florida', needs: 'boat', n: [4, 7, 10], prize: 30 },
   // The restaurant.
-  { id: 'tables', k: 'tables', state: 'florida', needs: 'terrace', n: [6, 20, 40], prize: 30 },
+  { id: 'tables', k: 'tables', state: 'florida', needs: 'terrace', n: [5, 10, 16], prize: 30 },
   { id: 'tips', k: 'tips', state: 'florida', needs: 'terrace', n: [40, 200, 500], prize: 30 },
   { id: 'tableFast', k: 'tableFast', state: 'florida', needs: 'terrace', n: [40, 30, 20], low: true, prize: 30 },
-  { id: 'guests', k: 'guests', state: 'florida', needs: 'terrace', n: [15, 50, 110], prize: 30 },
-  { id: 'plates', k: 'plates', state: 'florida', needs: 'terrace', n: [15, 60, 140], prize: 40 },
-  { id: 'cooler', k: 'sell', type: 'cooler', needs: 'drinks', n: [8, 25, 50], prize: 30 },
-  { id: 'platter', k: 'sell', type: 'platter', needs: 'platter', n: [3, 12, 30], prize: 50 },
+  { id: 'guests', k: 'guests', state: 'florida', needs: 'terrace', n: [12, 28, 45], prize: 30 },
+  { id: 'plates', k: 'plates', state: 'florida', needs: 'terrace', n: [15, 40, 75], prize: 40 },
+  { id: 'cooler', k: 'sell', type: 'cooler', needs: 'drinks', n: [6, 15, 28], prize: 30 },
+  { id: 'platter', k: 'sell', type: 'platter', needs: 'platter', n: [2, 5, 8], prize: 50 },
   { id: 'tablesFull', k: 'tablesFull', state: 'florida', needs: 'terrace', n: [2, 6, 10], prize: 40 },
   { id: 'hungry', k: 'hungry', state: 'florida', needs: 'terrace', n: [3, 1, 0], low: true, night: true, tables: 8, prize: 40 },
   { id: 'evening', k: 'tablePay', state: 'florida', needs: 'terrace', n: [300, 1200, 3000], prize: 40 },
@@ -337,8 +375,8 @@ export const TOYS = {
 export const CHARM = { crowd: 0.5, patience: 1, tip: 0.25, grow: 0.25 };
 /** The seconds between two tickets of one big ride. */
 export const TICKETS = [4.5, 6.5];
-/** Rose's farmhouse grows in four steps. Each one has a bed for one more worker, and lets all workers walk faster. */
-export const HOME_WALK = 0.04;
+/** Rose's farmhouse grows in four steps. Each one has a bed for one more worker, and everybody carries `HOME_LOAD` more. */
+export const HOME_LOAD = 1;
 export const HOMES = [
   { name: 'Cottage',      cost: 700,  info: 'A small home across the road, with your first photo on the wall' },
   { name: 'Family house', cost: 1800, info: 'A second room, a porch and a chimney' },
@@ -361,6 +399,7 @@ export const KEEP = { share: 0.06, days: 3, most: 300 };
 
 /** Buildings that make nothing themselves but change how the farm earns. */
 export const PERKS = {
+  sign:      { name: 'Roadside sign', icon: 'news', crowd: 0.15 },
   billboard: { name: 'Billboard',  icon: 'news',   cost: 260, info: '30% more shoppers', down: 'You need more goods', crowd: 1.3 },
   windmill:  { name: 'Windmill',   icon: 'mill',   cost: 280, info: 'Kitchens and animals are 40% faster', down: 'They need more corn', speed: 1.4 },
   bunkhouse: { name: 'Bunkhouse',  icon: 'zzz',    cost: 240, info: 'Room for 2 more workers, and wages are 20% lower', down: 'Only helps a big team', staff: 2, wages: 0.8 },

@@ -250,6 +250,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .gear { display: flex; align-items: center; gap: 12px; margin: 0 0 9px; padding: 10px 12px; border-radius: 18px; background: #f8edd5; } .gear > div { flex: 1; min-width: 0; } .gear b, .gear small { display: block; } .gear small { margin: 2px 0 7px; line-height: 1.3; font-size: 14px; } .gear .nowafter { display: flex; flex-direction: column; align-items: center; gap: 0; flex: none; } .gear .nowafter em { font-style: normal; font-weight: 800; font-size: 16px; line-height: .9; transform: rotate(90deg); color: var(--green-dark); } .gear .cost em { font-style: normal; font-size: 13px; color: #8a7259; } .gear .paybtns { display: flex; flex-wrap: wrap; gap: 6px; } .line.fund { background: #fff0bd; }
 #btnRide { background: #fff0bd; box-shadow: 0 4px 0 #e2c264, 0 8px 16px rgba(60, 50, 20, .18); margin-left: 10px; } #btnRide small { position: absolute; bottom: -7px; padding: 1px 7px; border-radius: 9px; background: var(--ink); color: #fff; font: 700 12px/1.3 var(--font); white-space: nowrap; }
 /* Between the market and the restaurant. */
+#btnDrop { background: #f3e6cf; box-shadow: 0 4px 0 #cdb48a, 0 8px 16px rgba(60, 50, 20, .18); margin-left: 10px; } #btnDrop small { position: absolute; bottom: -7px; padding: 1px 7px; border-radius: 9px; background: var(--ink); color: #fff; font: 700 12px/1.3 var(--font); white-space: nowrap; } .haul .opt { min-height: 96px; }
 #btnJump { background: #ffe3d3; box-shadow: 0 4px 0 #e2a98a, 0 8px 16px rgba(60, 50, 20, .18); margin-left: 10px; } #btnJump small { position: absolute; bottom: -8px; padding: 1px 7px; border-radius: 9px; background: var(--ink); color: #fff; font: 700 12px/1.3 var(--font); white-space: nowrap; } #btnJump .dot { position: absolute; top: -3px; right: -2px; width: 18px; height: 18px; border-radius: 50%; background: #e8503f; border: 3px solid var(--cream); animation: ready 1.1s ease-in-out infinite; }
 .figures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 10px; text-align: center; } .figures span { padding: 8px 4px; border-radius: 16px; background: #f8edd5; } .figures b { display: block; font-size: 21px; } .figures small { font-size: 13px; } .opt.pick { align-items: center; text-align: center; } .opt.pick.on { border-color: var(--green); background: #e7f4dc; } .restcard .grid2 { margin-bottom: 10px; }
 /* The special powers fill up like a clock and shine when they are ready. */
@@ -310,6 +311,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .photochip.pop { animation: photopop .8s cubic-bezier(.3, 1.6, .5, 1); } @keyframes photopop { 40% { transform: rotate(3deg) scale(1.35); } }
 .goalchip { display: flex; align-items: center; gap: 8px; max-width: 290px; height: 46px; padding: 0 14px 0 9px; border: 0; border-radius: 23px; background: var(--cream); color: var(--ink); font: 700 14px/1.1 var(--font); box-shadow: 0 4px 0 var(--edge), 0 8px 16px rgba(60, 50, 20, .18); cursor: pointer; text-align: left; }
 #goalIcon { display: grid; } .goalchip .gtext { display: grid; gap: 5px; min-width: 0; flex: 1; } .goalchip b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .goalchip .bar { height: 8px; border-radius: 4px; background: #eadbbd; overflow: hidden; } .goalchip .bar i { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--green); transition: width .3s; } .goalchip small { font-size: 13px; color: #7d6450; white-space: nowrap; }
+.goalrows { display: grid; gap: 8px; } .goalrow { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 6px 12px; border: 3px solid transparent; border-radius: 16px; background: #fff6e0; color: var(--ink); font: 700 15px/1.2 var(--font); text-align: left; cursor: pointer; } .goalrow.on { border-color: var(--green); } .goalrow > span { flex: 1; min-width: 0; display: grid; gap: 6px; } .goalrow .bar { display: block; height: 8px; border-radius: 4px; background: #eadbbd; overflow: hidden; } .goalrow .bar i { display: block; height: 100%; background: var(--green); border-radius: 4px; } .goalrow small { font-size: 13px; color: #7d6450; white-space: nowrap; }
+.opt .stand { color: #7d6450; }
 .goalchip.done { animation: ready .5s 2; }
 .pill.clock { height: 46px; border-radius: 23px; padding: 0 6px 0 14px; gap: 7px; } .pill.clock .sky { width: 92px; margin: 0 8px 0 4px; } #dayClock { min-width: 42px; } #dayClock.late { color: #d2392c; }
 .mini-btn.wide { width: auto; padding: 0 12px; border-radius: 17px; } #hud .mini-btn { position: relative; } #hud .mini-btn::after { content: ""; position: absolute; inset: -6px -2px; }
@@ -365,6 +368,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 /* Every button is big enough for a finger. */
 .close { width: 44px; height: 44px; } .btn.small { height: 44px; border-radius: 22px; } .tabs button { height: 44px; } .phone .pill.clock, .phone .goalchip { height: 44px; }
 .phone #hud > #goal { flex: 1 1 0; min-width: 118px; max-width: none; }
+/* On a phone the name, the numbers and the bar stand below each other. */
+.phone .goalchip { display: grid; grid-template: "i t" 15px "i n" 14px "i b" 5px / auto minmax(0, 1fr); gap: 1px 7px; align-content: center; } .phone .goalchip .gtext { display: contents; } .phone #goalIcon { grid-area: i; } .phone #goalText { grid-area: t; font-size: 13px; } .phone #goalN { grid-area: n; font-size: 12px; } .phone .goalchip .bar { grid-area: b; height: 5px; }
 .phone #dock button { width: 60px; } .phone #dock small { font-size: 11.5px; }
 @media (min-width: 621px) and (min-height: 501px) { .roseframe { width: min(100%, 52vh); } }
 @media (max-height: 500px) and (min-width: 621px) { .steps2 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .steps2 > div { padding: 7px 8px; gap: 6px; font-size: 14px; } .thing p.big { margin-bottom: 6px; } .thing .facts2 { margin-bottom: 7px; } .itempic { height: 104px; } .itempic .look { zoom: .58; } .item .wideb, .thing .wideb { height: 46px; } }
@@ -400,3 +405,14 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .feedlost { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; } .feedlost.ok b { color: var(--green-dark); }
 @media (max-width: 420px) { .feed { grid-template-columns: repeat(3, minmax(0, 1fr)); } .feed span { flex-direction: row; justify-content: center; } }
 .facts2.long { grid-template-columns: 1fr; }
+/* The way back to version 4.6. */
+.oldlink { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; color: inherit; font-weight: 600; }
+#mapOld { position: absolute; z-index: 5; right: max(12px, env(safe-area-inset-right)); bottom: max(26px, calc(env(safe-area-inset-bottom) + 14px)); font-size: 14px; color: #fff; text-shadow: 0 1px 3px rgba(20, 60, 90, .8); }
+@media (max-width: 620px) { #mapOld { bottom: auto; top: calc(max(14px, env(safe-area-inset-top)) + 50px); } }
+
+/* --------------------------------------------------------------- version 4.7 */
+/* A round picture at the edge of the screen: something waits out there. */
+.edge { position: fixed; z-index: 6; width: 54px; height: 54px; margin: -27px 0 0 -27px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--green) var(--k, 100%), #eadbbd 0); box-shadow: 0 4px 12px rgba(60, 40, 10, .35); cursor: pointer; }
+.edge[hidden] { display: none; } .edge span { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--cream); } .edge i { position: absolute; inset: 0; pointer-events: none; } .edge i::after { content: ""; position: absolute; right: -9px; top: 50%; margin-top: -7px; border: 7px solid transparent; border-left: 9px solid var(--green); border-right: 0; }
+.edge small { position: absolute; bottom: -9px; padding: 1px 7px; border-radius: 9px; background: var(--ink); color: #fff; font: 800 12px/1.3 var(--font); } .edge small:empty { display: none; }
+.showtime .edge, .on-map .edge, .assigning .edge, .shooting .edge { display: none; }

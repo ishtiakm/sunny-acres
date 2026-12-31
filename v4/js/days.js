@@ -8,7 +8,7 @@ import { Bank } from './bank.js';
 import { clamp } from './entities.js';
 import { newDay } from './market.js';
 import { candidate, fairWage } from './staff.js';
-import { CRATES, FAIR_TIME, GROWING, MANAGER, MARKET_TIME, MOOD, PERKS, POSTERS, STAFF, STORE, TEAM, UNIT } from './rules.js';
+import { HIRE, CRATES, FAIR_TIME, GROWING, MANAGER, MARKET_TIME, MOOD, PERKS, POSTERS, QUIET, STAFF, STORE, TEAM, UNIT } from './rules.js';
 
 /** Parts of the game that cost money are never locked. Rose only waits with the explanation. */
 const FREE = {
@@ -51,6 +51,10 @@ export class Days extends Bank {
   get eventOn() { return this.fairDay === this.day && this.phase !== 'evening'; }
   /** The market that is open now, or else the next one. */
   get dayLen() { return this.phase === 'day' && this.len ? this.len : this.lengthOf(this.day + (this.phase === 'evening')); }
+  /** The quiet end of the market, in seconds, and the moment from which nobody new arrives. */
+  get quietLen() { return this.eventOn ? 8 : Math.min(QUIET.time, this.dayLen * QUIET.part); }
+  get lastCall() { return this.quietLen + QUIET.before; }
+  get quiet() { return this.phase === 'day' && !this.guided && this.t > this.dayLen - this.quietLen; }
   lengthOf(day) { return this.fairDay === day ? FAIR_TIME : day === 1 ? GROWING.market[0] : Math.max(GROWING.market[day - 1] || MARKET_TIME, GROWING.goods[this.farm ? Object.keys(this.farm.shelves).length : 1] || MARKET_TIME); }
 
   /* ------------------------------------------------------------------ staff */
@@ -64,7 +68,7 @@ export class Days extends Bank {
   fair(w) { return fairWage(w.skill, w.trait); }
   /** More goods need more hands, the storehouse needs two more, and every step of Rose's house has one more bed. */
   get maxStaff() { return Math.min(TEAM.ever, Math.min(TEAM.most, TEAM.start + Math.max(0, Object.keys(this.farm.shelves).length - TEAM.goods) + (this.farm.store ? STORE.team : 0)) + (this.chest?.own.house || 0) + (this.farm.perk('bunkhouse') ? PERKS.bunkhouse.staff : 0)); }
-  get hireFee() { return this.has('wages') ? 40 : 40 + 25 * this.farm.team.length; }
+  get hireFee() { return HIRE[0] + (this.has('wages') ? 0 : HIRE[1] * this.farm.team.length); }
   /** Three new faces. Nobody shares a first name with anyone else around. */
   refreshPool() {
     this.pool = [];
@@ -114,6 +118,7 @@ export class Days extends Bank {
     if (this.phase !== 'day' || this.guided) return false;
     const f = this.farm, d = f.today, open = this.t;
     this.dayLenAt = this.dayLen;
+    f.openSite();                    // what is being built counts as finished
     this.phase = 'evening'; this.moon = false;
     this.endSurprise(); this.wave = null; this.express = null;
     this.cars.close(); this.landAll(); this.clearRoad(); f.close(); this.landAll();
@@ -127,7 +132,7 @@ export class Days extends Bank {
     const posts = this.post?.(open / MARKET_TIME) || [];
     for (const p of posts) this.chest.fund += p.n;
     this.sea?.night(this, d);
-    const trial = f.storeNight(d, open >= this.dayLenAt * 0.95);
+    const trial = f.storeNight();
     this.contractNight();
     const stars = this.bookNight();
     const fair = this.fairNight(d), pay = this.settle(), more = this.review?.(d);

@@ -9,8 +9,8 @@ const usd = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
 /** Everything shoppers leave for right now, worst first: { type, key, n }. */
 export function problems(f) {
   if (!f.world.has('signs')) return [];
-  const list = Object.keys(f.shelves).filter((t) => (f.miss[t] || 0) > (f.signs[t] ? 2 : 5) && f.shelves[t].count < 5).map((t) => ({ type: t, key: f.keyOf(t), n: f.miss[t] }));
-  if (f.queue.length > (f.signs.till ? 3 : 6) && !f.cashier) list.push({ type: 'till', key: 'till', n: 9 });
+  const list = Object.keys(f.shelves).filter((t) => (f.miss[t] || 0) > (f.signs[t] ? 1.5 : 3) && f.shelves[t].count < 5).map((t) => ({ type: t, key: f.keyOf(t), n: f.miss[t] }));
+  if (f.queue.length > (f.signs.till ? 2 : 5) && !f.cashier) list.push({ type: 'till', key: 'till', n: 9 });
   return list.sort((a, b) => b.n - a.n);
 }
 

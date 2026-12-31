@@ -3,7 +3,7 @@
 // a waiter, and nobody takes a job that somebody else is on. Money is booked once, when the coins are picked up or at sunset.
 
 import { Actor, FONT, HAIR, House, LOOKS, SHIRTS, SKINS, TAU, box, clamp, disc, dist, drawIcon, drawPerson, elastic, label, pick, rand, rr, shadow } from './entities.js';
-import { LIGHT, MANAGER, REST, STORE } from './rules.js';
+import { LIGHT, MANAGER, REST, STORE, TREATS } from './rules.js';
 import { GOODS } from './levels.js';
 import { PEOPLE } from './texts.js';
 
@@ -56,12 +56,12 @@ const num = (v, max) => (Number.isFinite(v) ? clamp(v, 0, max) : 0);
 
 const newLook = () => { const s = pick(SHIRTS); return { skin: pick(SKINS), hair: pick(HAIR), shirt: s, band: pick(SHIRTS), shoes: pick(['#5a4636', '#3f4757', '#c9a06a']), bun: Math.random() < 0.25, long: Math.random() < 0.35, hat: Math.random() < 0.22 ? 'straw' : '' }; };
 class Guest extends Actor {
-  constructor(x, y, look) { super(x, y); Object.assign(this, { look, path: [], seat: null, sit: false, out: false, gone: false, speed: rand(118, 142), age: 0.7, waveT: 0 }); }
+  constructor(x, y, look) { super(x, y); Object.assign(this, { look, path: [], seat: null, sit: false, out: false, gone: false, speed: rand(...REST.walk), age: 0.7, waveT: 0 }); }
   go(list) { this.path = list; this.sit = false; }
   update(dt) {
     this.vx = this.vy = 0; this.waveT = Math.max(0, this.waveT - dt);
     const q = this.path[0];
-    if (q) { if (this.walkTo(dt, q.x, q.y, this.speed * (this.y > 1120 ? 1.7 : 1))) this.path.shift(); }
+    if (q) { if (this.walkTo(dt, q.x, q.y, this.speed)) this.path.shift(); }
     else if (this.out) this.gone = true;
     else if (this.seat) { this.sit = true; this.fx = this.seat.fx; this.fy = this.seat.fy; }
     this.animate(dt);
@@ -142,12 +142,13 @@ export class Restaurant {
   /** The people of the restaurant. They never work in the market and never count there. */
   get crew() { return this.f.workers.filter((h) => h.crew); }
   get cooks() { return this.f.workers.filter((h) => h.job?.k === 'cook'); }
-  /** How many can work here: one for every table and one for every machine. */
-  get places() { return this.open ? Math.min(REST.most, this.tables.length + this.f.machines.filter((m) => m.station).length) : 0; }
+  /** How many can work here: one waiter for every two tables, and a cook for every kitchen. */
+  get needs() { return [Math.ceil(this.tables.length / 2), clamp(this.f.machines.filter((m) => m.kind === 'kitchen').length, 1, REST.cooks)]; }
+  get places() { const [a, b] = this.needs; return this.open ? Math.min(REST.most, a + b) : 0; }
   get free() { return Math.max(0, this.places - this.crew.length); }
   get fee() { return REST.fee[0] + REST.fee[1] * this.crew.length; }
   /** Who is missing most: a waiter and a cook in turn. */
-  get next() { return this.waiters.length > this.cooks.length ? 'cook' : 'waiter'; }
+  get next() { const [a, b] = this.needs, w = this.waiters.length, c = this.cooks.length; return c < b && (w > c || w >= a) ? 'cook' : 'waiter'; }
   welcome(h) {
     h.job = { k: this.next, id: '' }; h.crew = true; h.cars = false;
     Object.assign(h, { x: REST_DOOR + rand(-30, 30), y: 1050 }); h.happyT = 2;
@@ -169,12 +170,28 @@ export class Restaurant {
     // Rosa has cooked for the opening: the first guests do not have to wait.
     if (!instant) { for (const b of this.bins) b.count = 4; this.buzz = 1; } else this.buzz = this.tables.length;
   }
-  addTable(n, instant) { if (this.tables.some((t) => t.n === n)) return; const t = new Table(n, instant); this.tables.push(t); this.tables.sort((a, b) => a.n - b.n); this.f.solids.push(t.solid); }
+  /** Happy groups at the newest table (`cheers`) make room for the next one. */
+  get newest() { return this.tables.reduce((a, t) => (!a || t.n > a.n ? t : a), null); }
+  addTable(n, instant) { if (this.tables.some((t) => t.n === n)) return; this.cheers = 0; const t = new Table(n, instant); this.tables.push(t); this.tables.sort((a, b) => a.n - b.n); this.f.solids.push(t.solid); }
   building(key) { return !this.open ? null : key === 'pass' ? this.pass : this.tables.find((t) => t.id === key) || null; }
   get keys() { return this.open ? ['pass', ...this.tables.map((t) => t.id)] : []; }
   /** What the improvements do. */
   get hold() { return REST.hold[this.f.count('pass', 'pass')]; }
   get tray() { return REST.tray[this.f.count('pass', 'pass')]; }
+  /** The tables from left to right, in one piece for every waiter. That zone is theirs. */
+  zone(h) {
+    const l = this.waiters.filter((x) => !x.dayOff), i = l.indexOf(h), n = this.tables.length, key = `${n}|${l.length}`;
+    if (i < 0 || !n) return [];
+    if (this.zoneKey !== key) { this.zoneKey = key; const all = [...this.tables].sort((a, b) => a.x - b.x || a.y - b.y); this.zones = l.map((_, k) => all.slice(Math.floor(k * n / l.length), Math.max(Math.floor((k + 1) * n / l.length), Math.floor(k * n / l.length) + 1))); }
+    return this.zones[i] || [];
+  }
+  /** Where a waiter waits: beside a table at the edge of the zone, never in the aisle. */
+  stand(h) {
+    const z = this.zone(h), t = z[z.length - 1], i = this.waiters.indexOf(h), twin = this.waiters.slice(0, i).filter((x) => this.zone(x).at(-1) === t).length;
+    if (!t) return { x: 3700 + i * 44, y: this.bottom - 14, act: 'napkin' };
+    const s = twin % 2 ? 1 : -1;
+    return { x: t.x + s * (42 + Math.floor(twin / 2) * 30), y: t.y + 40, act: i % 2 ? 'candle' : 'napkin', fx: -s * 0.6, fy: 0.4 };
+  }
   seats(t) { return this.f.count(t.id, 'seats') ? 4 : 2; }
   waits(t) { return this.f.count(t.id, 'shade') ? REST.shade : 1; }
   /** One place on the counter for every kitchen that cooks. */
@@ -218,13 +235,17 @@ export class Restaurant {
     if (w.guided || left < REST.last || (this.nextT -= dt) > 0) return;
     const p = w.t / w.dayLen, [a, b] = [[...REST.day].reverse().find((q) => q[0] <= p), REST.day.find((q) => q[0] > p) || REST.day.at(-1)], k = a[1] + (b[1] - a[1]) * (b[0] > a[0] ? (p - a[0]) / (b[0] - a[0]) : 0);
     // People see from the beach whether there is something to eat and somebody to serve it. The better the service, the more come.
-    if (this.line.length >= REST.line || this.lack() || this.groups >= Math.floor(this.buzz) || this.waiting >= REST.busy * this.hands) { this.nextT = 2; return; }
+    if (this.line.length >= REST.line || this.lack() || this.groups >= Math.min(Math.floor(this.buzz), this.full) || this.waiting >= REST.busy * this.hands) { this.nextT = 2; return; }
     this.nextT = REST.cycle / (this.tables.length * (this.festival ? 1.5 : k)) * rand(0.75, 1.25);
     const n = 2 + (Math.random() < 0.45) + (Math.random() < 0.25);
     this.line.push(this.group(n, Math.random() < 0.3));
   }
   /** How many can serve: the waiters, and the player while they are here. */
   get hands() { return this.waiters.filter((h) => !h.dayOff).length + (this.f.player.x > LAND.from ? 1 : 0); }
+  /** So many groups at once: some tables always stay free, so the terrace is good to look at. */
+  get full() { const n = this.tables.length; return n < 4 ? n : Math.ceil(n * (this.festival ? 0.9 : REST.fill)); }
+  /** Tables that ask for something right now. The others read the menu for a while longer. */
+  get asking() { return this.tables.filter((t) => t.visit?.s === 'hand' || t.visit?.s === 'dishes').length; }
   get groups() { return this.line.length + this.tables.filter((t) => t.visit && t.visit.s !== 'coins').length; }
   /** Tables that need somebody. */
   get waiting() { return this.tables.filter((t) => ['come', 'hand', 'dishes'].includes(t.visit?.s)).length; }
@@ -253,7 +274,7 @@ export class Restaurant {
   seat() {
     const g = this.line[0], free = this.tables.filter((t) => !t.visit && t.age > 0.8);
     if (!g || !free.length || g.guests.some((p) => p.y > 1064)) return;
-    const n = g.guests.length, t = free.sort((a, b) => (this.seats(b) >= n) - (this.seats(a) >= n) || this.seats(a) - this.seats(b) || a.n - b.n)[0], room = this.seats(t);
+    const n = g.guests.length, eager = (x) => this.cheers < STORE.groups && x === this.newest, t = free.sort((a, b) => eager(b) - eager(a) || (this.seats(b) >= n) - (this.seats(a) >= n) || this.seats(a) - this.seats(b) || a.n - b.n)[0], room = this.seats(t);
     this.line.shift();
     // Two chairs and four friends: two of them go for a swim.
     g.guests.splice(room).forEach((p) => this.leave(p));
@@ -310,6 +331,7 @@ export class Restaurant {
     f.money += all; d.earned += all; w.lv.earned += all;
     d.tables++; d.guests += v.guests.length || v.n || 0; d.tips += v.tip; d.tablePay += all;
     for (const o of v.order) if (o.here) { d.plates++; d.sold[o.type] = (d.sold[o.type] || 0) + 1; w.lv.sold[o.type] = (w.lv.sold[o.type] || 0) + 1; }
+    if (!v.late && v.wait < REST.slow && t === this.newest) this.cheers++;
     if (!v.late) this.praise(v.wait < REST.slow ? REST.praise : 0);
     if (!v.late && (!d.tableFast || v.wait < d.tableFast)) d.tableFast = Math.max(1, v.wait);
     if (to) { for (let i = 0; i < Math.min(9, 3 + all / 25); i++) f.send('coin', t.x + rand(-20, 20), t.y - 30, () => ({ x: to.x, y: to.y - 34 }), () => f.sfx('pop', i, 0.4), { dur: 0.4, h: 50, s: 0.8, delay: i * 0.04 }); }
@@ -322,7 +344,11 @@ export class Restaurant {
     t.age += dt;
     if (!v) return;
     v.t += dt;
-    if (v.s === 'come') { if (v.guests.every((p) => p.sit) && v.t > 0.6) { v.s = 'hand'; v.t = 0; } else if (v.guests.every((p) => p.sit)) return; }
+    if (v.s === 'come' || v.s === 'eating') this.enjoy(t, dt);
+    if (v.s === 'come') {
+      if (!v.guests.every((p) => p.sit)) { v.t = 0; return; }
+      if (v.t > REST.read && this.asking < REST.ask && !this.tables.some((q) => q.visit?.s === 'come' && q.visit.t > v.t)) { v.s = 'hand'; v.t = 0; v.act = null; }
+    }
     else if (v.s === 'hand') { v.wait += dt; if (v.t > REST.hand * this.waits(t)) this.giveUp(t); }
     else if (v.s === 'dishes') {
       v.wait += dt;
@@ -330,11 +356,34 @@ export class Restaurant {
       if (v.order.length && v.order.every((o) => o.here && !o.fly)) { v.s = 'eating'; v.t = 0; this.bill(t); if (day) f.sfx('ding'); }
       else if (v.t > REST.dishes * this.waits(t) || !v.order.length) { v.order = v.order.filter((o) => o.here); if (v.order.length) { v.s = 'eating'; v.t = 0; v.wait = REST.slow; this.bill(t); } else this.giveUp(t); }
     } else if (v.s === 'eating') {
+      if (!v.treat && v.t > REST.eat * 0.45) this.treat(t);
       if (v.t < REST.eat) return;
       if (v.paid) { this.clear(t, true); return; }          // it was closing time: they have paid already
       v.n = v.guests.length; for (const p of v.guests) this.leave(p, true);
       v.guests = []; v.s = 'coins'; v.t = 0;
     } else if (v.t > REST.coins && !v.by) { this.book(t, null); this.clear(t); }      // nobody came: the coins go into the jar on the counter
+  }
+  /** A happy table wants a little more. It goes on the bill, nobody has to run for it. */
+  treat(t) {
+    const v = t.visit;
+    v.treat = 'none';
+    if (v.paid || v.late || v.wait >= REST.slow || Math.random() > REST.treat) return;
+    const l = Object.keys(TREATS); let r = Math.random() * l.reduce((a, k) => a + TREATS[k].often, 0);
+    const k = l.find((q) => (r -= TREATS[q].often) <= 0) || l[0], n = Math.max(1, Math.round(v.pay * TREATS[k].part));
+    v.treat = k; v.pay += n; v.tip += Math.round(n * REST.tip / 2);
+    this.f.float(`${TREATS[k].say} +$${n}`, t.x, t.y - 84, '#e08a1e', 18);
+    if (this.near(this.f.player.x)) this.f.sfx('pop', 7);
+  }
+  /** What people do at a table while they read or eat: clink glasses, laugh, look at the sea, point at a boat. */
+  enjoy(t, dt) {
+    const v = t.visit;
+    if (v.act && (v.act.t += dt) > v.act.len) { v.act = null; v.actT = rand(2.5, 6); }
+    if (!v.act && (v.actT = (v.actT ?? rand(1, 4)) - dt) <= 0 && v.guests.length && v.guests.every((p) => p.sit)) {
+      const k = pick(v.s === 'eating' ? ['clink', 'clink', 'laugh', 'laugh', 'sea', 'point'] : ['laugh', 'sea', 'point']);
+      v.act = { k, t: 0, len: { clink: 1.6, laugh: 1.8, sea: 3.2, point: 2.6 }[k], who: Math.floor(Math.random() * v.guests.length) };
+    }
+    if (v.act && ['sea', 'point'].includes(v.act.k)) v.guests.forEach((p, i) => { if (v.act.k === 'sea' || i === v.act.who || v.act.t > 0.7) { p.fx = p.seat ? p.seat.fx * 0.35 : 0; p.fy = -1; } });
+    if (v.act?.k === 'point' && v.act.t < 1.9 && v.guests[v.act.who]) v.guests[v.act.who].waveT = 0.1;
   }
   /** Something has run out: they get something else, or do without the drink. */
   offerOther(t, o) {
@@ -361,7 +410,7 @@ export class Restaurant {
       if (v.s === 'dishes' && !p.xfer) { const o = v.order.find((x) => !x.here && p.stack.includes(x.type)); if (o) { this.serve(t, o, p); return true; } }
     }
     if (p.xfer) return p.y < AT_COUNTER;
-    if (p.y > AT_COUNTER || !f.world.trading) return false;
+    if (p.y > AT_COUNTER || !f.world.trading || p.dropped) return false;
     return this.gift(p) || this.putDown(p) || this.late(p, dt);
   }
   /** Plates in the player's hands or on the way there. */
@@ -455,19 +504,20 @@ export class Restaurant {
     if (h.incoming) return true;
     if (h.stack.length) return this.reuse(h);
     let best = null, top = 1e9;
-    const d = (t) => Math.abs(h.x - t.x) + Math.abs(h.y - t.y - 50), see = (score, job) => { if (score < top) { top = score; best = job; } };
+    if (h.restT > 0) return false;
+    const mine = this.zone(h), d = (t) => Math.abs(h.x - t.x) + Math.abs(h.y - t.y - 50) + (mine.includes(t) ? 0 : 900), see = (score, job) => { if (score < top) { top = score; best = job; } };
     for (const t of this.tables) {
       const v = t.visit;
-      if (!v || v.by) continue;
+      if (!v || v.by || (!mine.includes(t) && v.t < REST.help)) continue;
       if (v.s === 'hand') see(d(t) - v.t * 14, { k: 'order', t });
-      else if (v.s === 'coins') see(d(t) + (this.line.length ? -120 : 160) - v.t * 8, { k: 'coins', t });
-      else if (v.s === 'dishes') { const n = v.order.filter((o) => !o.here && !o.by && this.spare(o.type) > 0).length; if (n) see(d(t) * 0.5 - 60 - v.t * 12, { k: 'bring', t }); }
+      else if (v.s === 'coins' && v.t > REST.bill) see(d(t) + (this.line.length ? -120 : 160) - v.t * 8, { k: 'coins', t });
+      else if (v.s === 'dishes') { const l = v.order.filter((o) => !o.here && !o.by), n = l.filter((o) => this.spare(o.type) > 0).length; if (n && (n === l.length || v.t > 16)) see(d(t) * 0.5 - 60 - v.t * 12, { k: 'bring', t }); }
     }
     if (!best) return false;
     if (best.k === 'bring') {
       best.items = [];
       // First this table, then others on the way, until the tray is full.
-      for (const t of [best.t, ...this.tables.filter((x) => x !== best.t && x.visit?.s === 'dishes').sort((a, b) => dist(a.x, a.y, best.t.x, best.t.y) - dist(b.x, b.y, best.t.x, best.t.y))])
+      for (const t of [best.t, ...this.tables.filter((x) => x !== best.t && x.visit?.s === 'dishes' && mine.includes(x)).sort((a, b) => dist(a.x, a.y, best.t.x, best.t.y) - dist(b.x, b.y, best.t.x, best.t.y))])
         for (const o of t.visit.order) if (best.items.length < this.tray && !o.here && !o.by && this.spare(o.type) - best.items.filter((q) => q.it.type === o.type).length > 0) { o.by = h.id; best.items.push({ t, it: o, got: false }); }
       if (!best.items.length) return false;
     } else best.t.visit.by = h.id;
@@ -485,7 +535,7 @@ export class Restaurant {
     return true;
   }
   step(h, dt) {
-    const j = h.serve, f = this.f, v = j.t?.visit, end = () => { h.serve = null; };
+    const j = h.serve, f = this.f, v = j.t?.visit, end = () => { h.serve = null; h.restT = REST.rest; };
     h.idleT = 0; h.busyT += dt; h.xp.shop += dt; h.practice(f, dt);
     if (j.k === 'back') { if (h.goto(f, dt, j.m.outX, PICK) && !h.xfer) { if (h.take(j.m.makes)) { j.m.output++; h.xfer = 0.15; } else end(); } return; }
     if (j.k !== 'bring') {
@@ -545,7 +595,7 @@ export class Restaurant {
       this.signT = no ? this.signT + dt : 0; this.sign = this.signT > 2 ? no : null;
     }
     for (const g of [...this.line]) if ((g.t += dt) > REST.queue) { this.line.splice(this.line.indexOf(g), 1); g.guests.forEach((p) => this.leave(p, true)); this.line.forEach((q, i) => this.lineUp(q, i)); }
-    this.move(dt);
+    this.move(dt); this.spread(dt);
     this.fire(dt);
     const busy = this.tables.filter((t) => t.visit).length;
     if (busy > this.f.today.tablesFull) this.f.today.tablesFull = busy;
@@ -554,6 +604,11 @@ export class Restaurant {
     for (const p of this.guests) p.update(dt);
     this.guests = this.guests.filter((p) => !p.gone);
     for (const t of this.tables) this.updateTable(t, dt);
+  }
+  /** Two who stand in the same place make room for each other. */
+  spread(dt) {
+    const l = this.f.workers.filter((h) => h.crew && !h.away && h.x > HALL);
+    for (let i = 0; i < l.length; i++) for (let k = i + 1; k < l.length; k++) { const a = l[i], b = l[k], dx = b.x - a.x, dy = b.y - a.y; if (Math.abs(dx) < 26 && Math.abs(dy) < 20) { const q = (dx < 0 ? -1 : 1) * 34 * dt; if (!a.serve || b.serve) a.x -= q; if (!b.serve || a.serve) b.x += q; } }
   }
   /** Fireworks over the sea: some during the festival, and many when Rosa gives away her cap. */
   fire(dt) {
@@ -609,21 +664,21 @@ export class Restaurant {
     if (!this.open) return null;
     // What somebody carries lies on the counter after a reload.
     const plates = {}; for (const k in this.plates) { plates[k] = this.plates[k].count + this.plates[k].incoming; for (const h of [this.f.player, ...this.f.workers]) for (const q of [...h.stack, ...h.air]) if (q === k) plates[k]++; }
-    return { plates, buzz: Math.round(this.buzz * 100) / 100, next: Math.round(this.nextT), line: this.line.map((g) => g.guests.length),
-      tables: this.tables.map((t) => { const v = t.visit; return !v || v.paid ? 0 : { s: v.s, t: Math.round(v.t * 10) / 10, wait: Math.round(v.wait * 10) / 10, n: v.guests.length || v.n || 0, pay: v.pay, tip: v.tip, order: v.order.map((o) => [o.type, o.here ? 1 : 0, Math.round(o.t)]) }; }) };
+    return { plates, buzz: Math.round(this.buzz * 100) / 100, next: Math.round(this.nextT), cheers: this.cheers, line: this.line.map((g) => g.guests.length),
+      tables: this.tables.map((t) => { const v = t.visit; return !v || v.paid ? 0 : { s: v.s, t: Math.round(v.t * 10) / 10, wait: Math.round(v.wait * 10) / 10, treat: v.treat ? 1 : 0, n: v.guests.length || v.n || 0, pay: v.pay, tip: v.tip, order: v.order.map((o) => [o.type, o.here ? 1 : 0, Math.round(o.t)]) }; }) };
   }
   unpack(s, day) {
     if (!s || typeof s !== 'object' || !this.open) return;
     const list = (v) => (Array.isArray(v) ? v : []), types = new Set([...this.menu().map(([k]) => k), 'cooler']);
-    this.nextT = num(s.next, 90);
+    this.nextT = num(s.next, 90); this.cheers = Math.floor(num(s.cheers, 99));
     for (const b of this.bins) b.count = Math.floor(num(s.plates?.[b.needs], 200));
     this.buzz = Number.isFinite(s.buzz) ? clamp(s.buzz, 1, 11) : this.tables.length;
     if (!day) return;
     this.tables.forEach((t, i) => {
       const d = list(s.tables)[i];
       if (!d || !PACK.includes(d.s)) return;
-      const n = clamp(Math.floor(num(d.n, 4)) || 2, 1, this.seats(t)), v = t.visit = { s: d.s === 'come' ? 'hand' : d.s, t: num(d.t, 200), wait: num(d.wait, 400), n, by: 0, paid: false, guests: [], pay: 0, tip: 0, order: list(d.order).slice(0, 6).filter((o) => types.has(o?.[0])).map((o) => ({ ...this.item(o[0]), here: !!o[1], t: num(o[2], 200) })) };
-      if (v.s !== 'hand' && !v.order.length) { t.visit = null; return; }
+      const n = clamp(Math.floor(num(d.n, 4)) || 2, 1, this.seats(t)), v = t.visit = { s: d.s, t: num(d.t, 200), wait: num(d.wait, 400), n, by: 0, paid: false, treat: d.treat ? 'none' : '', guests: [], pay: 0, tip: 0, order: list(d.order).slice(0, 6).filter((o) => types.has(o?.[0])).map((o) => ({ ...this.item(o[0]), here: !!o[1], t: num(o[2], 200) })) };
+      if (v.s !== 'hand' && v.s !== 'come' && !v.order.length) { t.visit = null; return; }
       if (v.s === 'eating' || v.s === 'coins') { v.pay = Math.floor(num(d.pay, 2000)); v.tip = Math.floor(num(d.tip, 2000)); }
       if (v.s !== 'coins') for (let k = 0; k < n; k++) { const c = t.chair(k), p = new Guest(c.x, c.y, newLook()); p.seat = c; p.sit = true; p.age = 9; v.guests.push(p); this.guests.push(p); }
     });
@@ -703,12 +758,20 @@ export class Restaurant {
   drawPlates(ctx, b) { const s = 1 + b.bump * 0.1; for (let i = 0; i < Math.min(b.count, 10); i++) { const x = b.inX - 22 + (i % 3) * 22, y = b.inY - 58 - Math.floor(i / 3) * 9; disc(ctx, '#fff', x, y + 5, 11 * s, 4.5); drawIcon(ctx, b.needs, x, y - 1, 0.72); } label(ctx, String(b.count), b.inX, b.inY - 8, 15, '#fff', '#2f7f96', 4); }
   collectTable(add, ctx, q, t) {
     const v = q.visit, s = elastic(q.age / 0.8), n = this.seats(q), { x, y } = q, talk = v?.s === 'eating', grow = (fn) => () => { ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.translate(-x, -y); fn(); ctx.restore(); };
-    for (let i = 0; i < n; i++) { const c = q.chair(i), p = v?.guests[i]?.sit ? v.guests[i] : null; add(c.y - 1, grow(() => chairBack(ctx, c, i))); if (p) add(c.y, () => p.draw(ctx, talk)); add(c.y + 1, grow(() => chairSeat(ctx, c, i, !!p))); }
+    for (let i = 0; i < n; i++) { const c = q.chair(i), p = v?.guests[i]?.sit ? v.guests[i] : null; add(c.y - 1, grow(() => chairBack(ctx, c, i))); if (p) add(c.y, () => p.draw(ctx, talk || v.act?.k === 'laugh')); add(c.y + 1, grow(() => chairSeat(ctx, c, i, !!p))); }
     if (q.opt?.shade && !this.f.world.show) add(y - 40, grow(() => parasol(ctx, x, y - 34, q.n)));
     add(y + 6, grow(() => {
       LOOKS.tableTop(ctx, x, y, q);
       if (v) v.order.forEach((o, i) => { if (!o.here || o.fly || v.s === 'coins') return; const [px, py] = this.plateAt(q, i), left = v.s === 'eating' ? 1 - v.t / REST.eat : 1; disc(ctx, '#fff', px, py + 6, 12.5, 5.2); if (left > 0.08) drawIcon(ctx, o.type, px, py - 1, 0.5 + 0.42 * left); });
-      if (v?.s === 'coins') for (let i = 0; i < 5; i++) drawIcon(ctx, 'coin', x - 16 + i * 8, y - 33 + (i % 2) * 5, 0.62);
+      if (v?.s === 'coins') {
+        // The bill stays for a moment, so everybody can read it.
+        for (let i = 0; i < 4; i++) drawIcon(ctx, 'coin', x + 12 + (i % 2) * 11, y - 26 - Math.floor(i / 2) * 6, 0.62);
+        ctx.save(); ctx.translate(x - 19, y - 30); ctx.rotate(-0.08); box(ctx, 'rgba(58,48,16,.22)', -20, -12, 42, 26, 3); box(ctx, '#fff', -21, -14, 42, 26, 3); label(ctx, `$${v.pay + v.tip}`, 0, 0, 15, '#2f9e55', '#fff', 0); ctx.restore();
+      }
+      if (v?.s === 'come' && v.guests.every((p) => p.sit)) for (const s of [-1, 1]) { ctx.save(); ctx.translate(x + s * 19, y - 33); ctx.rotate(s * 0.12); box(ctx, '#2f7f96', -9, -13, 18, 23, 2); box(ctx, '#fff6e0', -7, -11, 14, 19, 1); for (let i = 0; i < 3; i++) box(ctx, '#d8b98a', -4, -7 + i * 5, 8, 2, 1); ctx.restore(); }
+      if (v?.s === 'eating' && v.treat === 'dessert') for (const s of v.guests.length > 2 ? [-1, 0, 1] : [-1, 1]) { const px = x + s * 20, py = y - 24; poly(ctx, '#bfe6f5', [[px - 6, py - 6], [px + 6, py - 6], [px, py + 4]]); disc(ctx, '#ffb7c8', px, py - 8, 6); disc(ctx, '#fff3dc', px + 2, py - 12, 4); disc(ctx, '#e8404a', px + 1, py - 16, 2); }
+      if (v?.s === 'eating' && (v.treat === 'drink' || v.treat === 'round')) for (const s of v.treat === 'round' ? [-1, 0, 1] : [-1, 1]) drawIcon(ctx, 'cooler', x + s * 22, y - 26, 0.5);
+      if (v?.act?.k === 'clink') { const k = Math.sin(Math.min(1, v.act.t / 0.5) * Math.PI / 2), gap = 20 * (1 - k) + 6; for (const s of [-1, 1]) { ctx.save(); ctx.translate(x + s * gap, y - 58 - k * 6); ctx.rotate(-s * 0.3 * k); box(ctx, '#e8f6fa', -5, -8, 10, 15, 3); box(ctx, s < 0 ? '#ffb84d' : '#ff8fa3', -4, -3, 8, 9, 2); ctx.restore(); } if (k > 0.95 && v.act.t < 1) for (let i = 0; i < 5; i++) { const a = -Math.PI * (0.1 + i * 0.2); line(ctx, '#ffd34d', 2.4, [[x + Math.cos(a) * 9, y - 72 + Math.sin(a) * 9], [x + Math.cos(a) * 16, y - 72 + Math.sin(a) * 16]]); } }
       if (this.f.world.phase === 'evening' || this.lit > 0.2 || q.opt?.candles) flame(ctx, x, y - 38, t + q.n, q.opt?.candles);
     }));
   }
@@ -732,6 +795,7 @@ export class Restaurant {
         ring(ctx, x + w / 2 - 16, y - 1, 9, left, col);
         continue;
       }
+      if (v.act?.k === 'laugh') { const c = q.chair(v.act.who), k = v.act.t / v.act.len; ctx.globalAlpha = Math.sin(k * Math.PI); label(ctx, 'ha ha!', c.x, c.y - 84 - k * 14, 15, '#fff', '#8a5a2d', 4); ctx.globalAlpha = 1; }
       const bob = Math.sin(t * 4 + q.n) * (v.s === 'eating' ? 1 : 3), r = v.s === 'eating' ? 14 : 24;
       disc(ctx, 'rgba(58,48,16,.2)', x, y + 3 + bob, r); disc(ctx, '#fff', x, y + bob, r);
       if (v.s === 'hand') ring(ctx, x, y + bob, r, left, col);
@@ -814,13 +878,14 @@ const ROSA = { phase: 1, squash: 0, age: 9 };
 /** Somebody on a low box, looking at the water. */
 function sitting(c, x, y, p, look, t) { shadow(c, x, y + 2, 17, 5); box(c, '#a5753f', x - 14, y - 11, 28, 12, 3); c.save(); c.beginPath(); c.rect(x - 40, y - 110, 80, 101); c.clip(); c.translate(0, -5); drawPerson(c, { ...p, x, y, vx: 0, vy: 0, walk: 0, moveAmt: 0, fx: -0.6, fy: 0.3, age: 9 + t }, look, false); c.restore(); }
 
-/** The board in front of the storehouse: what it got today, and how many shoppers found an empty shelf. */
-function feedBoard(c, x, y, { goods, lost, may }) {
+/** The board in front of the storehouse: what it got so far. A tick stays. */
+function feedBoard(c, x, y, { goods }) {
   shadow(c, x, y + 2, 92, 9);
   for (const s of [-78, 72]) box(c, '#7a5230', x + s, y - 40, 7, 42, 2);
   box(c, '#7a5230', x - 96, y - 122, 192, 92, 9); box(c, '#2f4a41', x - 89, y - 115, 178, 78, 5);
   goods.forEach(([t, n], i) => { const px = x - 70 + (i % 3) * 58, py = y - 98 + Math.floor(i / 3) * 25, ok = n >= STORE.each; drawIcon(c, t, px, py, 0.72); label(c, ok ? '✓' : `${n}/${STORE.each}`, px + 25, py + 1, ok ? 17 : 13, ok ? '#8ef0a0' : '#fff6e0', '#22352f', 2); });
-  label(c, `Empty shelf: ${lost} left`, x, y - 47, 13, lost <= may ? '#8ef0a0' : '#ffb39a', '#22352f', 2);
+  const n = goods.filter(([, k]) => k >= STORE.each).length;
+  label(c, `${n} of ${goods.length} done`, x, y - 47, 13, n ? '#8ef0a0' : '#fff6e0', '#22352f', 2);
 }
 /** The manager's cart: two wheels, a striped roof and a bell. It finds its way alone. */
 function foodCart(c, o, t) {

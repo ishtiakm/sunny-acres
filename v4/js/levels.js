@@ -40,7 +40,7 @@ export const STATES = [
       { id: 'apple', label: 'Apple orchard', cost: 450, at: [2250, 965], icon: 'apple', needs: ['field'] },
       { id: 'pie', label: 'Rose\'s pie shop', cost: 1500, at: [2310, 818], icon: 'pie', needs: ['apple'] },
       { id: 'cake', label: 'Rose\'s cake shop', cost: 2800, at: [700, 1026], icon: 'cake', needs: ['field'] },
-      { id: 'meadow', label: 'Fair entrance', cost: 5000, at: [1150, 1450], icon: 'flag', needs: [], shops: 2, free: true },
+      { id: 'meadow', label: 'Fair entrance', cost: 4000, was: 5000, at: [1150, 1450], icon: 'flag', needs: [], shops: 2, free: true },
     ],
     event: { name: 'County fair', crowd: 1.9 },
     card: { title: 'Greetings from Iowa', text: 'The blue ribbon hangs above the oven again.' },
@@ -104,7 +104,7 @@ export const STATES = [
     // The restaurant to the right of the garden, with a kitchen yard of its own. Its dishes are only on the menu, not in the market.
     terrace: true, menu: { fishplate: 26, cshrimp: 40, scrab: 46, cooler: 10, platter: 75 },
     // At noon everybody wants something to take away. The evening belongs to the tables.
-    rush: { base: 0.74, peaks: [[0.44, 0.95, 0.13], [0.86, 0.4, 0.075]] },
+    rush: { base: 0.45, peaks: [[0.32, 1.2, 0.11], [0.66, 0.5, 0.08]] },
     sites: 3, main: ['rgrill', 'shack', 'crabhouse'],
     // Nothing stands across the road here. The lighthouse stands in the sea, and the beach goes on behind the garden for the rides and gifts.
     beach: { right: 5556, gifts: [[78, 590], [5376, 420], [5376, 740]] },
@@ -115,17 +115,18 @@ export const STATES = [
       { id: 'ice', label: 'Ice house', cost: 550, at: [650, 975], icon: 'ice', needs: ['shrimp'] },
       { id: 'field', label: 'The old garden', cost: 1600, at: [1775, 750], icon: 'plot', needs: ['shrimp'] },
       { id: 'crab', label: 'Crab traps', cost: 480, at: [470, 950], icon: 'crab', needs: ['shrimp'] },
-      { id: 'coconut', label: 'Coconut palms', cost: 350, at: [2250, 965], icon: 'coconut', needs: ['field'] },
-      { id: 'spice', label: 'Spice garden', cost: 450, at: [2250, 745], icon: 'spice', needs: ['field'] },
+      { id: 'coconut', label: 'Coconut palms', cost: 600, was: 350, at: [2250, 965], icon: 'coconut', needs: ['field'] },
+      { id: 'spice', label: 'Spice garden', cost: 900, was: 450, at: [2250, 745], icon: 'spice', needs: ['field'] },
       { id: 'dock', label: 'Rosa\'s boat', cost: 1300, at: [440, 800], icon: 'boat', needs: ['crab'] },
-      // The way to the restaurant: first the storehouse, then somebody who runs the market. `ready` waits until the market can feed both.
+      // The way to the restaurant: first the storehouse, then somebody who runs the market. `ready` waits until the board of the storehouse is full.
+      // `holds`: it can be paid for at any time, and is built when that is there. `groups`: happy groups at the last table come first.
       { id: 'store', label: 'The storehouse', cost: 900, at: [2720, 420], icon: 'store', needs: ['crab', 'coconut', 'spice'], free: true },
       { id: 'manager', label: 'A manager', cost: 1500, at: [2720, 590], icon: 'manager', needs: ['store'], ready: true, free: true },
       // The restaurant. These squares never push another one away.
-      { id: 'terrace', label: 'The old beach terrace', cost: 2400, at: [4068, 610], icon: 'table', needs: ['store', 'manager'], free: true },
+      { id: 'terrace', label: 'The old beach terrace', cost: 2400, at: [4068, 610], icon: 'table', needs: ['store'], holds: 'manager', free: true },
       { id: 'shack', label: 'The shrimp shack', cost: 950, at: [3210, 400], icon: 'cshrimp', needs: ['terrace'], free: true },
       { id: 'crabhouse', label: 'The crab kitchen', cost: 2400, at: [3470, 400], icon: 'scrab', needs: ['shack'], free: true },
-      ...[400, 600, 800, 1000, 1300, 1600, 2000, 2400].map((cost, i) => ({ id: `table${i + 3}`, label: `Table ${i + 3}`, cost, at: TABLES[i], icon: 'table', needs: [i ? `table${i + 2}` : 'terrace'], free: true })),
+      ...[[700, 400], [950, 600], [1200, 800], [1500, 1000], [1800, 1300], [2100, 1600], [2500, 2000], [2900, 2400]].map(([cost, was], i) => ({ id: `table${i + 3}`, label: `Table ${i + 3}`, cost, was, at: TABLES[i], icon: 'table', needs: [i ? `table${i + 2}` : 'terrace'], groups: true, free: true })),
       { id: 'drinks', label: 'The drinks machine', cost: 900, at: [4090, 392], icon: 'cooler', needs: ['terrace'], free: true },
       { id: 'platter', label: 'Irrfan\'s platter', cost: 7000, at: [4368, 392], icon: 'platter', needs: ['terrace'], shops: 3, free: true },
       { id: 'square', label: 'The festival square', cost: 9000, at: [4408, 1000], icon: 'flag', needs: ['table6'], shops: 3, free: true },
