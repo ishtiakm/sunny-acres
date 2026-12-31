@@ -329,7 +329,7 @@ LOOKS.green = (c, g) => {
 
 /* ---------------------------------------------------------- building works */
 
-const CREW = [{ skin: '#f3c398', hair: '#6b4226', shirt: '#f2b33d', shoes: '#4e3527', hat: 'cap', band: '#e8812f', apron: '#7a5638' }, { skin: '#a86f48', hair: '#3a2a20', shirt: '#5aa7e8', shoes: '#4e3527', hat: 'cap', band: '#e8812f', apron: '#7a5638' }];
+export const CREW = [{ skin: '#f3c398', hair: '#6b4226', shirt: '#f2b33d', shoes: '#4e3527', hat: 'cap', band: '#e8812f', apron: '#7a5638' }, { skin: '#a86f48', hair: '#3a2a20', shirt: '#5aa7e8', shoes: '#4e3527', hat: 'cap', band: '#e8812f', apron: '#7a5638' }];
 /** Two builders with hammers and a frame around a building, feet around (x, y). `t` counts up in seconds. */
 export function drawWorks(c, x, y, w, t) {
   const k = Math.min(1, t * 6);

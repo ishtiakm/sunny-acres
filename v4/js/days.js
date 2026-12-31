@@ -118,6 +118,7 @@ export class Days extends Bank {
     if (this.phase !== 'day' || this.guided) return false;
     const f = this.farm, d = f.today, open = this.t;
     this.dayLenAt = this.dayLen;
+    f.openSite();                    // what is being built counts as finished
     this.phase = 'evening'; this.moon = false;
     this.endSurprise(); this.wave = null; this.express = null;
     this.cars.close(); this.landAll(); this.clearRoad(); f.close(); this.landAll();

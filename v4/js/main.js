@@ -6,7 +6,7 @@ import { stageOf } from './opening.js';
 import { LAND } from './restaurant.js';
 import { Life, hour, veil } from './life.js';
 import { clamp, dist, lerp, setPixelScale } from './entities.js';
-import { FINDS, LIGHT, POWERS, RANKS, TOYS, TRIPS, VERSION } from './rules.js';
+import { SAY, FINDS, LIGHT, POWERS, RANKS, TOYS, TRIPS, VERSION } from './rules.js';
 import { GOODS, STATES, single } from './levels.js';
 import { FAIRTALK, FIRST, OPENING, PEOPLE, PENNY, SURPRISES } from './texts.js';
 import { MERCHANT } from './vehicles.js';
@@ -97,7 +97,7 @@ function inView(at, m = 20) {
 
 /** The player can choose the old wide view for the market, in the menu or with Z. The restaurant is always close. */
 let wide = store.get(WIDE_KEY) === '1';
-function toggleWide() { wide = !wide; store.set(WIDE_KEY, wide ? '1' : ''); toast(wide ? 'The market: wide view' : 'The market: close view'); }
+function toggleWide() { wide = !wide; store.set(WIDE_KEY, wide ? '1' : ''); reply(wide ? 'The market: wide view' : 'The market: close view'); }
 /** The camera moves in on the terrace and, in Florida, while the market is open: `zoom` is how far it is, between 1 and `closeUp()`. */
 let base = 1, zoom = 1;
 const closeUp = () => Math.max(1, Math.min(phone ? 1.5 : 1.28, Math.max(vw / 760, phone ? 0.8 : 1) / base));
@@ -258,7 +258,7 @@ function tap(x, y, touch) { if (world?.show) { world.show.skip(); return; } if (
 function sendTo(car) {
   const h = world.trading && world.cars.call(car);
   audio.click(); const often = h && !world.marks.has('carJob') && !world.farm.workers.some((x) => x.cars); if (often) world.mark(world.marks.has('carTap') ? 'carJob' : 'carTap');
-  toast(h ? often && world.marks.has('carJob') ? `${h.name} brings it. On a helper’s card, this can be a second job` : `${h.name} brings it` : world.farm.workers.length ? 'Everybody is busy. Bring it yourself!' : 'Carry the goods to the car!');
+  reply(h ? often && world.marks.has('carJob') ? `${h.name} brings it. On a helper’s card, this can be a second job` : `${h.name} brings it` : world.farm.workers.length ? 'Everybody is busy. Bring it yourself!' : 'Carry the goods to the car!');
 }
 
 /* ---------------------------------------------------------- giving somebody a job */
@@ -292,7 +292,7 @@ function pickSpot(key) {
   worker.happyT = 1.6;
   endAssign();
   audio.upgrade();
-  toast(key === 'auto' ? `${worker.name} helps anywhere` : `${worker.name}: ${ui.jobName(farm, farm.findJob(key))}`);
+  reply(key === 'auto' ? `${worker.name} helps anywhere` : `${worker.name}: ${ui.jobName(farm, farm.findJob(key))}`);
   save();
 }
 let showing = null;                    // something new that is shown on the farm once it has a place
@@ -358,7 +358,7 @@ function startShot() {
   document.body.classList.add('showtime', 'shooting');
   resize(true);
 }
-function endShot() { shoot = null; document.body.classList.remove('showtime', 'shooting'); resize(true); toast('The photo is in your album!'); journey.seen.add('photo'); }
+function endShot() { shoot = null; document.body.classList.remove('showtime', 'shooting'); resize(true); reply('The photo is in your album!'); journey.seen.add('photo'); }
 
 /* ----------------------------------------------------- what the cards may ask for */
 
@@ -400,9 +400,9 @@ function startFarm(id) {
   shownMoney = world.money;
   for (const k in hud) delete hud[k];
   $('map').hidden = true; document.body.classList.remove('on-map');
-  $('toast').classList.remove('show'); toasts.length = 0; $('strip').hidden = true;
+  $('toast').classList.remove('show'); notes.length = 0; quietT = 99; pointTo = null; stars.length = 0; $('strip').hidden = true;
   tripsOpen = false; tripsAsked = 0; glided = '';
-  banner(going ? `Welcome back to ${world.state.name}` : world.state.name, world.state.farm);
+  showBanner(going ? `Welcome back to ${world.state.name}` : world.state.name, world.state.farm);
   const first = FIRST[id] || FIRST.iowa;
   if (!going) story(first.start);
   if (world.baked && world.guided) handPhoto();
@@ -421,7 +421,8 @@ function closeEarly() { if (world?.sunset(true)) { ui.close(true); audio.click()
 let holdT = 0;
 function showOff(at, seconds = 2.4) { holdT = seconds; lookAt(at, seconds, true); }
 /** A big title that comes and goes by itself. */
-function banner(small, big) {
+function banner(small, big) { notes.unshift({ small, big }); }
+function showBanner(small, big) {
   const b = $('banner');
   bannerT = 2.6;
   $('bannerSmall').textContent = small; $('bannerBig').textContent = big;
@@ -447,7 +448,9 @@ function updateTalk(dt) {
   if (later.length && !speech && !talk.length && world.phase !== 'day' && stripT <= 0 && !ui.isOpen && !assigning && !world.show) later.shift()();
   world.talking = !!speech;
   // Lessons wait until nobody is talking, and leave by themselves.
-  const quiet = !speech && !ui.isOpen && !assigning && !world.paused && !world.show, l = !quiet || !$('deal').hidden || busy() ? null : hint || currentLesson(world, journey.seen);
+  const quiet = !speech && !ui.isOpen && !assigning && !world.paused && !world.show;
+  let l = !quiet || !$('deal').hidden || busy() ? null : hint || currentLesson(world, journey.seen);
+  if (l && l !== lesson && !world.guided && !rested() && $('bubble').hidden) l = null;
   if (hint && quiet && ((hint.t -= dt) <= 0 || hint.done?.(world))) hint = null;
   if (l !== lesson) { lesson = l; lessonT = 0; }
   if (lesson && !lesson.stay && !lesson.hint && (lessonT += dt) > (lesson.at ? 11 : 8)) { journey.seen.add(lesson.id); lesson = null; }
@@ -480,7 +483,7 @@ press('btnPrices', () => ui.open('prices'));
 press('btnSky', () => ui.open('plan'));
 press('btnOrder', () => ui.open('order'));
 press('btnCam', startShot);
-press('btnBoat', () => { const d = dockOf(); if (!d) return; audio.click(); lookAt(BOAT_AT, 6, true); tripsOpen = !tripsOpen; });
+press('btnBoat', () => { const d = dockOf(); if (!d) return; audio.click(); lookAt(BOAT_AT, 6, true); tripsT = 0; tripsOpen = !tripsOpen; });
 press('btnJump', jump);
 press('btnShop', () => ui.open('shop'));
 press('btnDeco', () => { audio.click(); startPlace(null); });
@@ -534,8 +537,38 @@ function updateScene() {
   const r = scene?.ride;
   if (!r) return;
   if (r.state === 'out' || r.gone) { scene = null; return; }
-  if ((r.stopped || Math.abs(r.x - r.stop) < 130) && lookAt(scene.at, 2.7, false, scene.key)) scene = null;
+  if (r.stopped || Math.abs(r.x - r.stop) < 130) { pointTo = { at: scene.at, icon: 'truck', t: 10 }; scene = null; }
 }
+/** The camera never leaves the player by itself. A small round picture at the edge of the screen says that something waits
+    out there, and a tap goes to look. At most two, the most important first. */
+let pointTo = null;
+function edgeList(dt) {
+  const w = world, s = w.farm.site, out = [], car = w.phase === 'day' && w.cars.waiting;
+  if (pointTo && ((pointTo.t -= dt) <= 0 || inView(pointTo.at, 40))) pointTo = null;
+  if (s?.ready) out.push({ key: 'site', icon: s.icon, at: { x: s.x, y: s.y }, note: '!', say: 'The ribbon waits' });
+  if (pointTo) out.push({ key: 'point', icon: pointTo.icon, at: pointTo.at, note: '', say: 'Look over there' });
+  if (car) { const q = car.wants.find((x) => x.got < x.n) || car.wants[0]; out.push({ key: 'car', icon: q.type, at: { x: car.x, y: car.y - 40 }, note: `${car.got}/${car.total}`, say: 'A car waits' }); }
+  if (s && !s.ready) out.push({ key: 'site', icon: s.icon, at: { x: s.x, y: s.y }, note: '', part: s.part, say: 'The builders are at work' });
+  return out.filter((o) => !inView(o.at, 30)).slice(0, 2);
+}
+let edges = [];
+function updateEdges(dt) {
+  const free1 = !ui.isOpen && !assigning && !world.show && !shoot && !world.guided;
+  edges = free1 ? edgeList(dt) : [];
+  const m = { l: 34, r: vw - 34, t: bars().t + 40, b: vh - Math.max(bars().b, vh - $('bottom').getBoundingClientRect().top + 34) }, cx = vw / 2, cy = (m.t + m.b) / 2;
+  let last = null;
+  for (let i = 0; i < 2; i++) {
+    const b = $(`edge${i}`), e = edges[i];
+    set(`edge${i}`, e ? `${e.key}|${e.icon}|${e.note}|${Math.round((e.part ?? 0) * 40)}` : '', (v) => { b.hidden = !v; if (!v) return; b.firstElementChild.replaceChildren(iconCanvas(e.icon, 32)); b.querySelector('small').textContent = e.note; b.style.setProperty('--k', `${(e.part ?? 1) * 100}%`); b.setAttribute('aria-label', e.say); });
+    if (!e) continue;
+    const dx = (e.at.x - view.x) * cam.scale - cx, dy = (e.at.y - view.y) * cam.scale - cy, k = Math.min(Math.abs(dx) > 1 ? (dx > 0 ? m.r - cx : cx - m.l) / Math.abs(dx) : 99, Math.abs(dy) > 1 ? (dy > 0 ? m.b - cy : cy - m.t) / Math.abs(dy) : 99);
+    let x = cx + dx * k, y = cy + dy * k;
+    if (last && Math.hypot(last.x - x, last.y - y) < 62) y = last.y > cy ? last.y - 64 : last.y + 64;
+    last = { x, y }; b.style.left = `${Math.round(x)}px`; b.style.top = `${Math.round(y)}px`;
+    b.firstElementChild.nextElementSibling.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
+  }
+}
+for (const i of [0, 1]) press(`edge${i}`, () => { const e = edges[i]; if (e) lookAt(e.at, 3, true); });
 const dockOf = () => world?.farm.machines.find((m) => m.kind === 'dock');
 const still = () => Math.hypot(world.input.x, world.input.y) < 0.1 && Math.hypot(world.player.vx, world.player.vy) < 25;
 /** Glides to a place for a moment and comes back. Without `asked` it is polite: never while the view is close, once per `key`,
@@ -562,21 +595,32 @@ audio.setMuted(store.get(MUTE_KEY) === '1');
 syncMute();
 press('btnMute', toggleMute);
 
-/* Short messages wait for their turn: never over a card, and never as a third box. */
-const toasts = [];
-let toastT = 0, toastCard = null;
+/* Messages in the middle of the screen: one at a time, and some quiet between two of them. An answer to a tap comes at once. */
+const notes = [];
+let toastT = 0, toastCard = null, quietT = 99;
 $('toast').addEventListener('click', () => { if (toastCard && toastT > 0) { toastT = 0.01; ui.open(...toastCard); } });
 /** `card` opens when the message is tapped. */
-function toast(text, card) { if (toasts.at(-1)?.text !== text) toasts.push({ text, card }); if (toasts.length > 3) toasts.shift(); }
+function toast(text, card) { if (notes.at(-1)?.text !== text) notes.push({ text, card, at: performance.now() }); if (notes.length > 3) notes.splice(notes.findIndex((n) => n.text), 1); }
+function reply(text, card) { bannerT = 0; $('banner').classList.remove('show'); showNote({ text, card }); }
+function showNote(m) {
+  if (m.big !== undefined) { showBanner(m.small, m.big); return; }
+  const el = $('toast');
+  el.textContent = m.text; toastCard = m.card; el.classList.toggle('link', !!m.card); el.classList.add('show'); toastT = m.card ? 3.6 : 2.6;
+}
 /** The boxes that are open right now, apart from the bars and the message itself. */
 const boxes = () => ['sheet', 'strip', 'bubble', 'trips', 'deal'].filter((id) => !$(id).hidden).length + (bannerT > 0 ? 1 : 0);
 const busy = () => boxes() - ($('bubble').hidden ? 0 : 1) > 1;
+/** Whether the middle of the screen has been empty for long enough. */
+const rested = () => quietT >= SAY.gap;
 function updateToast(dt) {
-  const el = $('toast'), room = $('sheet').hidden && $('strip').hidden && bannerT <= 0 && boxes() < 2;
-  if (toastT > 0 && ((toastT -= dt) <= 0 || !room)) { toastT = 0; el.classList.remove('show'); return; }
-  if (toastT <= 0 && toasts.length && room && !assigning) { const m = toasts.shift(); el.textContent = m.text; toastCard = m.card; el.classList.toggle('link', !!m.card); el.classList.add('show'); toastT = m.card ? 3.4 : toasts.length ? 1.5 : 2.3; }
+  const el = $('toast'), room = $('sheet').hidden && $('strip').hidden && $('deal').hidden && boxes() < 2;
+  if (toastT > 0 && ((toastT -= dt) <= 0 || !$('sheet').hidden || bannerT > 0)) { toastT = 0; el.classList.remove('show'); }
+  if (toastT > 0 || bannerT > 0 || !$('bubble').hidden) quietT = 0; else quietT += dt;
+  if (world.phase === 'day') while (notes.length && notes[0].text && performance.now() - notes[0].at > SAY.old * 1000) notes.shift();
+  if (quietT > 0 && rested() && notes.length && room && !assigning) { quietT = 0; showNote(notes.shift()); }
 }
 
+const stars = [];                     // new stars of this market
 let shownMoney = 0;
 const hud = {};
 /** Touches the DOM only when a value actually changed. */
@@ -588,11 +632,10 @@ function readEvents() {
   const p = world.player;
   for (const e of world.events.splice(0)) {
     if (e.type === 'unlock') {
-      if (world.tale.letters?.[e.id]) world.mail.push(e.id);
       if (e.id !== world.tale.first && !world.thing(e.id)) toast(`${e.label} built!`); save();
-      if (!world.calm && dist(e.at.x, e.at.y, p.x, p.y) > 230) focus = { ...e.at, y: e.at.y - 40, glide: true, look: true, until: performance.now() + 1500 };
       if (e.id === world.tale.first) { story(FIRST[world.state.id].oven); banner(...world.tale.oven); }
-    } else if (e.type === 'toast') toast(e.text);
+    } else if (e.type === 'begun') { save(); audio.horn(); }
+    else if (e.type === 'toast') toast(e.text);
     else if (e.type === 'money') again($('moneyPill'), 'bump');
     else if (e.type === 'rank') toast(`${e.name} is now ${['', 'trained', 'an expert', 'a master'][e.rank]}! ${RANKS[e.rank].info}`);
     else if (e.type === 'lot') { if (!ui.isOpen && !assigning) ui.open('lot', { id: e.id }); }
@@ -609,16 +652,16 @@ function readEvents() {
     else if (e.type === 'carIn') { if (!e.first) toast(`A car: ${e.wants.map((o) => `${o.n} ${GOODS[o.type]}`).join(', ')}`); }
     else if (e.type === 'carDone') { audio.fanfare(); world.mark('carDone'); toast(e.tip ? `Full! +${usd(e.pay)}, and ${usd(e.tip)} for being quick` : `Full! +${usd(e.pay)}`); }
     else if (e.type === 'carLeft') { if (world.phase === 'day') toast(e.pay ? `The car had to go. It paid ${usd(e.pay)}` : 'The car had to go. Another one will come'); }
-    else if (e.type === 'star') { audio.fanfare(); world.confetti(world.player.x, world.player.y - 80, 30); toast(`${'★'.repeat(e.n)} ${bookName(world, e.id).replace(/!$/, '')}! +${usd(e.prize)}`, ['book', { id: e.id }]); }
+    else if (e.type === 'star') { stars.push(e); save(); }           // the book waits until sunset
     else if (e.type === 'sunset') sunset();
     else if (e.type === 'open') { free = false; stripT = 0; save(); if (world.eventOn) { banner(fairTalk().where, fairTalk().name); audio.fanfare(); } }
     else if (e.type === 'morning') { if (world.toys.horn) audio.honk(world.toys.horn); free = false; save(); }
-    else if (e.type === 'fairPlan') { toast(fairTalk().plan); save(); }
+    else if (e.type === 'fairPlan') { reply(fairTalk().plan); save(); }
     else if (e.type === 'fairEnd') later.unshift(() => startShow(e));
-    else if (e.type === 'gear') { const x = e.kind === 'tractor' && world.farm.workers.find((h) => h.job?.k === 'tractor'); toast(e.kind === 'nets' ? `${e.name}: watch the boat!` : x ? `${x.name} drives the ${e.name.toLowerCase()}!` : `${e.name} is yours!`); showOff(e.kind === 'nets' ? BOAT_AT : gearSpot(e.kind)); }
+    else if (e.type === 'gear') { const x = e.kind === 'tractor' && world.farm.workers.find((h) => h.job?.k === 'tractor'); reply(e.kind === 'nets' ? `${e.name}: watch the boat!` : x ? `${x.name} drives the ${e.name.toLowerCase()}!` : `${e.name} is yours!`); showOff(e.kind === 'nets' ? BOAT_AT : gearSpot(e.kind)); }
     else if (e.type === 'road') scene = { ...e, key: `road${world.day}|${Math.round(world.t)}` };
-    else if (e.type === 'toy') { audio.fanfare(); toast(`${TOYS[e.id].name} is yours!`); save(); }
-    else if (e.type === 'surprise') { toast(SURPRISES[e.k]); lookAt(e.at, 2, false, `surprise${world.day}|${Math.round(world.t)}`); }
+    else if (e.type === 'toy') { audio.fanfare(); reply(`${TOYS[e.id].name} is yours!`); save(); }
+    else if (e.type === 'surprise') { toast(SURPRISES[e.k]); pointTo = { at: e.at, icon: { bus: 'smile', crop: 'star', merchant: 'gift' }[e.k], t: 14 }; }
     else if (e.type === 'busOff') toast(e.pay ? `${e.n} of ${e.of} children served! +${usd(e.pay)}` : `The bus leaves. ${e.n} of ${e.of} children served`);
     else if (e.type === 'express') toast(`${e.n} people at once! ${usd(e.tips)} in tips`);
     else if (e.type === 'fund') { toast(`+${usd(e.n)} for Rose's travel fund!`); save(); }
@@ -653,23 +696,14 @@ function introduce(e) {
   if (market) { show(); return; }
   later.push(() => {
     if (e.id === 'present') { ui.open('present'); return; }
-    if (e.id === 'shop') { const t = { x: 300, y: 1010 }; audio.horn(); showOff(t, 2.6); }
-    if (e.id === 'repairs') tour(world.farm.pads.filter((q) => world.thing(q.id)).slice(0, 3));
+    if (e.id === 'shop') { audio.horn(); pointTo = { at: { x: 128, y: 1040 }, icon: 'truck', t: 14 }; }
     show();
   });
 }
-/** The camera visits a few places, one after the other. */
-function tour(list) {
-  const [t, ...rest] = list;
-  if (!t || !world || world.phase === 'day' || Math.hypot(world.input.x, world.input.y) > 0.1) return;
-  lookAt({ x: t.x, y: t.y }, 1.9, true);
-  setTimeout(() => tour(rest), 1900);
-}
-/** Something from the photo stands again: the camera shows it, somebody comes by, and Rose has one line. */
+/** Something from the photo stands again : somebody comes by, and Rose has one line in the evening. */
 function fixed(e) {
   const t = world.thing(e.id), big = ['field', 'meadow', 'terrace', 'square'].includes(e.id), ft = fairTalk();
   save();
-  if (world.phase !== 'day' || big) showOff({ x: e.at.x, y: e.at.y - 40 }, big ? 5 : 3.6);
   banner(e.id === 'terrace' ? 'Your own restaurant!' : big ? 'New land!' : world.tale.back, e.id === 'terrace' ? 'Irrfan\'s' : t.name);
   // The happy moment gets a photo of its own, when everybody is there.
   setTimeout(() => { if (world?.thing(e.id) === t) momentPhoto(t); }, 3600);
@@ -679,7 +713,7 @@ function fixed(e) {
   // In Florida: the storehouse makes Irrfan dream of tables, and six tables make Rosa dream of a festival.
   if (ft.second && e.id === 'store') say.splice(0, 1, ...ft.second);
   if (ft.invite && (t.main || e.id === 'table6') && world.mainDone === 3 && world.whole('table6')) say.push(...ft.invite);
-  if (world.phase === 'day') story(say.slice(0, 2)); else later.push(() => story(say.slice(0, 2)));
+  later.push(() => story(say.slice(0, 2)));          // the market is for looking, the evening for talking
 }
 const fairTalk = () => FAIRTALK[world.state.id] || FAIRTALK.iowa;
 function momentPhoto(t) { const [x, y] = t.at, w = 640, h = 420; takePhoto({ x: clamp(x - w / 2, 0, world.width - w), y: Math.max(0, y - h * 0.62), w, h }, 640, t.photo, true); }
@@ -696,6 +730,7 @@ function sunset() {
   $('strip').hidden = false;
   audio.chime();
   const gone = r.notes.find((n) => n.kind === 'quit');
+  if (stars.length) { const [s] = stars, sum = stars.reduce((a, x) => a + x.prize, 0); audio.fanfare(); world.confetti(world.player.x, world.player.y - 80, 30); toast(stars.length > 1 ? `★ ${stars.length} stars for your book! +${usd(sum)}` : `${'★'.repeat(s.n)} ${bookName(world, s.id).replace(/!$/, '')}! +${usd(s.prize)}`, ['book', { id: s.id }]); stars.length = 0; }
   if (gone) toast(`${gone.name} was unhappy and left`);
   if (r.day === 1) later.push(() => story(FIRST[world.state.id].evening));
   else if (world.mail.length) later.push(() => { const [a, b] = world.tale.letters[world.mail.shift()]; story([[world.tale.lead, a], ['rose', b]]); save(); });      // one letter an evening
@@ -725,8 +760,8 @@ for (const k in POWERS) {
     audio.unlock(); b.blur();
     if (!world || world.phase !== 'day' || world.paused || ui.isOpen) return;
     const field = k === 'harvest' && world.waveField;
-    if (world.use(k)) { again(b, 'fired'); const at = field || { x: world.farm.register.x + 120, y: world.farm.register.y }; if (still()) lookAt({ x: at.x, y: at.y }, k === 'harvest' ? 2 : 3.6, !inView(at, 60)); }
-    else { audio.click(); toast(world.charge[k] < 1 ? `${POWERS[k].name} fills up while you sell` : 'Nobody is in line yet'); }
+    if (world.use(k)) { again(b, 'fired'); const at = field || { x: world.farm.register.x + 120, y: world.farm.register.y }; if (!inView(at, 60)) pointTo = { at, icon: POWERS[k].icon, t: 6 }; }
+    else { audio.click(); reply(world.charge[k] < 1 ? `${POWERS[k].name} fills up while you sell` : 'Nobody is in line yet'); }
   });
   $('powers').append(b);
 }
@@ -745,7 +780,6 @@ function updateDeal() {
   set('deal', o ? `${on}|${o.toy || o.type}|${o.n}|${o.pay}` : '', (v) => {
     $('deal').hidden = !v;
     if (!v) return;
-    if (on && still() && !focus) lookAt({ x: s.ride.x, y: 1190, road: true }, 3, true);
     const text = `${MERCHANT.name}: ${o.toy ? `"${TOYS[o.toy].name}! Only I have it. <b>${usd(o.pay)}</b>?"` : `"I take ${o.n} ${GOODS[o.type]} for <b>${usd(o.pay)}</b>!"`}`;
     $('deal').innerHTML = `<span class="who"></span><div><p>${text}</p><div class="row"><button type="button" class="btn small go" data-yes="1">Deal!</button><button type="button" class="btn small">No, thanks</button></div></div>`;
     $('deal').querySelector('.who').append(o.toy ? toyCanvas(o.toy, '', 60, 60) : faceCanvas(MERCHANT.look, 54));
@@ -773,7 +807,7 @@ function updateHud(dt) {
   bannerT = Math.max(0, bannerT - dt);
   if (stripT > 0 && (stripT -= dt) <= 0) $('strip').hidden = true;
   if (flipT > 0 && (flipT -= dt) <= 0) { world.openMarket(); audio.horn(); }
-  world.hushed = cardWaits();
+  world.hushed = cardWaits(); world.eye = ui.isOpen ? null : view;
   readEvents();
   updateTalk(dt);
   shownMoney = Math.abs(world.money - shownMoney) < 1 ? world.money : lerp(shownMoney, world.money, 1 - Math.exp(-18 * dt));
@@ -825,7 +859,7 @@ function updateHud(dt) {
     const [i, a, b] = v.split('|');
     if (v) $('btnOrder').replaceChildren(iconCanvas(i, 24), Object.assign(document.createElement('b'), { textContent: a }), Object.assign(document.createElement('small'), { textContent: b }));
   });
-  updateTrips(dt); updateJump();
+  updateTrips(dt); updateJump(); updateEdges(dt);
   updateScene();
   updatePowers();
   updateDeal();
@@ -840,9 +874,9 @@ let tripsOpen = false, tripsT = 0, tripsAsked = 0;
 function updateTrips(dt) {
   const w = world, dock = dockOf(), cap = dock?.captain(w.farm);
   set('btnBoat', !!dock && w.phase === 'day' && !assigning, (v) => { $('btnBoat').hidden = !v; });
-  if (dock && !w.tripDay && tripsAsked !== w.day && w.phase === 'day' && !speech && w.t < w.dayLen - w.lastCall - 20) { tripsOpen = true; tripsAsked = w.day; }
+  if (dock && !w.tripDay && tripsAsked !== w.day && w.phase === 'day' && !speech && w.t < w.dayLen - w.lastCall - 20) { tripsOpen = true; tripsAsked = w.day; tripsT = 25; }
   if (tripsT > 0 && (tripsT -= dt) <= 0) tripsOpen = false;
-  const on = tripsOpen && dock && w.phase === 'day' && !ui.isOpen && !assigning && !speech;
+  const on = tripsOpen && dock && w.phase === 'day' && !ui.isOpen && !assigning && !speech && $('deal').hidden;
   const key = !on ? '' : !cap ? 'none' : `${w.trip}|${w.tripDay > 0}|${Object.keys(TRIPS).map((t) => [t, dock.runs(w.farm, t), ...Object.entries(dock.guess(w.farm, t, cap)).flat()].join(',')).join('|')}`;
   set('trips', key, (v) => {
     $('trips').hidden = !v;
@@ -867,7 +901,7 @@ function showMap(id) {
   world = null; speech = null; hint = null; talk.length = 0; later.length = 0; dropInput();
   $('map').hidden = false; document.body.classList.add('on-map');
   for (const k of ['bubble', 'trips', 'ring', 'finger', 'btnBoat', 'btnJump', 'deal', 'power-harvest', 'power-express', 'btnRide', 'signs', 'strip']) $(k).hidden = true;
-  $('toast').classList.remove('show'); toasts.length = 0;
+  $('toast').classList.remove('show'); notes.length = 0; quietT = 99; pointTo = null; stars.length = 0;
   layoutMap();
   pickStop(id);
   if (calmer.matches) mapAt = mapTo;

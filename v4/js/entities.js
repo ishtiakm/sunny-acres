@@ -1207,6 +1207,8 @@ export class Pad {
   draw(ctx, w) {
     const { x, y } = this, s = elastic(this.age / 0.8);
     if (s <= 0) return;
+    // One big thing at a time: the next site is only an outline.
+    if (this.lock && w.site && !this.def.groups) { ctx.setLineDash([12, 11]); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.75)'; rr(ctx, x - 68, y - 44, 136, 88, 18); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 0.55; drawIcon(ctx, this.def.icon, x, y, 1.2); ctx.globalAlpha = 1; return; }
     const lock = this.lock, can = !lock && w.money >= this.remaining, pulse = can ? 0.5 + Math.sin(w.time * 5) * 0.5 : 0.15;
     scaled(ctx, x, y, s, s, () => {
       const W = 146 + pulse * 5 - this.press * 7, H = 98 + pulse * 5 - this.press * 7, L = x - W / 2, T = y - H / 2;

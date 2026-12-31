@@ -408,3 +408,10 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .oldlink { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; color: inherit; font-weight: 600; }
 #mapOld { position: absolute; z-index: 5; right: max(12px, env(safe-area-inset-right)); bottom: max(26px, calc(env(safe-area-inset-bottom) + 14px)); font-size: 14px; color: #fff; text-shadow: 0 1px 3px rgba(20, 60, 90, .8); }
 @media (max-width: 620px) { #mapOld { bottom: auto; top: calc(max(14px, env(safe-area-inset-top)) + 50px); } }
+
+/* --------------------------------------------------------------- version 4.7 */
+/* A round picture at the edge of the screen: something waits out there. */
+.edge { position: fixed; z-index: 6; width: 54px; height: 54px; margin: -27px 0 0 -27px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--green) var(--k, 100%), #eadbbd 0); box-shadow: 0 4px 12px rgba(60, 40, 10, .35); cursor: pointer; }
+.edge[hidden] { display: none; } .edge span { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--cream); } .edge i { position: absolute; inset: 0; pointer-events: none; } .edge i::after { content: ""; position: absolute; right: -9px; top: 50%; margin-top: -7px; border: 7px solid transparent; border-left: 9px solid var(--green); border-right: 0; }
+.edge small { position: absolute; bottom: -9px; padding: 1px 7px; border-radius: 9px; background: var(--ink); color: #fff; font: 800 12px/1.3 var(--font); } .edge small:empty { display: none; }
+.showtime .edge, .on-map .edge, .assigning .edge, .shooting .edge { display: none; }

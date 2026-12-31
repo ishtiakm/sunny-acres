@@ -9,7 +9,7 @@ import {
 import './goods.js';
 import { GROWN, drawWorks, dress } from './looks.js';
 import { GOODS, STATES } from './levels.js';
-import { STORE, UNIT, GEAR, GIFTS, HOMES, FAIR_TIME, PERKS, PERSONAL, PRICES, REST, SELL_BACK, SKILLS, TEAM, TOWN, TOYS, TRAITS, TRIPS } from './rules.js';
+import { BUILD, STORE, UNIT, GEAR, GIFTS, HOMES, FAIR_TIME, PERKS, PERSONAL, PRICES, REST, SELL_BACK, SKILLS, TEAM, TOWN, TOYS, TRAITS, TRIPS } from './rules.js';
 import { newDay } from './market.js';
 import { Worker } from './staff.js';
 import { Builds } from './upgrades.js';
@@ -17,6 +17,7 @@ import { STILL, Spots, pour } from './spots.js';
 import { route } from './walk.js';
 import { ATTRACTION, Lot, Perk, drawFlags, drawSign, drawTruck } from './places.js';
 import { BAY, Dock, Rod, coast, deepSea, drawAir, drawWater } from './sea.js';
+import { isBig, newSite } from './site.js';
 import { HOTEL, IceHouse, Storehouse, drawHotel } from './harbor.js';
 import { PEOPLE } from './texts.js';
 import { Chest } from './chest.js';
@@ -260,6 +261,7 @@ export class Farm extends Builds {
   /** Why a site cannot be paid for yet, in a few words, or ''. */
   padLock(p) {
     if (p.def.groups && !p.paid && this.rest?.open) { const n = Math.floor(this.rest.cheers); if (n < STORE.groups) return `${n} of ${STORE.groups} happy groups`; }
+    if (this.site && p.remaining > 0 && isBig(p.def)) return 'The builders are busy';
     if (p.remaining <= 0 && !this.padFree(p)) return 'Paid! Waits for the manager';
     return '';
   }
@@ -298,7 +300,7 @@ export class Farm extends Builds {
   refreshPads(instant) {
     const n = this.world.level.n, { def } = this;
     for (const d of def.pads || []) {
-      if (d.level > n || (d.ready && !this.ready) || this.unlocked.has(d.id) || this.pads.some((p) => p.id === d.id)) continue;
+      if (d.level > n || this.site?.id === d.id || (d.ready && !this.ready) || this.unlocked.has(d.id) || this.pads.some((p) => p.id === d.id)) continue;
       const paid = this.savedPaid?.[d.id] || 0;
       // Only the next few sites show, so that nobody has to choose between ten things. What has money in it always shows.
       if (!paid && !d.free && this.pads.filter((p) => !p.def.free).length >= (def.sites || 99)) continue;
@@ -355,13 +357,28 @@ export class Farm extends Builds {
     return true;
   }
   unlockPad(pad) {
+    const id = pad.id;
     this.pads.splice(this.pads.indexOf(pad), 1);
-    this.base[pad.id] = pad.def.cost;
+    this.base[id] = pad.def.cost;
+    if (this.world.tale.letters?.[id]) this.world.mail.push(id);
+    if (!this.world.guided && isBig(pad.def)) { this.site = newSite(pad, this.world); this.world.dust(pad.x, pad.y + 6, 12); this.sfx('hammer'); this.events.push({ type: 'begun', id }); return; }
+    this.openPad(pad);
+  }
+  openPad(pad) {
     this.build(pad.id, false, pad.def.lot);
     this.refreshPads(false);
     this.celebrate(pad.id, pad.def.label);
     if (pad.id === 'field') this.openField();
     this.world.cameBack(pad.id);
+  }
+  /** The ribbon falls: the big building is there, people nearby clap, and somebody gets the first loaf. */
+  openSite() {
+    const s = this.site;
+    if (!s) return;
+    this.site = null;
+    this.openPad(s.pad);
+    for (const c of this.customers) if (dist(c.x, c.y, s.x, s.y) < 800 && c.state !== 'enter') c.clap(s, 3);
+    s.first(this, this.typeOf(s.id) || null);
   }
   /** The old fence falls, and the land behind it wakes up. */
   openField() {
@@ -380,7 +397,7 @@ export class Farm extends Builds {
     for (const w of this.workers) w.happyT = 2;
     this.events.push({ type: 'unlock', label: name, id, at });
   }
-  /** An upgrade: a puff of dust and two seconds of hammering. The farm goes on meanwhile. */
+  /** An upgrade: a puff of dust and a few seconds of hammering. The farm goes on meanwhile. */
   startWork(key) {
     const b = this.building(key), p = this.player;
     this.world.dust(b.x, b.y + 6, 9);
@@ -407,10 +424,10 @@ export class Farm extends Builds {
   updateWorks(dt) {
     for (const o of this.works) {
       o.t += dt; o.hit -= dt;
-      if (o.hit <= 0 && o.t < 1.2) { o.hit = 0.3; this.sfx('hammer'); this.puff(o.b.x + rand(-60, 60), o.b.y - rand(0, 40), 4, '#efe0bd'); }
-      if (o.t >= 1.25 && o.b.work && this.building(o.key) === o.b) this.cheerAt(o.key);
+      if (o.hit <= 0 && o.t < BUILD.step - 0.1) { o.hit = 0.45; this.sfx('hammer'); this.puff(o.b.x + rand(-60, 60), o.b.y - rand(0, 40), 4, '#efe0bd'); }
+      if (o.t >= BUILD.step && o.b.work && this.building(o.key) === o.b) this.cheerAt(o.key);
     }
-    this.works = this.works.filter((o) => o.t < 1.25);
+    this.works = this.works.filter((o) => o.t < BUILD.step);
   }
   /** The land around grows nicer with the number of upgrades. */
   regrow(quiet) {
@@ -487,7 +504,7 @@ export class Farm extends Builds {
   update(dt) {
     for (const p of this.perks) p.update(dt, this);
     this.toys.update(dt); this.meadow.update(dt);
-    this.updateWorks(dt); this.spots.update(dt);
+    this.updateWorks(dt); this.spots.update(dt); this.site?.update(dt, this);
     for (const pad of [...this.pads]) pad.update(dt, this, pour, STILL);
     if (this.meadow.open !== this.wide || this.right !== this.long) {
       this.wide = this.meadow.open; this.long = this.right; repaint();
@@ -640,7 +657,7 @@ export class Farm extends Builds {
     for (const k in this.plots) crops[k] = this.plots[k].crops.map((c) => Math.round(c.g * 100) / 100);
     for (const m of this.machines) machines[m.id] = [m.output + (this.rest?.station(m.makes) ? held[m.makes] || 0 : 0), ...m.ports.map((p) => p.count + p.incoming)];
     return {
-      unlocked: [...this.unlocked], placed: { ...this.placed }, base: { ...this.base }, spentOn: { ...this.spentOn }, served: this.stats.served, paid, shelves, crops, machines,
+      unlocked: [...this.unlocked, ...(this.site ? [this.site.id] : [])], placed: { ...this.placed }, base: { ...this.base }, spentOn: { ...this.spentOn }, served: this.stats.served, paid, shelves, crops, machines,
       boat: this.machines.find((m) => m.kind === 'dock')?.pack() || null, ice: this.ice?.pack() || null, rest: this.rest?.pack() || undefined, store: this.store?.pack() || undefined, ready: this.ready || undefined, readyDay: this.readyDay, board: { ...this.board },
       floor: this.cash.value,            // cash on the floor or in the air is kept as well
       ups: JSON.parse(JSON.stringify(this.ups)), upPaid: { ...this.upPaid }, upPick: { ...this.upPick }, upOld: { ...this.upOld }, level: { ...this.level }, miss: { ...this.miss },
@@ -704,7 +721,7 @@ export class Farm extends Builds {
     if (this.bay) add(HOTEL.y, () => { const W = this.world, eve = W.phase === 'evening' ? 1 : 0; drawHotel(ctx, HOTEL.x, HOTEL.y, (id) => W.lit(id), time, eve); });
     else add(BARN.y, () => sprite(ctx, `barn|${this.def.id}`, BARN.x, BARN.y, -112, -150, 234, 172, (c) => drawBarn(c, 0, 0, this.def.order[0], ...th.barn)));
     add(this.parked.y, () => drawTruck(ctx, this.parked.x, this.parked.y, 1, 0, 1, truckTint(this.world)));
-    this.toys.collect(add, ctx, vis); this.meadow.collect(add, ctx, vis); this.rest?.collect(add, ctx, vis); collectStory(add, ctx, this.world); this.helpers.collect(add, ctx);
+    this.toys.collect(add, ctx, vis); this.meadow.collect(add, ctx, vis); this.rest?.collect(add, ctx, vis); this.site?.collect(add, ctx, time); collectStory(add, ctx, this.world); this.helpers.collect(add, ctx);
     if (!this.world.photoAll) for (const pad of this.pads) add(pad.y - 41, () => pad.draw(ctx, this));
     add(FENCE_Y, () => this.drawFrontFence(ctx, th));
     if (party) add(SHOW.y, () => ATTRACTION[this.def.id](ctx, SHOW.x, SHOW.y, time));

@@ -24,7 +24,7 @@ export const HAPPY = { come: 0.4, basket: 0.6, tip: 0.1, wait: 0.4 };
 
 /** The light of a day, as shares of its length: when the gold of the morning is gone, when the sky turns orange,
     and when the first lamp goes on. Then how much small life there is; `cars` is the time between two of them. */
-export const LIGHT = { morning: 0.2, sunset: 0.66, lamps: 0.74, butterflies: 7, birds: 4, fireflies: 34, cars: [5, 13] };
+export const LIGHT = { morning: 0.2, sunset: 0.66, lamps: 0.785, butterflies: 7, birds: 4, fireflies: 34, cars: [5, 13] };
 
 
 /* ------------------------------------------------------------------ staff */
@@ -131,6 +131,10 @@ export const LEVEL_COST = [1, 2.8, 6];
 export const SAME_COST = [1, 1.8, 3];
 /** The stand of a product grows with its field or kitchen. These are its steps. */
 export const STAND = ['space', 'sign', 'display'];
+/** Building. From a price of `big` on it takes `time` seconds, with a fence, scaffolding and a ribbon; an improvement takes `step` seconds. */
+export const BUILD = { big: 400, time: 30, step: 4 };
+/** Messages in the middle of the screen: seconds between two of them, and after how many seconds an old one is not worth saying. */
+export const SAY = { gap: 5, old: 20 };
 /** A helper costs this much, and more for each one who is already there. */
 export const HIRE = [40, 30];
 
