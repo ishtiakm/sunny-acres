@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#8fd16a">
+  <title>Sunny Acres 4: Rose's Old Photo</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%238fd16a'/%3E%3Ccircle cx='16' cy='18' r='9' fill='%23f0503c'/%3E%3Cpath d='M16 11l-5-3 4 0 1-4 1 4 4 0z' fill='%23377d3a'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game" aria-label="Farm and market game. Move with WASD or the arrow keys, or drag. Tap a worker or building to open its card."></canvas>
+  <div id="spots"></div>
+
+  <!-- One slim row on every screen. In the morning and in the evening most of it goes away. -->
+  <div id="hud">
+      <div class="pill money" id="moneyPill" data-tip="Your money">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="8" width="28" height="17" rx="4" fill="#2f9e55"/><rect x="4.5" y="10.5" width="23" height="12" rx="2.5" fill="#6fdc8c"/><circle cx="16" cy="16.5" r="4.5" fill="#2f9e55"/></svg>
+        <span id="money">$0</span>
+      </div>
+      <div class="pill carry" id="carryPill" data-tip="What you carry" hidden>
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 11h24l-3 15a2 2 0 0 1-2 1.5H9A2 2 0 0 1 7 26z" fill="#d79a55"/><path d="M4 11h24l-.8 4H4.8z" fill="#b67837"/><path d="M9 11a7 7 0 0 1 14 0" fill="none" stroke="#b67837" stroke-width="2.5"/></svg>
+        <span id="carry">0/6</span>
+      </div>
+      <button id="btnPhoto" class="photochip" type="button" aria-label="Rose's old photo" data-tip="Rose's old photo" hidden><canvas width="120" height="84"></canvas></button>
+      <button id="goal" class="goalchip" type="button" hidden><span id="goalIcon"></span><span class="gtext"><b id="goalText"></b><span class="bar"><i id="goalFill"></i></span></span><small id="goalN"></small></button>
+      <div class="pill clock" id="clock" hidden>
+        <span class="sky" data-tip="The sun shows how much of the market is left"><i id="sun"></i></span><b id="dayClock">4:00</b>
+        <button id="btnPause" class="mini-btn" type="button" title="Pause (Space)" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pa" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" fill="currentColor"/><path class="pl" d="M8 4.6v14.8L19.5 12z" fill="currentColor"/></svg></button>
+        <button id="btnSpeed" class="mini-btn" type="button" title="Speed" aria-label="Speed">1x</button>
+        <button id="btnClose" class="mini-btn wide" type="button" aria-label="Close the market early">Close</button>
+      </div>
+      <button id="btnSky" class="infochip" type="button" hidden></button><button id="btnOrder" class="infochip" type="button" hidden></button>
+      <span class="space"></span>
+      <button id="btnReceipt" class="btn round" type="button" aria-label="How the market went" data-tip="How the market went" hidden><span data-dock="receipt"></span></button>
+      <button id="btnMoon" class="btn round" type="button" aria-label="Look at the night" data-tip="Evening or night" hidden><span data-dock="moon"></span></button>
+      <button hidden id="btnCam" class="btn round" type="button" title="Take a photo of the farm" aria-label="Take a photo of the farm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7H8l1.5-2.5h5L16 7h2.5A1.5 1.5 0 0 1 20 8.5v9A1.5 1.5 0 0 1 18.5 19h-13A1.5 1.5 0 0 1 4 17.5z" fill="currentColor"/><circle cx="12" cy="12.8" r="3.6" fill="#fff8e6"/><circle cx="12" cy="12.8" r="1.8" fill="currentColor"/></svg></button>
+      <button id="btnMute" class="btn round" type="button" title="Mute (M)" aria-label="Mute sound" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a8 8 0 0 1 0 11"/></g><path class="off" d="M16 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </button>
+      <button id="btnMenu" class="btn round" type="button" title="Menu" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
+      <div id="pausedNote" hidden>Paused</div>
+  </div>
+  <div id="strip" role="status" aria-live="polite" hidden></div>
+  <div id="flash" aria-hidden="true"></div>
+
+  <div id="banner" aria-live="polite"><small id="bannerSmall"></small><b id="bannerBig"></b></div>
+  <div id="bottom">
+    <div id="quick">
+      <button id="btnBoat" class="roundkey" type="button" aria-label="Go to the boat" data-tip="The boat" hidden><span data-dock="boat"></span></button>
+      <button id="btnRide" class="roundkey" type="button" aria-label="Ride the tractor" data-tip="Ride the tractor" hidden><span data-dock="tractor"></span><small></small></button>
+      <button id="btnJump" class="roundkey" type="button" aria-label="Go to the restaurant" hidden><span></span><small></small><i class="dot" hidden></i></button>
+      <span id="powers"></span>
+    </div>
+    <div id="trips" hidden></div>
+    <div id="deal" hidden></div>
+    <div id="bubble" hidden role="status" aria-live="polite"><span id="who"></span><div><p id="say"></p><button id="skipLink" type="button">Skip</button></div></div>
+    <div id="signs" hidden>
+      <button id="btnMorning" class="btn" type="button">Morning</button>
+      <button id="btnMarket" type="button"><i aria-hidden="true"></i><small id="signWas">Closed</small><b id="signText">Open market</b></button>
+    </div>
+    <nav id="dock" aria-label="Your farm">
+      <button id="btnStaff" type="button" hidden><span data-dock="farmer"></span><small>Staff</small><i class="dot" hidden></i></button>
+      <button id="btnBoard" type="button" hidden><span data-dock="board"></span><small>Sales</small></button>
+      <button id="btnPrices" type="button" hidden><span data-dock="tag"></span><small>Prices</small></button>
+      <button id="btnShop" type="button" hidden><span data-dock="truck"></span><small>Shop</small></button>
+      <button id="btnDeco" type="button" hidden><span data-dock="flower"></span><small>Decorate</small></button>
+    </nav>
+  </div>
+  <div id="map" hidden>
+    <div id="mapWorld"><canvas id="mapCanvas" aria-hidden="true"></canvas><div id="dots"></div><canvas id="mapTruck" aria-hidden="true"></canvas></div>
+    <div class="maptop"><h1>Sunny Acres 4<small>Rose's Old Photo</small></h1><span class="pill fundpill" title="Rose's travel fund"><i id="fundIcon" aria-hidden="true"></i><b id="fundSum" aria-label="Rose's travel fund"></b><small id="fundNote" role="status" hidden></small></span><button id="mapAlbum" class="btn" type="button">Postcards</button><button id="mapMenu" class="btn round" type="button" title="Menu" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>
+    <div id="farmRow" aria-label="Your farms"></div>
+    <div id="mapPanel"><div><h2 id="mapTitle"></h2><ul id="mapStars"></ul></div><button id="mapGo" class="btn go big" type="button">Play</button></div>
+  </div>
+  <div id="version">Version 4.1</div>
+  <div id="tray" hidden aria-label="Your things"></div>
+  <div id="assignBar" hidden><span id="assignWho"></span><b id="assignText"></b><button class="btn small" id="assignAuto" type="button">Help anywhere</button><button class="btn small" id="assignCancel" type="button">Cancel</button></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <div class="modal" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden><div class="card" id="sheetCard"></div></div>
+  <div id="ring" hidden></div>
+  <svg id="finger" viewBox="0 0 44 48" hidden aria-hidden="true"><path d="M22 45L4 24h10V4h16v20h10z" fill="#ffb01f" stroke="#fff" stroke-width="5" stroke-linejoin="round" paint-order="stroke"/></svg>
+  <div id="tip" role="tooltip" hidden></div>
+
+  <script>
+    // Browsers refuse ES modules on pages opened straight from disk (file://), so a
+    // double-clicked index.html uses the pre-built single-file copy instead.
+    (function () {
+      var s = document.createElement('script');
+      if (location.protocol === 'file:') s.src = 'js/bundle.js';
+      else { s.type = 'module'; s.src = 'js/main.js'; }
+      document.body.appendChild(s);
+    })();
+  </script>
+  <noscript>This game needs JavaScript.</noscript>
+</body>
+</html>
