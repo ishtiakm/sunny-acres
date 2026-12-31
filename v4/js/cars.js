@@ -26,10 +26,8 @@ class Want {
     if (!p) return;
     const c = this.car, n = a.streak++;
     this.got++;
-    if (a === w.player) c.byMe = (c.byMe || 0) + 1;
     w.send(this.type, p.x, p.y, () => ({ x: this.inX, y: this.inY - 34 }), () => { c.trunk.push(this.type); c.ride.bump = 1; w.sfx('pop', n, far ? 0.3 : 1); }, { h: 80 });
     if (c.wants.every((o) => o.got >= o.n)) c.full();
-    if (a === w.player) w.world.hand.car(c);
   }
   /** Where the next piece can come from: a crate `m`, the shelf `s` or a field `p`. A helper who was not sent leaves shelves half full. */
   source(w, sent) {

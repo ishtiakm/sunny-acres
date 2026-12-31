@@ -17,7 +17,7 @@ export const RUSH = { base: 0.45, peaks: [[0.3, 1.05, 0.09], [0.66, 1.05, 0.09]]
 /** Rose's word gets around: how many shoppers come at first, and what brings more of them. */
 export const CROWD = { start: 0.62, word: [0, 0.04, 0.07, 0.1], building: 0.02, upgrade: 0.004, built: 0.02, most: 0.95 };
 /** The quiet end of a market: `time` seconds, but never more than this `part` of a short one. Nobody new arrives `before` it begins. */
-export const QUIET = { time: 30, part: 0.15, before: 6 };
+export const QUIET = { time: 20, part: 0.15, before: 6 };
 /** What used to bring more shoppers now also makes them happier. A thing with "crowd: 0.1" brings `come` of it as more shoppers,
     and it fills their baskets, their tips and their patience by these shares of it. */
 export const HAPPY = { come: 0.4, basket: 0.6, tip: 0.1, wait: 0.4 };
@@ -57,13 +57,13 @@ export const NAMES = ['Ana', 'Ben', 'Cleo', 'Dev', 'Elif', 'Finn', 'Gia', 'Hugo'
 export const STAFF = {
   /** What a worker with these stars is worth per day: base + best * a + others * b. */
   wage: { base: 4, best: 12, other: 3 },
-  walk: [98, 112],        // how fast they walk, for everybody and for good. Nothing makes it faster than `quick`
-  slow: 85, quick: 125,
+  walk: [155, 170],        // how fast they walk, for everybody and for good. Nothing makes it faster than `quick`
+  slow: 130, quick: 180,
   load: [4, 1.5],         // items per trip at no stars, and what each star adds
   tower: 6, crate: 10,    // up to `tower` pieces in the arms, then a crate, and from `crate` on a small cart
   least: 3,               // they start to walk for this many pieces, or when a shelf is nearly empty
-  rest: [1.8, 3.4],           // seconds after every delivery. A fixed job needs only the first
-  busy: 0.5,             // at most this share of the team has something to fetch at the same time
+  rest: [0.4, 0.8],           // seconds after every delivery. A fixed job needs only the first
+  busy: 0.8,             // at most this share of the team has something to fetch at the same time
   extra: 0.015,           // chance of one extra piece for each star
   tip: 0.01,              // what each star of the person at the register adds to the tip
   growth: 0.2,            // stars per fully busy day at two stars
@@ -127,21 +127,16 @@ export const UPGRADES = {
 export const EFFECT = { quality: 0.2, recipe: 0.05, display: 0.1, sign: 0.4, more: 0.3, thrift: 0.35, shelf: 10, space: 8, oven: [1, 2, 2.8], grow: 1.35, engine: 0.82, bait: 0.2, scan: 0.7, tips: 0.05 };
 /** What the first, second and third step cost. `SAME_COST` is for what stayed as it was in 4.6: the register, tables, the counter
     and the storehouse, and for a step that somebody had begun to pay for before 4.7. */
-export const LEVEL_COST = [1, 2.8, 6];
+export const LEVEL_COST = [1, 2.1, 3.8];
 export const SAME_COST = [1, 1.8, 3];
 /** Goods that come later sell for more, so their steps cost more, too. */
-export const LATER = { apple: 1.5, coconut: 2, spice: 2, pie: 1.6, cake: 1.6, rgrill: 2.4, shack: 2.4, crabhouse: 2.4 };
+export const LATER = { apple: 1.5, coconut: 1.7, spice: 1.7, pie: 1.6, cake: 1.6, rgrill: 2, shack: 2, crabhouse: 2 };
 /** The stand of a product grows with its field or kitchen. These are its steps. */
 export const STAND = ['space', 'sign', 'display'];
 /** Building. From a price of `big` on it takes `time` seconds, with a fence, scaffolding and a ribbon; an improvement takes `step` seconds. */
-export const BUILD = { big: 400, time: 30, step: 4 };
-/** A hand now and then. From market `from` on, `first` seconds after opening, and `gap` seconds after the last one somebody
-    waves, never farther away than `near`. After `wait` seconds the team does it alone. A hand brings `tip` (a part of what the
-    farm sells in a market), but never less than `least`. `line`: from so many people the second till opens; `gold`: pieces of a
-    golden batch, which sell for double. */
-export const HAND = { from: 2, first: 22, gap: [42, 66], wait: 40, near: [430, 330], tip: 0.045, least: 3, line: 5, gold: 6 };
+export const BUILD = { big: 400, time: 8, step: 1.5 };
 /** Messages in the middle of the screen: seconds between two of them, and after how many seconds an old one is not worth saying. */
-export const SAY = { gap: 5, old: 20 };
+export const SAY = { gap: 3, old: 20 };
 /** A helper costs this much, and more for each one who is already there. */
 export const HIRE = [40, 30];
 
@@ -160,9 +155,9 @@ export const HIRE = [40, 30];
     `cart`: goods that the manager's cart carries from the market to the storehouse, and `drive` how fast it goes.
     `busy`: guests keep away while one pair of hands has this many tables waiting; `praise`: how much a well served table adds
     to the number of groups that come at the same time. */
-export const REST = { tip: 0.4, quick: 30, slow: 95, candles: 0.1, hand: 60, dishes: 100, shade: 1.4, walk: [85, 105], read: 4, eat: 24, bill: 2.5, coins: 40, swap: 20, drinks: 0.85,
-  hold: [6, 14], tray: [6, 10], cycle: 78, day: [[0, 0.55], [0.3, 0.6], [0.5, 0.8], [0.68, 1.5], [1, 1.5]], last: 36, line: 3, queue: 70, fill: 0.7, ask: 2,
-  most: 8, cooks: 3, fee: [250, 200], cart: 24, drive: 230, busy: 3, praise: 0.5, treat: 0.75, help: 14, rest: 1.2, cook: 5 };
+export const REST = { tip: 0.4, quick: 30, slow: 95, candles: 0.1, hand: 60, dishes: 100, shade: 1.4, walk: [116, 140], read: 1.5, eat: 15, bill: 1, coins: 40, swap: 20, drinks: 0.85,
+  hold: [6, 14], tray: [6, 10], cycle: 51, day: [[0, 0.55], [0.3, 0.6], [0.5, 0.8], [0.68, 1.5], [1, 1.5]], last: 36, line: 3, queue: 70, fill: 0.7, ask: 2,
+  most: 8, cooks: 3, fee: [250, 200], cart: 24, drive: 230, busy: 3, praise: 0.5, treat: 0.75, help: 8, rest: 0.25, cook: 1.2 };
 /** What a happy table orders on top while it eats: part of the bill, and how often. */
 export const TREATS = { dessert: { say: 'Dessert!', part: 0.4, often: 3 }, drink: { say: 'One more drink!', part: 0.3, often: 3 }, round: { say: 'A round for the table!', part: 0.6, often: 2 } };
 
@@ -231,15 +226,15 @@ export const GEAR = {
 /* ----------------------------------------------------------------- market */
 
 export const MARKET = {
-  base: 14, perShelf: 6, few: 3, more: 1.5,  // shoppers per UNIT: for each of the first `few` goods, and for every one after them
+  base: 18, perShelf: 7.5, few: 3, more: 1.5,  // shoppers per UNIT: for each of the first `few` goods, and for every one after them
   patience: 17,           // seconds at an empty shelf
   hidden: 14,             // the same, before patience is part of the game
   crowd: 3,               // at most this many people wait at one empty shelf
   inside: { start: 6, goods: 2, each: 2, most: 20, bus: 26 },   // room for shoppers with the first two goods, more for every further one, and with a bus
   bare: 0.3,              // how much people still want what they see is empty
   line: 8,                // with this many in line the next ones look around first
-  walk: [96, 118], kid: [112, 128],   // how fast shoppers and children walk
-  sale: 2,                // seconds for one shopper at the register
+  walk: [155, 170], kid: [160, 176],   // how fast shoppers and children walk
+  sale: 1.1,                // seconds for one shopper at the register
 };
 export const PRICES = [
   { name: 'Low',     mult: 0.8,  want: 1.45, refuse: 0,    extra: 0.3 },

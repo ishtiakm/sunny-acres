@@ -18,7 +18,6 @@ import { route } from './walk.js';
 import { ATTRACTION, Lot, Perk, drawFlags, drawSign, drawTruck } from './places.js';
 import { BAY, Dock, Rod, coast, deepSea, drawAir, drawWater } from './sea.js';
 import { isBig, newSite } from './site.js';
-import { Hand } from './hand.js';
 import { HOTEL, IceHouse, Storehouse, drawHotel } from './harbor.js';
 import { PEOPLE } from './texts.js';
 import { Chest } from './chest.js';
@@ -714,7 +713,6 @@ export class Farm extends Builds {
     this.cash.drawFloor(ctx);
     this.world.yard?.drawFloor(ctx);
     for (const c of this.world.cars.list) c.drawFloor(ctx);
-    this.world.hand.drawFloor(ctx, time);
     if (!this.world.photoAll) { for (const l of this.lots) l.draw(ctx, this); this.spots.draw(ctx); }
     this.rod?.draw(ctx, this);
 
@@ -727,7 +725,7 @@ export class Farm extends Builds {
     if (this.bay) add(HOTEL.y, () => { const W = this.world, eve = W.phase === 'evening' ? 1 : 0; drawHotel(ctx, HOTEL.x, HOTEL.y, (id) => W.lit(id), time, eve); });
     else add(BARN.y, () => sprite(ctx, `barn|${this.def.id}`, BARN.x, BARN.y, -112, -150, 234, 172, (c) => drawBarn(c, 0, 0, this.def.order[0], ...th.barn)));
     add(this.parked.y, () => drawTruck(ctx, this.parked.x, this.parked.y, 1, 0, 1, truckTint(this.world)));
-    this.toys.collect(add, ctx, vis); this.meadow.collect(add, ctx, vis); this.rest?.collect(add, ctx, vis); this.site?.collect(add, ctx, time); this.world.hand.collect(add, ctx, time); collectStory(add, ctx, this.world); this.helpers.collect(add, ctx);
+    this.toys.collect(add, ctx, vis); this.meadow.collect(add, ctx, vis); this.rest?.collect(add, ctx, vis); this.site?.collect(add, ctx, time); collectStory(add, ctx, this.world); this.helpers.collect(add, ctx);
     if (!this.world.photoAll) for (const pad of this.pads) add(pad.y - 41, () => pad.draw(ctx, this));
     add(FENCE_Y, () => this.drawFrontFence(ctx, th));
     if (party) add(SHOW.y, () => ATTRACTION[this.def.id](ctx, SHOW.x, SHOW.y, time));
@@ -761,7 +759,6 @@ export class Farm extends Builds {
     if (this.world.show) return;
     for (const c of this.customers) c.drawBubble(ctx, this);
     this.register.drawProgress(ctx, this);
-    this.world.hand.drawOver(ctx, this.time);
     this.player.drawOverlay(ctx, this);
     for (const h of this.workers) h.drawOverlay(ctx, this);
     // At most two red signs at the same time, the most important ones.
@@ -965,7 +962,6 @@ export class World extends Guide {
     this.setupDays();
     this.setupPlans();
     this.setupMoments();
-    this.hand = new Hand(this);      // somebody waves now and then
     this.setupStory();
     this.setupGuide();
     this.expert = expert;
@@ -993,7 +989,7 @@ export class World extends Guide {
   }
 
   get width() { return this.farm?.right || FARM_W; }
-  get playerSpeed() { return (this.errand ? 330 : 240) * this.hand.slow * (1 + this.up.speed * 0.08) * (this.farm?.tractor.rider ? 1 + this.farm.tractor.lv * 0.12 : 1); }
+  get playerSpeed() { return (this.errand ? 330 : 240) * (1 + this.up.speed * 0.08) * (this.farm?.tractor.rider ? 1 + this.farm.tractor.lv * 0.12 : 1); }
   get harvestRate() { return 1 + this.up.harvest * 0.2; }
   mark(name) { this.marks.add(name); }
   /** How strong one of Rose's gifts is, or 1 without it. */
@@ -1110,7 +1106,7 @@ export class World extends Guide {
       this.player.update(dt, this.farm);
       this.collide(this.player, dt);
       this.farm.update(dt);
-      if (this.trading) { this.updateMoments(dt); this.hand.update(dt); } else this.idleMoments(dt);
+      if (this.trading) this.updateMoments(dt); else this.idleMoments(dt);
     } else if (this.show) this.farm.rest?.salute(dt);
     for (const list of [this.fly, this.floats, this.particles]) {
       let n = 0;

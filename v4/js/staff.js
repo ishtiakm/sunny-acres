@@ -196,7 +196,6 @@ export class Worker extends Actor {
     this.happyT = Math.max(0, this.happyT - dt);
     this.greet(w, dt);
     if (this.five) { this.highFive(w, dt); this.animate(dt); return; }
-    if (this.held) { this.act = ''; this.animate(dt); return; }      // needs a hand, see hand.js
     const kind = this.task?.kind || JOB_SKILL[this.job?.k] || 'field';
     this.rate = this.pace(w);
     this.walkSpeed = this.stride;
@@ -233,7 +232,7 @@ export class Worker extends Actor {
     return team.filter((h) => h.task || h.load).length < Math.max(1, Math.ceil(team.length * STAFF.busy)) && this.calm(w);
   }
   /** Whether one more person on the way still leaves about half of the team standing. */
-  calm(w) { const team = w.team.filter((h) => !h.dayOff && !h.away && !h.driving); return team.filter((h) => h !== this && (h.vx || h.vy)).length < Math.max(1, Math.floor(team.length * 0.5)); }
+  calm(w) { const team = w.team.filter((h) => !h.dayOff && !h.away && !h.driving); return team.filter((h) => h !== this && (h.vx || h.vy)).length < Math.max(1, Math.floor(team.length * STAFF.busy)); }
   /** Goes to the home spot of the job and does something small there. */
   home(w, dt) {
     const h = this.place(w);

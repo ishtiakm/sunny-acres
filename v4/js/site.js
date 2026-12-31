@@ -24,9 +24,9 @@ export class Site {
   /** Where the truck is: it drives along the road, stops below the site, and leaves again. */
   get truck() {
     const t = this.t, stop = this.x, from = Math.max(-120, stop - 1300);
-    if (t < 4) { const k = t / 4; return { x: from + (stop - from) * (1 - (1 - k) ** 2), run: true }; }
-    if (t < BUILD.time * 0.72) return { x: stop, run: false };
-    const k = t - BUILD.time * 0.72;
+    const come = BUILD.time * 0.28; if (t < come) { const k = t / come; return { x: from + (stop - from) * (1 - (1 - k) ** 2), run: true }; }
+    if (t < BUILD.time * 0.78) return { x: stop, run: false };
+    const k = t - BUILD.time * 0.78;
     return k < 5 ? { x: stop + 60 * k * k + 40 * k, run: true } : null;
   }
   update(dt, f) {
@@ -38,9 +38,9 @@ export class Site {
       return;
     }
     this.t += dt;
-    if ((this.hit -= dt) <= 0) { this.hit = rand(0.45, 0.8); if (this.t > 5) { if (W.eye && this.x > W.eye.x && this.x < W.eye.x + W.eye.w) audio.hammer(); f.puff(this.x + rand(-70, 70), this.y - rand(0, 60), 2, '#efe0bd'); } }
+    if ((this.hit -= dt) <= 0) { this.hit = rand(0.45, 0.8); if (this.t > BUILD.time * 0.35) { if (W.eye && this.x > W.eye.x && this.x < W.eye.x + W.eye.w) audio.hammer(); f.puff(this.x + rand(-70, 70), this.y - rand(0, 60), 2, '#efe0bd'); } }
     // Boards fly over from the truck, three loads of them.
-    const at = [4.2, BUILD.time * 0.34, BUILD.time * 0.62][this.stage];
+    const at = [BUILD.time * 0.3, BUILD.time * 0.48, BUILD.time * 0.66][this.stage];
     if (at && this.t >= at) {
       this.stage++;
       for (let i = 0; i < 5; i++) f.send('plank', this.x + rand(-30, 30), LANE - 50, { x: this.x + rand(-60, 60), y: this.y - rand(0, 30) }, () => f.sfx('pop', i + 2, 0.4), { dur: 0.9, h: 150, delay: i * 0.22 });
@@ -48,7 +48,7 @@ export class Site {
     if (this.t >= BUILD.time) { this.ready = true; f.dust?.(this.x, this.y); }
   }
   collect(add, ctx, time) {
-    const { x, y, w } = this, up = clamp((this.t - 4) / (BUILD.time * 0.75), 0, 1), H = 24 + up * 112, q = this.truck;
+    const { x, y, w } = this, up = clamp((this.t - BUILD.time * 0.3) / (BUILD.time * 0.6), 0, 1), H = 24 + up * 112, q = this.truck;
     if (q && !this.ready) add(LANE, () => drawTruck(ctx, q.x, LANE, 1, q.run ? time : 0, 1, this.tint));
     add(y - 60, () => {
       // The new walls behind a cloth.
