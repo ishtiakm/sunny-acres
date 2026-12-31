@@ -77,8 +77,8 @@ export class Storehouse extends Machine {
   get cap() { return STORE.cap[Math.min(this.lv || 0, 2)]; }
   get busy() { return false; }
   bin(type) { return this.bins.find((b) => b.needs === type); }
-  /** Counts what came in today: for the day that proves that the market feeds both. */
-  note(w, type) { const s = w.today.stored; s[type] = (s[type] || 0) + 1; }
+  /** Counts what came in: for the board that proves that the market feeds both. */
+  note(w, type) { const s = w.today.stored; s[type] = (s[type] || 0) + 1; w.counted(type); }
   update(dt) { this.age += dt; for (const b of this.bins) b.bump = Math.max(0, b.bump - dt * 5); }
   pack() { return this.bins.map((b) => b.count + b.incoming); }
   unpack(list) { (Array.isArray(list) ? list : []).slice(0, this.bins.length).forEach((n, i) => { if (Number.isInteger(n) && n > 0) this.bins[i].count = Math.min(n, STORE.cap[2] + 20); }); }

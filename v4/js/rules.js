@@ -124,8 +124,15 @@ export const UPGRADES = {
     [o('twin', 'One more register', 1.1), o('tips', 'Tip jar', 1.1), was(o('sweets', 'Free sweets', 0.8))]] },
 };
 /** What the options do, in numbers. */
-export const EFFECT = { quality: 0.15, recipe: 0.05, display: 0.06, sign: 0.4, thrift: 0.35, shelf: 10, space: 8, oven: [1, 2, 2.8], grow: 1.35, engine: 0.82, bait: 0.2, scan: 0.7, tips: 0.05 };
-export const LEVEL_COST = [1, 1.8, 3];
+export const EFFECT = { quality: 0.2, recipe: 0.05, display: 0.1, sign: 0.4, more: 0.3, thrift: 0.35, shelf: 10, space: 8, oven: [1, 2, 2.8], grow: 1.35, engine: 0.82, bait: 0.2, scan: 0.7, tips: 0.05 };
+/** What the first, second and third step cost. `SAME_COST` is for what stayed as it was in 4.6: the register, tables, the counter
+    and the storehouse, and for a step that somebody had begun to pay for before 4.7. */
+export const LEVEL_COST = [1, 2.8, 6];
+export const SAME_COST = [1, 1.8, 3];
+/** The stand of a product grows with its field or kitchen. These are its steps. */
+export const STAND = ['space', 'sign', 'display'];
+/** A helper costs this much, and more for each one who is already there. */
+export const HIRE = [40, 30];
 
 /** The restaurant. `tip`: the most for quick service, all of it up to `quick`
     seconds and nothing after `slow`. `candles` come on top. `hand` and `dishes`: seconds that guests wait, `shade` makes it longer.
@@ -143,10 +150,10 @@ export const REST = { tip: 0.3, quick: 20, slow: 75, candles: 0.1, hand: 45, dis
   most: 15, fee: [250, 200], cart: 24, drive: 380, busy: 3, praise: 0.5 };
 
 /** The storehouse between the market and the restaurant. `cap`: how many of each kind it holds, before and after its two improvements.
-    The market can feed both on a day when `each` of every kind came in and at most one shopper in twenty (`share`, but never fewer than `lost`) left because a shelf was empty.
-    Until that day everything in it is sold at sunset for `sale` of its price, so that every market is a new try.
+    The market can feed both when `each` of every kind came in, all markets together. The board counts, and a tick stays.
+    A new table can be bought when `groups` groups went home happy from the last one.
     `team`: places for more helpers in the market. */
-export const STORE = { cap: [14, 26, 40], each: 10, lost: 5, share: 0.05, sale: 0.8, team: 2 };
+export const STORE = { cap: [14, 26, 40], each: 10, groups: 3, team: 2 };
 /** Who runs the market while the player is at the restaurant. The wage is counted like all others. */
 export const MANAGER = { name: 'Marisol', wage: 40 };
 

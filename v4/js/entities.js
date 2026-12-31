@@ -545,6 +545,8 @@ export class Customer extends Actor {
       this.shelf.count--;
       o.got++;
       this.total += w.price(o.type);
+      // It smells wonderful: a small smile.
+      if (o.got === 1 && w.count(w.keyOf(o.type), 'quality') && Math.random() < 0.6) { this.squash = 1; w.steam(this.x + 14, this.y - 70); w.float('♥', this.x + 16, this.y - 84, '#f0607f', 20); }
       this.pat = Math.min(1, this.pat + 0.12);
       this.receive(w, o.type, p.x, p.y, true);
       return;
@@ -1034,6 +1036,8 @@ export class Shelf {
       sprite(ctx, `shelf|${this.type}|${lk(this)}`, x, y, ...LOOKS.shelfSize, (c) => LOOKS.shelf(c, this));
       for (let row = 0; row < 2; row++) for (let i = 0; i < this.count; i++) { if (Math.floor(i % 10 / 5) !== row) continue; const p = this.itemPos(i); drawIcon(ctx, this.type, p.x, p.y, 0.92); }
       sprite(ctx, `shelfF|${this.type}|${lk(this)}`, x, y, ...LOOKS.shelfSize, (c) => LOOKS.shelfFront(c, this));
+      // Finer goods shine.
+      if (this.count && w.count(w.keyOf(this.type), 'quality')) for (let i = 0; i < 2; i++) { const k = (w.time * 0.55 + i * 0.5) % 1, p = this.itemPos((Math.floor(w.time * 0.55 + i * 0.5) * 7 + i * 3) % Math.min(10, this.count)), a = Math.sin(k * Math.PI) * 7; for (const [dx, dy] of [[a, 1.6], [1.6, a]]) { ctx.fillStyle = '#fffbe0'; ctx.beginPath(); ctx.ellipse(p.x + 5, p.y - 7, dx, dy, 0, 0, 7); ctx.fill(); } }
       if (!this.count && w.demand(this.type) && Math.sin(w.time * 5) > -0.3) label(ctx, 'EMPTY', x, y - 12, 15, '#fff', '#c94a38', 5);
     });
   }
@@ -1194,24 +1198,26 @@ export class Pad {
     // A site that appears under the player waits until they step off it first.
     if (!on && this.age > 0.4) this.armed = true;
     this.press = lerp(this.press, on ? 1 : 0, 1 - Math.exp(-14 * dt));
-    if (!on || !this.armed || p.stillT < still || w.money <= 0) return;
+    this.lock = w.padLock(this);
+    if (this.remaining <= 0) { if (!this.lock) w.unlockPad(this); return; }        // paid, and now everything else is there too
+    if (!on || this.lock || !this.armed || p.stillT < still || w.money <= 0) return;
     this.paid += pour(w, this, this.x, this.y, this.def.cost, this.remaining, dt);
-    if (this.remaining <= 0) w.unlockPad(this);
+    if (this.remaining <= 0 && w.padFree(this)) w.unlockPad(this);
   }
   draw(ctx, w) {
     const { x, y } = this, s = elastic(this.age / 0.8);
     if (s <= 0) return;
-    const can = w.money >= this.remaining, pulse = can ? 0.5 + Math.sin(w.time * 5) * 0.5 : 0.15;
+    const lock = this.lock, can = !lock && w.money >= this.remaining, pulse = can ? 0.5 + Math.sin(w.time * 5) * 0.5 : 0.15;
     scaled(ctx, x, y, s, s, () => {
       const W = 146 + pulse * 5 - this.press * 7, H = 98 + pulse * 5 - this.press * 7, L = x - W / 2, T = y - H / 2;
-      ctx.fillStyle = `rgba(150,255,150,${0.2 + pulse * 0.25})`; rr(ctx, L - 9, T - 9, W + 18, H + 18, 28); ctx.fill();
-      box(ctx, 'rgba(58,190,92,.78)', L, T, W, H, 21);
+      ctx.fillStyle = lock ? 'rgba(255,255,255,.2)' : `rgba(150,255,150,${0.2 + pulse * 0.25})`; rr(ctx, L - 9, T - 9, W + 18, H + 18, 28); ctx.fill();
+      box(ctx, lock ? 'rgba(150,146,132,.72)' : 'rgba(58,190,92,.78)', L, T, W, H, 21);
       // The pad fills from the bottom as money goes in.
       const f = this.paid / this.def.cost;
       if (f > 0) { ctx.save(); rr(ctx, L, T, W, H, 21); ctx.clip(); ctx.fillStyle = '#ffd04a'; ctx.fillRect(L, T + H * (1 - f), W, H * f); ctx.restore(); }
       ctx.setLineDash([14, 10]); ctx.lineDashOffset = -w.time * 16; ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; rr(ctx, L + 5, T + 5, W - 10, H - 10, 17); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
       disc(ctx, 'rgba(255,255,255,.92)', x, y - 4, 27); drawIcon(ctx, this.def.icon, x, y - 4, 1.4);
-      const text = `${this.def.label}: $${this.remaining.toLocaleString('en-US')}`;
+      const text = lock ? (this.def.groups ? `${this.def.label}: ${lock}` : lock) : `${this.def.label}: $${this.remaining.toLocaleString('en-US')}`;
       ctx.font = `800 16px ${FONT}`;
       const tw = ctx.measureText(text).width + 26;
       box(ctx, 'rgba(50,36,24,.2)', x - tw / 2, y + 31, tw, 30, 15); box(ctx, '#fffaf0', x - tw / 2, y + 28, tw, 30, 15);

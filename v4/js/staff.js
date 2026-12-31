@@ -108,13 +108,13 @@ export class Worker extends Actor {
     const heading = w.workers.reduce((a, h) => a + (h !== this && h.task?.to === s ? h.load : 0), 0), space = s.space - heading;
     if (space >= 2) add(type, s, kind, 1 + (space / s.cap) * 1.7 + (w.short(type) ? 1.7 : 0), m);
   }
-  /** The storehouse of the restaurant comes before the shelves, apart from a shelf that is nearly empty.
+  /** The storehouse of the restaurant and the shelves take turns, and a shelf that is nearly empty comes first.
       The manager's cart fetches what grows far away. */
   toStore(w, type, kind, add, m) {
     const b = w.store?.bin(type), p = w.plots[type];
     if (!b || !p || (w.managed && dist(p.x, p.y, b.inX, b.inY) > 1000)) return;
     const heading = w.workers.reduce((a, h) => a + (h !== this && h.task?.to === b ? Math.max(h.load, h.cap || 0) : 0), 0), space = b.space - heading;
-    if (space >= 2) add(type, b, kind, 3.3 + (space / b.m.cap) * 0.8, m);
+    if (space >= 2) add(type, b, kind, 1.5 + (space / b.m.cap) * 1.3, m);
   }
   /** A big order that waits in the loading bay. */
   toYard(w, type, kind, add, m) {

@@ -3,12 +3,12 @@
 
 import { Market } from './market.js';
 import { WET } from './entities.js';
-import { EFFECT, GEAR, ICE, HOME_LOAD, LEVEL_COST, REST, STORE, UPGRADES } from './rules.js';
+import { EFFECT, GEAR, ICE, HOME_LOAD, LEVEL_COST, REST, SAME_COST, STAND, STORE, UPGRADES } from './rules.js';
 import { GOODS } from './levels.js';
 import { dress } from './looks.js';
 
 export class Builds extends Market {
-  setupBuilds() { this.ups = {}; this.spentOn = {}; this.upPaid = {}; this.upPick = {}; }
+  setupBuilds() { this.ups = {}; this.spentOn = {}; this.upPaid = {}; this.upPick = {}; this.upOld = {}; }
 
   /** What makes `type`: a field or a machine. */
   source(type) { return this.plots[type] || this.machines.find((m) => m.makes === type); }
@@ -21,8 +21,19 @@ export class Builds extends Market {
     return this.plots[key] ? 'field' : this.machines.find((m) => m.id === key)?.kind;
   }
   building(key) { return key === 'till' ? this.register : this.rest?.building(key) ? this.rest.building(key) : key.startsWith('shelf:') ? this.shelves[key.slice(6)] : this.plots[key] || this.machines.find((m) => m.id === key); }
-  /** Every key that can be upgraded. */
-  keys() { return [...Object.keys(this.plots), ...this.machines.map((m) => m.id), ...Object.keys(this.shelves).map((t) => `shelf:${t}`), 'till', ...(this.rest?.keys || [])]; }
+  /** Everything that can be improved. The stand of a product has no key here: it grows with its field or kitchen. */
+  keys() { return [...Object.keys(this.plots), ...this.machines.map((m) => m.id), 'till', ...(this.rest?.keys || [])]; }
+  /** The stand that belongs to a field or kitchen, or null. */
+  stand(key) { const t = key === 'till' || key.startsWith('shelf:') ? null : this.typeOf(key); return t && this.shelves[t] && this.keyOf(t) === key ? `shelf:${t}` : null; }
+  /** The stand is never behind its product. */
+  growStand(key) {
+    const s = this.stand(key);
+    if (!s) return;
+    const list = (this.ups[s] ||= []);
+    while (list.length < Math.min(STAND.length, this.upLevel(key))) list.push(STAND[list.length]);
+    if (!list.length) delete this.ups[s];
+    this.applyUps(s);
+  }
 
   count(key, id) { let n = 0; for (const u of this.ups[key] || []) if (u === id) n++; return n; }
   /** Which list of improvements belongs to it. A pond works like a field, but has words of its own. */
@@ -31,7 +42,10 @@ export class Builds extends Market {
   upLevel(key) { return (this.ups[key] || []).length; }
   upCost(key, id) {
     const u = UPGRADES[this.upKind(key)], level = this.upLevel(key), opt = u.levels[level]?.find((x) => x.id === id);
-    return opt ? Math.round(u.cost * LEVEL_COST[level] * opt.cost * this.k / 5) * 5 : 0;
+    if (!opt) return 0;
+    const old = this.upOld[key] || ['till', 'table', 'pass', 'store'].includes(this.kindOf(key)), s = old ? null : this.stand(key);
+    // The price is for both: the field or kitchen, and its stand. A stand that is already that big costs nothing.
+    return Math.round((u.cost * opt.cost + (s && this.upLevel(s) <= level ? UPGRADES.shelf.cost : 0)) * (old ? SAME_COST : LEVEL_COST)[level] * this.k / 5) * 5;
   }
   option(key, id) { return this.options(key)[this.upLevel(key)]?.find((x) => x.id === id); }
   /** What can be chosen for the next step: one thing at first, then one of two. Empty at the top. */
@@ -50,11 +64,13 @@ export class Builds extends Market {
   /** A step is paid for: the thing grows. */
   finishUp(key, id) {
     this.spentOn[key] = (this.spentOn[key] || 0) + this.upCost(key, id);
-    delete this.upPaid[key]; delete this.upPick[key];
+    delete this.upPaid[key]; delete this.upPick[key]; delete this.upOld[key];
     const b = this.building(key), had = b.crops?.length;
     b.work ||= 0.001;               // the crew hammers for a moment before the new look pops up
     (this.ups[key] ||= []).push(id);
     this.applyUps(key);
+    const s = this.building(this.stand(key) || '-'); if (s) s.work = b.work;
+    this.growStand(key);
     // New plants pop up one after the other.
     if (had) b.crops.slice(had).forEach((c, i) => { c.pop = -1 - i * 0.28; c.g = 0.7; });
     this.world.lv.up++;
@@ -91,14 +107,16 @@ export class Builds extends Market {
     const now = this.count(key, 'more'), k = this.hurry(s) * (plus === 'more' ? EFFECT.oven[Math.min(2, now + 1)] / EFFECT.oven[now] : 1);
     return Math.round(this.world.dayLen / s.rate * k);
   }
+  /** What happens to the stand with the next step, in one short line, or ''. */
+  standEffect(key) { const s = this.stand(key), n = s ? this.upLevel(s) : 0; return s && n <= this.upLevel(key) && STAND[n] ? this.effect(s, STAND[n]) : ''; }
   /** What an option changes, in one short line. */
   effect(key, id) {
     const type = this.typeOf(key), n = (x) => this.count(key, x), b = this.building(key);
     if (id === 'more' || id === 'fast') return `${this.capacity(type)} → ${this.capacity(type, id)} ${GOODS[type]} per market`;
-    if (id === 'quality') { const a = this.price(type), z = this.price(type, undefined, 1); return a === z ? '15% more for every sale' : `Sells for $${a} → $${z}`; }
+    if (id === 'quality') { const a = this.price(type), z = this.price(type, undefined, 1); return a === z ? '20% more for every sale' : `Sells for $${a} → $${z}`; }
     return {
       thrift: `${n('thrift') ? 7 : 'About 1'} in ${n('thrift') ? 10 : 3} need no ${b.ports?.[0] ? GOODS[b.ports[0].needs] : 'goods'}`,
-      space: `Holds ${b.cap} → ${b.cap + EFFECT.space}`, display: 'People wait 40% longer, pay 6% more', sign: '40% more people want it',
+      space: `Holds ${b.cap} → ${b.cap + EFFECT.space}`, display: 'People wait 40% longer, pay 10% more', sign: '40% more people want it, and more of it',
       scan: 'The line moves 40% faster', twin: `${b.lanes} → ${b.lanes + 1} people pay at the same time`, sweets: 'People wait in line 40% longer', tips: 'Every sale earns 5% more',
       seats: 'Room for 2 → 4 guests', shade: `Guests wait ${Math.round((REST.shade - 1) * 100)}% longer`, candles: `Tips are ${Math.round(REST.candles * 100)}% of the bill higher`, pass: `Holds ${REST.hold[0]} → ${REST.hold[1]} plates of each kitchen. Waiters carry ${REST.tray[0]} → ${REST.tray[1]}`,
       engine: 'Every trip takes 18% less time', bait: 'Every trip brings home 20% more', room: b.kind === 'store' ? `Holds ${b.cap} → ${STORE.cap[n('room') + 1]} of each` : `Holds ${ICE.small} → ${ICE.big} pieces`,

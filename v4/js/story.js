@@ -169,6 +169,21 @@ export function moveKitchens(s) {
   return s;
 }
 
+/** Before 4.7 a stand had steps of its own. Money in an unfinished one goes back to the player, every other step that somebody had
+    begun keeps its old price, and what the storehouse got today counts on the new board. */
+export function calmDown(s) {
+  if (!s?.farm || s.ed >= 47) return s;
+  s = JSON.parse(JSON.stringify(s));
+  const f = s.farm, paid = f.upPaid && typeof f.upPaid === 'object' ? f.upPaid : {}, n = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
+  let back = 0;
+  f.upOld = {};
+  for (const k in paid) if (k.startsWith('shelf:')) { back += n(paid[k]); delete paid[k]; } else if (n(paid[k])) f.upOld[k] = 1;
+  f.board = { ...(f.today?.stored || {}) };
+  if (String(s.story?.wish?.id).startsWith('shelf:')) s.story.wish = null;
+  s.money = n(s.money) + Math.round(back);
+  return s;
+}
+
 export class Story extends Moments {
   setupStory() {
     this.fairs = 0;
@@ -197,7 +212,7 @@ export class Story extends Moments {
   /** The entries of the challenge book that belong to this state. */
   get book() { const p = this.state.prices; return CHALLENGES.filter((c) => (!c.state || c.state === this.state.id) && (!c.type || p[c.type] || this.state.menu?.[c.type])); }
   /** How bright a window of Hotel Rosa is, from 0 to 1. */
-  lit(id) { if (id === 'festival') return this.fairs ? 1 : this.whole('square') ? 0.8 : 0; if (this.farm?.unlocked.has(id)) return 1; const p = this.farm?.pads.find((x) => x.id === id); return p ? p.paid / p.def.cost : 0; }
+  lit(id) { if (id === 'festival') return this.fairs ? 1 : this.whole('square') ? 0.8 : 0; if (this.farm?.unlocked.has(id)) return 1; const p = this.farm?.pads.find((x) => x.id === id); return p ? Math.min(0.95, p.paid / p.def.cost) : 0; }
   get things() { return STORY[this.state.id]?.things || []; }
   thing(id) { return this.things.find((t) => t.id === id); }
   /** Whether it stands again. */
@@ -206,7 +221,7 @@ export class Story extends Moments {
   get mainDone() { return this.farm.shops; }
   get fairReady() { return this.whole(this.tale.site || 'meadow'); }
   /** The building site that is worth a look now: one with money in it, else the cheapest. */
-  get nextThing() { return this.farm.pads.filter((p) => this.thing(p.id)).sort((a, b) => (b.id === 'meadow') - (a.id === 'meadow') || ['terrace', 'manager', 'store'].reduce((n, id) => n || (b.id === id) - (a.id === id), 0) || (b.paid > 0) - (a.paid > 0) || a.remaining - b.remaining)[0] || null; }
+  get nextThing() { return this.farm.pads.filter((p) => this.thing(p.id) && p.remaining > 0).sort((a, b) => (b.id === 'meadow') - (a.id === 'meadow') || ['manager', 'store', 'terrace'].reduce((n, id) => n || (b.id === id) - (a.id === id), 0) || (b.paid > 0) - (a.paid > 0) || a.remaining - b.remaining)[0] || null; }
   get storyCrowd() { return this.things.reduce((a, t) => a + (t.id === this.tale.first || t.home || !this.whole(t.id) ? 0 : CROWD.built), 0); }
 
   /** A site from the photo is paid for: somebody comes by who missed it. */
@@ -237,14 +252,20 @@ export class Story extends Moments {
     if (kind === 'house') { const h = HOMES[o.house]; return h ? { name: h.name, cost: h.cost, own: true } : null; }
     if (kind === 'town') { const t = TOWN[this.state.id]?.[id]; return t && !this.chest.town[id] ? { name: t.name, cost: t.cost, own: true } : null; }
     if (kind === 'me') { const c = PERSONAL[id]?.cost[this.up[id]]; return c ? { name: PERSONAL[id].name, cost: c } : null; }
-    if (kind === 'up') { const c = this.farm.building(id) && this.farm.cheapest(id); return c ? { name: (this.farm.option(id, this.farm.nextUp(id)) || this.farm.offers(id)[0]).name, cost: c } : null; }
-    if (kind === 'pad') { const p = this.farm.pads.find((x) => x.id === id); return p ? { name: p.def.label, cost: p.remaining } : null; }
+    if (kind === 'up') { const c = this.farm.building(id) && this.farm.cheapest(id); return c ? { name: (this.farm.option(id, this.farm.nextUp(id)) || this.farm.offers(id)[0]).name, cost: c + (this.farm.upPaid[id] || 0), paid: this.farm.upPaid[id] || 0 } : null; }
+    if (kind === 'pad') { const p = this.farm.pads.find((x) => x.id === id); return p && p.remaining > 0 ? { name: p.def.label, cost: p.def.cost, paid: p.paid } : null; }
     return null;
   }
   get wishNow() {
     const p = this.wish && this.priceOf(this.wish);
     if (this.wish && !p) this.wish = null;
-    return p ? { ...this.wish, ...p, have: Math.min(p.cost, p.own ? this.wallet : this.money) } : null;
+    return p ? { ...this.wish, ...p, have: Math.min(p.cost, (p.paid || 0) + (p.own ? this.wallet : this.money)) } : null;
+  }
+  /** What could be the next goal: building sites first, then a few other things, the cheapest first. */
+  get goals() {
+    const f = this.farm, near = (a, b) => a.cost - (a.paid || 0) - b.cost + (b.paid || 0), all = (l, n) => l.map(([kind, id]) => ({ kind, id, ...this.priceOf({ kind, id }) })).filter((x) => x.cost).sort(near).slice(0, n), w = this.wishNow;
+    const list = [...all(f.pads.filter((p) => !f.padLock(p)).map((p) => ['pad', p.id]), 5), ...all(f.keys().map((k) => ['up', k]), 2), ...(this.has('shop') ? [...all([['house', 'house']], 1), ...all(Object.keys(TOWN[this.state.id] || {}).map((k) => ['town', k]), 1)] : [])];
+    return w && !list.some((x) => x.kind === w.kind && x.id === w.id) ? [w, ...list] : list;
   }
   setWish(kind, id) { this.wish = this.wish?.kind === kind && this.wish.id === id ? null : { kind, id }; }
 

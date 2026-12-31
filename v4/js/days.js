@@ -8,7 +8,7 @@ import { Bank } from './bank.js';
 import { clamp } from './entities.js';
 import { newDay } from './market.js';
 import { candidate, fairWage } from './staff.js';
-import { CRATES, FAIR_TIME, GROWING, MANAGER, MARKET_TIME, MOOD, PERKS, POSTERS, QUIET, STAFF, STORE, TEAM, UNIT } from './rules.js';
+import { HIRE, CRATES, FAIR_TIME, GROWING, MANAGER, MARKET_TIME, MOOD, PERKS, POSTERS, QUIET, STAFF, STORE, TEAM, UNIT } from './rules.js';
 
 /** Parts of the game that cost money are never locked. Rose only waits with the explanation. */
 const FREE = {
@@ -68,7 +68,7 @@ export class Days extends Bank {
   fair(w) { return fairWage(w.skill, w.trait); }
   /** More goods need more hands, the storehouse needs two more, and every step of Rose's house has one more bed. */
   get maxStaff() { return Math.min(TEAM.ever, Math.min(TEAM.most, TEAM.start + Math.max(0, Object.keys(this.farm.shelves).length - TEAM.goods) + (this.farm.store ? STORE.team : 0)) + (this.chest?.own.house || 0) + (this.farm.perk('bunkhouse') ? PERKS.bunkhouse.staff : 0)); }
-  get hireFee() { return this.has('wages') ? 40 : 40 + 25 * this.farm.team.length; }
+  get hireFee() { return HIRE[0] + (this.has('wages') ? 0 : HIRE[1] * this.farm.team.length); }
   /** Three new faces. Nobody shares a first name with anyone else around. */
   refreshPool() {
     this.pool = [];
@@ -131,7 +131,7 @@ export class Days extends Bank {
     const posts = this.post?.(open / MARKET_TIME) || [];
     for (const p of posts) this.chest.fund += p.n;
     this.sea?.night(this, d);
-    const trial = f.storeNight(d, open >= this.dayLenAt * 0.95);
+    const trial = f.storeNight();
     this.contractNight();
     const stars = this.bookNight();
     const fair = this.fairNight(d), pay = this.settle(), more = this.review?.(d);

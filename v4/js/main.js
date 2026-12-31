@@ -239,7 +239,7 @@ function hit(sx, sy, touch) {
   if (world.guided) return null;
   const plus = f.spots.at(x, y, touch ? 44 : 30);
   if (plus) return ['building', { key: plus }];
-  for (const t in f.shelves) if (inside(f.shelves[t], -62, -90, 62, 32)) return ['building', { key: `shelf:${t}` }];
+  for (const t in f.shelves) if (inside(f.shelves[t], -62, -90, 62, 32)) return ['building', { key: f.keyOf(t) }];
   if (inside(f.register, -68, -60, 68, 32)) return ['building', { key: 'till' }];
   for (const m of f.machines) if (m.kind === 'house' ? inside(m, -92, -150, 92, 14) : m.kind === 'dock' ? inside(m, -240, -95, 20, 60) : m.kind === 'store' ? inside(m, -108, -146, 108, 130) : m.station ? inside(m, m.kind === 'kitchen' ? -74 : -58, m.kind === 'kitchen' ? -142 : -112, m.kind === 'kitchen' ? 74 : 58, 16) : inside(m, -122, -90, 122, 95)) return ['building', { key: m.id }];
   if (f.rest?.open) { if (inside(f.rest.pass, -122, -110, 160, 12)) return ['building', { key: 'pass' }]; for (const t of f.rest.tables) if (!t.visit && inside(t, -48, -48, 48, 14)) return ['building', { key: t.id }]; }
@@ -485,7 +485,7 @@ press('btnJump', jump);
 press('btnShop', () => ui.open('shop'));
 press('btnDeco', () => { audio.click(); startPlace(null); });
 press('btnPhoto', () => ui.open(world.tale.picture === 'hotel' ? 'hotel' : 'rose'));
-press('goal', () => { const g = goalNow(); if (g?.car) lookAt({ x: g.car.x - 40, y: g.car.y - 60 }, 3, true); else if (g) ui.open(...g.card); });
+press('goal', () => { const g = goalNow(); if (g) ui.open(...g.card); });
 press('btnReceipt', () => ui.open('receipt'));
 press('btnMoon', () => { world.moon = !world.moon; audio.click(); });
 press('btnClose', () => ui.open('closeAsk'));
@@ -759,14 +759,13 @@ $('deal').addEventListener('click', (e) => {
   save();
 });
 
-/** The one goal that shows during a market: a waiting car, the pinned wish, or one thing in the photo. */
+/** The one goal that shows during a market: what the player picked, else the next building. */
 function goalNow() {
-  const w = world, o = w.phase === 'day' && w.cars.waiting, h = w.wishNow, t = w.nextThing;
-  if (o) { const q = o.wants.find((x) => x.got < x.n) || o.wants[0]; return { icon: iconCanvas(q.type, 30), key: `car${q.type}${o.spot}`, text: 'A car waits', n: o.got, of: o.total, note: `${o.got}/${o.total}`, car: o }; }
-  if (h) return { icon: wishCanvas(h, 34), key: h.kind + h.id, text: h.name, n: h.have, of: h.cost, note: h.have >= h.cost ? 'Yours!' : usd(h.cost), card: ['wish', {}] };
+  const w = world, h = w.wishNow, t = w.nextThing, sum = (have, cost) => (have >= cost ? 'Ready!' : `${usd(have)} of ${usd(cost)}`);
+  if (h) return { icon: wishCanvas(h, 34), key: h.kind + h.id, text: h.name, n: h.have, of: h.cost, note: sum(h.have, h.cost), card: ['goals', {}] };
+  if (t) { const have = Math.min(t.def.cost, w.money + t.paid); return { icon: iconCanvas(t.def.icon, 30), key: t.id, text: t.def.label, n: have, of: t.def.cost, note: sum(have, t.def.cost), card: ['goals', {}] }; }
   // The storehouse stands, and the market still has to show that it can fill it.
   if (w.farm.store && !w.farm.ready) { const q = w.farm.trial; return { icon: iconCanvas('store', 30), key: 'feed', text: 'Fill the storehouse', n: q.n, of: q.of, note: `${q.n}/${q.of}`, card: ['building', { key: 'store' }] }; }
-  if (t) return { icon: iconCanvas(t.def.icon, 30), key: t.id, text: t.def.label, n: Math.min(t.def.cost, w.money + t.paid), of: t.def.cost, note: w.money >= t.remaining ? 'Ready!' : usd(t.remaining), card: ['thing', { id: t.id }] };
   return null;
 }
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;

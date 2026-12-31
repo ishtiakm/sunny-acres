@@ -64,7 +64,7 @@ export class Market {
     // From the gate they see which shelves are empty, and most of them want something else then.
     const like = (t) => this.weight(t) * (this.shelves[t].count > 1 ? 1 : MARKET.bare);
     const pickOne = (list) => { let r = Math.random() * list.reduce((a, t) => a + like(t), 0); for (const t of list) if ((r -= like(t)) <= 0) return t; return list[0]; };
-    const n = (type) => { const more = (0.5 + PRICES[this.priceLevel(type)].extra) + 1.5 * this.basket; return 1 + Math.floor(more) + (Math.random() < more % 1); };
+    const n = (type) => { const more = (0.5 + PRICES[this.priceLevel(type)].extra) + 1.5 * this.basket + EFFECT.more * this.count(`shelf:${type}`, 'sign'); return 1 + Math.floor(more) + (Math.random() < more % 1); };
     const smell = this.world.guided && this.world.tale.good;
     if (smell && this.shelves[smell]) return [{ type: smell, n: 1, got: 0 }];   // everybody came for the smell of it
     if (this.world.guided && this.stats.served < 3) return [{ type: types[0], n: 3, got: 0 }];
@@ -80,7 +80,7 @@ export class Market {
   flow() { const p = this.world.t / this.world.dayLen, r = this.rest?.open && this.def.rush || RUSH; return this.world.guided ? 1 : r.peaks.reduce((a, [at, n, w]) => a + n * Math.exp(-(((p - at) / w) ** 2)), r.base); }
   /** Every building and upgrade brings more people to the farm. */
   crowd() {
-    const w = this.world, own = this.keys().filter((k) => !/^(shelf:|table|pass)/.test(k)), ups = own.reduce((a, k) => a + this.upLevel(k), 0);   // the tables have guests of their own
+    const w = this.world, own = this.keys().filter((k) => !/^(table|pass)/.test(k)), ups = own.reduce((a, k) => a + this.upLevel(k), 0);   // the tables have guests of their own
     return Math.min(CROWD.most, CROWD.start + CROWD.word[Math.min(w.day, CROWD.word.length) - 1] + CROWD.building * Math.max(0, own.length - 2) + CROWD.upgrade * ups + (w.storyCrowd || 0));
   }
   /** How many shoppers have room at the same time. */
