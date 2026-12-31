@@ -2,6 +2,21 @@
 
 Version 4 has its own saved games. Everybody starts from the beginning, and versions 1, 2 and 3 stay as they are.
 
+## 4.7
+
+After playing 4.6 in Iowa and Florida. No new buildings and no new goods: a farm grows by getting better, not by getting faster and fuller. Version 4.6 stays playable in the folder `v4.6/`, and there is a link to it on the map.
+
+- **A calm market.** Fewer shoppers, who each buy more: at most 20 at the same time, 26 with a bus, and never more than 8 in line. Who sees a long line looks around first.
+- **A calm team.** Nobody runs any more. Skill, rank and good mood make people carry more or bring one extra. About half of the team stands at its place, wipes the counter or waters the plants.
+- **Things are earned.** Two to five purchases in a normal market. The stand of a product now grows together with its field or kitchen, so there is one step instead of two. The second and third steps cost more, and steps of late goods cost more than those of early ones. Among the building sites, these prices changed: the fair entrance ($4,000 instead of $5,000), coconut palms ($600), the spice garden ($900) and tables 3 to 10 ($700 to $2,900). New tables come with four seats.
+- **The storehouse board counts over many markets.** A tick stays. You can pay for the terrace while the board fills, and it opens when the manager is there.
+- **Time to see it.** A big building takes half a minute, with a fence, scaffolding, a truck and a ribbon, and it opens when you are looking. The camera never moves by itself. Pictures at the edge of the screen show where something happens. Messages come one after the other, and the last half minute of a market is quiet.
+- **A calm restaurant.** At most eight people, one waiter for every two tables, each with tables of their own. Guests come slowly, read the menu, stay longer and order something on top when they are happy. The evening is the busy time.
+- **A hand now and then.** About once a minute somebody close to you waves: a heavy crate, a basket for the car, the second register, a golden batch, a runaway hen, a full net, a cheeky pelican, a chef with a flaming pan, a birthday cake. You walk over and help for a few seconds, and get a tip and a high five. If you do not come, somebody else does it.
+- **The challenge book** asks for less in one market, because fewer people come. Stars you have stay.
+- **Fixed:** goods that the tractor or Big Harvest threw into the storehouse did not count on its board. When the storehouse was full, the board could never be finished.
+- **Older saves:** the first time 4.7 opens, it copies your game from 4.6 and never changes the original. Everything you built and everybody you hired stays. What you have begun to pay for keeps its old price, or a lower one, and money in a half paid shelf comes back to you.
+
 ## 4.6
 
 After playing 4.5. The market feeds the restaurant now, and each has its own people. Saved games go on.

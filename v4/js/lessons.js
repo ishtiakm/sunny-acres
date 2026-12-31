@@ -37,6 +37,7 @@ const LATER = [
 /* After that, only what follows from something the player just got. */
   { id: 'open', calm: true, stay: true, say: 'Turn the sign when you are ready. The market opens!', when: (w) => w.baked && w.marks.has('openRose'), at: () => ui('#btnMarket'), done: (w) => w.has('market') },
   { id: 'job', say: 'Tap your helper and give them a job. They keep at it all day.', when: (w) => w.farm.workers.length > 0 && w.farm.workers[0].age > 3 && !w.farm.workers.some((x) => x.job), at: (w) => { const x = w.farm.workers[0]; return x && { x: x.x, y: x.y, h: 85 }; }, done: (w) => w.farm.workers.some((x) => x.job) },
+  { id: 'hand', say: 'Somebody waves! Walk to the green ring and lend a hand. If you are busy, a helper does it.', when: (w) => w.hand?.now && !w.hand.now.on, at: (w) => { const p = w.hand?.bot(); return p && { x: p.x, y: p.y, h: 70 }; }, done: (w) => w.hand?.busy || w.marks.has('hand') },
   { id: 'ride', say: 'Somebody drives the tractor for you. Or walk to it and take a ride, just for fun!', when: (w) => w.farm.tractor.lv > 0 && w.farm.tractor.state === 'park' && w.t > 25, at: (w) => ({ x: w.farm.tractor.x, y: w.farm.tractor.y, h: 100 }), done: (w) => w.marks.has('rode') },
   { id: 'mend', calm: true, say: 'Stand still on a green square. Coins fly in, and it is built.', when: (w) => w.day >= 2 && w.phase === 'morning' && w.farm.unlocked.size < 3, at: (w) => { const p = w.nextThing; return p && { x: p.x, y: p.y, h: 60 }; }, done: (w) => w.farm.unlocked.size > 2 },
 ];

@@ -17,7 +17,7 @@ Open `index.html`, or serve the folder with `python3 -m http.server`.
 
 It is plain JavaScript and Canvas with no dependencies. After changing anything in `js/`, run `node build.mjs` to update the copy used when the page is opened straight from disk.
 
-## Three versions
+## The versions
 
 | | Play | Files | Fixed point |
 | --- | --- | --- | --- |
@@ -25,8 +25,9 @@ It is plain JavaScript and Canvas with no dependencies. After changing anything 
 | **Version 2**, about running a business | https://ishtiakm.github.io/sunny-acres/v2/ | `v2/` | tags `v2.0`, `v2.1` and so on |
 | **Version 3**, a story in short levels | https://ishtiakm.github.io/sunny-acres/v3/ | `v3/` | tags `v3.0`, `v3.1` and so on |
 | **Version 4**, two farms: Rose's farm in Iowa and Irrfan's pier in Florida, with a restaurant and a festival | https://ishtiakm.github.io/sunny-acres/v4/ | `v4/` | tags `v4.0`, `v4.1` and so on |
+| **Version 4.6**, the faster game from before 4.7, kept as it was | https://ishtiakm.github.io/sunny-acres/v4.6/ | `v4.6/` | tag `v4.6` |
 
-They share no files and no saved games, so each one can be changed or deleted without touching the others. What changed is listed in `v2/CHANGELOG.md`, `v3/CHANGELOG.md` and `v4/CHANGELOG.md`.
+They share no files and no saved games, so each one can be changed or deleted without touching the others. The first time version 4.7 opens, it copies the saved game of 4.6 into its own and never changes the original. What changed is listed in `v2/CHANGELOG.md`, `v3/CHANGELOG.md` and `v4/CHANGELOG.md`.
 
 **Tag a version after merging it** (here 3.0; raise `VERSION` in `v3/js/rules.js` for the next one):
 
