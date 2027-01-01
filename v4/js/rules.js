@@ -1,6 +1,6 @@
 // Every number that shapes the game, apart from the levels (levels.js). Data only, no logic.
 
-export const VERSION = '4.7';
+export const VERSION = '4.8';
 
 /* ------------------------------------------------------------------- time */
 
@@ -268,6 +268,9 @@ export const BUS = { time: 62, kids: [5, 1], good: 0.7 };
 export const MERCHANT_DEAL = { most: 12, pay: 1.3 };
 /** The golden crop, by state. */
 export const PRIZE = [15, 45, 70];
+/** Level 1 is done when a farm runs by itself: in one whole market the helpers bring this part of the goods,
+    and at most this part of the shoppers leaves because a shelf is empty. */
+export const ALONE = { team: 0.75, empty: 0.1 };
 /** What Rose puts into the travel fund after the first fair, and after every other one. */
 export const FAIR = { prize: 500, again: 60 };
 /** Order cars. They come `from` this market on; `first` and `gap` are the seconds before one turns in, `last` how long before sunset

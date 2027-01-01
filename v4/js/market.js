@@ -3,10 +3,12 @@
 import { clamp } from './entities.js';
 import { CRATES, CRAVE, CROWD, EFFECT, GIFTS, HAPPY, MARKET, PERKS, POSTERS, PRICES, RUSH, STAFF, UNIT } from './rules.js';
 
-export const newDay = () => ({ earned: 0, tickets: 0, tables: 0, guests: 0, tips: 0, plates: 0, tablePay: 0, tableFast: 0, tablesFull: 0, tablesLost: 0, full: 0, carsFull: 0, carsPart: 0, carsPay: 0, carFast: 0, carBig: 0, wages: 0, spent: 0, served: 0, dropped: 0, landed: 0, half: 0, halfPay: 0, lost: { empty: 0, queue: 0, price: 0 }, stored: {}, want: {}, sold: {}, missed: {}, pricey: {}, made: {} });
+export const newDay = () => ({ earned: 0, tickets: 0, tables: 0, guests: 0, tips: 0, plates: 0, tablePay: 0, tableFast: 0, tablesFull: 0, tablesLost: 0, full: 0, carsFull: 0, carsPart: 0, carsPay: 0, carFast: 0, carBig: 0, wages: 0, spent: 0, served: 0, mine: 0, team: 0, dropped: 0, landed: 0, half: 0, halfPay: 0, lost: { empty: 0, queue: 0, price: 0 }, stored: {}, want: {}, sold: {}, missed: {}, pricey: {}, made: {} });
 const add = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
 
 export class Market {
+  /** Counts who brings the goods: the player or the team. */
+  brought(a) { this.today[a === this.player ? 'mine' : 'team']++; }
   setupMarket() {
     this.level = {};                 // price level per product, 1 = Normal
     this.today = newDay();

@@ -1,4 +1,5 @@
 // The journey: every state with its farm. This file is data only.
+// The order here is the order of the levels: Iowa is level 1, Florida is level 2.
 // To add a state, copy a block, give it a new id and a place on the map, and remove `soon`.
 //
 // Farm:   `order` is the order of the shelves. Positions are measured on one farm (see SLOTS in world.js).
@@ -46,42 +47,9 @@ export const STATES = [
     card: { title: 'Greetings from Iowa', text: 'The blue ribbon hangs above the oven again.' },
   },
   {
-    id: 'texas', name: 'Texas', next: true, farm: 'Lone Star Ranch', theme: 'summer', money: 300, tune: 1, bring: 2, gifts: ['oven', 'bell', 'boots'],
-    crops: { corn: { slot: 'A', grow: 5 }, chili: { grow: 7, cost: 190, info: 'Grows chili peppers', down: 'Needs someone to pick' } },
-    prices: { corn: 4, tortilla: 9, milk: 9, cheese: 17, chili: 8 },
-    order: ['corn', 'tortilla', 'milk', 'cheese', 'chili'],
-    machines: {
-      tortillas: { name: 'Tortilla kitchen', kind: 'house', needs: ['corn'], makes: 'tortilla', rate: 1.7, look: ['#ffe9b8', '#b8652e', '#e9a13b'], cost: 160, info: 'Turns corn into tortillas', down: 'Uses a lot of corn' },
-      cow: { name: 'Cattle pen', kind: 'cow', needs: ['corn'], makes: 'milk', rate: 2.1, cost: 200, info: 'Cows eat corn and give milk', down: 'Uses a lot of corn', yard: true },
-      dairy: { name: 'Cheese dairy', kind: 'house', needs: ['milk'], makes: 'cheese', rate: 2.6, look: ['#fff3cf', '#7f6a4a', '#f0c04a'], cost: 230, info: 'Turns milk into cheese', down: 'Useless without cows', needsKey: 'cow' },
-    },
-    lots: [
-      { id: 'L1', at: M1, kitchen: true, level: 1 }, { id: 'L2', at: B, level: 2 }, { id: 'L3', at: PEN, yard: true, level: 2 }, { id: 'L4', at: M2, kitchen: true, level: 2 }, { id: 'L5', at: C, yard: true, level: 4 },
-    ],
-    first: { L1: 'tortillas' }, perks: ['billboard', 'windmill', 'bunkhouse', 'ponies'],
-    levels: [
-      { name: 'A ranch without cows', goal: { k: 'sell', type: 'tortilla', n: 100 }, pay: [[2, 110]], extra: { k: 'days', n: 4 }, crowd: 1.05, want: { tortilla: 1.6 },
-        before: [['rose', 'Texas! Here your workers get a wage every evening, so choose them well.'], ['penny', 'The first payment is a small one. They will grow.']],
-        after: [['rose', 'The ranch is awake again. Now it needs more than one kitchen.']] },
-      { name: 'Empty plots', goal: { k: 'earn', n: 2200 }, bring: ['bus', 'crop'], pay: [[2, 200], [4, 300]], extra: { k: 'kids', n: 15 }, crowd: 1.15,
-        before: [['rose', 'There is room for a few buildings, but not for all of them. What kind of ranch will it be?']],
-        after: [['grubb', 'I bought the land next door. You will never grow bigger than this.']] },
-      { name: 'The big blue sign', goal: { k: 'serve', n: 200 }, pay: [[2, 480], [4, 620]], extra: { k: 'earn', n: 3700 }, crowd: 1.25,
-        before: [['grubb', 'My new sign is as tall as a church. All your shoppers will come to me.'], ['rose', 'A sign cannot smile at anybody. Look after people and they will stay.']],
-        after: [['rose', 'They drove past his sign and came to you.']] },
-      { name: 'The last plot', goal: { k: 'earn', n: 4700 }, pay: [[2, 700], [4, 860]], extra: { k: 'lost', n: 12 }, crowd: 1.35,
-        before: [['penny', 'Mr. Grubb could not pay for his land. One plot is yours now.'], ['rose', 'The rodeo is coming. Make this ranch strong.']],
-        after: [['rose', 'You run this ranch better than I ever did.']] },
-      { name: 'The rodeo weekend', goal: { k: 'event', n: 185 }, pay: [[2, 900]], extra: { k: 'lost', n: 20 }, crowd: 1.35, event: { from: 3, days: 2, length: 1.2, crowd: 1.7, name: 'Rodeo weekend' },
-        before: [['rose', 'Two days of rodeo, and the whole of Texas is hungry. Are you ready?']],
-        after: [['rose', 'They are still dancing! The Texas page of my album is full again.'], ['grubb', 'You cannot win at sea. Nobody beats my frozen fish.']] },
-    ],
-    card: { title: 'Howdy from Texas', text: 'The whole rodeo ate at our stand.' },
-  },
-  {
     id: 'florida', name: 'Florida', farm: 'Irrfan\'s pier', theme: 'beach', money: 0, tune: 2, fresh: true,
-    // When Florida opens. For "after the county fair in Iowa" write: opens: (farms) => farms.iowa?.story?.fairs > 0,
-    opens: () => true,
+    // Level 2 opens when the farm in Iowa runs by itself (see `aims` in story.js).
+    opens: (farms) => !!farms.iowa?.story?.alone,
     crops: {
       fish: { slot: 'A', grow: 5, kind: 'pond', name: 'Fish pond' }, lime: { slot: 'B', grow: 5, name: 'Lime trees' }, shrimp: { slot: 'C', grow: 6.5, kind: 'shallow', name: 'Shrimp pond' },
       coconut: { slot: 'D', grow: 8, kind: 'grove', name: 'Coconut palms' }, spice: { slot: 'E', grow: 7, name: 'Spice garden' }, crab: { slot: 'TRAPS', grow: 7.2, kind: 'traps', name: 'Crab traps' },
@@ -133,6 +101,39 @@ export const STATES = [
     ],
     event: { name: 'Seafood festival', crowd: 1.9 },
     card: { title: 'Sunshine from Florida', text: 'The hotel windows shine on the water again.' },
+  },
+  {
+    id: 'texas', name: 'Texas', next: true, farm: 'Lone Star Ranch', theme: 'summer', money: 300, tune: 1, bring: 2, gifts: ['oven', 'bell', 'boots'],
+    crops: { corn: { slot: 'A', grow: 5 }, chili: { grow: 7, cost: 190, info: 'Grows chili peppers', down: 'Needs someone to pick' } },
+    prices: { corn: 4, tortilla: 9, milk: 9, cheese: 17, chili: 8 },
+    order: ['corn', 'tortilla', 'milk', 'cheese', 'chili'],
+    machines: {
+      tortillas: { name: 'Tortilla kitchen', kind: 'house', needs: ['corn'], makes: 'tortilla', rate: 1.7, look: ['#ffe9b8', '#b8652e', '#e9a13b'], cost: 160, info: 'Turns corn into tortillas', down: 'Uses a lot of corn' },
+      cow: { name: 'Cattle pen', kind: 'cow', needs: ['corn'], makes: 'milk', rate: 2.1, cost: 200, info: 'Cows eat corn and give milk', down: 'Uses a lot of corn', yard: true },
+      dairy: { name: 'Cheese dairy', kind: 'house', needs: ['milk'], makes: 'cheese', rate: 2.6, look: ['#fff3cf', '#7f6a4a', '#f0c04a'], cost: 230, info: 'Turns milk into cheese', down: 'Useless without cows', needsKey: 'cow' },
+    },
+    lots: [
+      { id: 'L1', at: M1, kitchen: true, level: 1 }, { id: 'L2', at: B, level: 2 }, { id: 'L3', at: PEN, yard: true, level: 2 }, { id: 'L4', at: M2, kitchen: true, level: 2 }, { id: 'L5', at: C, yard: true, level: 4 },
+    ],
+    first: { L1: 'tortillas' }, perks: ['billboard', 'windmill', 'bunkhouse', 'ponies'],
+    levels: [
+      { name: 'A ranch without cows', goal: { k: 'sell', type: 'tortilla', n: 100 }, pay: [[2, 110]], extra: { k: 'days', n: 4 }, crowd: 1.05, want: { tortilla: 1.6 },
+        before: [['rose', 'Texas! Here your workers get a wage every evening, so choose them well.'], ['penny', 'The first payment is a small one. They will grow.']],
+        after: [['rose', 'The ranch is awake again. Now it needs more than one kitchen.']] },
+      { name: 'Empty plots', goal: { k: 'earn', n: 2200 }, bring: ['bus', 'crop'], pay: [[2, 200], [4, 300]], extra: { k: 'kids', n: 15 }, crowd: 1.15,
+        before: [['rose', 'There is room for a few buildings, but not for all of them. What kind of ranch will it be?']],
+        after: [['grubb', 'I bought the land next door. You will never grow bigger than this.']] },
+      { name: 'The big blue sign', goal: { k: 'serve', n: 200 }, pay: [[2, 480], [4, 620]], extra: { k: 'earn', n: 3700 }, crowd: 1.25,
+        before: [['grubb', 'My new sign is as tall as a church. All your shoppers will come to me.'], ['rose', 'A sign cannot smile at anybody. Look after people and they will stay.']],
+        after: [['rose', 'They drove past his sign and came to you.']] },
+      { name: 'The last plot', goal: { k: 'earn', n: 4700 }, pay: [[2, 700], [4, 860]], extra: { k: 'lost', n: 12 }, crowd: 1.35,
+        before: [['penny', 'Mr. Grubb could not pay for his land. One plot is yours now.'], ['rose', 'The rodeo is coming. Make this ranch strong.']],
+        after: [['rose', 'You run this ranch better than I ever did.']] },
+      { name: 'The rodeo weekend', goal: { k: 'event', n: 185 }, pay: [[2, 900]], extra: { k: 'lost', n: 20 }, crowd: 1.35, event: { from: 3, days: 2, length: 1.2, crowd: 1.7, name: 'Rodeo weekend' },
+        before: [['rose', 'Two days of rodeo, and the whole of Texas is hungry. Are you ready?']],
+        after: [['rose', 'They are still dancing! The Texas page of my album is full again.'], ['grubb', 'You cannot win at sea. Nobody beats my frozen fish.']] },
+    ],
+    card: { title: 'Howdy from Texas', text: 'The whole rodeo ate at our stand.' },
   },
   { id: 'california', name: 'California', soon: true },
   { id: 'alaska', name: 'Alaska', soon: true },

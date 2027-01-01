@@ -5,7 +5,7 @@
 import { Moments } from './moments.js';
 import { rand } from './entities.js';
 import { STATES } from './levels.js';
-import { CARS, CHALLENGES, CROWD, FAIR, FRESH, GEAR, HOMES, PERSONAL, RETIRED, TOWN, TOYS } from './rules.js';
+import { ALONE, CARS, CHALLENGES, CROWD, FAIR, FRESH, GEAR, HOMES, PERSONAL, RETIRED, TOWN, TOYS } from './rules.js';
 import { Ride } from './vehicles.js';
 import { PEOPLE } from './texts.js';
 
@@ -81,7 +81,7 @@ export const STORY = {
       { id: 'crabhouse', name: 'The crab kitchen', main: true, at: [3470, 250], was: 'A famous singer stayed here once, and ate nothing but crab.', miss: 'A famous singer', brings: 'Spicy crab for your guests', say: ['Crab with fire. It made a mayor cry once.', 'Look at those flames! And look at those faces!'], photo: 'Flames in the crab kitchen' },
       { id: 'table6', name: 'Six tables', at: [3955, 700], was: 'A long room, big enough for a whole birthday party.', miss: 'A birthday party for grandpa', brings: 'Room for more guests, and for a festival', say: ['Two tables are a start. Six tables are a restaurant.', 'Six! I had four in my best year. Do not tell anybody.'], photo: 'Six tables' },
       { id: 'platter', name: 'Irrfan\'s platter', at: [4368, 350], was: 'A cookbook lies open here. The last page is empty.', miss: 'A lady who writes about food', brings: 'Your own recipe, only at the tables', say: ['You cook my recipes so well. What would yours be?', 'Fish, shrimp and crab on one plate! I am not crying. It is the pepper.'], photo: 'The first platter' },
-      { id: 'square', name: 'The festival square', at: [4866, 420], was: 'The biggest window. From here you could see the whole festival.', miss: 'All of Florida', brings: 'The seafood festival, and room for the big rides', say: ['Boats with lights, all over the water. That was the seafood festival.', 'There it is! Now you only pick the day. Look at the hotel when you are ready.'], photo: 'The festival square' },
+      { id: 'square', name: 'The festival square', at: [4866, 420], was: 'The biggest window. From here you could see the whole festival.', miss: 'All of Florida', brings: 'The seafood festival, and room for the big rides', say: ['Boats with lights, all over the water. That was the seafood festival.', 'There it is! The festival comes with the next market.'], photo: 'The festival square' },
     ],
     // Two short lines after a big step: Irrfan writes to Rose, and she answers.
     letters: {
@@ -194,6 +194,10 @@ export function calmDown(s) {
 export class Story extends Moments {
   setupStory() {
     this.fairs = 0;
+    this.alone = false;              // level 1 is done: the farm runs by itself
+    this.passed = false;             // the next level was already open, so nobody has to show anything
+    this.unseen = {};                 // what the player has not seen yet: `party` after a fair, `level` when a level is done
+    this.partied = false;            // the first party was shown to the end
     this.wish = null;                // { kind, id }: the player's own next wish
     this.stars = {};                 // the challenge book: how many stars each entry has
     this.best = {};                  // and the best result so far
@@ -202,10 +206,11 @@ export class Story extends Moments {
     this.bookT = 0;
     this.scene = null;               // a happy moment after something came back
   }
-  packStory() { const { fairs, wish, stars, best, newStars, mail } = this; return { fairs, wish, stars, best, newStars, mail }; }
+  packStory() { const { fairs, alone, unseen, partied, wish, stars, best, newStars, mail } = this; return { fairs, alone, aims: this.aims.filter((a) => a.ok).length, unseen: { ...unseen }, partied, wish, stars, best, newStars, mail }; }
   loadStory(s = {}) {
     const n = (v, m) => (Number.isFinite(v) ? Math.min(m, Math.max(0, Math.floor(v))) : 0);
-    this.fairs = n(s.fairs, 9999);
+    this.fairs = n(s.fairs, 9999); this.alone = !!s.alone; this.partied = !!s.partied;
+    this.unseen = { ...(s.unseen?.party ? { party: { first: !!s.unseen.party.first } } : {}), ...(s.unseen?.level ? { level: true } : {}) };
     this.wish = typeof s.wish?.kind === 'string' && s.wish.kind !== 'thing' ? { kind: s.wish.kind, id: s.wish.id } : null;
     // A star from version 4.0 was just `true`.
     for (const c of CHALLENGES) { const v = s.stars?.[c.id], b = s.best?.[c.id]; if (v) this.stars[c.id] = v === true ? 1 : n(v, 3); if (Number.isFinite(b)) this.best[c.id] = b; }
@@ -278,10 +283,12 @@ export class Story extends Moments {
 
   /* -------------------------------------------------------------- the fair */
 
-  /** The player picks the day. The next market on the farm becomes the fair. */
+  /** Whether a fair can be planned now. It works at any time, also during a market, but there is only one at a time. */
+  get canFair() { return this.fairReady && !this.guided && !this.fairPlanned && !this.eventOn; }
+  /** The next market becomes the fair. The first one is planned by itself as soon as its place is built. */
   planFair() {
-    if (!this.fairReady || this.phase === 'day' || this.fairPlanned) return false;
-    this.fairDay = this.day + (this.phase === 'evening' ? 1 : 0);
+    if (!this.canFair) return false;
+    this.fairDay = this.day + (this.phase === 'morning' ? 0 : 1);
     this.events.push({ type: 'fairPlan' });
     return true;
   }
@@ -301,8 +308,31 @@ export class Story extends Moments {
     this.wearCap();
     const first = this.fairs === 1, prize = first ? FAIR.prize : FAIR.again;
     this.chest.fund += prize;
+    this.unseen.party = { first };
     this.events.push({ type: 'fairEnd', first, served: d.served });
     return { prize, first };
+  }
+
+  /* ------------------------------------------------------------ the levels */
+
+  /** What a farm has to show so that the next level opens: [{ icon, text, now, ok }]. Empty where there is nothing to show. */
+  get aims() {
+    if (this.state.id !== 'iowa' || this.alone || this.passed || !this.farm) return [];
+    const f = this.farm, d = (this.phase === 'morning' ? f.yesterday : f.today) || f.today, all = this.state.order.length, have = Object.keys(f.shelves).length;
+    const moved = d.mine + d.team, team = moved ? d.team / moved : 0, came = d.served + d.lost.empty + d.lost.queue + d.lost.price, empty = came ? d.lost.empty / came : 1, pct = (v) => `${Math.round(v * 100)}%`;
+    return [
+      { icon: 'basket', text: `All ${all} goods are on sale`, now: `${have} of ${all}`, ok: have >= all },
+      { icon: 'cash', text: 'Somebody from your team works at the register', now: '', ok: f.workers.some((w) => w.job?.k === 'till') },
+      { icon: 'farmer', text: 'Your helpers bring at least 3 of 4 goods', now: moved ? pct(team) : '', ok: moved > 0 && team >= ALONE.team },
+      { icon: 'smile', text: 'At most 1 in 10 shoppers leaves because a shelf is empty', now: came ? `${d.lost.empty} of ${came}` : '', ok: came > 0 && empty <= ALONE.empty },
+    ];
+  }
+  /** Sunset: whether this market ran by itself. A market that closed early does not count. */
+  levelNight(early) {
+    const a = this.aims;
+    if (early || !a.length || !a.every((x) => x.ok)) return;
+    this.alone = true; this.unseen.level = true;
+    this.events.push({ type: 'level' });
   }
 
   /* ----------------------------------------------------- the challenge book */
@@ -344,5 +374,5 @@ export class Story extends Moments {
   /** Sunset: the last entries are decided. Returns the stars of the day. */
   bookNight() { for (let i = 0; i < 60; i++) { const n = this.newStars.length; this.watchBook(true); if (this.newStars.length === n) break; } const list = this.newStars; this.newStars = []; return list; }
 
-  updateStory(dt) { this.updateScene(dt); if (this.trading && !this.guided && (this.bookT -= dt) <= 0) { this.bookT = 0.5; this.watchBook(); } }
+  updateStory(dt) { this.updateScene(dt); if (!this.fairs) this.planFair(); if (this.trading && !this.guided && (this.bookT -= dt) <= 0) { this.bookT = 0.5; this.watchBook(); } }
 }

@@ -392,14 +392,14 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .entry { cursor: default; } .threestars { flex: none !important; display: flex !important; gap: 0 !important; } .starline { width: 100%; border: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; min-height: 48px; }
 
 /* The first screen: two farms side by side. */
-.startcard { width: min(720px, 100%) !important; } .places { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
-.place { display: grid; gap: 6px; padding: 8px 8px 12px; border: 3px solid transparent; border-radius: 20px; background: #f8edd5; color: var(--ink); font: 700 17px/1.2 var(--font); text-align: center; cursor: pointer; } .place .postcard { display: block; width: 100%; height: auto; } .place span { font-size: 14px; font-weight: 600; opacity: .8; } .place:hover, .place:focus-visible { border-color: #5fc873; background: #e4f6e4; outline: none; }
+.levelup .postcard { display: block; width: min(320px, 100%); height: auto; margin: 0 auto 12px; }
+.aims { display: grid; gap: 8px; margin-bottom: 12px; } .aim { display: flex; align-items: center; gap: 10px; padding: 9px 13px; border-radius: 16px; background: #f8edd5; font: 600 16px/1.3 var(--font); } .aim span { flex: 1; } .aim b { white-space: nowrap; } .aim.ok { background: #def4e0; } .aim.ok b { color: var(--green-dark); font-size: 20px; }
 .dot-btn em { position: absolute; left: 50%; top: -25px; transform: translateX(-50%); padding: 3px 8px; border-radius: 10px; background: #e8503f; color: #fff; font: 800 13px/1.1 var(--font); }
 /* Hotel Rosa: every window is a button. */
 .hotelframe { transform: none; width: min(100%, 62vh); } .pane { width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 9px; } .pane::after, .pane.ok::after { content: none; } .pane:hover { box-shadow: inset 0 0 0 3px #fff; }
 #trips small { white-space: nowrap; }
-@media (max-width: 620px) { .places { gap: 8px; } .place { padding: 5px 5px 10px; font-size: 15px; border-width: 2px; } .place span { font-size: 13px; } #trips small { white-space: normal; } }
-@media (max-height: 500px) and (min-width: 621px) { .hotelframe { width: 58vh; } .place .postcard { width: auto; height: 38vh; margin: 0 auto; } }
+@media (max-width: 620px) { #trips small { white-space: normal; } }
+@media (max-height: 500px) and (min-width: 621px) { .hotelframe { width: 58vh; } .levelup .postcard { width: auto; height: 34vh; } }
 .crewline { flex-wrap: wrap; } .crewline p { flex: 1 1 200px; }
 .feed { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 0 0 8px; } .feed span { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border-radius: 12px; background: #fff; border: 2px solid var(--edge); font-size: 15px; } .feed span.ok { border-color: var(--green); background: #eefaf0; color: var(--green-dark); }
 .feedlost { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; } .feedlost.ok b { color: var(--green-dark); }

@@ -8,7 +8,7 @@ import { Life, hour, veil } from './life.js';
 import { clamp, dist, lerp, setPixelScale } from './entities.js';
 import { SAY, FINDS, LIGHT, POWERS, RANKS, TOYS, TRIPS, VERSION } from './rules.js';
 import { GOODS, STATES, single } from './levels.js';
-import { FAIRTALK, FIRST, OPENING, PEOPLE, PENNY, SURPRISES } from './texts.js';
+import { FAIRTALK, FIRST, LEVELUP, OPENING, PEOPLE, PENNY, SURPRISES } from './texts.js';
 import { MERCHANT } from './vehicles.js';
 import { YARD } from './bay.js';
 import { Journey, isOpen } from './journey.js';
@@ -377,8 +377,8 @@ const app = {
   get photos() { return photos; },
   dropPhoto(id) { photos = photos.filter((p) => p.id !== id); store.set(PHOTO_KEY, JSON.stringify(photos)); },
   savePhoto(id) { const p = photos.find((x) => x.id === id); if (p) Object.assign(document.createElement('a'), { href: p.img, download: `sunny-acres-${p.text.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.jpg` }).click(); },
-  toMap() { showMap(world.state.id); },
-  reset() { store.set(COPIED_KEY, '1'); store.del(SAVE_KEY); store.del(PHOTO_KEY); photos = []; journey = new Journey(null); world = null; showMap(TEST || 'iowa'); if (TEST) startFarm(TEST); else ui.open('start'); },
+  toMap(id) { showMap(id || world.state.id); },
+  reset() { store.set(COPIED_KEY, '1'); store.del(SAVE_KEY); store.del(PHOTO_KEY); photos = []; journey = new Journey(null); world = null; showMap(TEST || 'iowa'); if (TEST) startFarm(TEST); else ui.open('known', { id: 'iowa' }); },
   start(expert, id = 'iowa') { journey.expert = expert; startFarm(id); },
   /** "Build it": the farmer walks there alone. */
   build(kind, key, id) { world.sendFarmer(kind, key, id); save(); },
@@ -408,14 +408,27 @@ function startFarm(id) {
   const first = FIRST[id] || FIRST.iowa;
   if (!going) story(first.start);
   if (world.baked && world.guided) handPhoto();
+  owed();
   resize(true);
   save();
 }
+/** What the player has not seen yet, because the page was closed or the map was opened first: the party after a fair, or a finished level. */
+function owed() {
+  const w = world, d = w.unseen;
+  // Before 4.8 a party could get lost like that. The photo of the party shows whether it was there.
+  if (w.fairs > 0 && !w.partied && !d.party) { if (photos.some((p) => p.text === fairTalk().back)) w.partied = true; else d.party = { first: true }; }
+  if (d.party) later.push(() => startShow(d.party));
+  if (d.level) later.push(levelUp);
+}
+/** Level 1 is done: Rose says it, and a card shows the way to Florida. */
+function levelUp() { audio.fanfare(); world.confetti(world.player.x, world.player.y - 80, 50); story(LEVELUP, () => { delete world.unseen.level; save(); ui.open('levelup'); }); }
 /** The market button turns the sign: from the evening it is one step into the next market. */
 let flipT = 0;
 function nextMarket() {
   if (!world || world.phase === 'day' || flipT > 0 || assigning || world.show) return;
   ui.close(true);
+  // The party after a fair comes first, also for somebody who is in a hurry.
+  if (world.unseen.party && later.length) { stripT = 0; $('strip').hidden = true; if (speech) skipStory(); return; }
   flipT = 0.55; again($('btnMarket'), 'flip'); audio.ding?.();
 }
 function closeEarly() { if (world?.sunset(true)) { ui.close(true); audio.click(); } }
@@ -496,6 +509,7 @@ press('btnMoon', () => { world.moon = !world.moon; audio.click(); });
 press('btnClose', () => ui.open('closeAsk'));
 press('btnMarket', nextMarket);
 $('btnMarket').addEventListener('animationend', (e) => { if (e.animationName === 'flip') $('btnMarket').classList.remove('flip'); });
+press('btnFair', () => { if (world?.planFair()) { audio.fanfare(); save(); } });
 press('btnMorning', () => app.toMorning());
 press('btnRide', () => { const t = world?.farm.tractor; if (!t || !world.running) return; if (t.rider) { t.dismount(world.farm); audio.click(); } else t.mount(world.farm); });
 /** Puts down everything the player carries, for good. */
@@ -663,6 +677,7 @@ function readEvents() {
     else if (e.type === 'morning') { if (world.toys.horn) audio.honk(world.toys.horn); free = false; save(); }
     else if (e.type === 'fairPlan') { reply(fairTalk().plan); save(); }
     else if (e.type === 'fairEnd') later.unshift(() => startShow(e));
+    else if (e.type === 'level') later.push(levelUp);
     else if (e.type === 'gear') { const x = e.kind === 'tractor' && world.farm.workers.find((h) => h.job?.k === 'tractor'); reply(e.kind === 'nets' ? `${e.name}: watch the boat!` : x ? `${x.name} drives the ${e.name.toLowerCase()}!` : `${e.name} is yours!`); showOff(e.kind === 'nets' ? BOAT_AT : gearSpot(e.kind)); }
     else if (e.type === 'road') scene = { ...e, key: `road${world.day}|${Math.round(world.t)}` };
     else if (e.type === 'toy') { audio.fanfare(); reply(`${TOYS[e.id].name} is yours!`); save(); }
@@ -744,7 +759,7 @@ function sunset() {
 /** The fair is over. Fireworks, the ribbon, and a photo with everybody. */
 let afterShow = null;
 function startShow(e) {
-  afterShow = () => { if (e.first) story(fairTalk().won, () => ui.open('ribbon')); else story(fairTalk().again); save(); };
+  afterShow = () => { const done = () => { delete world.unseen.party; world.partied = true; save(); }; if (e.first) story(fairTalk().won, () => { done(); ui.open('ribbon'); }); else { done(); story(fairTalk().again); } };
   dropInput(); speech = null; talk.length = 0; tripsOpen = false;
   document.body.classList.add('showtime');
   world.startParty(PEOPLE[world.tale.who].look);
@@ -802,7 +817,10 @@ $('deal').addEventListener('click', (e) => {
 /** The one goal that shows during a market: what the player picked, else the next building. */
 function goalNow() {
   const w = world, h = w.wishNow, t = w.nextThing, sum = (have, cost) => (have >= cost ? 'Ready!' : `${usd(have)} of ${usd(cost)}`);
+  const a = w.aims, ok = a.filter((x) => x.ok).length;
   if (h) return { icon: wishCanvas(h, 34), key: h.kind + h.id, text: h.name, n: h.have, of: h.cost, note: sum(h.have, h.cost), card: ['goals', {}] };
+  // Everything is on sale: now the farm shows that it runs by itself.
+  if (a[0]?.ok) return { icon: iconCanvas('star', 30), key: 'level', text: 'Level 1: Iowa', n: ok, of: a.length, note: ok === a.length ? 'Until sunset!' : `${ok}/${a.length}`, card: ['level', {}] };
   if (t) { const have = Math.min(t.def.cost, w.money + t.paid); return { icon: iconCanvas(t.def.icon, 30), key: t.id, text: t.def.label, n: have, of: t.def.cost, note: sum(have, t.def.cost), card: ['goals', {}] }; }
   // The storehouse stands, and the market still has to show that it can fill it.
   if (w.farm.store && !w.farm.ready) { const q = w.farm.trial; return { icon: iconCanvas('store', 30), key: 'feed', text: 'Fill the storehouse', n: q.n, of: q.of, note: `${q.n}/${q.of}`, card: ['building', { key: 'store' }] }; }
@@ -839,6 +857,8 @@ function updateHud(dt) {
     const [m, text] = v.split('|');
     $('btnMorning').hidden = m !== 'true'; $('signText').textContent = text;
   });
+
+  set('fairAgain', calm && free1 && !ui.isOpen && w.fairs > 0 && w.canFair ? fairTalk().again2 : '', (v) => { const b = $('btnFair'); b.hidden = !v; if (v) { b.setAttribute('aria-label', v); b.dataset.tip = v; b.lastElementChild.textContent = fairTalk().short; } });
 
   // One goal at a time, and only during a market.
   const g = market && free1 ? goalNow() : null;
@@ -916,8 +936,9 @@ function showMap(id) {
 function pickStop(id) {
   const s = STATES.find((x) => x.id === id), run = journey.farms[id], ok = isOpen(s, journey.farms), li = (icon, text) => { const e = document.createElement('li'); e.append(iconCanvas(icon, 24), text); return e; };
   picked = id; mapTo = dotIndex(id); mapT = 0;
-  $('mapTitle').textContent = ok ? s.farm : s.name;
-  $('mapStars').replaceChildren(...(!ok ? [li('truck', 'Coming next')] : run ? [li('sun', `Market day ${run.day}`), li('coin', `${usd(run.money)} on the farm`)] : [id === 'florida' ? li('fish', 'A pier, an old grill and a dark hotel. Bring back the light!') : li('camera', 'Rose has an old photo. Bring it back to life!'), li('heart', 'Take your time. Nothing can be lost here.')]));
+  const lv = STATES.indexOf(s) + 1, home = journey.farms.iowa?.story, shut = ok || s.next ? [] : [li('star', 'Opens when your farm in Iowa runs by itself'), ...(home ? [li('flag', `${home.aims || 0} of 4 things are done. The menu in Iowa shows them`)] : [])];
+  $('mapTitle').textContent = `Level ${lv}: ${ok ? s.farm : s.name}`;
+  $('mapStars').replaceChildren(...(shut.length ? shut : !ok ? [li('truck', 'Coming next')] : run ? [li('sun', `Market day ${run.day}`), li('coin', `${usd(run.money)} on the farm`)] : [id === 'florida' ? li('fish', 'A pier, an old grill and a dark hotel. Bring back the light!') : li('camera', 'Rose has an old photo. Bring it back to life!'), li('heart', 'Take your time. Nothing can be lost here.')]));
   $('mapGo').textContent = !ok ? 'Not yet' : run ? 'Go on' : 'Start'; $('mapGo').disabled = !ok;
   for (const b of $('dots').children) b.classList.toggle('here', b.dataset.id === id);
   glideMap();
@@ -926,11 +947,11 @@ function drawDots() {
   $('fundSum').textContent = usd(journey.chest.fund); if (!$('fundIcon').firstChild) $('fundIcon').append(iconCanvas('coin', 26));
   const el = (cls, x, y, html, tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.style.left = `${x}px`; e.style.top = `${y}px`; e.innerHTML = html; return e; };
   $('dots').replaceChildren(
-    ...NAMES.map((n) => el(`state ${journey.farms[n.id]?.story?.fairs ? 'ok' : ''} ${n.next ? 'soon' : ''}`, n.x, n.y, `${n.name}${n.next ? '<small>Coming next</small>' : ''}`)),
+    ...NAMES.map((n) => el(`state ${journey.farms[n.id]?.story?.alone || journey.farms[n.id]?.story?.fairs ? 'ok' : ''} ${n.next ? 'soon' : ''}`, n.x, n.y, `${n.name}<small>${n.next ? 'Coming next' : n.id === 'florida' && !isOpen(STATES.find((x) => x.id === n.id), journey.farms) ? 'After level 1' : ''}</small>`)),
     ...SOON.map((n) => el('state soon', n.x, n.y, `${n.name}<small>Coming soon</small>`)),
     ...DOTS.map((d, i) => {
       const s = STATES.find((x) => x.id === d.id), open = isOpen(s, journey.farms), b = el(`dot-btn ${open ? 'open' : 'shut'}`, d.x, d.y, `<b>${i + 1}</b>${open && journey.started && !journey.farms[s.id] ? '<em>New</em>' : ''}`, 'button');
-      b.type = 'button'; b.dataset.id = d.id; b.setAttribute('aria-label', `${s.name}${open ? '' : ', coming next'}`);
+      b.type = 'button'; b.dataset.id = d.id; b.setAttribute('aria-label', `Level ${i + 1}: ${s.name}${open ? '' : s.next ? ', coming next' : ', not open yet'}`);
       return b;
     }));
 }
@@ -1145,6 +1166,6 @@ Object.defineProperty(window, 'journey', { get: () => journey });
 resize();
 if (TEST && !journey.farms.florida) journey.at = TEST;
 showMap(journey.at);
-if (TEST) startFarm(TEST); else if (!journey.started) ui.open('start');
+if (TEST) startFarm(TEST); else if (!journey.started) ui.open('known', { id: 'iowa' });
 mapAt = mapTo;
 requestAnimationFrame(frame);

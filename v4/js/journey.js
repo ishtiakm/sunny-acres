@@ -18,6 +18,9 @@ export class Journey {
     s = s && s.game === GAME && s.v === SAVE_VERSION ? s : {};
     this.farms = {};                 // the farm in every state, just as it was left
     for (const st of STATES) if (playable(st) && obj(obj(s.farms)[st.id]).farm) this.farms[st.id] = s.farms[st.id];
+    // Before 4.8 both farms were open from the start. Whoever went to Florida or held the fair keeps that.
+    const home = this.farms.iowa?.story;
+    if (home && s.levels !== 1 && (this.farms.florida || home.fairs > 0)) home.alone = true;
     this.at = playable(STATES.find((x) => x.id === s.at)) ? s.at : 'iowa';      // where the truck stands
     this.seen = new Set(Array.isArray(s.seen) ? s.seen.filter((x) => typeof x === 'string') : []);
     this.started = !!s.started;
@@ -26,7 +29,7 @@ export class Journey {
   }
   serialize(world) {
     this.hold(world);
-    return { game: GAME, v: SAVE_VERSION, farms: this.farms, at: this.at, seen: [...this.seen], started: this.started, expert: this.expert, chest: this.chest.pack() };
+    return { game: GAME, v: SAVE_VERSION, levels: 1, farms: this.farms, at: this.at, seen: [...this.seen], started: this.started, expert: this.expert, chest: this.chest.pack() };
   }
   /** Remembers the farm in `world`. */
   hold(world) { if (world) this.farms[world.state.id] = world.serialize(); }
@@ -47,6 +50,7 @@ export class Journey {
     let w = null;
     if (this.farms[id]) { try { w = new World(id, { ...o, save: this.farms[id] }); } catch (e) { console.error(e); w = null; } }
     w ||= new World(id, o);
+    w.passed = id === 'iowa' && !!this.farms.florida;
     w.veteran = this.knows(id);      // no first steps either
     return w;
   }

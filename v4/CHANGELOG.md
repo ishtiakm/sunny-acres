@@ -2,6 +2,17 @@
 
 Version 4 has its own saved games. Everybody starts from the beginning, and versions 1, 2 and 3 stay as they are.
 
+## 4.8
+
+After playing 4.7. Saved games go on.
+
+- **The farms are levels now.** A new game starts in Iowa, which is level 1. There is no choice at the beginning any more. Florida is level 2, and Texas comes next as level 3.
+- **Level 2 opens when Iowa runs by itself.** Four things have to be right in one whole market: all nine goods are on sale, somebody from your team works at the register, your helpers bring at least three of four goods, and at most one shopper in ten leaves because a shelf is empty. The menu, the evening report and a small bar during the market show what is still missing. You can go back to every farm at any time.
+- **Fixed: the festival in Florida.** Buying the flag only built the festival square. The day had to be picked behind a window of the hotel, and that was said only once. Now the first festival, and the first fair in Iowa, comes with the next market by itself. If you bought the flag earlier and nothing happened, your festival is the next market.
+- **Fixed: the party after a fair could get lost** when the page was closed or the map was opened first, and with it the last message. Now it waits for you.
+- **Again, whenever you like.** After the first one, a flag next to the market sign brings the fair or the festival back.
+- **Older saves:** whoever has already started Florida or held the fair in Iowa keeps Florida open.
+
 ## 4.7
 
 After playing 4.6 in Iowa and Florida. No new buildings and no new goods: a farm grows by getting better, not by getting faster and fuller. Version 4.6 stays playable in the folder `v4.6/`, and there is a link to it on the map.
