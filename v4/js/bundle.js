@@ -234,7 +234,7 @@ return { audio };
 M.rules = (() => {
 // Every number that shapes the game, apart from the levels (levels.js). Data only, no logic.
 
-const VERSION = '4.7';
+const VERSION = '4.8';
 
 /* ------------------------------------------------------------------- time */
 
@@ -502,6 +502,9 @@ const BUS = { time: 62, kids: [5, 1], good: 0.7 };
 const MERCHANT_DEAL = { most: 12, pay: 1.3 };
 /** The golden crop, by state. */
 const PRIZE = [15, 45, 70];
+/** Level 1 is done when a farm runs by itself: in one whole market the helpers bring this part of the goods,
+    and at most this part of the shoppers leaves because a shelf is empty. */
+const ALONE = { team: 0.75, empty: 0.1 };
 /** What Rose puts into the travel fund after the first fair, and after every other one. */
 const FAIR = { prize: 500, again: 60 };
 /** Order cars. They come `from` this market on; `first` and `gap` are the seconds before one turns in, `last` how long before sunset
@@ -683,12 +686,13 @@ const COLLECTION = 300;
 
 const CONTRACT = { offers: 3, fine: 0.25, pay: [1.4, 2], days: [1, 2], size: 0.55 };
 
-return { VERSION, MARKET_TIME, GROWING, FAIR_TIME, UNIT, RUSH, CROWD, QUIET, HAPPY, LIGHT, TEAM, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, RANKS, RANK, MOOD, UPGRADES, EFFECT, LEVEL_COST, SAME_COST, LATER, STAND, BUILD, SAY, HIRE, REST, TREATS, STORE, MANAGER, PERSONAL, GIFTS, GEAR, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, POWERS, SURPRISE, BUS, MERCHANT_DEAL, PRIZE, FAIR, CARS, CHALLENGES, BANK, TOYS, CHARM, TICKETS, HOME_LOAD, HOMES, TOWN, KEEP, PERKS, TRIPS, FRESH, RETIRED, HALF, ICE, BOAT_REST, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, FINDS, COLLECTION, CONTRACT };
+return { VERSION, MARKET_TIME, GROWING, FAIR_TIME, UNIT, RUSH, CROWD, QUIET, HAPPY, LIGHT, TEAM, SKILLS, JOB_SKILL, TRAITS, NAMES, STAFF, RANKS, RANK, MOOD, UPGRADES, EFFECT, LEVEL_COST, SAME_COST, LATER, STAND, BUILD, SAY, HIRE, REST, TREATS, STORE, MANAGER, PERSONAL, GIFTS, GEAR, MARKET, PRICES, CRAVE, CRATES, POSTERS, SELL_BACK, POWERS, SURPRISE, BUS, MERCHANT_DEAL, PRIZE, ALONE, FAIR, CARS, CHALLENGES, BANK, TOYS, CHARM, TICKETS, HOME_LOAD, HOMES, TOWN, KEEP, PERKS, TRIPS, FRESH, RETIRED, HALF, ICE, BOAT_REST, CATCH_SKILL, WEATHER, WEATHER_BAG, HAND_FISH, FINDS, COLLECTION, CONTRACT };
 })();
 
 /* levels.js */
 M.levels = (() => {
 // The journey: every state with its farm. This file is data only.
+// The order here is the order of the levels: Iowa is level 1, Florida is level 2.
 // To add a state, copy a block, give it a new id and a place on the map, and remove `soon`.
 //
 // Farm:   `order` is the order of the shelves. Positions are measured on one farm (see SLOTS in world.js).
@@ -736,42 +740,9 @@ const STATES = [
     card: { title: 'Greetings from Iowa', text: 'The blue ribbon hangs above the oven again.' },
   },
   {
-    id: 'texas', name: 'Texas', next: true, farm: 'Lone Star Ranch', theme: 'summer', money: 300, tune: 1, bring: 2, gifts: ['oven', 'bell', 'boots'],
-    crops: { corn: { slot: 'A', grow: 5 }, chili: { grow: 7, cost: 190, info: 'Grows chili peppers', down: 'Needs someone to pick' } },
-    prices: { corn: 4, tortilla: 9, milk: 9, cheese: 17, chili: 8 },
-    order: ['corn', 'tortilla', 'milk', 'cheese', 'chili'],
-    machines: {
-      tortillas: { name: 'Tortilla kitchen', kind: 'house', needs: ['corn'], makes: 'tortilla', rate: 1.7, look: ['#ffe9b8', '#b8652e', '#e9a13b'], cost: 160, info: 'Turns corn into tortillas', down: 'Uses a lot of corn' },
-      cow: { name: 'Cattle pen', kind: 'cow', needs: ['corn'], makes: 'milk', rate: 2.1, cost: 200, info: 'Cows eat corn and give milk', down: 'Uses a lot of corn', yard: true },
-      dairy: { name: 'Cheese dairy', kind: 'house', needs: ['milk'], makes: 'cheese', rate: 2.6, look: ['#fff3cf', '#7f6a4a', '#f0c04a'], cost: 230, info: 'Turns milk into cheese', down: 'Useless without cows', needsKey: 'cow' },
-    },
-    lots: [
-      { id: 'L1', at: M1, kitchen: true, level: 1 }, { id: 'L2', at: B, level: 2 }, { id: 'L3', at: PEN, yard: true, level: 2 }, { id: 'L4', at: M2, kitchen: true, level: 2 }, { id: 'L5', at: C, yard: true, level: 4 },
-    ],
-    first: { L1: 'tortillas' }, perks: ['billboard', 'windmill', 'bunkhouse', 'ponies'],
-    levels: [
-      { name: 'A ranch without cows', goal: { k: 'sell', type: 'tortilla', n: 100 }, pay: [[2, 110]], extra: { k: 'days', n: 4 }, crowd: 1.05, want: { tortilla: 1.6 },
-        before: [['rose', 'Texas! Here your workers get a wage every evening, so choose them well.'], ['penny', 'The first payment is a small one. They will grow.']],
-        after: [['rose', 'The ranch is awake again. Now it needs more than one kitchen.']] },
-      { name: 'Empty plots', goal: { k: 'earn', n: 2200 }, bring: ['bus', 'crop'], pay: [[2, 200], [4, 300]], extra: { k: 'kids', n: 15 }, crowd: 1.15,
-        before: [['rose', 'There is room for a few buildings, but not for all of them. What kind of ranch will it be?']],
-        after: [['grubb', 'I bought the land next door. You will never grow bigger than this.']] },
-      { name: 'The big blue sign', goal: { k: 'serve', n: 200 }, pay: [[2, 480], [4, 620]], extra: { k: 'earn', n: 3700 }, crowd: 1.25,
-        before: [['grubb', 'My new sign is as tall as a church. All your shoppers will come to me.'], ['rose', 'A sign cannot smile at anybody. Look after people and they will stay.']],
-        after: [['rose', 'They drove past his sign and came to you.']] },
-      { name: 'The last plot', goal: { k: 'earn', n: 4700 }, pay: [[2, 700], [4, 860]], extra: { k: 'lost', n: 12 }, crowd: 1.35,
-        before: [['penny', 'Mr. Grubb could not pay for his land. One plot is yours now.'], ['rose', 'The rodeo is coming. Make this ranch strong.']],
-        after: [['rose', 'You run this ranch better than I ever did.']] },
-      { name: 'The rodeo weekend', goal: { k: 'event', n: 185 }, pay: [[2, 900]], extra: { k: 'lost', n: 20 }, crowd: 1.35, event: { from: 3, days: 2, length: 1.2, crowd: 1.7, name: 'Rodeo weekend' },
-        before: [['rose', 'Two days of rodeo, and the whole of Texas is hungry. Are you ready?']],
-        after: [['rose', 'They are still dancing! The Texas page of my album is full again.'], ['grubb', 'You cannot win at sea. Nobody beats my frozen fish.']] },
-    ],
-    card: { title: 'Howdy from Texas', text: 'The whole rodeo ate at our stand.' },
-  },
-  {
     id: 'florida', name: 'Florida', farm: 'Irrfan\'s pier', theme: 'beach', money: 0, tune: 2, fresh: true,
-    // When Florida opens. For "after the county fair in Iowa" write: opens: (farms) => farms.iowa?.story?.fairs > 0,
-    opens: () => true,
+    // Level 2 opens when the farm in Iowa runs by itself (see `aims` in story.js).
+    opens: (farms) => !!farms.iowa?.story?.alone,
     crops: {
       fish: { slot: 'A', grow: 5, kind: 'pond', name: 'Fish pond' }, lime: { slot: 'B', grow: 5, name: 'Lime trees' }, shrimp: { slot: 'C', grow: 6.5, kind: 'shallow', name: 'Shrimp pond' },
       coconut: { slot: 'D', grow: 8, kind: 'grove', name: 'Coconut palms' }, spice: { slot: 'E', grow: 7, name: 'Spice garden' }, crab: { slot: 'TRAPS', grow: 7.2, kind: 'traps', name: 'Crab traps' },
@@ -824,6 +795,39 @@ const STATES = [
     event: { name: 'Seafood festival', crowd: 1.9 },
     card: { title: 'Sunshine from Florida', text: 'The hotel windows shine on the water again.' },
   },
+  {
+    id: 'texas', name: 'Texas', next: true, farm: 'Lone Star Ranch', theme: 'summer', money: 300, tune: 1, bring: 2, gifts: ['oven', 'bell', 'boots'],
+    crops: { corn: { slot: 'A', grow: 5 }, chili: { grow: 7, cost: 190, info: 'Grows chili peppers', down: 'Needs someone to pick' } },
+    prices: { corn: 4, tortilla: 9, milk: 9, cheese: 17, chili: 8 },
+    order: ['corn', 'tortilla', 'milk', 'cheese', 'chili'],
+    machines: {
+      tortillas: { name: 'Tortilla kitchen', kind: 'house', needs: ['corn'], makes: 'tortilla', rate: 1.7, look: ['#ffe9b8', '#b8652e', '#e9a13b'], cost: 160, info: 'Turns corn into tortillas', down: 'Uses a lot of corn' },
+      cow: { name: 'Cattle pen', kind: 'cow', needs: ['corn'], makes: 'milk', rate: 2.1, cost: 200, info: 'Cows eat corn and give milk', down: 'Uses a lot of corn', yard: true },
+      dairy: { name: 'Cheese dairy', kind: 'house', needs: ['milk'], makes: 'cheese', rate: 2.6, look: ['#fff3cf', '#7f6a4a', '#f0c04a'], cost: 230, info: 'Turns milk into cheese', down: 'Useless without cows', needsKey: 'cow' },
+    },
+    lots: [
+      { id: 'L1', at: M1, kitchen: true, level: 1 }, { id: 'L2', at: B, level: 2 }, { id: 'L3', at: PEN, yard: true, level: 2 }, { id: 'L4', at: M2, kitchen: true, level: 2 }, { id: 'L5', at: C, yard: true, level: 4 },
+    ],
+    first: { L1: 'tortillas' }, perks: ['billboard', 'windmill', 'bunkhouse', 'ponies'],
+    levels: [
+      { name: 'A ranch without cows', goal: { k: 'sell', type: 'tortilla', n: 100 }, pay: [[2, 110]], extra: { k: 'days', n: 4 }, crowd: 1.05, want: { tortilla: 1.6 },
+        before: [['rose', 'Texas! Here your workers get a wage every evening, so choose them well.'], ['penny', 'The first payment is a small one. They will grow.']],
+        after: [['rose', 'The ranch is awake again. Now it needs more than one kitchen.']] },
+      { name: 'Empty plots', goal: { k: 'earn', n: 2200 }, bring: ['bus', 'crop'], pay: [[2, 200], [4, 300]], extra: { k: 'kids', n: 15 }, crowd: 1.15,
+        before: [['rose', 'There is room for a few buildings, but not for all of them. What kind of ranch will it be?']],
+        after: [['grubb', 'I bought the land next door. You will never grow bigger than this.']] },
+      { name: 'The big blue sign', goal: { k: 'serve', n: 200 }, pay: [[2, 480], [4, 620]], extra: { k: 'earn', n: 3700 }, crowd: 1.25,
+        before: [['grubb', 'My new sign is as tall as a church. All your shoppers will come to me.'], ['rose', 'A sign cannot smile at anybody. Look after people and they will stay.']],
+        after: [['rose', 'They drove past his sign and came to you.']] },
+      { name: 'The last plot', goal: { k: 'earn', n: 4700 }, pay: [[2, 700], [4, 860]], extra: { k: 'lost', n: 12 }, crowd: 1.35,
+        before: [['penny', 'Mr. Grubb could not pay for his land. One plot is yours now.'], ['rose', 'The rodeo is coming. Make this ranch strong.']],
+        after: [['rose', 'You run this ranch better than I ever did.']] },
+      { name: 'The rodeo weekend', goal: { k: 'event', n: 185 }, pay: [[2, 900]], extra: { k: 'lost', n: 20 }, crowd: 1.35, event: { from: 3, days: 2, length: 1.2, crowd: 1.7, name: 'Rodeo weekend' },
+        before: [['rose', 'Two days of rodeo, and the whole of Texas is hungry. Are you ready?']],
+        after: [['rose', 'They are still dancing! The Texas page of my album is full again.'], ['grubb', 'You cannot win at sea. Nobody beats my frozen fish.']] },
+    ],
+    card: { title: 'Howdy from Texas', text: 'The whole rodeo ate at our stand.' },
+  },
   { id: 'california', name: 'California', soon: true },
   { id: 'alaska', name: 'Alaska', soon: true },
   { id: 'newyork', name: 'New York', soon: true },
@@ -862,20 +866,22 @@ const FIRST = { iowa: {
 const FAIRTALK = { iowa: {
   name: 'The county fair',
   meadow: [['rose', 'Two of my old places are alive again! The county says yes to the fair.'], ['rose', 'Only the meadow across the road is still a jungle. There is a sign at the gate.']],
-  ready: [['rose', 'The entrance stands! Open the old photo and pick the fair, whenever you are ready.'], ['grubb', 'A fair? With homemade bread? MegaMart was not invited. I checked twice.']],
+  ready: [['rose', 'The entrance stands! The fair comes with your next market. Look at the big sign.'], ['grubb', 'A fair? With homemade bread? MegaMart was not invited. I checked twice.']],
   won: [['grubb', 'I only came for the parking. And for four slices of bread.'], ['rose', 'A ribbon for you, and mine right next to it. I am so proud, dear.']],
   again: [['rose', 'Another fair, and I did not get sick on the wheel. Nearly.']],
-  back: 'The fair is back in Iowa', plan: 'The fair opens with the next market!', sign: 'Open the fair', where: 'Tonight, on your own land',
+  back: 'The fair is back in Iowa', plan: 'The fair opens with the next market!', again2: 'Hold the fair again', short: 'Fair', sign: 'Open the fair', where: 'Tonight, on your own land',
 }, florida: {
   name: 'The seafood festival',
   second: [['rosa', 'Irrfan keeps looking at my old terrace. The best view in Florida, and nobody sits there. But a restaurant is always hungry.'], ['rosa', 'First show me that your market can fill this storehouse. Take your time, every piece counts.']],
   ready2: [['rosa', 'The board is full! Your market can feed a restaurant, too.'], ['rosa', 'Marisol from the harbor office would love to run it. Then you can open the restaurant.']],
   invite: [['rosa', 'Six tables and three kitchens! In my day that meant one thing: the seafood festival. We only need the old square back.']],
-  ready: [['rosa', 'The square stands! Tap the big window of the hotel and pick the day, whenever you are ready.'], ['grubb', 'A festival? With fresh fish? MegaMart has fish, too. It is in the freezer, since 2019.']],
+  ready: [['rosa', 'The square stands! The festival comes with your next market. Look at the big sign.'], ['grubb', 'A festival? With fresh fish? MegaMart has fish, too. It is in the freezer, since 2019.']],
   won: [['rosa', 'Forty years I was the captain here. The cap is yours now, Irrfan. Wear it crooked, like me.'], ['irrfan', 'And tomorrow we open again. Table four wants the usual.']],
   again: [['rosa', 'Another festival! I danced with the mayor. He still cannot dance.']],
-  back: 'The festival at Irrfan\'s', plan: 'The festival begins with the next market!', sign: 'Open the festival', where: 'Tonight, under the lanterns',
+  back: 'The festival at Irrfan\'s', plan: 'The festival begins with the next market!', again2: 'Hold the festival again', short: 'Festival', sign: 'Open the festival', where: 'Tonight, under the lanterns',
 } };
+/** Level 1 is done: the farm in Iowa runs by itself. */
+const LEVELUP = [['rose', 'Did you see that? A whole market, and your team did nearly everything. This farm runs by itself now!'], ['rose', 'My friend Rosa has an old pier in Florida. It is quiet there, and somebody has to light the grill again.']];
 const PEOPLE = {
   // This is how Irrfan looks. Change it here, and he changes everywhere.
   irrfan: { name: 'Irrfan', look: { skin: '#ffdfc4', hair: '#15110f', shirt: '#2e9fd6', apron: '#fff3dc', shoes: '#4b5563', hat: '', band: '#2e9fd6' } },
@@ -973,7 +979,8 @@ const HELP = [
   { id: 'hotel', icon: 'house', name: 'Hotel Rosa', feature: 'photo', state: 'florida', text: 'Every window belongs to a place at your pier. Tap a dark one to see what is missing, what it costs and where it stands. When you build it, the light goes on, somebody moves in, and more guests come down to the market.' },
   { id: 'ice', icon: 'ice', name: 'Fresh from the sea', state: 'florida', text: 'Fish, shrimp and crabs do not keep. What is left at sunset goes to Rosa\'s neighbors for half the price. With the ice house everything stays fresh. Helpers fill it when a pond is full, and fetch from it when a kitchen or a shelf runs low. You can do both, too: come with full hands to put things in, or with free hands and stand still to take some out.' },
   { id: 'rose', icon: 'camera', name: 'Rose\'s old photo', feature: 'photo', state: 'iowa', text: 'It shows your farm as it once was. Tap something brown to see what it was and what it costs. When you build it, its colors come back. Two of Rose\'s three shops bring the fair home.' },
-  { id: 'fair', icon: 'flag', name: 'The fair', feature: 'fair', state: 'iowa', text: 'When the old entrance stands again, you pick the day of the fair in the photo. It is one long market on your own land. It cannot go wrong.' },
+  { id: 'levels', icon: 'star', name: 'The levels', text: 'Level 1 is Rose\'s farm in Iowa. When it runs by itself for one whole market, level 2 opens: the pier in Florida. The menu shows what is still missing. More levels come later. You can go back to every farm at any time.' },
+  { id: 'fair', icon: 'flag', name: 'The fair', feature: 'fair', state: 'iowa', text: 'When the old entrance stands again, the fair comes with the next market. It is one long market on your own land, and it cannot go wrong. After the first one, the flag next to the market sign brings it back whenever you like.' },
   { id: 'shop', icon: 'truck', name: 'The shop', feature: 'shop', text: 'Eight pictures, and behind each one everything of its kind. The heart on a card makes it your next wish, and a small bar shows how close you are. You pay one price: the travel fund goes first, the farm pays the rest.' },
   { id: 'catalog', icon: 'heart', name: 'Decorating', feature: 'decorate', text: 'Animals, rides, gardens and colors make the farm yours. Animals make shoppers wait longer, the garden brings tips, and rides make people buy more and wait longer. The card shows the numbers before you buy. Colors and styles are just for fun.' },
   { id: 'book', icon: 'book', name: 'The challenge book', feature: 'market', text: 'It fills up by itself while you play. Every entry has three stars, and each one puts a prize into the travel fund. It also keeps your best results.' },
@@ -994,14 +1001,14 @@ const HELP = [
   { id: 'manager', icon: 'manager', name: 'The manager', state: 'florida', text: 'She runs the market while you cook. She finds a job for people without one, sends somebody to every order car, and her cart brings goods to the storehouse. She gets a wage like everybody else and never spends your money. You can still work in the market whenever you like.' },
   { id: 'rest', icon: 'table', name: 'Irrfan\'s, the restaurant', state: 'florida', text: 'A hand goes up: walk to the table. Then fetch each dish: stand right in front of it, where the green ring is, and you get exactly as many as you need. Bring them, and pick up the coins at the end. Its dishes are not sold in the market, and quick service brings a tip. The round button takes you to the restaurant and back.' },
   { id: 'waiter', icon: 'tray', name: 'The restaurant team', state: 'florida', text: 'Tap the counter and hire people for the restaurant. There is one waiter for every two tables, and up to three cooks. They work only here, never in the market. Every waiter has a few tables of their own. A cook carries goods from the storehouse to the kitchens and the finished dishes to the counter. A waiter takes orders and brings plates. You can do both jobs, too. Guests come when there is food and somebody to serve it, and a sign over the counter says what is missing.' },
-  { id: 'festival', icon: 'flag', name: 'The seafood festival', state: 'florida', text: 'It needs six tables, three kitchens and the festival square. Then you pick the day behind the last window of the hotel. It is one long market with many more guests. It cannot go wrong.' },
+  { id: 'festival', icon: 'flag', name: 'The seafood festival', state: 'florida', text: 'It needs six tables, three kitchens and the festival square. When the square stands, the festival comes with the next market. It is one long market with many more guests, and it cannot go wrong. After the first one, the flag next to the market sign brings it back whenever you like.' },
   { id: 'calm', icon: 'moon', name: 'A calm evening', state: 'florida', text: 'When the market is closed, stand still on a white ring. Sit with Rosa at the end of the pier, feed the gulls, lie under the umbrella or watch the dolphins. There is nothing to win, it is only nice.' },
   { id: 'finds', icon: 'bottle', name: 'Fishing by hand', state: 'florida', text: 'Stand at the end of the pier and tap when the float dips. It is just for fun, but there are six rare things in the sea. Find them all for a prize.' },
   { id: 'prices', icon: 'tag', name: 'Prices and news', feature: 'prices', text: 'High prices scare some people away. When the news says that something is wanted, people pay more for it.' },
   { id: 'contracts', icon: 'deed', name: 'Orders', feature: 'contracts', text: 'Hotels pay well for a big order, but you pay a fine if you are late. Watch the pile grow in the loading bay. When it is full, the customer comes and picks it up.' },
 ];
 
-return { OPENING, FIRST, FAIRTALK, PEOPLE, PENNY, EVENING, BOOK, SURPRISES, BOTTLES, CLIENTS, NEWS, HELP };
+return { OPENING, FIRST, FAIRTALK, LEVELUP, PEOPLE, PENNY, EVENING, BOOK, SURPRISES, BOTTLES, CLIENTS, NEWS, HELP };
 })();
 
 /* entities.js */
@@ -1818,6 +1825,7 @@ class Port {
   accept(w, a, far) {
     const p = a.take(this.needs);
     if (!p) return;
+    w.brought(a);
     this.incoming++;
     const n = a.streak++;
     w.send(this.needs, p.x, p.y, { x: this.inX, y: this.inY - 14 }, () => { this.incoming--; this.count++; this.bump = 1; w.sfx('pop', n, far ? 0.18 : 1); });
@@ -2030,6 +2038,7 @@ class Shelf {
   accept(w, a, far) {
     const p = a.take(this.type);
     if (!p) return;
+    w.brought(a);
     const to = this.itemPos(this.count + this.incoming), n = a.streak++;
     this.incoming++;
     w.send(this.type, p.x, p.y, to, () => { this.incoming--; if (w.world.packs(this.type, this)) { w.puff(to.x, to.y, 5, '#ffe58a'); return; } this.count = Math.min(this.cap, this.count + 1); this.bump = 1; w.sfx('pop', n, far ? 0.18 : 1); });
@@ -2802,10 +2811,12 @@ M.market = (() => {
 const { clamp } = M.entities;
 const { CRATES, CRAVE, CROWD, EFFECT, GIFTS, HAPPY, MARKET, PERKS, POSTERS, PRICES, RUSH, STAFF, UNIT } = M.rules;
 
-const newDay = () => ({ earned: 0, tickets: 0, tables: 0, guests: 0, tips: 0, plates: 0, tablePay: 0, tableFast: 0, tablesFull: 0, tablesLost: 0, full: 0, carsFull: 0, carsPart: 0, carsPay: 0, carFast: 0, carBig: 0, wages: 0, spent: 0, served: 0, dropped: 0, landed: 0, half: 0, halfPay: 0, lost: { empty: 0, queue: 0, price: 0 }, stored: {}, want: {}, sold: {}, missed: {}, pricey: {}, made: {} });
+const newDay = () => ({ earned: 0, tickets: 0, tables: 0, guests: 0, tips: 0, plates: 0, tablePay: 0, tableFast: 0, tablesFull: 0, tablesLost: 0, full: 0, carsFull: 0, carsPart: 0, carsPay: 0, carFast: 0, carBig: 0, wages: 0, spent: 0, served: 0, mine: 0, team: 0, dropped: 0, landed: 0, half: 0, halfPay: 0, lost: { empty: 0, queue: 0, price: 0 }, stored: {}, want: {}, sold: {}, missed: {}, pricey: {}, made: {} });
 const add = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
 
 class Market {
+  /** Counts who brings the goods: the player or the team. */
+  brought(a) { this.today[a === this.player ? 'mine' : 'team']++; }
   setupMarket() {
     this.level = {};                 // price level per product, 1 = Normal
     this.today = newDay();
@@ -3947,6 +3958,7 @@ class Days extends Bank {
     const trial = f.storeNight();
     this.contractNight();
     const stars = this.bookNight();
+    this.levelNight(early);
     const fair = this.fairNight(d), pay = this.settle(), more = this.review?.(d);
     this.report = { more, fair, stars, tickets: d.tickets, cars: { full: d.carsFull, part: d.carsPart, pay: d.carsPay }, tables: d.tables, tips: d.tips, tablePay: d.tablePay, early: !!early, spent: d.spent, day: this.day, earned: d.earned, wages: d.wages, unpaid, served: d.served, lost: d.lost.empty + d.lost.queue + d.lost.price, half: d.half, halfPay: d.halfPay, trial, pay, money: this.money, notes: [], posts };
     this.sleep();
@@ -8137,7 +8149,7 @@ M.story = (() => {
 const { Moments } = M.moments;
 const { rand } = M.entities;
 const { STATES } = M.levels;
-const { CARS, CHALLENGES, CROWD, FAIR, FRESH, GEAR, HOMES, PERSONAL, RETIRED, TOWN, TOYS } = M.rules;
+const { ALONE, CARS, CHALLENGES, CROWD, FAIR, FRESH, GEAR, HOMES, PERSONAL, RETIRED, TOWN, TOYS } = M.rules;
 const { Ride } = M.vehicles;
 const { PEOPLE } = M.texts;
 
@@ -8213,7 +8225,7 @@ const STORY = {
       { id: 'crabhouse', name: 'The crab kitchen', main: true, at: [3470, 250], was: 'A famous singer stayed here once, and ate nothing but crab.', miss: 'A famous singer', brings: 'Spicy crab for your guests', say: ['Crab with fire. It made a mayor cry once.', 'Look at those flames! And look at those faces!'], photo: 'Flames in the crab kitchen' },
       { id: 'table6', name: 'Six tables', at: [3955, 700], was: 'A long room, big enough for a whole birthday party.', miss: 'A birthday party for grandpa', brings: 'Room for more guests, and for a festival', say: ['Two tables are a start. Six tables are a restaurant.', 'Six! I had four in my best year. Do not tell anybody.'], photo: 'Six tables' },
       { id: 'platter', name: 'Irrfan\'s platter', at: [4368, 350], was: 'A cookbook lies open here. The last page is empty.', miss: 'A lady who writes about food', brings: 'Your own recipe, only at the tables', say: ['You cook my recipes so well. What would yours be?', 'Fish, shrimp and crab on one plate! I am not crying. It is the pepper.'], photo: 'The first platter' },
-      { id: 'square', name: 'The festival square', at: [4866, 420], was: 'The biggest window. From here you could see the whole festival.', miss: 'All of Florida', brings: 'The seafood festival, and room for the big rides', say: ['Boats with lights, all over the water. That was the seafood festival.', 'There it is! Now you only pick the day. Look at the hotel when you are ready.'], photo: 'The festival square' },
+      { id: 'square', name: 'The festival square', at: [4866, 420], was: 'The biggest window. From here you could see the whole festival.', miss: 'All of Florida', brings: 'The seafood festival, and room for the big rides', say: ['Boats with lights, all over the water. That was the seafood festival.', 'There it is! The festival comes with the next market.'], photo: 'The festival square' },
     ],
     // Two short lines after a big step: Irrfan writes to Rose, and she answers.
     letters: {
@@ -8326,6 +8338,10 @@ function calmDown(s) {
 class Story extends Moments {
   setupStory() {
     this.fairs = 0;
+    this.alone = false;              // level 1 is done: the farm runs by itself
+    this.passed = false;             // the next level was already open, so nobody has to show anything
+    this.unseen = {};                 // what the player has not seen yet: `party` after a fair, `level` when a level is done
+    this.partied = false;            // the first party was shown to the end
     this.wish = null;                // { kind, id }: the player's own next wish
     this.stars = {};                 // the challenge book: how many stars each entry has
     this.best = {};                  // and the best result so far
@@ -8334,10 +8350,11 @@ class Story extends Moments {
     this.bookT = 0;
     this.scene = null;               // a happy moment after something came back
   }
-  packStory() { const { fairs, wish, stars, best, newStars, mail } = this; return { fairs, wish, stars, best, newStars, mail }; }
+  packStory() { const { fairs, alone, unseen, partied, wish, stars, best, newStars, mail } = this; return { fairs, alone, aims: this.aims.filter((a) => a.ok).length, unseen: { ...unseen }, partied, wish, stars, best, newStars, mail }; }
   loadStory(s = {}) {
     const n = (v, m) => (Number.isFinite(v) ? Math.min(m, Math.max(0, Math.floor(v))) : 0);
-    this.fairs = n(s.fairs, 9999);
+    this.fairs = n(s.fairs, 9999); this.alone = !!s.alone; this.partied = !!s.partied;
+    this.unseen = { ...(s.unseen?.party ? { party: { first: !!s.unseen.party.first } } : {}), ...(s.unseen?.level ? { level: true } : {}) };
     this.wish = typeof s.wish?.kind === 'string' && s.wish.kind !== 'thing' ? { kind: s.wish.kind, id: s.wish.id } : null;
     // A star from version 4.0 was just `true`.
     for (const c of CHALLENGES) { const v = s.stars?.[c.id], b = s.best?.[c.id]; if (v) this.stars[c.id] = v === true ? 1 : n(v, 3); if (Number.isFinite(b)) this.best[c.id] = b; }
@@ -8410,10 +8427,12 @@ class Story extends Moments {
 
   /* -------------------------------------------------------------- the fair */
 
-  /** The player picks the day. The next market on the farm becomes the fair. */
+  /** Whether a fair can be planned now. It works at any time, also during a market, but there is only one at a time. */
+  get canFair() { return this.fairReady && !this.guided && !this.fairPlanned && !this.eventOn; }
+  /** The next market becomes the fair. The first one is planned by itself as soon as its place is built. */
   planFair() {
-    if (!this.fairReady || this.phase === 'day' || this.fairPlanned) return false;
-    this.fairDay = this.day + (this.phase === 'evening' ? 1 : 0);
+    if (!this.canFair) return false;
+    this.fairDay = this.day + (this.phase === 'morning' ? 0 : 1);
     this.events.push({ type: 'fairPlan' });
     return true;
   }
@@ -8433,8 +8452,31 @@ class Story extends Moments {
     this.wearCap();
     const first = this.fairs === 1, prize = first ? FAIR.prize : FAIR.again;
     this.chest.fund += prize;
+    this.unseen.party = { first };
     this.events.push({ type: 'fairEnd', first, served: d.served });
     return { prize, first };
+  }
+
+  /* ------------------------------------------------------------ the levels */
+
+  /** What a farm has to show so that the next level opens: [{ icon, text, now, ok }]. Empty where there is nothing to show. */
+  get aims() {
+    if (this.state.id !== 'iowa' || this.alone || this.passed || !this.farm) return [];
+    const f = this.farm, d = (this.phase === 'morning' ? f.yesterday : f.today) || f.today, all = this.state.order.length, have = Object.keys(f.shelves).length;
+    const moved = d.mine + d.team, team = moved ? d.team / moved : 0, came = d.served + d.lost.empty + d.lost.queue + d.lost.price, empty = came ? d.lost.empty / came : 1, pct = (v) => `${Math.round(v * 100)}%`;
+    return [
+      { icon: 'basket', text: `All ${all} goods are on sale`, now: `${have} of ${all}`, ok: have >= all },
+      { icon: 'cash', text: 'Somebody from your team works at the register', now: '', ok: f.workers.some((w) => w.job?.k === 'till') },
+      { icon: 'farmer', text: 'Your helpers bring at least 3 of 4 goods', now: moved ? pct(team) : '', ok: moved > 0 && team >= ALONE.team },
+      { icon: 'smile', text: 'At most 1 in 10 shoppers leaves because a shelf is empty', now: came ? `${d.lost.empty} of ${came}` : '', ok: came > 0 && empty <= ALONE.empty },
+    ];
+  }
+  /** Sunset: whether this market ran by itself. A market that closed early does not count. */
+  levelNight(early) {
+    const a = this.aims;
+    if (early || !a.length || !a.every((x) => x.ok)) return;
+    this.alone = true; this.unseen.level = true;
+    this.events.push({ type: 'level' });
   }
 
   /* ----------------------------------------------------- the challenge book */
@@ -8476,7 +8518,7 @@ class Story extends Moments {
   /** Sunset: the last entries are decided. Returns the stars of the day. */
   bookNight() { for (let i = 0; i < 60; i++) { const n = this.newStars.length; this.watchBook(true); if (this.newStars.length === n) break; } const list = this.newStars; this.newStars = []; return list; }
 
-  updateStory(dt) { this.updateScene(dt); if (this.trading && !this.guided && (this.bookT -= dt) <= 0) { this.bookT = 0.5; this.watchBook(); } }
+  updateStory(dt) { this.updateScene(dt); if (!this.fairs) this.planFair(); if (this.trading && !this.guided && (this.bookT -= dt) <= 0) { this.bookT = 0.5; this.watchBook(); } }
 }
 
 return { STORY, modernize, retire, moveKitchens, calmDown, Story };
@@ -10056,6 +10098,9 @@ class Journey {
     s = s && s.game === GAME && s.v === SAVE_VERSION ? s : {};
     this.farms = {};                 // the farm in every state, just as it was left
     for (const st of STATES) if (playable(st) && obj(obj(s.farms)[st.id]).farm) this.farms[st.id] = s.farms[st.id];
+    // Before 4.8 both farms were open from the start. Whoever went to Florida or held the fair keeps that.
+    const home = this.farms.iowa?.story;
+    if (home && s.levels !== 1 && (this.farms.florida || home.fairs > 0)) home.alone = true;
     this.at = playable(STATES.find((x) => x.id === s.at)) ? s.at : 'iowa';      // where the truck stands
     this.seen = new Set(Array.isArray(s.seen) ? s.seen.filter((x) => typeof x === 'string') : []);
     this.started = !!s.started;
@@ -10064,7 +10109,7 @@ class Journey {
   }
   serialize(world) {
     this.hold(world);
-    return { game: GAME, v: SAVE_VERSION, farms: this.farms, at: this.at, seen: [...this.seen], started: this.started, expert: this.expert, chest: this.chest.pack() };
+    return { game: GAME, v: SAVE_VERSION, levels: 1, farms: this.farms, at: this.at, seen: [...this.seen], started: this.started, expert: this.expert, chest: this.chest.pack() };
   }
   /** Remembers the farm in `world`. */
   hold(world) { if (world) this.farms[world.state.id] = world.serialize(); }
@@ -10085,6 +10130,7 @@ class Journey {
     let w = null;
     if (this.farms[id]) { try { w = new World(id, { ...o, save: this.farms[id] }); } catch (e) { console.error(e); w = null; } }
     w ||= new World(id, o);
+    w.passed = id === 'iowa' && !!this.farms.florida;
     w.veteran = this.knows(id);      // no first steps either
     return w;
   }
@@ -10354,7 +10400,6 @@ const { GOODS, STATES, single } = M.levels;
 const { COLLECTION, CRATES, CRAVE, FINDS, GEAR, HAPPY, HOMES, MANAGER, PERKS, PERSONAL, POSTERS, PRICES, RANKS, REST, SKILLS, STORE, TEAM, TOWN, TOYS, TRAITS, TRIPS, VERSION } = M.rules;
 const { BOOK, EVENING, HELP, PEOPLE } = M.texts;
 const { STORY } = M.story;
-const { isOpen } = M.journey;
 const { rankLook, rankOf, rankPart } = M.staff;
 const { answers, reason } = M.advice;
 const { paintCard } = M.map;
@@ -10754,7 +10799,7 @@ function createUI(app) {
       const main = w.things.filter((t) => t.main), open = !w.guided;
       return { title: 'Rose\'s old photo', icon: 'camera', topic: 'rose', wide: true, cls: 'rosecard', html: `<div class="roseframe"><i data-rose="1"></i>${open ? w.things.map((t) => one(t.id)).join('') + one('fair') : ''}</div>
         ${first ? '<p class="big">This is how it was. Bring it back, in your own way.</p>' : !open ? '<p class="big">So much is still brown. One thing after the other, dear.</p>' : w.fairReady || w.fairs ? `<p class="big">${w.fairPlanned ? 'The fair opens with the next market!' : w.fairs ? 'The fair can come back whenever you like.' : 'Everything is ready for the fair. When you are ready, too.'}</p>` : `<div class="miss"><h3>Rose's three shops <small>any two bring the fair back</small></h3>${main.map((t) => `<button type="button" class="missing ${w.whole(t.id) ? 'ok' : ''}" data-act="thing" data-id="${t.id}">${ico(t.id, 28)}<b>${t.name}</b><span class="pips"><i class="${w.whole(t.id) ? 'on' : ''}"></i></span></button>`).join('')}${w.mainDone >= 2 ? `<button type="button" class="missing" data-act="thing" data-id="meadow">${ico('flag', 28)}<b>The fair entrance</b><span class="pips"><i></i></span></button>` : ''}</div>`}
-        <div class="row">${w.fairReady && !w.fairPlanned && w.phase !== 'day' ? btn('fair', w.fairs ? 'Hold the fair again' : 'Bring the fair home', {}, 'go') : btn('close', first ? 'Thank you, Rose' : 'Close', {}, first ? 'go' : '')}</div>` };
+        <div class="row">${w.canFair ? btn('fair', w.fairs ? 'Hold the fair again' : 'Bring the fair home', {}, 'go') : btn('close', first ? 'Thank you, Rose' : 'Close', {}, first ? 'go' : '')}</div>` };
     },
     /** Hotel Rosa. Every building at the pier lights one window. */
     hotel({ first }) {
@@ -10763,27 +10808,27 @@ function createUI(app) {
       return { title: 'Hotel Rosa', icon: 'house', topic: 'hotel', wide: true, cls: 'rosecard hotelcard', html: `<div class="roseframe hotelframe"><i data-hotel="1"></i>${open ? WINDOWS.map(one).join('') : ''}</div>
         <p class="big">${first ? 'It was full of guests, every summer. Bring back the light.' : w.fairPlanned ? 'The festival begins with the next market!' : w.fairReady && !w.fairs ? 'One window is left. It waits for the festival.' : all === WINDOWS.length ? 'Every window shines. The festival can come back whenever you like.' : all ? `${all} of ${WINDOWS.length} windows shine. Tap a dark one!` : 'All the windows are dark. Tap one!'}</p>
         ${open && next ? `<div class="miss"><h3>Next</h3>${f.pads.filter((p) => w.thing(p.id)).sort((a, b) => a.remaining - b.remaining).slice(0, 3).map((p) => `<button type="button" class="missing" data-act="thing" data-id="${p.id}">${ico(p.def.icon, 28)}<b>${p.def.label}</b><span>${usd(p.remaining)}</span></button>`).join('')}</div>` : ''}
-        <div class="row">${w.fairReady && !w.fairPlanned && w.phase !== 'day' ? btn('fair', w.fairs ? 'Hold the festival again' : 'Hold the festival', {}, 'go') : ''}${btn('close', first ? 'Thank you, Rosa' : 'Close', {}, first ? 'go' : '')}</div>` };
+        <div class="row">${w.canFair ? btn('fair', w.fairs ? 'Hold the festival again' : 'Hold the festival', {}, 'go') : ''}${btn('close', first ? 'Thank you, Rosa' : 'Close', {}, first ? 'go' : '')}</div>` };
     },
     /** Something in the photo or behind a window: what it was, who misses it, what it costs and what it brings. */
     thing({ id }) {
       const w = W();
-      if (id === 'fair') return { title: 'The county fair', icon: 'flag', html: `<p class="big">It stood across the road every summer. Then it stopped coming.</p><ul class="facts2"><li>${ico('smile', 26)}<span><small>Who misses it</small><b>All of Iowa</b></span></li></ul><p>${w.fairs ? 'It is back! You can hold it again whenever you like.' : w.fairReady ? 'The entrance stands. You choose the day.' : w.mainDone >= 2 ? 'Now it only needs its old entrance, across the road.' : 'It wants to come home when two of Rose\'s three shops are open.'}</p><div class="row">${w.fairReady && !w.fairPlanned && w.phase !== 'day' ? btn('fair', 'Hold the fair', {}, 'go') : btn('back', 'Good')}</div>` };
+      if (id === 'fair') return { title: 'The county fair', icon: 'flag', html: `<p class="big">It stood across the road every summer. Then it stopped coming.</p><ul class="facts2"><li>${ico('smile', 26)}<span><small>Who misses it</small><b>All of Iowa</b></span></li></ul><p>${w.fairs ? 'It is back! You can hold it again whenever you like.' : w.fairReady ? 'The entrance stands. You choose the day.' : w.mainDone >= 2 ? 'Now it only needs its old entrance, across the road.' : 'It wants to come home when two of Rose\'s three shops are open.'}</p><div class="row">${w.canFair ? btn('fair', 'Hold the fair', {}, 'go') : btn('back', 'Good')}</div>` };
       if (id === 'house') { const n = w.chest.own.house; return n && !HOMES[n] ? { title: 'Rose\'s farmhouse', icon: 'house', html: '<p class="big">The nicest house far and wide.</p>' } : VIEWS.item({ kind: 'house', id: 'house' }); }
       const f = F(), t = w.thing(id), d = f.def.pads.find((x) => x.id === id), p = f.pads.find((x) => x.id === id), done = w.whole(id), hotel = w.tale.picture === 'hotel', m = f.def.machines[id]?.needs.length ? f.def.machines[id] : null, sells = m ? m.makes : f.def.crops[id] ? id : null, cost = p ? p.remaining : d.cost, poor = w.money < cost;
       const miss = d.needs.filter((x) => !f.unlocked.has(x)).map((x) => f.def.pads.find((q) => q.id === x)), need = done || p ? '' : d.shops && w.mainDone < d.shops ? hotel ? 'First all three kitchens of the restaurant have to cook.' : 'First open two of Rose\'s three shops.' : miss.length ? `First: ${miss.map((q) => q.label.toLowerCase().replace('rose\'s ', '')).join(', ')}.` : (id === 'manager' && f.store && !f.ready ? 'You can hire her when the board at the storehouse is full.' : 'It is next, as soon as one of the green squares is built.');
       return { title: t.name, icon: d.icon, cls: 'thing', topic: hotel ? 'hotel' : 'rose', html: `<div class="thingtop">${artOf({ kind: 'pad', id }, 150, 118)}<div>${m?.needs.length > 1 ? `<p class="recipe">${m.needs.map((q) => ico(q, 30)).join('<b>+</b>')}<b>=</b>${ico(m.makes, 34)}</p>` : ''}<p class="big">${sells ? `${m ? `Turns ${m.needs.map((q) => GOODS[q]).join(' and ')} into ${GOODS[sells]}.` : `Grows ${GOODS[sells]}.`} Each sells for <b>${usd(f.price(sells))}</b>.` : `${t.brings}.`}</p></div></div>${d.id === 'manager' && !done && f.store ? f.ready ? `<p class="soft">She finds a job for everybody without one, sends people to the order cars and brings goods to the storehouse. ${usd(MANAGER.wage)} a day. She never spends your money.</p>` : feedList(f.trial) : ''}
         <p class="rosesay"><i data-who="${w.tale.who}" data-sz="38"></i><span>"${done ? t.say[1] : t.say[0]}"</span></p>
         ${hotel && t.was ? `<ul class="facts2"><li>${ico('house', 26)}<span><small>${done ? 'The window shines for' : 'Behind the dark window'}</small><b>${done ? t.miss : t.was}</b></span></li></ul>` : ''}${done ? (hotel ? '' : '<p class="gain">It is back, and everybody loves it.</p>') : need ? `<p class="soft">${need}</p>` : poor ? `<div class="meter"><i style="width:${clamp((w.money + p.paid) / d.cost * 100, 2, 100)}%"></i></div><p class="soft">${usd(cost - w.money)} more to earn.${p.paid ? ` ${usd(p.paid)} is already in.` : ' You can pay a part of it now.'}</p>` : ''}
-        ${id === 'square' && done ? (w.fairPlanned ? '<p class="gain">The festival begins with the next market!</p>' : w.phase === 'day' ? '<p class="soft">Pick the day in the calm time after the market.</p>' : btn('fair', w.fairs ? 'Hold the festival again' : 'Hold the festival', {}, 'go wideb')) : ''}
+        ${id === 'square' && done ? (w.fairPlanned ? '<p class="gain">The festival begins with the next market!</p>' : w.canFair ? btn('fair', w.fairs ? 'Hold the festival again' : 'Hold the festival', {}, 'go wideb') : '<p class="gain">The festival is on right now!</p>') : ''}
         ${p && f.padLock(p) ? `<p class="gain">${f.padLock(p)}</p>` : p ? btn('buyPad', poor && w.money > 0 ? `Put in ${usd(w.money)} now` : `Build it ${usd(cost)}`, { key: id, disabled: w.money < 1 || undefined }, 'go wideb') : done && f.building(id) ? btn('building', 'Make it bigger', { key: id }, 'go wideb') : ''}
         <div class="row">${id === w.tale.first && !hotel ? '' : btn('visit', 'Show me', { id }, 'small')}${p ? heart(w, { kind: 'pad', id }) : ''}${poor && p && w.has('loan') && w.loanOffer && w.money + w.loanOffer.get >= cost ? btn('bank', 'Ask Ms. Penny', {}, 'small') : ''}</div>` };
     },
     /** After the first fair: the ribbon, and the two photos side by side. */
     ribbon() {
       const p = app.photos.filter((x) => x.big).at(-1);
-      if (W().tale.site === 'square') return { title: 'Captain Irrfan', icon: 'trophy', wide: true, cls: 'ribbon', html: `<div class="twophotos">${p ? `<figure><img src="${p.img}" alt=""><figcaption>You and your team, tonight</figcaption></figure>` : ''}<figure><i data-hotel="1"></i><figcaption>Hotel Rosa, every light on</figcaption></figure></div><p class="big">Not long ago you scooped fish out of a pond. Now your name shines over the sea.</p><p>Everything goes on, and you can hold a new festival whenever you like. Sit down at the end of the pier for a while. Rosa keeps a place for you.</p><div class="row">${btn('close', 'One more evening', {}, 'go')}</div>` };
-      return { title: 'The blue ribbon', icon: 'trophy', wide: true, cls: 'ribbon', html: `<div class="twophotos"><figure><i data-rose="1"></i><figcaption>Rose's photo</figcaption></figure>${p ? `<figure><img src="${p.img}" alt=""><figcaption>You, today</figcaption></figure>` : ''}<span class="rosette">${ico('ribbon', 84)}</span></div><p class="big">The fair is back in Iowa, and you brought it home.</p><p>Texas comes next, in the next part of the game. But look at the lights first. Stay as long as you want, and hold as many fairs as you like.</p><div class="row">${btn('close', 'One more evening', {}, 'go')}</div>` };
+      if (W().tale.site === 'square') return { title: 'Captain Irrfan', icon: 'trophy', wide: true, cls: 'ribbon', html: `<div class="twophotos">${p ? `<figure><img src="${p.img}" alt=""><figcaption>You and your team, tonight</figcaption></figure>` : ''}<figure><i data-hotel="1"></i><figcaption>Hotel Rosa, every light on</figcaption></figure></div><p class="big">Not long ago you scooped fish out of a pond. Now your name shines over the sea.</p><p>Everything goes on, and you can hold a new festival whenever you like. Sit down at the end of the pier for a while. Rosa keeps a place for you.</p><p class="soft">Level 3 is Texas. It comes in the next part of the game.</p><div class="row">${btn('close', 'One more evening', {}, 'go')}</div>` };
+      return { title: 'The blue ribbon', icon: 'trophy', wide: true, cls: 'ribbon', html: `<div class="twophotos"><figure><i data-rose="1"></i><figcaption>Rose's photo</figcaption></figure>${p ? `<figure><img src="${p.img}" alt=""><figcaption>You, today</figcaption></figure>` : ''}<span class="rosette">${ico('ribbon', 84)}</span></div><p class="big">The fair is back in Iowa, and you brought it home.</p><p>Look at the lights for a while. Stay as long as you want, and hold as many fairs as you like.${W().aims.length ? ' When this farm runs by itself, level 2 opens: the pier in Florida.' : ''}</p><div class="row">${btn('close', 'One more evening', {}, 'go')}</div>` };
     },
 
     /* ------------------------------------------------ markets and evenings */
@@ -10802,7 +10847,7 @@ function createUI(app) {
       if (r.trial) rest.push(r.trial.ok ? 'The board at the storehouse is full. You can hire a manager!' : `The storehouse: ${r.trial.goods.filter(([, n]) => n >= STORE.each).length} of 6 goods are done.`);
       if (r.half) rest.push(`Rosa's neighbors bought ${r.half} ${r.half === 1 ? 'piece' : 'pieces'} from the sea for half the price: ${usd(r.halfPay || 0)}.`);
       return { title: r.early ? 'Closed early' : `Market ${r.day}`, icon: 'receipt', cls: 'receipt', html: `<div class="paper">${line('Shoppers', r.served)}${line('Earned', usd(r.earned), 'plus')}${r.tablePay ? line(`of it from ${r.tables} ${r.tables === 1 ? 'table' : 'tables'}`, usd(r.tablePay), 'sub') : ''}${r.tips ? line('of it tips', usd(r.tips), 'sub') : ''}${r.tickets ? line('of it tickets', usd(r.tickets), 'sub') : ''}${r.wages ? line('Wages', `-${usd(r.wages)}`) : ''}${r.spent ? line('Spent on the farm', `-${usd(r.spent)}`) : ''}${line('Money now', usd(w.money), 'total')}</div>
-        ${m.best ? `<div class="line">${ico(m.best.type, 30)}<p><b>Best seller:</b> ${m.best.n} ${GOODS[m.best.type]}</p></div>` : ''}<div class="line">${ico(!m.slow ? 'smile' : m.slow.kind === 'queue' ? 'clock' : m.slow.icon, 30)}<p><b>What was missing:</b> ${!m.slow ? EVENING.fine : m.slow.kind ? EVENING[m.slow.kind](m.slow.n) : `${EVENING.empty(GOODS[m.slow.icon], m.slow.n)} ${m.slow.why}`}</p></div>${m.star ? `<div class="line">${ico('star', 30)}<p>${esc(EVENING.star(m.star.name, Math.round(m.star.part * 100)))}</p></div>` : ''}${r.stars?.length ? `<button type="button" class="line starline" data-act="book">${ico('star', 30)}<p><b>${r.stars.length === 1 ? 'A star' : `${r.stars.length} stars`} for the book:</b> ${[...new Set(r.stars)].map((id) => bookName(w, id)).join(', ')}</p></button>` : ''}${rest.map((t) => `<p class="soft">${t}</p>`).join('')}` };
+        ${m.best ? `<div class="line">${ico(m.best.type, 30)}<p><b>Best seller:</b> ${m.best.n} ${GOODS[m.best.type]}</p></div>` : ''}<div class="line">${ico(!m.slow ? 'smile' : m.slow.kind === 'queue' ? 'clock' : m.slow.icon, 30)}<p><b>What was missing:</b> ${!m.slow ? EVENING.fine : m.slow.kind ? EVENING[m.slow.kind](m.slow.n) : `${EVENING.empty(GOODS[m.slow.icon], m.slow.n)} ${m.slow.why}`}</p></div>${m.star ? `<div class="line">${ico('star', 30)}<p>${esc(EVENING.star(m.star.name, Math.round(m.star.part * 100)))}</p></div>` : ''}${r.stars?.length ? `<button type="button" class="line starline" data-act="book">${ico('star', 30)}<p><b>${r.stars.length === 1 ? 'A star' : `${r.stars.length} stars`} for the book:</b> ${[...new Set(r.stars)].map((id) => bookName(w, id)).join(', ')}</p></button>` : ''}${w.aims.length && w.day > 2 ? `<button type="button" class="line starline" data-act="level">${ico('flag', 30)}<p><b>Level 1: ${w.aims.filter((x) => x.ok).length} of 4.</b> ${w.aims.every((x) => x.ok) ? 'Keep the next market open until sunset!' : `Still missing: ${w.aims.find((x) => !x.ok).text.replace(/^./, (c) => c.toLowerCase())}.`}</p></button>` : ''}${rest.map((t) => `<p class="soft">${t}</p>`).join('')}` };
     },
     closeAsk() { return { title: 'Close the market now?', icon: 'moon', html: `<p class="big">You keep all your money and all your goods.</p><div class="row">${btn('close', 'Stay open')}${btn('closeEarly', 'Close', {}, 'go')}</div>` }; },
     /** The challenge book fills up by itself. The entry that just got a star comes first. */
@@ -10811,13 +10856,18 @@ function createUI(app) {
       const one = (c) => { const n = w.stars[c.id] || 0, best = w.best[c.id], done = n >= 3, unit = { earn: usd, tickets: usd, tips: usd, tablePay: usd, tableFast: (v) => `${v} seconds`, fast: (v) => `${v} seconds` }[c.k] || String; return `<div class="entry ${c.id === id ? 'on' : ''}"><span class="threestars" aria-label="${n} of 3 stars">${[0, 1, 2].map((i) => ico(i < n ? 'star' : 'starOff', 21)).join('')}</span><span><b>${bookName(w, c.id)}</b><small>${done ? 'All three stars!' : BOOK[c.id][1](c.n[n])}</small>${best === undefined ? '' : `<small>My best: <b>${unit(best)}</b></small>`}</span><em>${done ? '' : usd(c.prize * (n + 1))}</em></div>`; };
       return { title: `The challenge book: ${all} of ${w.book.length * 3}`, icon: 'book', topic: 'book', html: `<p>It fills up by itself. Prizes go into the travel fund.</p><div class="entries">${list.map(one).join('')}</div>${more ? `<p class="soft">${more} more wait for other goods.</p>` : ''}` };
     },
-    /** Before the first farm: new here, or an old friend. */
-    start() {
-      const one = (s) => `<button type="button" class="place" data-act="pickStart" data-id="${s.id}"><i data-first="${s.id}"></i><b>${s.name}: ${s.id === 'iowa' ? 'Rose\'s farm' : s.farm}</b><span>${{ iowa: 'Fields, a bakery and a fair', florida: 'The sea, a grill and an old hotel' }[s.id]}</span></button>`;
-      return { title: 'Where do you want to start?', wide: true, cls: 'startcard', html: `<div class="places">${STATES.filter((s) => isOpen(s, {})).map(one).join('')}</div><p class="soft">You can play both, in any order. Each one waits for you, just as you left it.</p><p class="soft"><a class="oldlink" href="../v4.6/index.html">Play version 4.6</a></p>` };
+    /** What is still missing until the farm runs by itself and the next level opens. */
+    level() {
+      const w = W(), a = w.aims, day = w.phase === 'day' ? 'This market so far' : 'The last market';
+      if (!a.length) return { title: 'Level 1 is done', icon: 'star', html: `<p class="big">This farm runs by itself. Florida is open on the map.</p><div class="row">${btn('close', 'Stay here')}${btn('toFlorida', 'To the map', {}, 'go')}</div>` };
+      return { title: 'Level 1: Iowa', icon: 'star', topic: 'levels', html: `<p class="big">When this farm runs by itself for one whole market, level 2 opens: the pier in Florida.</p><div class="aims">${a.map((x) => `<div class="aim ${x.ok ? 'ok' : ''}">${ico(x.icon, 30)}<span>${x.text}</span><b>${x.ok ? '✓' : x.now || '–'}</b></div>`).join('')}</div><p class="soft">${day}. All four have to be right at sunset, in the same market. A market that you close early does not count.</p>` };
+    },
+    /** Level 1 is done. */
+    levelup() {
+      return { title: 'Level 1 is done!', icon: 'trophy', cls: 'levelup', html: `<i data-first="florida"></i><p class="big"><b>Level 2 is open:</b> Irrfan's pier in Florida.</p><p>Iowa waits for you just as you leave it, and sends a little money for the travel fund after every market in Florida.</p><div class="row">${btn('close', 'Stay a little longer')}${btn('toFlorida', 'To Florida', {}, 'go')}</div>` };
     },
     /** New here, or an old friend? */
-    known({ id }) { const s = STATES.find((x) => x.id === id), who = STORY[id].who; return { title: s.farm, pic: `<i data-who="${who}" data-sz="48"></i>`, html: `<p class="big">${PEOPLE[who].name} shows you everything, one thing at a time.</p><div class="menu">${btn('begin', 'Start', { id }, 'go')}${btn('beginExpert', 'I know this game', { id })}</div><p class="soft">"I know this game" skips the hints and shows every button early.</p>` }; },
+    known({ id }) { const s = STATES.find((x) => x.id === id), who = STORY[id].who; return { title: `Level ${STATES.indexOf(s) + 1}: ${s.name}`, pic: `<i data-who="${who}" data-sz="48"></i>`, html: `<p class="big">${PEOPLE[who].name} shows you everything, one thing at a time.</p><div class="menu">${btn('begin', 'Start', { id }, 'go')}${btn('beginExpert', 'I know this game', { id })}</div><p class="soft">"I know this game" skips the hints and shows every button early.</p>` }; },
 
     /* ---------------------------------------------------------- everything else */
 
@@ -10828,7 +10878,7 @@ function createUI(app) {
     },
     menu() {
       const w = W();
-      return { title: 'Menu', icon: 'deed', badge: `Version ${VERSION}`, html: `<div class="menu">${w && w.has('loan') ? btn('bank', w.bill ? `Ms. Penny: ${usd(w.bill.amount)} to pay back` : 'Ms. Penny from the bank') : ''}${w && !w.guided ? btn('book', 'The challenge book') : ''}${w ? btn('toMap', 'To the map') : ''}${btn('mute', audio.muted ? 'Turn sound and music on' : 'Turn sound and music off')}${w?.farm.def.terrace ? btn('closer', app.wide() ? 'Closer view in the market' : 'Wider view in the market') : ''}${btn('album', 'Photos and postcards')}${btn('help', 'How to play')}${btn('feedback', 'Send feedback')}${btn('resetAsk', 'Erase the whole journey', {}, 'danger')}</div><p class="soft">Your game saves itself.</p>` };
+      return { title: 'Menu', icon: 'deed', badge: `Version ${VERSION}`, html: `<div class="menu">${w && w.has('loan') ? btn('bank', w.bill ? `Ms. Penny: ${usd(w.bill.amount)} to pay back` : 'Ms. Penny from the bank') : ''}${w && !w.guided ? btn('book', 'The challenge book') : ''}${w?.aims.length && !w.guided ? btn('level', `Level 1: ${w.aims.filter((x) => x.ok).length} of 4 done`) : ''}${w ? btn('toMap', 'To the map') : ''}${btn('mute', audio.muted ? 'Turn sound and music on' : 'Turn sound and music off')}${w?.farm.def.terrace ? btn('closer', app.wide() ? 'Closer view in the market' : 'Wider view in the market') : ''}${btn('album', 'Photos and postcards')}${btn('help', 'How to play')}${btn('feedback', 'Send feedback')}${btn('resetAsk', 'Erase the whole journey', {}, 'danger')}</div><p class="soft">Your game saves itself.</p>` };
     },
     resetAsk() { return { title: 'Erase everything?', icon: 'sad', html: `<p>This erases your farm and your photos in version ${VERSION}. It cannot be undone. Version 4.6 and the older ones are not touched.</p><div class="row">${btn('back', 'Keep playing')}${btn('reset', 'Erase', {}, 'danger')}</div>` }; },
     feedback() {
@@ -10899,7 +10949,7 @@ function createUI(app) {
     fair: () => { if (W().planFair()) { audio.fanfare(); app.save(); close(true); } },
     book: () => push('book'), closeEarly: () => { close(true); app.close(); },
     bank: () => push('bank'), borrow: () => { if (W().borrow()) { app.save(); close(true); } },
-    begin: (d) => { close(true); app.start(false, d.id); }, beginExpert: (d) => { close(true); app.start(true, d.id); }, pickStart: (d) => push('known', { id: d.id }), later: () => push('later'),
+    begin: (d) => { close(true); app.start(false, d.id); }, beginExpert: (d) => { close(true); app.start(true, d.id); }, level: () => push('level'), toFlorida: () => { close(true); app.toMap('florida'); }, later: () => push('later'),
     place: (d) => { if (isStyle(d.id)) push('style', { id: d.id }); else { close(true); app.place(d.id); } },
     styled: (d) => { if (W().moveToy(d.id, d.at)) { if (d.id === 'horn' && d.at) audio.honk(d.at); else good(); app.save(); render(); } },
     deco: () => { close(true); app.place(null); },
@@ -10954,7 +11004,7 @@ function createUI(app) {
     for (const i of root.querySelectorAll('[data-first]')) i.replaceWith(cardCanvas(STATES.find((x) => x.id === i.dataset.first), 'place', 320));
     for (const i of root.querySelectorAll('[data-card]')) { const s = STATES.find((x) => x.id === i.dataset.card); i.append(cardCanvas(s, (app.journey.farms[s.id]?.story?.fairs || (W()?.state === s && W().fairs)) > 0, 300)); }
   }
-  const PLAIN = new Set(['start', 'known', 'ribbon', 'present', 'receipt', 'closeAsk', 'photo', 'album', 'help', 'feedback', 'menu', 'resetAsk']);
+  const PLAIN = new Set(['known', 'levelup', 'ribbon', 'present', 'receipt', 'closeAsk', 'photo', 'album', 'help', 'feedback', 'menu', 'resetAsk']);
   function render(fresh) {
     const { name, args } = stack[stack.length - 1], v = VIEWS[name](args), y = card.querySelector('.body')?.scrollTop || 0, f = document.activeElement, was = card.contains(f) && { ...f.dataset };
     card.className = `card ${v.wide ? 'wide' : ''} ${v.cls || ''} ${fresh ? 'fresh' : ''}`;
@@ -11029,7 +11079,7 @@ const { Life, hour, veil } = M.life;
 const { clamp, dist, lerp, setPixelScale } = M.entities;
 const { SAY, FINDS, LIGHT, POWERS, RANKS, TOYS, TRIPS, VERSION } = M.rules;
 const { GOODS, STATES, single } = M.levels;
-const { FAIRTALK, FIRST, OPENING, PEOPLE, PENNY, SURPRISES } = M.texts;
+const { FAIRTALK, FIRST, LEVELUP, OPENING, PEOPLE, PENNY, SURPRISES } = M.texts;
 const { MERCHANT } = M.vehicles;
 const { YARD } = M.bay;
 const { Journey, isOpen } = M.journey;
@@ -11398,8 +11448,8 @@ const app = {
   get photos() { return photos; },
   dropPhoto(id) { photos = photos.filter((p) => p.id !== id); store.set(PHOTO_KEY, JSON.stringify(photos)); },
   savePhoto(id) { const p = photos.find((x) => x.id === id); if (p) Object.assign(document.createElement('a'), { href: p.img, download: `sunny-acres-${p.text.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.jpg` }).click(); },
-  toMap() { showMap(world.state.id); },
-  reset() { store.set(COPIED_KEY, '1'); store.del(SAVE_KEY); store.del(PHOTO_KEY); photos = []; journey = new Journey(null); world = null; showMap(TEST || 'iowa'); if (TEST) startFarm(TEST); else ui.open('start'); },
+  toMap(id) { showMap(id || world.state.id); },
+  reset() { store.set(COPIED_KEY, '1'); store.del(SAVE_KEY); store.del(PHOTO_KEY); photos = []; journey = new Journey(null); world = null; showMap(TEST || 'iowa'); if (TEST) startFarm(TEST); else ui.open('known', { id: 'iowa' }); },
   start(expert, id = 'iowa') { journey.expert = expert; startFarm(id); },
   /** "Build it": the farmer walks there alone. */
   build(kind, key, id) { world.sendFarmer(kind, key, id); save(); },
@@ -11429,14 +11479,27 @@ function startFarm(id) {
   const first = FIRST[id] || FIRST.iowa;
   if (!going) story(first.start);
   if (world.baked && world.guided) handPhoto();
+  owed();
   resize(true);
   save();
 }
+/** What the player has not seen yet, because the page was closed or the map was opened first: the party after a fair, or a finished level. */
+function owed() {
+  const w = world, d = w.unseen;
+  // Before 4.8 a party could get lost like that. The photo of the party shows whether it was there.
+  if (w.fairs > 0 && !w.partied && !d.party) { if (photos.some((p) => p.text === fairTalk().back)) w.partied = true; else d.party = { first: true }; }
+  if (d.party) later.push(() => startShow(d.party));
+  if (d.level) later.push(levelUp);
+}
+/** Level 1 is done: Rose says it, and a card shows the way to Florida. */
+function levelUp() { audio.fanfare(); world.confetti(world.player.x, world.player.y - 80, 50); story(LEVELUP, () => { delete world.unseen.level; save(); ui.open('levelup'); }); }
 /** The market button turns the sign: from the evening it is one step into the next market. */
 let flipT = 0;
 function nextMarket() {
   if (!world || world.phase === 'day' || flipT > 0 || assigning || world.show) return;
   ui.close(true);
+  // The party after a fair comes first, also for somebody who is in a hurry.
+  if (world.unseen.party && later.length) { stripT = 0; $('strip').hidden = true; if (speech) skipStory(); return; }
   flipT = 0.55; again($('btnMarket'), 'flip'); audio.ding?.();
 }
 function closeEarly() { if (world?.sunset(true)) { ui.close(true); audio.click(); } }
@@ -11517,6 +11580,7 @@ press('btnMoon', () => { world.moon = !world.moon; audio.click(); });
 press('btnClose', () => ui.open('closeAsk'));
 press('btnMarket', nextMarket);
 $('btnMarket').addEventListener('animationend', (e) => { if (e.animationName === 'flip') $('btnMarket').classList.remove('flip'); });
+press('btnFair', () => { if (world?.planFair()) { audio.fanfare(); save(); } });
 press('btnMorning', () => app.toMorning());
 press('btnRide', () => { const t = world?.farm.tractor; if (!t || !world.running) return; if (t.rider) { t.dismount(world.farm); audio.click(); } else t.mount(world.farm); });
 /** Puts down everything the player carries, for good. */
@@ -11684,6 +11748,7 @@ function readEvents() {
     else if (e.type === 'morning') { if (world.toys.horn) audio.honk(world.toys.horn); free = false; save(); }
     else if (e.type === 'fairPlan') { reply(fairTalk().plan); save(); }
     else if (e.type === 'fairEnd') later.unshift(() => startShow(e));
+    else if (e.type === 'level') later.push(levelUp);
     else if (e.type === 'gear') { const x = e.kind === 'tractor' && world.farm.workers.find((h) => h.job?.k === 'tractor'); reply(e.kind === 'nets' ? `${e.name}: watch the boat!` : x ? `${x.name} drives the ${e.name.toLowerCase()}!` : `${e.name} is yours!`); showOff(e.kind === 'nets' ? BOAT_AT : gearSpot(e.kind)); }
     else if (e.type === 'road') scene = { ...e, key: `road${world.day}|${Math.round(world.t)}` };
     else if (e.type === 'toy') { audio.fanfare(); reply(`${TOYS[e.id].name} is yours!`); save(); }
@@ -11765,7 +11830,7 @@ function sunset() {
 /** The fair is over. Fireworks, the ribbon, and a photo with everybody. */
 let afterShow = null;
 function startShow(e) {
-  afterShow = () => { if (e.first) story(fairTalk().won, () => ui.open('ribbon')); else story(fairTalk().again); save(); };
+  afterShow = () => { const done = () => { delete world.unseen.party; world.partied = true; save(); }; if (e.first) story(fairTalk().won, () => { done(); ui.open('ribbon'); }); else { done(); story(fairTalk().again); } };
   dropInput(); speech = null; talk.length = 0; tripsOpen = false;
   document.body.classList.add('showtime');
   world.startParty(PEOPLE[world.tale.who].look);
@@ -11823,7 +11888,10 @@ $('deal').addEventListener('click', (e) => {
 /** The one goal that shows during a market: what the player picked, else the next building. */
 function goalNow() {
   const w = world, h = w.wishNow, t = w.nextThing, sum = (have, cost) => (have >= cost ? 'Ready!' : `${usd(have)} of ${usd(cost)}`);
+  const a = w.aims, ok = a.filter((x) => x.ok).length;
   if (h) return { icon: wishCanvas(h, 34), key: h.kind + h.id, text: h.name, n: h.have, of: h.cost, note: sum(h.have, h.cost), card: ['goals', {}] };
+  // Everything is on sale: now the farm shows that it runs by itself.
+  if (a[0]?.ok) return { icon: iconCanvas('star', 30), key: 'level', text: 'Level 1: Iowa', n: ok, of: a.length, note: ok === a.length ? 'Until sunset!' : `${ok}/${a.length}`, card: ['level', {}] };
   if (t) { const have = Math.min(t.def.cost, w.money + t.paid); return { icon: iconCanvas(t.def.icon, 30), key: t.id, text: t.def.label, n: have, of: t.def.cost, note: sum(have, t.def.cost), card: ['goals', {}] }; }
   // The storehouse stands, and the market still has to show that it can fill it.
   if (w.farm.store && !w.farm.ready) { const q = w.farm.trial; return { icon: iconCanvas('store', 30), key: 'feed', text: 'Fill the storehouse', n: q.n, of: q.of, note: `${q.n}/${q.of}`, card: ['building', { key: 'store' }] }; }
@@ -11860,6 +11928,8 @@ function updateHud(dt) {
     const [m, text] = v.split('|');
     $('btnMorning').hidden = m !== 'true'; $('signText').textContent = text;
   });
+
+  set('fairAgain', calm && free1 && !ui.isOpen && w.fairs > 0 && w.canFair ? fairTalk().again2 : '', (v) => { const b = $('btnFair'); b.hidden = !v; if (v) { b.setAttribute('aria-label', v); b.dataset.tip = v; b.lastElementChild.textContent = fairTalk().short; } });
 
   // One goal at a time, and only during a market.
   const g = market && free1 ? goalNow() : null;
@@ -11937,8 +12007,9 @@ function showMap(id) {
 function pickStop(id) {
   const s = STATES.find((x) => x.id === id), run = journey.farms[id], ok = isOpen(s, journey.farms), li = (icon, text) => { const e = document.createElement('li'); e.append(iconCanvas(icon, 24), text); return e; };
   picked = id; mapTo = dotIndex(id); mapT = 0;
-  $('mapTitle').textContent = ok ? s.farm : s.name;
-  $('mapStars').replaceChildren(...(!ok ? [li('truck', 'Coming next')] : run ? [li('sun', `Market day ${run.day}`), li('coin', `${usd(run.money)} on the farm`)] : [id === 'florida' ? li('fish', 'A pier, an old grill and a dark hotel. Bring back the light!') : li('camera', 'Rose has an old photo. Bring it back to life!'), li('heart', 'Take your time. Nothing can be lost here.')]));
+  const lv = STATES.indexOf(s) + 1, home = journey.farms.iowa?.story, shut = ok || s.next ? [] : [li('star', 'Opens when your farm in Iowa runs by itself'), ...(home ? [li('flag', `${home.aims || 0} of 4 things are done. The menu in Iowa shows them`)] : [])];
+  $('mapTitle').textContent = `Level ${lv}: ${ok ? s.farm : s.name}`;
+  $('mapStars').replaceChildren(...(shut.length ? shut : !ok ? [li('truck', 'Coming next')] : run ? [li('sun', `Market day ${run.day}`), li('coin', `${usd(run.money)} on the farm`)] : [id === 'florida' ? li('fish', 'A pier, an old grill and a dark hotel. Bring back the light!') : li('camera', 'Rose has an old photo. Bring it back to life!'), li('heart', 'Take your time. Nothing can be lost here.')]));
   $('mapGo').textContent = !ok ? 'Not yet' : run ? 'Go on' : 'Start'; $('mapGo').disabled = !ok;
   for (const b of $('dots').children) b.classList.toggle('here', b.dataset.id === id);
   glideMap();
@@ -11947,11 +12018,11 @@ function drawDots() {
   $('fundSum').textContent = usd(journey.chest.fund); if (!$('fundIcon').firstChild) $('fundIcon').append(iconCanvas('coin', 26));
   const el = (cls, x, y, html, tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.style.left = `${x}px`; e.style.top = `${y}px`; e.innerHTML = html; return e; };
   $('dots').replaceChildren(
-    ...NAMES.map((n) => el(`state ${journey.farms[n.id]?.story?.fairs ? 'ok' : ''} ${n.next ? 'soon' : ''}`, n.x, n.y, `${n.name}${n.next ? '<small>Coming next</small>' : ''}`)),
+    ...NAMES.map((n) => el(`state ${journey.farms[n.id]?.story?.alone || journey.farms[n.id]?.story?.fairs ? 'ok' : ''} ${n.next ? 'soon' : ''}`, n.x, n.y, `${n.name}<small>${n.next ? 'Coming next' : n.id === 'florida' && !isOpen(STATES.find((x) => x.id === n.id), journey.farms) ? 'After level 1' : ''}</small>`)),
     ...SOON.map((n) => el('state soon', n.x, n.y, `${n.name}<small>Coming soon</small>`)),
     ...DOTS.map((d, i) => {
       const s = STATES.find((x) => x.id === d.id), open = isOpen(s, journey.farms), b = el(`dot-btn ${open ? 'open' : 'shut'}`, d.x, d.y, `<b>${i + 1}</b>${open && journey.started && !journey.farms[s.id] ? '<em>New</em>' : ''}`, 'button');
-      b.type = 'button'; b.dataset.id = d.id; b.setAttribute('aria-label', `${s.name}${open ? '' : ', coming next'}`);
+      b.type = 'button'; b.dataset.id = d.id; b.setAttribute('aria-label', `Level ${i + 1}: ${s.name}${open ? '' : s.next ? ', coming next' : ', not open yet'}`);
       return b;
     }));
 }
@@ -12166,7 +12237,7 @@ Object.defineProperty(window, 'journey', { get: () => journey });
 resize();
 if (TEST && !journey.farms.florida) journey.at = TEST;
 showMap(journey.at);
-if (TEST) startFarm(TEST); else if (!journey.started) ui.open('start');
+if (TEST) startFarm(TEST); else if (!journey.started) ui.open('known', { id: 'iowa' });
 mapAt = mapTo;
 requestAnimationFrame(frame);
 

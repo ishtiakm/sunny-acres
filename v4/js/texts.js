@@ -18,20 +18,22 @@ export const FIRST = { iowa: {
 export const FAIRTALK = { iowa: {
   name: 'The county fair',
   meadow: [['rose', 'Two of my old places are alive again! The county says yes to the fair.'], ['rose', 'Only the meadow across the road is still a jungle. There is a sign at the gate.']],
-  ready: [['rose', 'The entrance stands! Open the old photo and pick the fair, whenever you are ready.'], ['grubb', 'A fair? With homemade bread? MegaMart was not invited. I checked twice.']],
+  ready: [['rose', 'The entrance stands! The fair comes with your next market. Look at the big sign.'], ['grubb', 'A fair? With homemade bread? MegaMart was not invited. I checked twice.']],
   won: [['grubb', 'I only came for the parking. And for four slices of bread.'], ['rose', 'A ribbon for you, and mine right next to it. I am so proud, dear.']],
   again: [['rose', 'Another fair, and I did not get sick on the wheel. Nearly.']],
-  back: 'The fair is back in Iowa', plan: 'The fair opens with the next market!', sign: 'Open the fair', where: 'Tonight, on your own land',
+  back: 'The fair is back in Iowa', plan: 'The fair opens with the next market!', again2: 'Hold the fair again', short: 'Fair', sign: 'Open the fair', where: 'Tonight, on your own land',
 }, florida: {
   name: 'The seafood festival',
   second: [['rosa', 'Irrfan keeps looking at my old terrace. The best view in Florida, and nobody sits there. But a restaurant is always hungry.'], ['rosa', 'First show me that your market can fill this storehouse. Take your time, every piece counts.']],
   ready2: [['rosa', 'The board is full! Your market can feed a restaurant, too.'], ['rosa', 'Marisol from the harbor office would love to run it. Then you can open the restaurant.']],
   invite: [['rosa', 'Six tables and three kitchens! In my day that meant one thing: the seafood festival. We only need the old square back.']],
-  ready: [['rosa', 'The square stands! Tap the big window of the hotel and pick the day, whenever you are ready.'], ['grubb', 'A festival? With fresh fish? MegaMart has fish, too. It is in the freezer, since 2019.']],
+  ready: [['rosa', 'The square stands! The festival comes with your next market. Look at the big sign.'], ['grubb', 'A festival? With fresh fish? MegaMart has fish, too. It is in the freezer, since 2019.']],
   won: [['rosa', 'Forty years I was the captain here. The cap is yours now, Irrfan. Wear it crooked, like me.'], ['irrfan', 'And tomorrow we open again. Table four wants the usual.']],
   again: [['rosa', 'Another festival! I danced with the mayor. He still cannot dance.']],
-  back: 'The festival at Irrfan\'s', plan: 'The festival begins with the next market!', sign: 'Open the festival', where: 'Tonight, under the lanterns',
+  back: 'The festival at Irrfan\'s', plan: 'The festival begins with the next market!', again2: 'Hold the festival again', short: 'Festival', sign: 'Open the festival', where: 'Tonight, under the lanterns',
 } };
+/** Level 1 is done: the farm in Iowa runs by itself. */
+export const LEVELUP = [['rose', 'Did you see that? A whole market, and your team did nearly everything. This farm runs by itself now!'], ['rose', 'My friend Rosa has an old pier in Florida. It is quiet there, and somebody has to light the grill again.']];
 export const PEOPLE = {
   // This is how Irrfan looks. Change it here, and he changes everywhere.
   irrfan: { name: 'Irrfan', look: { skin: '#ffdfc4', hair: '#15110f', shirt: '#2e9fd6', apron: '#fff3dc', shoes: '#4b5563', hat: '', band: '#2e9fd6' } },
@@ -129,7 +131,8 @@ export const HELP = [
   { id: 'hotel', icon: 'house', name: 'Hotel Rosa', feature: 'photo', state: 'florida', text: 'Every window belongs to a place at your pier. Tap a dark one to see what is missing, what it costs and where it stands. When you build it, the light goes on, somebody moves in, and more guests come down to the market.' },
   { id: 'ice', icon: 'ice', name: 'Fresh from the sea', state: 'florida', text: 'Fish, shrimp and crabs do not keep. What is left at sunset goes to Rosa\'s neighbors for half the price. With the ice house everything stays fresh. Helpers fill it when a pond is full, and fetch from it when a kitchen or a shelf runs low. You can do both, too: come with full hands to put things in, or with free hands and stand still to take some out.' },
   { id: 'rose', icon: 'camera', name: 'Rose\'s old photo', feature: 'photo', state: 'iowa', text: 'It shows your farm as it once was. Tap something brown to see what it was and what it costs. When you build it, its colors come back. Two of Rose\'s three shops bring the fair home.' },
-  { id: 'fair', icon: 'flag', name: 'The fair', feature: 'fair', state: 'iowa', text: 'When the old entrance stands again, you pick the day of the fair in the photo. It is one long market on your own land. It cannot go wrong.' },
+  { id: 'levels', icon: 'star', name: 'The levels', text: 'Level 1 is Rose\'s farm in Iowa. When it runs by itself for one whole market, level 2 opens: the pier in Florida. The menu shows what is still missing. More levels come later. You can go back to every farm at any time.' },
+  { id: 'fair', icon: 'flag', name: 'The fair', feature: 'fair', state: 'iowa', text: 'When the old entrance stands again, the fair comes with the next market. It is one long market on your own land, and it cannot go wrong. After the first one, the flag next to the market sign brings it back whenever you like.' },
   { id: 'shop', icon: 'truck', name: 'The shop', feature: 'shop', text: 'Eight pictures, and behind each one everything of its kind. The heart on a card makes it your next wish, and a small bar shows how close you are. You pay one price: the travel fund goes first, the farm pays the rest.' },
   { id: 'catalog', icon: 'heart', name: 'Decorating', feature: 'decorate', text: 'Animals, rides, gardens and colors make the farm yours. Animals make shoppers wait longer, the garden brings tips, and rides make people buy more and wait longer. The card shows the numbers before you buy. Colors and styles are just for fun.' },
   { id: 'book', icon: 'book', name: 'The challenge book', feature: 'market', text: 'It fills up by itself while you play. Every entry has three stars, and each one puts a prize into the travel fund. It also keeps your best results.' },
@@ -150,7 +153,7 @@ export const HELP = [
   { id: 'manager', icon: 'manager', name: 'The manager', state: 'florida', text: 'She runs the market while you cook. She finds a job for people without one, sends somebody to every order car, and her cart brings goods to the storehouse. She gets a wage like everybody else and never spends your money. You can still work in the market whenever you like.' },
   { id: 'rest', icon: 'table', name: 'Irrfan\'s, the restaurant', state: 'florida', text: 'A hand goes up: walk to the table. Then fetch each dish: stand right in front of it, where the green ring is, and you get exactly as many as you need. Bring them, and pick up the coins at the end. Its dishes are not sold in the market, and quick service brings a tip. The round button takes you to the restaurant and back.' },
   { id: 'waiter', icon: 'tray', name: 'The restaurant team', state: 'florida', text: 'Tap the counter and hire people for the restaurant. There is one waiter for every two tables, and up to three cooks. They work only here, never in the market. Every waiter has a few tables of their own. A cook carries goods from the storehouse to the kitchens and the finished dishes to the counter. A waiter takes orders and brings plates. You can do both jobs, too. Guests come when there is food and somebody to serve it, and a sign over the counter says what is missing.' },
-  { id: 'festival', icon: 'flag', name: 'The seafood festival', state: 'florida', text: 'It needs six tables, three kitchens and the festival square. Then you pick the day behind the last window of the hotel. It is one long market with many more guests. It cannot go wrong.' },
+  { id: 'festival', icon: 'flag', name: 'The seafood festival', state: 'florida', text: 'It needs six tables, three kitchens and the festival square. When the square stands, the festival comes with the next market. It is one long market with many more guests, and it cannot go wrong. After the first one, the flag next to the market sign brings it back whenever you like.' },
   { id: 'calm', icon: 'moon', name: 'A calm evening', state: 'florida', text: 'When the market is closed, stand still on a white ring. Sit with Rosa at the end of the pier, feed the gulls, lie under the umbrella or watch the dolphins. There is nothing to win, it is only nice.' },
   { id: 'finds', icon: 'bottle', name: 'Fishing by hand', state: 'florida', text: 'Stand at the end of the pier and tap when the float dips. It is just for fun, but there are six rare things in the sea. Find them all for a prize.' },
   { id: 'prices', icon: 'tag', name: 'Prices and news', feature: 'prices', text: 'High prices scare some people away. When the news says that something is wanted, people pay more for it.' },

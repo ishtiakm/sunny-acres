@@ -810,6 +810,7 @@ class Port {
   accept(w, a, far) {
     const p = a.take(this.needs);
     if (!p) return;
+    w.brought(a);
     this.incoming++;
     const n = a.streak++;
     w.send(this.needs, p.x, p.y, { x: this.inX, y: this.inY - 14 }, () => { this.incoming--; this.count++; this.bump = 1; w.sfx('pop', n, far ? 0.18 : 1); });
@@ -1022,6 +1023,7 @@ export class Shelf {
   accept(w, a, far) {
     const p = a.take(this.type);
     if (!p) return;
+    w.brought(a);
     const to = this.itemPos(this.count + this.incoming), n = a.streak++;
     this.incoming++;
     w.send(this.type, p.x, p.y, to, () => { this.incoming--; if (w.world.packs(this.type, this)) { w.puff(to.x, to.y, 5, '#ffe58a'); return; } this.count = Math.min(this.cap, this.count + 1); this.bump = 1; w.sfx('pop', n, far ? 0.18 : 1); });

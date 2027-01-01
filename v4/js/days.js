@@ -135,6 +135,7 @@ export class Days extends Bank {
     const trial = f.storeNight();
     this.contractNight();
     const stars = this.bookNight();
+    this.levelNight(early);
     const fair = this.fairNight(d), pay = this.settle(), more = this.review?.(d);
     this.report = { more, fair, stars, tickets: d.tickets, cars: { full: d.carsFull, part: d.carsPart, pay: d.carsPay }, tables: d.tables, tips: d.tips, tablePay: d.tablePay, early: !!early, spent: d.spent, day: this.day, earned: d.earned, wages: d.wages, unpaid, served: d.served, lost: d.lost.empty + d.lost.queue + d.lost.price, half: d.half, halfPay: d.halfPay, trial, pay, money: this.money, notes: [], posts };
     this.sleep();
